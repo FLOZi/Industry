@@ -86,6 +86,11 @@ function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOpt
 				Spring.Echo("Nah blud, I'm full")
 				return false -- we already allocated all needed resources
 			end
+			local base = GG.State.Get(worker.workplaceOid)
+			if (base.resources[resource] or 0) < amount then
+				Spring.Echo("Base is out of " .. resource)
+				return false -- nothing to pick up
+			end
 			local x,y,z = GetUnitPosition(targetID)
 			local delivery = {}
 			delivery.targetOid = target.oid
@@ -102,7 +107,6 @@ function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOpt
 			end
 			--Spring.Echo("Transfer", delivery.resource, delivery.amount, "from base", delivery.baseOid, "to worker", worker.name, worker.oid)
 			--GG.Resources.TransferUnitResource(delivery.base, unitID, delivery.resource, delivery.amount)
-			local base = GG.State.Get(delivery.baseOid)
 			base:TransferResource(worker.oid, delivery.resource, delivery.amount)
 			worker.idle = false
 			--Spring.Echo("CMD_DELIVER issued to", unitID, "no really")

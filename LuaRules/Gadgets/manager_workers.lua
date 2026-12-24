@@ -122,17 +122,18 @@ Object.ReceiveResource = function(self, resource, amount)
 	end
 end
 
--- toOid is the *oid* of the receiving object
+-- toOid is the *oid* of the receiving object. Returns false, moving nothing, if this
+-- object does not hold enough or the receiver is gone.
 Object.TransferResource = function(self, toOid, resource, amount)
 	-- TODO: sanity check on separation?
-	if (self.resources[resource] or 0) >= amount then
-		self.resources[resource] = self.resources[resource] - amount
-		SendToUnsynced("SetUnitResourceEvent", self.unitID, resource, self.resources[resource])
-	end
 	local to = State.Get(toOid)
-	if to then
-		to:ReceiveResource(resource, amount)
+	if not to or (self.resources[resource] or 0) < amount then
+		return false
 	end
+	self.resources[resource] = self.resources[resource] - amount
+	SendToUnsynced("SetUnitResourceEvent", self.unitID, resource, self.resources[resource])
+	to:ReceiveResource(resource, amount)
+	return true
 end
 
 -- Called every 10 frames for objects in the ticker list. Most objects do nothing.

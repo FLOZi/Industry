@@ -167,6 +167,32 @@ test("a rejected delivery leaves no trace: the worker can deliver elsewhere", fu
 	truthy(S.GiveOrderToUnit(second.unitID, CMD_DELIVER, { b.unitID }, {}), "...and can still deliver to another site")
 end)
 
+test("resources are conserved: transfers never create any", function()
+	local w, State, yard = started()
+	local S = w.G.Spring
+	local CMD_DELIVER = w.G.GG.CustomCommands.GetCmdID("CMD_DELIVER")
+	eq(yard.resources.bricks, 100)
+	local site = placeSite(w, State, yard, "test", 1200, 1200)
+	w.StepUntil(function() return site.finished end, 4000, "site finished")
+	eq(yard.resources.bricks, 90, "the 10 bricks the site cost came out of the yard")
+	eq(site.costs.bricks, 0)
+	eq(site.resources.bricks, nil, "and were consumed, not duplicated")
+
+	-- a base that is short refuses the order, and nothing is reserved
+	yard.resources.bricks = 5
+	local other = w.G.GG.ObjectFactory["building"]:Begin("test", 900, 0, 1200, 0, false)
+	local worker
+	State.ForEach(function(o) if o.type == "worker" then worker = o end end) -- the last: never used above
+	eq(S.GiveOrderToUnit(worker.unitID, CMD_DELIVER, { other.unitID }, {}), false, "yard has only 5 bricks")
+	eq(yard.resources.bricks, 5, "yard stock untouched")
+	eq(other.needs.bricks, 10, "nothing reserved at the site")
+	eq(worker.resources.bricks or 0, 0, "worker picked up nothing")
+	-- and the primitive itself
+	eq(yard:TransferResource(worker.oid, "bricks", 6), false)
+	eq(yard:TransferResource(worker.oid, "bricks", 5), true)
+	eq(worker.resources.bricks, 5)
+end)
+
 test("a dead worker leaves its workplace", function()
 	local w, State, yard = started()
 	local victim
