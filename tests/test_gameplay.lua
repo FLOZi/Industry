@@ -148,6 +148,25 @@ test("a site destroyed mid-delivery (its unit ID then reused) is cleaned up, not
 	eq(#yard.sites, 0)
 end)
 
+test("a rejected delivery leaves no trace: the worker can deliver elsewhere", function()
+	local w, State, yard = started()
+	local S = w.G.Spring
+	local CMD_DELIVER = w.G.GG.CustomCommands.GetCmdID("CMD_DELIVER")
+	-- build sites directly (no tasks), so only the orders below drive the workers
+	local a = w.G.GG.ObjectFactory["building"]:Begin("test", 1200, 0, 1200, 0, false)
+	local b = w.G.GG.ObjectFactory["building"]:Begin("test", 900, 0, 1200, 0, false)
+	local first, second
+	State.ForEach(function(o)
+		if o.type == "worker" then
+			if not first then first = o elseif not second then second = o end
+		end
+	end)
+	truthy(S.GiveOrderToUnit(first.unitID, CMD_DELIVER, { a.unitID }, {}), "first delivery accepted")
+	eq(a.needs.bricks, 0, "site's needs fully reserved")
+	eq(S.GiveOrderToUnit(second.unitID, CMD_DELIVER, { a.unitID }, {}), false, "second is turned away: site is full")
+	truthy(S.GiveOrderToUnit(second.unitID, CMD_DELIVER, { b.unitID }, {}), "...and can still deliver to another site")
+end)
+
 test("a dead worker leaves its workplace", function()
 	local w, State, yard = started()
 	local victim

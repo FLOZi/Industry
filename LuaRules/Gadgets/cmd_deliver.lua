@@ -77,25 +77,28 @@ function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOpt
 			if not target or not IsAlive(worker.workplaceOid) then
 				return false -- nothing to deliver to, or nowhere to collect from
 			end
+			local resource = "bricks" -- TODO: not sure how to deal with this
+			local amount = tonumber(cp.capacity) -- assuming that units always carry full amount, which seems a sensible simplification to enforce
+			-- Check everything before recording anything: a rejected order must leave no
+			-- trace (a stale deliverys[unitID] would block every later delivery).
+			-- check if target is fillings its costs
+			if target.needs and (target.needs[resource] or 0) <= 0 then
+				Spring.Echo("Nah blud, I'm full")
+				return false -- we already allocated all needed resources
+			end
 			local x,y,z = GetUnitPosition(targetID)
 			local delivery = {}
 			delivery.targetOid = target.oid
 			delivery.baseOid = worker.workplaceOid --GG.Workers.GetWorkerBase(unitID)
 			delivery.x = x
 			delivery.z = z
+			delivery.resource = resource
+			delivery.amount = amount
 			deliverys[unitID] = delivery
-			delivery.resource = "bricks" -- TODO: not sure how to deal with this
-			delivery.amount = tonumber(cp.capacity) -- assuming that units always carry full amount, which seems a sensible simplification to enforce
 			returning[unitID] = nil
-			-- check if target is fillings its costs
 			if target.needs then
-				local resourceNeeded = target.needs[delivery.resource]
-				if resourceNeeded <= 0 then 
-					Spring.Echo("Nah blud, I'm full")
-					return false -- we already allocated all needed resources
-				end
-				target.needs[delivery.resource] = resourceNeeded - delivery.amount
-				--Spring.Echo("target", targetID, "needs ", target.needs[delivery.resource], delivery.resource)
+				target.needs[resource] = target.needs[resource] - amount
+				--Spring.Echo("target", targetID, "needs ", target.needs[resource], resource)
 			end
 			--Spring.Echo("Transfer", delivery.resource, delivery.amount, "from base", delivery.baseOid, "to worker", worker.name, worker.oid)
 			--GG.Resources.TransferUnitResource(delivery.base, unitID, delivery.resource, delivery.amount)
