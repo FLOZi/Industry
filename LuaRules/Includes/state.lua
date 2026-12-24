@@ -140,11 +140,15 @@ function State.Create(cls)
 	local c = cls
 	while c do
 		chain[#chain + 1] = c
-		c = rawget(c, "parent")
+		c = c.parent
 	end
+	-- (No rawget: it does not exist in Spring's synced Lua.) A class that does not define
+	-- its own Init reads its parent's through the metatable, so only call an Init that
+	-- differs from the one the parent provides.
 	for i = #chain, 1, -1 do
-		local init = rawget(chain[i], "Init")
-		if init then
+		local class = chain[i]
+		local init = class.Init
+		if init and init ~= (class.parent and class.parent.Init) then
 			init(obj)
 		end
 	end

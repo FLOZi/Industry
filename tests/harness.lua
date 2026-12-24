@@ -40,7 +40,12 @@ function H.New(opts)
 	local world = { frame = 0, log = {}, replies = {}, unsynced = {}, gadgets = {}, units = {} }
 
 	-- Globals shared by every gadget (the engine's, plus GG)
-	local G = setmetatable({}, { __index = _G })
+	-- Synced Lua has no rawget/rawset (they would get around the SYNCED table proxy), so
+	-- code relying on them must fail here as it does in the engine.
+	local MISSING = { rawget = true, rawset = true }
+	local G = setmetatable({}, { __index = function(_, k)
+		if not MISSING[k] then return _G[k] end
+	end })
 	G._G = G
 	G.GG = {}
 	G.unpack = unpack or table.unpack

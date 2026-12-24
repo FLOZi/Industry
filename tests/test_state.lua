@@ -1,4 +1,6 @@
 -- Run from the repo root:  texlua tests/test_state.lua   (or any Lua 5.1+)
+-- Synced Lua has no rawget/rawset: hide them so the module cannot depend on them
+rawget, rawset = nil, nil
 local State = dofile("LuaRules/Includes/state.lua")
 
 local passed, failed = 0, 0
@@ -44,6 +46,20 @@ test("Init chain runs root first, per-instance tables not shared", function()
 	eq(a.type, "Worker")
 	eq(a.hp, 10)
 	a:Hit(3); eq(a.hp, 7); eq(b.hp, 10)
+end)
+
+test("a class without its own Init inherits the parent's, which runs once", function()
+	local runs = 0
+	local Base = State.NewClass("Base")
+	function Base.Init(self) runs = runs + 1; self.list = {} end
+	local Mid = State.NewClass("Mid", Base)           -- no Init of its own
+	local Leaf = State.NewClass("Leaf", Mid)
+	function Leaf.Init(self) self.extra = true end
+	local o = State.Create(Leaf)
+	eq(runs, 1, "Base.Init ran once")
+	truthy(o.list and o.extra, "both Inits took effect")
+	State.Create(Mid)
+	eq(runs, 2)
 end)
 
 test("bind / unbind / unit ID reuse", function()
