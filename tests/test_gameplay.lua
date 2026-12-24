@@ -1,0 +1,183 @@
+-- Runs the real gadgets against the stub engine in tests/harness.lua.
+-- From the repo root:  texlua tests/test_gameplay.lua
+local H = dofile("tests/harness.lua")
+
+local passed, failed = 0, 0
+local function test(name, fn)
+	local ok, err = pcall(fn)
+	if ok then passed = passed + 1 else failed = failed + 1; print("FAIL " .. name .. "\n     " .. tostring(err)) end
+end
+local function eq(a, b, msg) if a ~= b then error((msg or "") .. " expected " .. tostring(b) .. " got " .. tostring(a), 2) end end
+local function truthy(v, msg) if not v then error(msg or "expected truthy", 2) end end
+
+local function countType(State, typeName)
+	local n = 0
+	State.ForEach(function(o) if o.type == typeName then n = n + 1 end end)
+	return n
+end
+
+-- A started game: one yard and its ten workers
+local function started(opts)
+	local w = H.New(opts)
+	w.Start()
+	local State = w.G.GG.State
+	local yard
+	State.ForEach(function(o) if o.type == "yard" then yard = o end end)
+	return w, State, yard
+end
+
+-- Orders the yard to place a site; returns the new site object
+local function placeSite(w, State, yard, defName, x, z)
+	local before = {}
+	State.ForEach(function(o) before[o.oid] = true end)
+	assert(w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def[defName].id, { x, 0, z, 0 }, {}), "yard refused the site")
+	local site
+	State.ForEach(function(o) if not before[o.oid] and o.type == "building" then site = o end end)
+	return site
+end
+
+test("game start: yard, ten workers, correct types", function()
+	local w, State, yard = started()
+	eq(countType(State, "worker"), 10)
+	eq(countType(State, "yard"), 1)
+	eq(yard.workerCount, 10)
+	State.ForEach(function(o)
+		if o.type == "worker" then
+			eq(o.workplaceOid, yard.oid)
+			truthy(o.unitID and State.GetByUnit(o.unitID) == o, "worker bound to its unit")
+		end
+	end)
+	truthy(yard.type ~= "worker")
+end)
+
+test("a site is built from placement to completion", function()
+	local w, State, yard = started()
+	local site = placeSite(w, State, yard, "test", 1200, 1200)
+	truthy(site, "site created")
+	eq(site.yardOid, yard.oid)
+	eq(#yard.sites, 1)
+	eq(yard.sites[1].item, site.oid)
+	truthy(site.costsTaskOid and State.Get(site.costsTaskOid), "costs task exists")
+	truthy(site.buildTaskOid and State.Get(site.buildTaskOid), "build task exists")
+
+	w.StepUntil(function() return site.finished end, 4000, "site finished")
+	truthy(site.readyToBuild)
+	eq(site.costs.bricks, 0)
+	eq(#yard.sites, 0, "finished site left the yard queue")
+	eq(countType(State, "task"), 0, "tasks cleaned up")
+	eq(site.costsTaskOid, nil); eq(site.buildTaskOid, nil)
+	State.ForEach(function(o)
+		if o.type == "worker" then
+			truthy(o.idle, "worker " .. o.oid .. " idle") ; eq(o.taskOid, nil)
+		end
+	end)
+
+	-- the engine reports the site finished: it recruits its own two workers
+	w.callAll("UnitFinished", site.unitID, site.defName and w.def[site.defName].id, 0)
+	eq(site.workerCount, 2)
+end)
+
+test("two sites at once", function()
+	local w, State, yard = started()
+	local a = placeSite(w, State, yard, "test", 1200, 1200)
+	local b = placeSite(w, State, yard, "bigtest", 800, 1200)
+	w.StepUntil(function() return a.finished and b.finished end, 8000, "both sites finished")
+	eq(#yard.sites, 0)
+	eq(countType(State, "task"), 0)
+end)
+
+test("save and restore mid-construction, then carry on", function()
+	local w, State, yard = started()
+	local a = placeSite(w, State, yard, "test", 1200, 1200)
+	w.Step(50) -- partway: tasks exist, workers walking
+	truthy(countType(State, "task") > 0)
+
+	local before = State.Serialize()
+	local unitOf = {}
+	State.ForEach(function(o) unitOf[o.oid] = o.unitID end)
+
+	local ok, err = State.Deserialize(before)
+	truthy(ok, err)
+	eq(State.Serialize(), before, "restore is lossless")
+	State.ForEach(function(o) eq(o.unitID, nil, "unit IDs are not saved") end)
+	-- (the real game would respawn units here; the stub's are still alive, so rebind)
+	State.ForEach(function(o) if unitOf[o.oid] then State.Bind(o, unitOf[o.oid]) end end)
+
+	-- the restored objects, classes and tasks still work
+	local a2 = State.Get(a.oid)
+	truthy(a2 and a2 ~= a)
+	yard = State.Get(yard.oid)
+	local b = placeSite(w, State, yard, "test", 900, 900)
+	truthy(b.oid > a.oid, "oids keep counting up after a restore")
+	w.StepUntil(function() return a2.finished and b.finished end, 8000, "sites finished after restore")
+	eq(countType(State, "task"), 0)
+end)
+
+-- The engine reuses unit IDs. With oids, a stale reference resolves to nothing instead
+-- of to whatever now holds the ID; what needs checking is that the fallout is tidied up.
+test("a site destroyed mid-delivery (its unit ID then reused) is cleaned up, nothing leaks to the new owner of the ID", function()
+	local w, State, yard = started()
+	local S = w.G.Spring
+	local site = placeSite(w, State, yard, "test", 1400, 1400)
+	-- run until a worker has picked up bricks and is on its way
+	w.StepUntil(function()
+		local on
+		State.ForEach(function(o) if o.type == "worker" and o.taskOid then on = on or o end end)
+		return on and w.frame > 30
+	end, 500, "a worker on the delivery")
+
+	local deadUnit, deadOid = site.unitID, site.oid
+	S.DestroyUnit(deadUnit) -- site demolished mid-delivery
+	eq(State.Get(deadOid), nil, "the site's object is gone")
+	eq(State.UnitOf(deadOid), nil)
+
+	-- the engine hands the same unit ID to something unrelated
+	local imposterUnit = S.CreateUnit("bigtest", 1400, 0, 1400, 0, 0, true)
+	eq(imposterUnit, deadUnit, "test setup: unit ID was reused")
+	local imposter = w.G.GG.ObjectFactory["building"]:Begin("bigtest", 1400, 0, 1400, 0, true)
+	truthy(imposter)
+	local costsBefore = imposter.costs.bricks
+
+	w.Step(600)
+	eq(imposter.resources.bricks, nil, "nothing was delivered to the imposter")
+	eq(imposter.costs.bricks, costsBefore, "imposter's costs untouched")
+	eq(countType(State, "task"), 0, "dead site's tasks were cleaned up")
+	State.ForEach(function(o)
+		if o.type == "worker" then truthy(o.idle, "worker " .. o.oid .. " idle again") end
+	end)
+	eq(#yard.sites, 0)
+end)
+
+test("a dead worker leaves its workplace", function()
+	local w, State, yard = started()
+	local victim
+	State.ForEach(function(o) if o.type == "worker" then victim = victim or o end end)
+	local unitID, oid = victim.unitID, victim.oid
+	w.G.Spring.DestroyUnit(unitID)
+	eq(State.Get(oid), nil)
+	eq(yard.workerCount, 9)
+	eq(yard.workers[oid], nil)
+	eq(yard.idleWorkers[oid], nil)
+	eq(State.GetByUnit(unitID), nil)
+end)
+
+test("unit IDs are looked up, not stored in object cross-references", function()
+	local w, State, yard = started()
+	local site = placeSite(w, State, yard, "test", 1200, 1200)
+	-- every field that is a cross-reference is an oid that resolves
+	truthy(State.Get(site.yardOid) == yard)
+	truthy(State.Get(site.costsTaskOid).siteOid == site.oid)
+	-- and the whole state serialises with no unit IDs in it
+	truthy(not State.Serialize():find("unitID"))
+end)
+
+test("tickers: the yard ticks, a bad tick doesn't corrupt the list", function()
+	local w, State, yard = started()
+	local n = 0
+	State.ForEachTicker(function() n = n + 1 end)
+	eq(n, 1)
+	w.Step(30) -- three ticks of Object.Tick (no-op for a yard) must not error
+end)
+
+print(("%d passed, %d failed"):format(passed, failed))
+os.exit(failed == 0 and 0 or 1)

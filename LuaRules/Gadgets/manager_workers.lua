@@ -13,93 +13,143 @@ end
 if (gadgetHandler:IsSyncedCode()) then
 --SYNCED
 
-local OBJECTS = {}
-local OBJECTFACTORY = {}
-local TICKERS = {}
+--------------------------------------------------------------------------------
+-- Objects live in GG.State (LuaRules/Includes/state.lua). Read its header first:
+--
+--   * An object is plain data with its class as metatable, so it can be saved.
+--   * obj.oid is its stable ID. Every field that refers to another object holds
+--     that object's oid (workplaceOid, yardOid, taskOid, ...), never a unit ID.
+--   * obj.unitID is the engine handle: transient, only used when calling Spring.
+--
+-- Fields that hold oids, for reference:
+--   worker    workplaceOid, taskOid
+--   building  yardOid, costsTaskOid, buildTaskOid, workers[oid], idleWorkers[oid]
+--   yard      sites[i].item                 (queue entries, see GG.pqueue)
+--   task      yardOid, siteOid, workerIndex[oid], cmdQ[i].targetOid
+--------------------------------------------------------------------------------
 
-function GetObjectFromID(id)
-	return OBJECTS[id]
+local State = GG.State
+local pqueue = GG.pqueue
+
+-- Runtime-only: what each crop does. Fields refer to it by name (cropName).
+local CROPS = {
+	wheat = {
+		resource    = "wheat",
+		sowingRate  = 1, -- how many worker ticks are required to sow each square
+		growthRate  = 1, -- %/tick
+		harvestRate = 1, -- how much is harvested per worker tick
+		spoilRate   = 1, -- how quickly the crop deteriorates after harvesting window passes
+	},
+}
+
+-- Returns the object for an engine unit ID. NOTE: the argument is a *unitID*. To look
+-- an object up by its stable ID use GG.State.Get(oid).
+local function GetObjectFromUnitID(unitID)
+	return State.GetByUnit(unitID)
 end
-GG.GetObjectFromID = GetObjectFromID
-GG.ObjectFactory = OBJECTFACTORY
+GG.GetObjectFromID = GetObjectFromUnitID
 
-local Object = {}
+-- Forward declaration, defined below Task
+local IssueStep
+
+
+-- OBJECT
+-- Anything that is also an engine unit and holds resources.
+local Object = State.NewClass("object")
 -- attributes
-Object.resources = {}
-Object.defName = ""
+Object.Init = function(self)
+	self.defName = ""
+	self.resources = {}
+end
 
 -- methods
-Object.New = function(self, typeName)
-	local new = {}
-	table.copy(self, new)
-	new.type = typeName or ""
-	OBJECTFACTORY[new.type] = new
-	return new
-end
-
-Object.Begin = function(self, defName, x,y,z, facing, noBuild)
-	local new = self:New()
+-- Creates the unit and the object that goes with it. Called on the class,
+-- e.g. Yard:Begin("log_buildersyard", x, y, z, 0, true)
+Object.Begin = function(cls, defName, x, y, z, facing, noBuild)
+	local obj = State.Create(cls)
 	if type(defName) ~= "string" then -- TODO: get rid of this crap
 		defName = UnitDefs[defName].name
 	end
-	new.defName = defName
+	obj.defName = defName
 	if not x then
 		x, y, z = Spring.GetTeamStartPosition(0)
 	end
-	new.xyz = {x, y, z}
-	new.id = Spring.CreateUnit(defName, x,y,z, facing or 0, 0, (not noBuild) and self.buildSite)
+	obj.xyz = {x, y, z}
+	obj.facing = facing or 0
+
+	-- The object is bound to its unit only once the unit exists, so the callins
+	-- fired from inside CreateUnit (UnitCreated, UnitFinished) do not find it yet.
+	local unitID = Spring.CreateUnit(defName, x, y, z, obj.facing, 0, (not noBuild) and cls.buildSite)
+	if not unitID then
+		Spring.Echo("[manager_workers] CreateUnit failed for " .. defName)
+		State.Remove(obj.oid)
+		return nil
+	end
+	State.Bind(obj, unitID)
+
 	local ud = UnitDefNames[defName]
 	local cp = ud.customParams
-	new.buildTime = ud.buildTime
-	new.buildLeft = ud.buildTime
+	obj.buildTime = ud.buildTime
+	obj.buildLeft = ud.buildTime
 	if cp.costs then
-		new.costs = table.unserialize(cp.costs)
-		new.needs = table.unserialize(cp.costs)
+		obj.costs = table.unserialize(cp.costs)
+		obj.needs = table.unserialize(cp.costs)
 	end
-	new.stores = table.unserialize(cp.stores)
-	
-	OBJECTS[new.id] = new
-	return new
+	obj.stores = table.unserialize(cp.stores)
+
+	return obj
 end
 
 Object.ReceiveResource = function(self, resource, amount)
-	--Spring.Echo(self.id .. "(" .. self.defName .. ") received " .. amount .. " " .. resource)
+	--Spring.Echo(self.oid .. "(" .. self.defName .. ") received " .. amount .. " " .. resource)
 	if self.costs and self.costs[resource] then -- if for construction deduct from costs
 		self.costs[resource] = math.max(self.costs[resource] - amount, 0)
 		local remain = 0
-		for resource, cost in pairs(self.costs) do
+		for _, cost in pairs(self.costs) do
 			remain = remain + cost
 		end
 		if remain <= 0 then
 			Spring.Echo(self.defName, "All costs satisfied! Commence building.")
 			self.readyToBuild = true
-			self.costsTask:Finish()
+			local costsTask = State.Get(self.costsTaskOid)
+			if costsTask then
+				costsTask:Finish()
+			end
 		end
 	else -- otherwise add to our stockpile TODO: limited storage
 		self.resources[resource] = (self.resources[resource] or 0) + amount
-		SendToUnsynced("SetUnitResourceEvent", self.id, resource, self.resources[resource])
+		SendToUnsynced("SetUnitResourceEvent", self.unitID, resource, self.resources[resource])
 	end
-	--SendToUnsynced("SetUnitResourceEvent", self.id, resource, self.resources[resource])
 end
 
-Object.TransferResource = function(self, to, resource, amount)
+-- toOid is the *oid* of the receiving object
+Object.TransferResource = function(self, toOid, resource, amount)
 	-- TODO: sanity check on separation?
 	if (self.resources[resource] or 0) >= amount then
 		self.resources[resource] = self.resources[resource] - amount
-		SendToUnsynced("SetUnitResourceEvent", self.id, resource, self.resources[resource])
+		SendToUnsynced("SetUnitResourceEvent", self.unitID, resource, self.resources[resource])
 	end
-	OBJECTS[to]:ReceiveResource(resource, amount)
+	local to = State.Get(toOid)
+	if to then
+		to:ReceiveResource(resource, amount)
+	end
+end
+
+-- Called every 10 frames for objects in the ticker list. Most objects do nothing.
+Object.Tick = function(self)
 end
 
 GG.Object = Object
 
+
 -- WORKER
-local Worker = Object:New("worker")
+local Worker = State.NewClass("worker", Object)
 -- attributes
-Worker.name = ""
-Worker.workplace = nil
+Worker.Init = function(self)
+	self.name = ""
+	-- workplaceOid, taskOid: set when assigned, nil otherwise
+end
 Worker.idle = true
-Worker.currTask = {}
 
 -- methods
 Worker.SetName = function(self, newName)
@@ -107,259 +157,260 @@ Worker.SetName = function(self, newName)
 	--Spring.Echo("Hello, my name is " .. newName)
 end
 
-Worker.Begin = function(self, x, y, z)
-	local newWorker = Object.Begin(self, "folk_male", x,y,z)
-	local ud = UnitDefs[Spring.GetUnitDefID(newWorker.id)]
+Worker.Begin = function(cls, x, y, z)
+	local worker = Object.Begin(cls, "folk_male", x,y,z)
+	if not worker then
+		return nil
+	end
+	local ud = UnitDefs[Spring.GetUnitDefID(worker.unitID)]
 	local cp = ud.customParams
 	local names = table.unserialize(cp.names)
-	newWorker:SetName(names[1][math.random(1, #names[1])] .. " " .. names[2][math.random(1, #names[2])])
-	Spring.SetUnitTooltip(newWorker.id, newWorker.name)
-	return newWorker
+	worker:SetName(names[1][math.random(1, #names[1])] .. " " .. names[2][math.random(1, #names[2])])
+	Spring.SetUnitTooltip(worker.unitID, worker.name)
+	return worker
 end
 
-Worker.Assign = function(self, buildingID)
-	self.workplace = buildingID
+Worker.Assign = function(self, buildingOid)
+	self.workplaceOid = buildingOid
 end
 Worker.SetIdle = function(self, idle)
 	--Spring.Echo("Worker", self.name, "is now idle")
 	self.idle = idle
-	local building = GetObjectFromID(self.workplace)
-	building.idleWorkers[self.id] = idle or nil
-	--if idle then
-		-- insert at end of queue
-		--table.insert(building.idleWorkers, self.id, #building.idleWorkers)
-	--else
-		-- remove from start of queue
-		-- this should be safe so long as this function is always used to do it?
-		--table.remove(building.idleWorkers, self.id)
-	--end
+	local building = State.Get(self.workplaceOid)
+	if building then
+		building.idleWorkers[self.oid] = idle or nil
+	end
 end
 
 Worker.TaskAllocated = function(self, task)
-	self.currTask = task
+	self.taskOid = task.oid
 	self:SetIdle(false)
 end
 
 Worker.TaskNextCmd = function(self)
-	self.currTask:NextCommand(self.id)
+	local task = State.Get(self.taskOid)
+	if task then
+		task:NextCommand(self.oid)
+	end
 end
 
 Worker.TaskFinished = function(self)
-	self.currTask = nil
+	self.taskOid = nil
 	self:SetIdle(true)
 end
 
+
 -- TASK
-local Task = Object:New("task")
-Task.name = ""
-
-Task.limit = nil
+-- A list of commands that a group of workers each work through, repeating until the
+-- task is finished. Not a unit.
+local Task = State.NewClass("task")
 Task.allocated = 0
-
-Task.cmdQ = {} -- {[1]={id = cmdID, params = {cmdParams}}, ...}
-Task.workerIndex = {} -- workerID = CmdQIndex
-Task.building = nil
-
-Task.Create = function (self, cmdQ, limit, name)
-	local new = Task:New()
-	new.cmdQ = cmdQ
-	new.limit = limit
-	new.name = name
-	return new
+Task.finished = false
+Task.Init = function(self)
+	self.name = ""
+	-- cmdQ[i] = {cmd = "CMD_NAME", targetOid = oid or nil}
+	-- Targets are oids and become unit IDs only when the order is given to the engine.
+	self.cmdQ = {}
+	self.workerIndex = {} -- [workerOid] = index into cmdQ of that worker's current command
 end
 
-Task.NextCommand = function(self, workerID)
-	local nextIndex = self.workerIndex[workerID] + 1
-	if nextIndex > #self.cmdQ then nextIndex = 1 end -- commands can repeat without the task being finished 
+Task.Create = function(cls, cmdQ, limit, name)
+	local task = State.Create(cls)
+	task.cmdQ = cmdQ
+	task.limit = limit
+	task.name = name
+	return task
+end
+
+-- Resolves oids to unit IDs at the moment the order is given, so nothing here can go
+-- stale across the delay (or a save/load) in between.
+IssueStep = function(workerOid, cmdName, targetOid)
+	local worker = State.Get(workerOid)
+	if not worker or not worker.unitID then
+		return
+	end
+	local params = table.empty
+	if targetOid then
+		local targetUnitID = State.UnitOf(targetOid)
+		if not targetUnitID then
+			return -- target no longer exists
+		end
+		params = {targetUnitID}
+	end
+	Spring.GiveOrderToUnit(worker.unitID, GG.CustomCommands.GetCmdID(cmdName), params, table.empty)
+end
+
+Task.NextCommand = function(self, workerOid)
+	local nextIndex = self.workerIndex[workerOid] + 1
+	if nextIndex > #self.cmdQ then nextIndex = 1 end -- commands can repeat without the task being finished
 	local nextCmd = self.cmdQ[nextIndex]
-	Spring.Echo(workerID, "NextCommand", GG.CustomCommands.names[nextCmd.id])
-	GG.Delay.DelayCall(Spring.GiveOrderToUnit, {workerID, nextCmd.id, nextCmd.params, table.empty}, 10)
-	self.workerIndex[workerID] = nextIndex
+	Spring.Echo(workerOid, "NextCommand", nextCmd.cmd)
+	GG.Delay.DelayCall(IssueStep, {workerOid, nextCmd.cmd, nextCmd.targetOid}, 10)
+	self.workerIndex[workerOid] = nextIndex
 end
 
-Task.AllocateWorker = function(self, workerID) -- or worker object?
+Task.AllocateWorker = function(self, workerOid)
 	-- Allocation tracking
 	if self.allocated == self.limit then return false end
 	self.allocated = self.allocated + 1
 	-- Start the worker on the task
-	self.workerIndex[workerID] = 0
-	self:NextCommand(workerID)
-	local workerObject = OBJECTS[workerID]
-	workerObject:TaskAllocated(self)
+	self.workerIndex[workerOid] = 0
+	self:NextCommand(workerOid)
+	local worker = State.Get(workerOid)
+	worker:TaskAllocated(self)
 end
 
 Task.Finish = function(self)
 	-- let the workers know
-	for workerID in pairs(self.workerIndex) do
-		local workerObject = OBJECTS[workerID]
-		workerObject:TaskFinished()
+	for workerOid in pairs(self.workerIndex) do
+		local worker = State.Get(workerOid)
+		if worker then
+			worker:TaskFinished()
+		end
 	end
 	-- cleanup
 	self.allocated = 0
-	self.workerIndex = nil
-	-- let the building know
-	self.building:TaskFinished(self)
+	self.workerIndex = {}
+	self.finished = true
+	-- let the yard know
+	local yard = State.Get(self.yardOid)
+	if yard then
+		yard:TaskFinished(self)
+	end
+	-- a finished task is done with: drop it, and the site's reference to it
+	local site = State.Get(self.siteOid)
+	if site then
+		if site.costsTaskOid == self.oid then site.costsTaskOid = nil end
+		if site.buildTaskOid == self.oid then site.buildTaskOid = nil end
+	end
+	State.Remove(self.oid)
 end
 
--- BUILDING
-local Building = Object:New("building")
--- attributes
-Building.workers = {}
-Building.workerCount = 0
-Building.maxWorkers = 2 -- probably overriden by most buildings?
-Building.idleWorkers = {} -- FIFO list
 
-Building.costs = nil
-Building.needs = nil
+-- BUILDING
+local Building = State.NewClass("building", Object)
+-- attributes
+Building.maxWorkers = 2 -- probably overriden by most buildings?
+Building.maxBuilders = 2
+Building.workerCount = 0
 Building.buildTime = 0
 Building.buildLeft = 0
 Building.buildSite = true
-Building.yardID = nil
 Building.readyToBuild = false
 Building.inProgress = false
 Building.finished = false
-Building.maxBuilders = 2
-Building.costsTask = nil
-Building.buildTask = nil
-
-Building.stores = nil
+Building.Init = function(self)
+	self.workers = {} -- [workerOid] = true
+	self.idleWorkers = {} -- [workerOid] = true
+	-- yardOid, costsTaskOid, buildTaskOid: set when the building becomes a site
+end
 
 -- methods
 -- Worker methods
 Building.AssignWorker = function (self, worker)
 	if self.workerCount < self.maxWorkers then
-		worker:Assign(self.id)
-		self.workers[worker.id] = true
+		worker:Assign(self.oid)
+		self.workers[worker.oid] = true
 		self.workerCount = self.workerCount + 1
-		--table.insert(self.idleWorkers, worker.id)--, #self.idleWorkers)
-		self.idleWorkers[worker.id] = true
+		self.idleWorkers[worker.oid] = true
 		--Spring.Echo("Building " .. self.defName .. " now has " .. self.workerCount .. " workers")
 	else
-		Spring.Echo("Building " .. self.id .. "tried to AssignWorker but has maximum (" .. self.maxWorkers .. ")")
+		Spring.Echo("Building " .. self.oid .. "tried to AssignWorker but has maximum (" .. self.maxWorkers .. ")")
 	end
 end
-Building.UnassignWorker = function (self, workerID)
+Building.UnassignWorker = function (self, workerOid)
 	if self.workerCount > 0 then
-		self.workers[workerID] = nil
+		self.workers[workerOid] = nil
 		self.workerCount = self.workerCount - 1
-		--Spring.Echo("Building " .. self.id .. " now has " .. self.workerCount .. " workers")
+		--Spring.Echo("Building " .. self.oid .. " now has " .. self.workerCount .. " workers")
 		-- TODO: call Worker:SetIdle() to remove from idle queue?
-		self.idleWorkers[workerID] = nil
+		self.idleWorkers[workerOid] = nil
 	else
-		Spring.Echo("Building " .. self.id .. " tried to UnassignWorker but already has 0")
+		Spring.Echo("Building " .. self.oid .. " tried to UnassignWorker but already has 0")
 	end
 end
---[[Building.OrderWorker = function (self, cmdID, cmdParams, cmdOpts, limit)
-	if self.workerCount > 0 then
-		local availableWorkers = #self.idleWorkers
-		limit = limit or #self.idleWorkers
-		Spring.Echo("Building", self.defName, "has ", limit, "workers to order about")
-		--if availableWorker then
-		if availableWorkers > 0 then
-			Spring.GiveOrderToUnitArray({unpack(self.idleWorkers, 1, limit)}, cmdID, cmdParams, cmdOpts or table.empty)
-			table.remove(self.idleWorkers, limit)
-		else
-			Spring.Echo("Building " .. self.id .. " has no available worker to execute command")
-		end
-	end
-end]]
 
 -- Building site construction methods
 Building.BuildStep = function(self, amount)
-	env = Spring.UnitScript.GetScriptEnv(self.id)
+	local env = Spring.UnitScript.GetScriptEnv(self.unitID)
 	if env and env.AddUnitBuildProgress then
-		Spring.UnitScript.CallAsUnit(self.id, env.AddUnitBuildProgress, (amount/self.buildTime)*100)
+		Spring.UnitScript.CallAsUnit(self.unitID, env.AddUnitBuildProgress, (amount/self.buildTime)*100)
 	end
 	self.buildLeft = self.buildLeft - amount
 	if self.buildLeft <= 0 then
-		local yard = OBJECTS[self.yardID]
-		yard:RemoveSite()
+		local yard = State.Get(self.yardOid)
+		if yard then
+			yard:RemoveSite(self.oid)
+		end
 		self.finished = true
-		table.insert(TICKERS, self)
-		self.buildTask:Finish()
+		State.AddTicker(self.oid)
+		local buildTask = State.Get(self.buildTaskOid)
+		if buildTask then
+			buildTask:Finish()
+		end
 	end
 end
-Building.SetYard = function (self, yardID)
-	self.yardID = yardID
+Building.SetYard = function (self, yardOid)
+	self.yardOid = yardOid
 end
 
+
 -- YARD (subclass of Building)
-local Yard = Building:New("yard")
+local Yard = State.NewClass("yard", Building)
 -- attributes
 Yard.maxWorkers = 10
-Yard.sites = GG.pqueue:new() -- priority queue
+Yard.Init = function(self)
+	-- Priority queue of sites, a plain array of {item = siteOid, p = priority} that
+	-- GG.pqueue works on. The best (lowest priority value) site is last.
+	self.sites = {}
+end
 
 local function PriorityFunction(dist, cost, priority)
 	return dist * cost * (priority or 1)
 end
 
--- method
-Yard.AddSite = function(self, siteID)
-	local site = GetObjectFromID(siteID)
-	local priority = PriorityFunction(Spring.GetUnitSeparation(self.id, siteID), (site.costs.bricks or 0) + (site.costs.timber or 0))
-	Spring.Echo("Adding site " .. siteID .. " to yard " ..self.id .. " priority " .. priority)
-	site.yardID = self.id
-	self.sites:insert(site, priority)
-	local costsCmdQ = {
-		[1] = {
-			id = GG.CustomCommands.GetCmdID("CMD_DELIVER"),
-			params = {siteID},
-		},
-		[2] = {
-			id = GG.CustomCommands.GetCmdID("CMD_RETURN"),
-			params = table.empty,
-		},
-	}
-	local buildCmdQ = {
-		[1] = {
-			id = GG.CustomCommands.GetCmdID("CMD_BUILD"),
-			params = {siteID},
-		},
-	}
-	site.costsTask = Task:Create(costsCmdQ, site.maxBuilders, "costs")
-	site.costsTask.building = self
-	local allocated = 0
-	while allocated <= site.maxBuilders do
-		local workerID = next(self.idleWorkers)
-		Spring.Echo("allocated", allocated, "workerID", workerID)
-		if workerID then
-			site.costsTask:AllocateWorker(workerID)
-			allocated = allocated + 1
-		else break end -- no more idle workers
+-- Gives up to count of the yard's idle workers to the task
+local function AllocateIdleWorkers(yard, task, count)
+	for _ = 1, count do
+		local workerOid = next(yard.idleWorkers)
+		Spring.Echo("allocating workerOid", workerOid)
+		if not workerOid then break end -- no more idle workers
+		if task:AllocateWorker(workerOid) == false then break end -- task is full
 	end
-		
-	--[[if self.idleWorkers[1] then
-		local allocated = 0
-		
-		for i = 1, math.min(site.maxBuilders, #self.idleWorkers) do
-			site.costsTask:AllocateWorker(self.idleWorkers[i])
-			allocated = i
-		end
-		for i = 1, allocated do -- TODO: improve this mess. Maybe implement as a stack from the end rather than the start?
-			table.remove(self.idleWorkers, 1)
-		end
-	end]]
-	site.buildTask = Task:Create(buildCmdQ, site.maxBuilders, "build")
-	site.buildTask.building = self
+end
+
+-- method
+Yard.AddSite = function(self, siteOid)
+	local site = State.Get(siteOid)
+	local costs = site.costs or table.empty
+	local priority = PriorityFunction(Spring.GetUnitSeparation(self.unitID, site.unitID), (costs.bricks or 0) + (costs.timber or 0))
+	Spring.Echo("Adding site " .. siteOid .. " to yard " .. self.oid .. " priority " .. priority)
+	site.yardOid = self.oid
+	pqueue.insert(self.sites, siteOid, priority)
+
+	local costsTask = Task:Create({
+		{cmd = "CMD_DELIVER", targetOid = siteOid},
+		{cmd = "CMD_RETURN"},
+	}, site.maxBuilders, "costs")
+	costsTask.yardOid = self.oid
+	costsTask.siteOid = siteOid
+	site.costsTaskOid = costsTask.oid
+	AllocateIdleWorkers(self, costsTask, site.maxBuilders)
+
+	local buildTask = Task:Create({
+		{cmd = "CMD_BUILD", targetOid = siteOid},
+	}, site.maxBuilders, "build")
+	buildTask.yardOid = self.oid
+	buildTask.siteOid = siteOid
+	site.buildTaskOid = buildTask.oid
 end
 
 Yard.TaskFinished = function(self, task)
 	if task.name == "costs" then
-		--[[if self.idleWorkers[1] then
-			local taskSite = GetObjectFromID(task.cmdQ[1].params[1])
-			for i = 1, math.min(task.limit, #self.idleWorkers) do
-				taskSite.buildTask:AllocateWorker(self.idleWorkers[i])
-			end
-		end]]
-		local taskSite = GetObjectFromID(task.cmdQ[1].params[1])
-		local allocated = 0
-		while allocated <= task.limit do
-			local workerID = next(self.idleWorkers)
-			Spring.Echo("allocated", allocated, "workerID", workerID)
-			if workerID then
-				taskSite.buildTask:AllocateWorker(workerID)
-				allocated = allocated + 1
-			else break end -- no more idle workers
+		local site = State.Get(task.siteOid)
+		local buildTask = site and State.Get(site.buildTaskOid)
+		if buildTask then
+			AllocateIdleWorkers(self, buildTask, task.limit)
 		end
 	elseif task.name == "build" then
 		Spring.Echo("Build task completed")
@@ -367,73 +418,65 @@ Yard.TaskFinished = function(self, task)
 end
 
 Yard.CurrentSite = function(self)
-	return self.sites:peek()
+	local siteOid, p = pqueue.peek(self.sites)
+	return State.Get(siteOid), p
 end
 
-Yard.RemoveSite = function(self)
-	local site, p = self.sites:pop()
-	--local task, _ = self.tasks:pop()
-	--task:Finish()
-	Spring.Echo("Site is finished, remove it", site.id, site.defName)
-end
-
-Yard.Tick = function (self)
-	--[[local site, p = self:CurrentSite()
-	if site then
-		--Spring.Echo("Yard Tick", site.id, site.defName, p)
-		if self.idleWorkers[1] then -- we have a current site and idle workers
-			--Spring.Echo("Yard has currSite and idle workers")
-			if not site.readyToBuild then -- needs more building resources
-				--Spring.Echo("Site is not readyToBuild")
-				self:OrderWorker(GG.CustomCommands.GetCmdID("CMD_DELIVER"), {site.id}, table.empty, site.maxBuilders)
-			elseif not site.inProgress then -- has resources, now build
-				--Spring.Echo("Site is not inProgress")
-				self:OrderWorker(GG.CustomCommands.GetCmdID("CMD_BUILD"), {site.id},  table.empty, site.maxBuilders)
-				site.inProgress = true
-			end
+-- Takes the given site out of the queue (not necessarily the current one)
+Yard.RemoveSite = function(self, siteOid)
+	for i = #self.sites, 1, -1 do
+		if self.sites[i].item == siteOid then
+			table.remove(self.sites, i)
+			Spring.Echo("Site is finished, remove it", siteOid)
+			return true
 		end
-	end]]
+	end
+	return false
 end
+
 
 -- FIELD (Subclass of Building)
-
-local Wheat = {} -- todo, stick all this in a unitdef customparam
-Wheat.resource = "wheat"
-Wheat.sowingRate = 1 -- how many worker ticks are required to sow each square
-Wheat.growthRate = 1 -- %/tick
-Wheat.harvestRate = 1 -- how much is harvested per worker tick
-Wheat.spoilRate = 1 -- how quickly the crop deteriorates after harvesting window passes
-
-local Field = Building:New("field")
+local Field = State.NewClass("field", Building)
 
 -- attributes
 --Field.rotation = {"wheat", "turnip", "barley", "clover"}
-Field.crop = Wheat
+Field.cropName = "wheat" -- a key of CROPS
 Field.yieldMult = 1 -- for +/- effects like manure, disease etc
 Field.yield = 0 -- each 'square' produces 1 so a 16x16 produces 256 if all is sown and harvested
 Field.state = 0 -- 1 sowing, 2 growing, 3 harvesting, 4 spoiling
 Field.growth = 0
-Field.maxWorkers = 5 
+Field.maxWorkers = 5
 
 Field.Tick = function (self)
-	--Spring.Echo("I'm ticking!", self.crop.resource)
-	self:ReceiveResource(self.crop.resource, 1)
+	local crop = CROPS[self.cropName]
+	--Spring.Echo("I'm ticking!", crop.resource)
+	self:ReceiveResource(crop.resource, 1)
 	if self.workerCount > 0 then
 		if self.state == 1 then -- sowing
-			self.yield = self.yield + self.workerCount * self.crop.sowingRate
+			self.yield = self.yield + self.workerCount * crop.sowingRate
 		elseif self.state >= 3 and self.yield > 0 then -- harvesting
-			local collected = self.workerCount * self.crop.harvestRate
+			local collected = self.workerCount * crop.harvestRate
 			self.yield = math.max(self.yield - collected, 0)
-			GG.Resources.AddUnitResource(self.id, self.crop.resource, collected)
+			self:ReceiveResource(crop.resource, collected)
 		end
 	elseif self.state == 2 then -- growing doesn't require workers present
-		self.growth = self.growth + self.crop.growthRate
+		self.growth = self.growth + crop.growthRate
 	end
 	if self.state == 4 and self.yield > 0 then -- spoiling
-		self.yield = self.yield - self.crop.spoilRate
-	end	
+		self.yield = self.yield - crop.spoilRate
+	end
 end
 
+
+-- Make available globally
+GG.ObjectFactory = State.classes -- [typeName] = class, e.g. GG.ObjectFactory["yard"]:Begin(...)
+
+
+function gadget:Initialize()
+	-- A fresh game state. (api_state has already made one; this keeps a gadget reload
+	-- from leaving objects behind that this gadget's classes no longer match.)
+	State.Reset()
+end
 
 function gadget:GameStart()
 	-- TODO: Move all this to game setup gadget
@@ -442,25 +485,56 @@ function gadget:GameStart()
 	yard1.costs = nil
 	yard1:ReceiveResource("bricks", 100)
 	yard1:ReceiveResource("timber", 100)
-	TICKERS[1] = yard1
+	State.AddTicker(yard1.oid)
 	for i = 1, 10 do
 		yard1:AssignWorker(Worker:Begin())
 	end
 end
 
+local function TickObject(object)
+	object:Tick()
+end
+
 function gadget:GameFrame(n)
 	if n % 10 == 0 then
-		for i = 1, #TICKERS do
-			TICKERS[i]:Tick()
-		end
+		State.ForEachTicker(TickObject)
 	end
 end
 
 function gadget:UnitFinished(unitID)
-	local object = GetObjectFromID(unitID)
+	local object = State.GetByUnit(unitID)
 	if object and object.type ~= "worker" then
 		for i = 1, 2 do -- TODO: remove hack!
 			object:AssignWorker(Worker:Begin(unpack(object.xyz)))
+		end
+	end
+end
+
+-- The engine reuses unit IDs, so a dead unit must stop owning its ID.
+function gadget:UnitDestroyed(unitID)
+	local object = State.GetByUnit(unitID)
+	if object then
+		local costsTaskOid, buildTaskOid = object.costsTaskOid, object.buildTaskOid
+		if object.type == "worker" then
+			-- don't leave a dead worker in its workplace's lists
+			local workplace = State.Get(object.workplaceOid)
+			if workplace then
+				workplace:UnassignWorker(object.oid)
+			end
+		end
+		local yard = State.Get(object.yardOid)
+		if yard then
+			yard:RemoveSite(object.oid)
+		end
+		State.Remove(object.oid)
+		-- A site that dies mid-construction leaves tasks pointing at nothing. Finish them
+		-- (after the site is gone, so the yard does not start a build task for it) to
+		-- release their workers.
+		for _, taskOid in ipairs({costsTaskOid or false, buildTaskOid or false}) do
+			local task = State.Get(taskOid)
+			if task then
+				task:Finish()
+			end
 		end
 	end
 end
@@ -474,7 +548,7 @@ local function HandleSetUnitResourceEvent(cmd, unitID, resource, amount)
 		Script.LuaUI.SetUnitResourceUIEvent(unitID, resource, amount)
 	end
 end
-	
+
 function gadget:Initialize()
 	gadgetHandler:AddSyncAction("SetUnitResourceEvent", HandleSetUnitResourceEvent)
 end

@@ -1,0 +1,13 @@
+# Tests
+
+Plain Lua, no dependencies. Run from the repository root with any Lua 5.1+ interpreter
+(`lua`, `luajit`, or `texlua` from a TeX install):
+
+    texlua tests/test_state.lua      # the state module on its own (LuaRules/Includes/state.lua)
+    texlua tests/test_gameplay.lua   # the real gadgets, against a stub engine
+
+`harness.lua` is a stub of the engine, just enough to load the real gadgets and run them
+for thousands of frames: unit IDs are handed out and reused after death, callins fire in
+engine order, custom commands go through AllowCommand / CommandFallback. It has no
+pathfinding or physics. A pass here means the game logic is consistent; it does not mean
+the game works in Recoil, which has not been tried.

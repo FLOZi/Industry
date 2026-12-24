@@ -47,9 +47,19 @@ local WAYPOINT_DIST = 100
 local DELIVER_TIME = 3000 -- time in ms to deliver an item once inside
 
 -- Variables
-local deliverys = {} -- deliverys[unitID] = {
-local buildsites = {} -- buildsites[unitID] = {
-local returning = {}
+-- Per-worker progress through the current command, keyed by the worker's unitID (that
+-- is what the engine hands us). Each record names its target by oid, not unit ID: the
+-- engine reuses unit IDs, so a unit ID that outlives its unit can end up pointing at
+-- a different building.
+local deliverys = {} -- deliverys[unitID] = {targetOid, baseOid, x, z, resource, amount}
+local buildsites = {} -- buildsites[unitID] = {targetOid, x, z}
+local returning = {} -- returning[unitID] = {targetOid, x, z}
+
+-- Is the object still there, with a live unit behind it?
+local function IsAlive(oid)
+	local unitID = GG.State.UnitOf(oid)
+	return unitID ~= nil and ValidUnitID(unitID) and not Spring.GetUnitIsDead(unitID)
+end
 
 
 -- Callins
@@ -61,12 +71,16 @@ function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOpt
 		local cp = ud.customParams
 		if cp and cp.capacity and not deliverys[unitID] then
 			local targetID = cmdParams[1]
-			local x,y,z = GetUnitPosition(targetID)
-			local delivery = {}
+			local target = GG.GetObjectFromID(targetID)
 			local worker = GG.GetObjectFromID(unitID)
 			--if not worker.idle then return false end
-			delivery.target = targetID
-			delivery.base = worker.workplace --GG.Workers.GetWorkerBase(unitID)
+			if not target or not IsAlive(worker.workplaceOid) then
+				return false -- nothing to deliver to, or nowhere to collect from
+			end
+			local x,y,z = GetUnitPosition(targetID)
+			local delivery = {}
+			delivery.targetOid = target.oid
+			delivery.baseOid = worker.workplaceOid --GG.Workers.GetWorkerBase(unitID)
 			delivery.x = x
 			delivery.z = z
 			deliverys[unitID] = delivery
@@ -74,7 +88,6 @@ function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOpt
 			delivery.amount = tonumber(cp.capacity) -- assuming that units always carry full amount, which seems a sensible simplification to enforce
 			returning[unitID] = nil
 			-- check if target is fillings its costs
-			local target = GG.GetObjectFromID(targetID)
 			if target.needs then
 				local resourceNeeded = target.needs[delivery.resource]
 				if resourceNeeded <= 0 then 
@@ -84,11 +97,10 @@ function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOpt
 				target.needs[delivery.resource] = resourceNeeded - delivery.amount
 				--Spring.Echo("target", targetID, "needs ", target.needs[delivery.resource], delivery.resource)
 			end
-			local name = GG.GetObjectFromID(unitID).name
-			--Spring.Echo("Transfer", delivery.resource, delivery.amount, "from base", delivery.base, "to worker", name, unitID)
+			--Spring.Echo("Transfer", delivery.resource, delivery.amount, "from base", delivery.baseOid, "to worker", worker.name, worker.oid)
 			--GG.Resources.TransferUnitResource(delivery.base, unitID, delivery.resource, delivery.amount)
-			local base = GG.GetObjectFromID(delivery.base)
-			base:TransferResource(unitID, delivery.resource, delivery.amount)
+			local base = GG.State.Get(delivery.baseOid)
+			base:TransferResource(worker.oid, delivery.resource, delivery.amount)
 			worker.idle = false
 			--Spring.Echo("CMD_DELIVER issued to", unitID, "no really")
 			return true
@@ -99,10 +111,13 @@ function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOpt
 	elseif cmdID == CMD_RETURN then
 		--Spring.Echo("CMD_RETURN issued to", unitID)
 		local worker = GG.GetObjectFromID(unitID)
-		local base = worker.workplace --GG.Workers.GetWorkerBase(unitID)
+		local base = GG.State.UnitOf(worker.workplaceOid) --GG.Workers.GetWorkerBase(unitID)
+		if not base then
+			return false -- nowhere to go home to
+		end
 		local x,y,z = GetUnitPosition(base)
 		local params = {}
-		params.target = base
+		params.targetOid = worker.workplaceOid
 		params.x = x - 30
 		params.z = z + 20
 		returning[unitID] = params
@@ -113,9 +128,13 @@ function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOpt
 		--Spring.Echo("CMD_BUILD issued to", unitID)
 		local worker = GG.GetObjectFromID(unitID)
 		local targetID = cmdParams[1]
+		local target = GG.GetObjectFromID(targetID)
+		if not target then
+			return false -- not something that can be built
+		end
 		local x,y,z = GetUnitPosition(targetID)
 		local buildsite = {}
-		buildsite.target = targetID
+		buildsite.targetOid = target.oid
 		buildsite.x = x
 		buildsite.z = z
 		buildsites[unitID] = buildsite
@@ -125,10 +144,10 @@ function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOpt
 		if cmdID < 0 then
 			local ud = UnitDefs[-cmdID]
 			local cp = ud.customParams
-			local site = GG.ObjectFactory[cp.object]:Begin(-cmdID,unpack(cmdParams))
-			site:SetYard(unitID)
 			local yard = GG.GetObjectFromID(unitID)
-			yard:AddSite(site.id)
+			local site = GG.ObjectFactory[cp.object]:Begin(-cmdID,unpack(cmdParams))
+			site:SetYard(yard.oid)
+			yard:AddSite(site.oid)
 		end
 		return true
 	else
@@ -176,16 +195,16 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 		--Spring.Echo("CommandFallback found a CMD_DELIVERY")
 		local x, y, z = GetUnitPosition(unitID)
 		-- target still exists? =>
-		if Spring.ValidUnitID(delivery.target) and not Spring.GetUnitIsDead(delivery.target) then
+		if IsAlive(delivery.targetOid) then
 			-- unit arrived at target?=>
 			local distance2 = (x - delivery.x)^2 + (z - delivery.z)^2
 			if distance2 < MIN_DIST2 then -- arrived, transfer resource
 				--Spring.Echo("I arrived! Better transfer resources", delivery.resource, delivery.amount)
 				--GG.Resources.TransferUnitResource(unitID, delivery.target, delivery.resource, delivery.amount)
 				local worker = GG.GetObjectFromID(unitID)
-				worker:TransferResource(delivery.target, delivery.resource, delivery.amount)
+				worker:TransferResource(delivery.targetOid, delivery.resource, delivery.amount)
 				--GoHome(unitID)
-				if worker.currTask then 
+				if worker.taskOid then
 					worker:TaskNextCmd()
 				end
 				return true, true
@@ -201,7 +220,7 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 		if returning[unitID] then -- returning home
 			local delivery = returning[unitID] -- TODO rename
 			local x, y, z = GetUnitPosition(unitID)
-			if Spring.ValidUnitID(delivery.target) and not Spring.GetUnitIsDead(delivery.target) then
+			if IsAlive(delivery.targetOid) then
 				-- unit arrived at target?=>
 				local distance2 = (x - delivery.x)^2 + (z - delivery.z)^2
 				--Spring.Echo("CommandFallback found a CMD_RETURN", distance2, MIN_DIST2)
@@ -209,9 +228,10 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 					--Spring.Echo("I'm home mofo!", math.sqrt(distance2), MIN_DIST2)
 					returning[unitID] = nil
 					local worker = GG.GetObjectFromID(unitID)
-					--worker:SetIdle()
-					if worker.currTask then 
+					if worker.taskOid then
 						worker:TaskNextCmd()
+					else -- no task to go back to (e.g. it was abandoned): available again
+						worker:SetIdle(true)
 					end
 					return true, true -- used, finished
 				else -- not there yet, move closer
@@ -228,11 +248,11 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 		local delivery = buildsites[unitID]
 		local x, y, z = GetUnitPosition(unitID)
 		-- TODO: work until tired, rather than until the building is finished
-		if Spring.ValidUnitID(delivery.target) and not Spring.GetUnitIsDead(delivery.target) then
+		if IsAlive(delivery.targetOid) then
 			-- unit arrived at target?=>
 			local distance2 = (x - delivery.x)^2 + (z - delivery.z)^2
 			if distance2 < MIN_DIST2 then -- arrived, now build
-				local site = GG.GetObjectFromID(delivery.target)
+				local site = GG.State.Get(delivery.targetOid)
 				if site and site.readyToBuild then
 					if site.buildLeft > 0 then
 						site:BuildStep(1)
@@ -256,6 +276,7 @@ end
 function gadget:UnitDestroyed(unitID)
 	deliverys[unitID] = nil
 	returning[unitID] = nil
+	buildsites[unitID] = nil
 end
 
 function gadget:UnitCreated(unitID, unitDefID, teamID)

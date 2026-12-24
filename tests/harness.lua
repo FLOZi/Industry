@@ -1,0 +1,235 @@
+-- A tiny stand-in for the Spring/Recoil engine, just enough to load the real gadgets
+-- and run them for a few thousand frames. It is NOT the engine: it has no pathfinding,
+-- no physics, and it moves units in straight lines. What it does reproduce is what the
+-- state refactor cares about: unit IDs are handed out, freed on death and then REUSED,
+-- callins fire in the order the engine fires them, and commands go through
+-- AllowCommand / CommandFallback the way custom commands do.
+--
+-- Use:  local H = dofile("tests/harness.lua"); local world = H.New()
+-- Run from the repository root.
+
+local H = {}
+
+local GADGETS = {
+	"LuaRules/Gadgets/0_api_commands.lua",
+	"LuaRules/Gadgets/api_delay.lua",
+	"LuaRules/Gadgets/api_priorityQueue.lua",
+	"LuaRules/Gadgets/api_state.lua",
+	"LuaRules/Gadgets/cmd_deliver.lua",
+	"LuaRules/Gadgets/manager_workers.lua",
+}
+
+local MOVE_SPEED = 8 -- elmos per frame
+
+-- Runs a file with `env` as its global environment (Lua 5.1 and 5.2+)
+local function RunFile(path, env)
+	local chunk, err
+	if setfenv then
+		chunk, err = loadfile(path)
+		if chunk then setfenv(chunk, env) end
+	else
+		chunk, err = loadfile(path, "t", env)
+	end
+	assert(chunk, err)
+	return chunk()
+end
+
+function H.New(opts)
+	opts = opts or {}
+	local world = { frame = 0, log = {}, unsynced = {}, gadgets = {}, units = {} }
+
+	-- Globals shared by every gadget (the engine's, plus GG)
+	local G = setmetatable({}, { __index = _G })
+	G._G = G
+	G.GG = {}
+	G.unpack = unpack or table.unpack
+	G.loadstring = loadstring or load
+	world.G = G
+
+	-- Unit definitions ------------------------------------------------------------
+	local defs = {
+		{ name = "folk_male", customParams = { capacity = "10", names = "{{'Adam','Bert'},{'Smith','Jones'}}" } },
+		{ name = "log_buildersyard", buildTime = 1, customParams = { object = "yard", stores = "{bricks=500,timber=500}" } },
+		{ name = "test", buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=10}" } },
+		{ name = "bigtest", buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=25}" } },
+	}
+	G.UnitDefs, G.UnitDefNames = {}, {}
+	for i, d in ipairs(defs) do
+		d.id = i
+		G.UnitDefs[i] = d
+		G.UnitDefNames[d.name] = d
+	end
+	world.def = G.UnitDefNames
+
+	-- Spring ----------------------------------------------------------------------
+	local units, freeIDs, nextID = world.units, {}, 1
+	local function newUnitID()
+		if #freeIDs > 0 then
+			table.sort(freeIDs)
+			return table.remove(freeIDs, 1) -- lowest free ID first: reuse is the common case
+		end
+		nextID = nextID + 1
+		return nextID - 1
+	end
+
+	local function callAll(name, ...)
+		for _, g in ipairs(world.gadgets) do
+			if g.gadget[name] then g.gadget[name](g.gadget, ...) end
+		end
+	end
+	world.callAll = callAll
+
+	local S = {}
+	G.Spring = S
+	S.Echo = function(...)
+		local parts = {}
+		for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
+		world.log[#world.log + 1] = table.concat(parts, " ")
+		if opts.verbose then print(world.log[#world.log]) end
+	end
+	S.GetTeamStartPosition = function() return 1000, 0, 1000 end
+	S.GetGameFrame = function() return world.frame end
+	S.CreateUnit = function(defName, x, y, z, facing, team, build)
+		local d = G.UnitDefNames[defName]
+		assert(d, "no such unit def " .. tostring(defName))
+		local id = newUnitID()
+		units[id] = { id = id, defID = d.id, def = d, team = team or 0, x = x, y = y or 0, z = z, building = build }
+		callAll("UnitCreated", id, d.id, team or 0)
+		if not build then callAll("UnitFinished", id, d.id, team or 0) end
+		return id
+	end
+	S.DestroyUnit = function(id)
+		local u = units[id]
+		if not u then return end
+		callAll("UnitDestroyed", id, u.defID, u.team)
+		units[id] = nil
+		freeIDs[#freeIDs + 1] = id
+	end
+	S.ValidUnitID = function(id) return units[id] ~= nil end
+	S.GetUnitIsDead = function(id) return units[id] == nil end
+	S.GetUnitDefID = function(id) return units[id] and units[id].defID end
+	S.GetUnitPosition = function(id)
+		local u = units[id]
+		if u then return u.x, u.y, u.z end
+	end
+	S.GetUnitSeparation = function(a, b)
+		local ua, ub = units[a], units[b]
+		return math.sqrt((ua.x - ub.x) ^ 2 + (ua.z - ub.z) ^ 2)
+	end
+	S.GetAllUnits = function()
+		local ids = {}
+		for id in pairs(units) do ids[#ids + 1] = id end
+		table.sort(ids)
+		return ids
+	end
+	S.SetUnitTooltip = function(id, text) units[id].tooltip = text end
+	S.SetUnitMoveGoal = function(id, x, y, z, radius) units[id].goal = { x = x, z = z } end
+	S.SetCustomCommandDrawData = function() end
+	S.SetGameRulesParam = function() end
+	S.MoveCtrl = { SetRotation = function() end, SetRotationVelocity = function() end }
+	S.UnitScript = { GetScriptEnv = function() return nil end, CallAsUnit = function() end }
+	S.GiveOrderToUnit = function(id, cmdID, params, options)
+		local u = units[id]
+		if not u then return false end
+		params = { G.unpack(params or {}) }
+		for _, g in ipairs(world.gadgets) do
+			local allow = g.gadget.AllowCommand
+			if allow and not allow(g.gadget, id, u.defID, u.team, cmdID, params, options or {}) then
+				return false
+			end
+		end
+		u.order = { cmdID = cmdID, params = params }
+		return true
+	end
+	G.SendToUnsynced = function(...) world.unsynced[#world.unsynced + 1] = { ... } end
+	G.Script = {}
+	G.VFS = {
+		ZIP = 1,
+		Include = function(path, env) return RunFile(path, env or G) end,
+	}
+
+	-- Gadget handler ----------------------------------------------------------------
+	G.gadgetHandler = {
+		IsSyncedCode = function() return true end,
+		RegisterCMDID = function() end,
+		AddSyncAction = function() end,
+	}
+
+	-- Load the shared includes the way LuaRules/main.lua does, then the gadgets
+	RunFile("LuaRules/Includes/utilities.lua", G)
+	for _, path in ipairs(GADGETS) do
+		local env = setmetatable({ gadget = {} }, { __index = G })
+		RunFile(path, env)
+		local info = env.gadget:GetInfo()
+		world.gadgets[#world.gadgets + 1] = { path = path, gadget = env.gadget, layer = info.layer or 0 }
+	end
+	-- callins run in layer order (stable on load order); loading stays in file order
+	local loadOrder = {}
+	for i, g in ipairs(world.gadgets) do loadOrder[g] = i end
+	table.sort(world.gadgets, function(a, b)
+		if a.layer ~= b.layer then return a.layer < b.layer end
+		return loadOrder[a] < loadOrder[b]
+	end)
+	callAll("Initialize")
+
+	-- Simulation ----------------------------------------------------------------------
+	local function stepUnit(u)
+		-- move toward the goal that was set this frame
+		local goal = u.goal
+		u.goal = nil
+		if goal then
+			local dx, dz = goal.x - u.x, goal.z - u.z
+			local d = math.sqrt(dx * dx + dz * dz)
+			if d <= MOVE_SPEED then
+				u.x, u.z = goal.x, goal.z
+			else
+				u.x, u.z = u.x + dx / d * MOVE_SPEED, u.z + dz / d * MOVE_SPEED
+			end
+		end
+	end
+
+	function world.Step(n)
+		for _ = 1, n or 1 do
+			world.frame = world.frame + 1
+			callAll("GameFrame", world.frame)
+			for _, id in ipairs(S.GetAllUnits()) do
+				local u = units[id]
+				if u and u.order then
+					local order = u.order
+					for _, g in ipairs(world.gadgets) do
+						local fallback = g.gadget.CommandFallback
+						if fallback then
+							local used, finished = fallback(g.gadget, id, u.defID, u.team, order.cmdID, order.params, {})
+							if used then
+								if finished and u.order == order then u.order = nil end
+								break
+							end
+						end
+					end
+				end
+				if units[id] then stepUnit(units[id]) end
+			end
+		end
+	end
+
+	-- Steps until pred() is true; errors after `limit` frames
+	function world.StepUntil(pred, limit, what)
+		for _ = 1, limit or 5000 do
+			if pred() then return world.frame end
+			world.Step(1)
+		end
+		error("timed out waiting for " .. (what or "condition") .. " at frame " .. world.frame, 2)
+	end
+
+	function world.Log(pattern)
+		local n = 0
+		for _, line in ipairs(world.log) do if line:find(pattern) then n = n + 1 end end
+		return n
+	end
+
+	function world.Start() callAll("GameStart") end
+
+	return world
+end
+
+return H
