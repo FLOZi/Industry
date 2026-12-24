@@ -10,8 +10,8 @@ Spring = { MoveCtrl = {
 loadstring = loadstring or load
 unpack = unpack or table.unpack
 
--- included once per place that wants the table helpers: the sign flip must not stack
-for _ = 1, 3 do dofile("LuaRules/Includes/utilities.lua") end
+-- included from several places; an even count would undo a stacked flip
+for _ = 1, 2 do dofile("LuaRules/Includes/utilities.lua") end
 Spring.MoveCtrl.SetRotation(1, 1, 2, 3)
 Spring.MoveCtrl.SetRotationVelocity(1, 0, 5, 0)
 check(calls[1][2] == -1 and calls[1][3] == -2 and calls[1][4] == -3, "SetRotation flipped exactly once")
