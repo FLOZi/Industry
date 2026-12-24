@@ -1,7 +1,7 @@
 function gadget:GetInfo()
 	return {
 		name = "Dev Commands",
-		desc = "Chat commands for testing (need /cheat): /ind_give, /ind_spawn, /ind_workers, /ind_dump, /ind_roundtrip",
+		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_dump, ind_roundtrip",
 		author = "Industry",
 		date = "24 December 2026",
 		license = "GNU GPL v2",
@@ -11,15 +11,15 @@ function gadget:GetInfo()
 end
 
 --------------------------------------------------------------------------------
--- Usage (all need cheating enabled, i.e. /cheat first):
+-- Usage (all need cheating enabled, i.e. /cheat first, and are typed as /luarules ind_<name>):
 --
---   /ind_give <goods> <amount>     add goods to the first yard      /ind_give bricks 50
---   /ind_spawn <unitdef> [x z]     spawn a finished unit, built through its object class
+--   /luarules ind_give <goods> <amount>     add goods to the first yard      /ind_give bricks 50
+--   /luarules ind_spawn <unitdef> [x z]     spawn a finished unit, built through its object class
 --                                  (at the mouse cursor if x z are left out)
---   /ind_workers [n]               spawn n workers (default 1), assigned to the first
+--   /luarules ind_workers [n]               spawn n workers (default 1), assigned to the first
 --                                  building with room for them
---   /ind_dump                      print what the state holds
---   /ind_roundtrip                 save the state and load it straight back: catches
+--   /luarules ind_dump                      print what the state holds
+--   /luarules ind_roundtrip                 save the state and load it straight back: catches
 --                                  anything that cannot be saved, using the real game state
 --
 -- To skip time, use the engine's own /setminspeed and /setmaxspeed.
