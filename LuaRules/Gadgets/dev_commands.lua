@@ -1,0 +1,223 @@
+function gadget:GetInfo()
+	return {
+		name = "Dev Commands",
+		desc = "Chat commands for testing (need /cheat): /ind_give, /ind_spawn, /ind_workers, /ind_dump, /ind_roundtrip",
+		author = "Industry",
+		date = "24 December 2026",
+		license = "GNU GPL v2",
+		layer = 100,
+		enabled = true
+	}
+end
+
+--------------------------------------------------------------------------------
+-- Usage (all need cheating enabled, i.e. /cheat first):
+--
+--   /ind_give <goods> <amount>     add goods to the first yard      /ind_give bricks 50
+--   /ind_spawn <unitdef> [x z]     spawn a finished unit, built through its object class
+--                                  (at the mouse cursor if x z are left out)
+--   /ind_workers [n]               spawn n workers (default 1), assigned to the first
+--                                  building with room for them
+--   /ind_dump                      print what the state holds
+--   /ind_roundtrip                 save the state and load it straight back: catches
+--                                  anything that cannot be saved, using the real game state
+--
+-- To skip time, use the engine's own /setminspeed and /setmaxspeed.
+--
+-- The unsynced half only turns chat into a Lua message; the synced half does the work.
+--------------------------------------------------------------------------------
+
+local PREFIX = "industry "
+
+if gadgetHandler:IsSyncedCode() then
+--SYNCED
+
+local State = GG.State
+
+local function Reply(playerID, text)
+	Spring.SendMessageToPlayer(playerID, "[industry] " .. text)
+end
+
+local function FirstObjectOfType(typeName)
+	local found
+	State.ForEach(function(obj)
+		if not found and obj.type == typeName then
+			found = obj
+		end
+	end)
+	return found
+end
+
+local commands = {}
+
+commands.give = function(playerID, words)
+	local goods, amount = words[1], tonumber(words[2])
+	if not goods or not amount then
+		return Reply(playerID, "usage: give <goods> <amount>")
+	end
+	local yard = FirstObjectOfType("yard")
+	if not yard then
+		return Reply(playerID, "there is no yard")
+	end
+	yard:ReceiveResource(goods, amount)
+	Reply(playerID, "yard now holds " .. (yard.resources[goods] or 0) .. " " .. goods)
+end
+
+commands.spawn = function(playerID, words)
+	local defName = words[1]
+	local def = defName and UnitDefNames[defName]
+	if not def then
+		return Reply(playerID, "unknown unit " .. tostring(defName))
+	end
+	local x, z = tonumber(words[2]), tonumber(words[3])
+	if not (x and z) then
+		local _
+		x, _, z = Spring.GetTeamStartPosition(0)
+	end
+	local y = Spring.GetGroundHeight(x, z)
+	local class = State.classes[def.customParams and def.customParams.object or ""]
+	if class and class.Begin then
+		-- built through its class, so it exists as an object; noBuild: spawn it finished
+		local obj = class:Begin(defName, x, y, z, 0, true)
+		if not obj then
+			return Reply(playerID, "could not create " .. defName)
+		end
+		Reply(playerID, defName .. " created as object " .. obj.oid)
+	else
+		local unitID = Spring.CreateUnit(defName, x, y, z, 0, 0)
+		Reply(playerID, defName .. " created as unit " .. tostring(unitID) .. " (no object class)")
+	end
+end
+
+commands.workers = function(playerID, words)
+	local count = math.floor(tonumber(words[1]) or 1)
+	local Worker = State.classes.worker
+	-- the first building with room for more workers
+	local home
+	State.ForEach(function(obj)
+		if not home and obj.AssignWorker and obj.workerCount < obj.maxWorkers then
+			home = obj
+		end
+	end)
+	local made = 0
+	for _ = 1, count do
+		if home and home.workerCount >= home.maxWorkers then
+			home = nil -- full now: the rest are spawned unassigned
+		end
+		local worker = Worker:Begin()
+		if not worker then break end
+		made = made + 1
+		if home then
+			home:AssignWorker(worker)
+		end
+	end
+	Reply(playerID, made .. " worker(s) created" .. (home and (", assigned to object " .. home.oid) or ", not all assigned"))
+end
+
+commands.dump = function(playerID)
+	local counts, total = {}, 0
+	State.ForEach(function(obj)
+		counts[obj.type] = (counts[obj.type] or 0) + 1
+		total = total + 1
+	end)
+	local parts = {}
+	for typeName, n in pairs(counts) do
+		parts[#parts + 1] = typeName .. "=" .. n
+	end
+	table.sort(parts)
+	Reply(playerID, total .. " objects: " .. table.concat(parts, " "))
+	State.ForEach(function(obj)
+		if obj.type == "yard" then
+			local stock = {}
+			for goods, amount in pairs(obj.resources) do
+				stock[#stock + 1] = goods .. "=" .. amount
+			end
+			table.sort(stock)
+			Reply(playerID, "yard " .. obj.oid .. " stock: " .. table.concat(stock, " ") .. ", workers " .. obj.workerCount)
+		end
+	end)
+end
+
+commands.roundtrip = function(playerID)
+	local unitOf = {}
+	State.ForEach(function(obj) unitOf[obj.oid] = obj.unitID end)
+	local ok, text = pcall(State.Serialize)
+	if not ok then
+		return Reply(playerID, "cannot be saved: " .. tostring(text))
+	end
+	local loaded, err = State.Deserialize(text)
+	if not loaded then
+		return Reply(playerID, "cannot be loaded back: " .. tostring(err))
+	end
+	-- the units never went away, so reattach them
+	local objects = 0
+	State.ForEach(function(obj)
+		objects = objects + 1
+		if unitOf[obj.oid] then
+			State.Bind(obj, unitOf[obj.oid])
+		end
+	end)
+	Reply(playerID, "round trip ok: " .. #text .. " bytes, " .. objects .. " objects")
+end
+
+function gadget:RecvLuaMsg(msg, playerID)
+	if msg:sub(1, #PREFIX) ~= PREFIX then
+		return -- not ours
+	end
+	if not Spring.IsCheatingEnabled() then
+		return Reply(playerID, "dev commands need /cheat")
+	end
+	local words = {}
+	for word in msg:sub(#PREFIX + 1):gmatch("%S+") do
+		words[#words + 1] = word
+	end
+	local name = table.remove(words, 1)
+	local run = name and commands[name]
+	if not run then
+		return Reply(playerID, "unknown command " .. tostring(name))
+	end
+	run(playerID, words)
+	return true
+end
+
+else
+--UNSYNCED
+
+local function Forward(name)
+	return function(_, _, words)
+		local args = {}
+		for i, word in ipairs(words or {}) do
+			args[i] = word
+		end
+		-- spawn defaults to where the mouse is pointing
+		if name == "spawn" and #args < 3 then
+			local mx, my = Spring.GetMouseState()
+			local a, b, c = Spring.TraceScreenRay(mx, my, true)
+			local x, z
+			if type(a) == "table" then
+				x, z = a[1], a[3]
+			elseif type(a) == "number" then
+				x, z = a, c
+			end
+			if x then
+				args[2], args[3] = tostring(x), tostring(z)
+			end
+		end
+		Spring.SendLuaRulesMsg(PREFIX .. name .. " " .. table.concat(args, " "))
+		return true
+	end
+end
+
+function gadget:Initialize()
+	for _, name in ipairs({"give", "spawn", "workers", "dump", "roundtrip"}) do
+		gadgetHandler:AddChatAction("ind_" .. name, Forward(name), "Industry dev command (needs /cheat)")
+	end
+end
+
+function gadget:Shutdown()
+	for _, name in ipairs({"give", "spawn", "workers", "dump", "roundtrip"}) do
+		gadgetHandler:RemoveChatAction("ind_" .. name)
+	end
+end
+
+end

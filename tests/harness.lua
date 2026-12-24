@@ -16,6 +16,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/api_priorityQueue.lua",
 	"LuaRules/Gadgets/api_state.lua",
 	"LuaRules/Gadgets/cmd_deliver.lua",
+	"LuaRules/Gadgets/dev_commands.lua",
 	"LuaRules/Gadgets/manager_workers.lua",
 }
 
@@ -36,7 +37,7 @@ end
 
 function H.New(opts)
 	opts = opts or {}
-	local world = { frame = 0, log = {}, unsynced = {}, gadgets = {}, units = {} }
+	local world = { frame = 0, log = {}, replies = {}, unsynced = {}, gadgets = {}, units = {} }
 
 	-- Globals shared by every gadget (the engine's, plus GG)
 	local G = setmetatable({}, { __index = _G })
@@ -124,6 +125,9 @@ function H.New(opts)
 	end
 	S.SetUnitTooltip = function(id, text) units[id].tooltip = text end
 	S.SetUnitMoveGoal = function(id, x, y, z, radius) units[id].goal = { x = x, z = z } end
+	S.GetGroundHeight = function() return 0 end
+	S.IsCheatingEnabled = function() return world.cheats ~= false end
+	S.SendMessageToPlayer = function(_, text) world.replies[#world.replies + 1] = text end
 	S.SetCustomCommandDrawData = function() end
 	S.SetGameRulesParam = function() end
 	S.MoveCtrl = { SetRotation = function() end, SetRotationVelocity = function() end }
@@ -228,6 +232,13 @@ function H.New(opts)
 	end
 
 	function world.Start() callAll("GameStart") end
+
+	-- Types a dev command as a player would (via /ind_xxx -> Lua message); returns the last reply
+	function world.Command(text)
+		world.replies = {}
+		callAll("RecvLuaMsg", "industry " .. text, 0)
+		return world.replies[#world.replies], world.replies
+	end
 
 	return world
 end

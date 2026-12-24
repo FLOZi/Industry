@@ -224,5 +224,47 @@ test("tickers: the yard ticks, a bad tick doesn't corrupt the list", function()
 	w.Step(30) -- three ticks of Object.Tick (no-op for a yard) must not error
 end)
 
+test("dev commands: give, spawn, workers, dump, roundtrip", function()
+	local w, State, yard = started()
+	local last = w.Command("give bricks 50")
+	truthy(last:find("150 bricks"), last)
+	eq(yard.resources.bricks, 150)
+
+	last = w.Command("spawn test 1300 1300")
+	truthy(last:find("created as object"), last)
+	local site
+	State.ForEach(function(o) if o.type == "building" then site = o end end)
+	truthy(site and site.unitID, "spawned building is an object bound to a unit")
+	eq(site.xyz[1], 1300)
+
+	-- the yard is full (10/10), so new workers go to the next building with room
+	last = w.Command("workers 2")
+	truthy(last:find("2 worker"), last)
+	eq(site.workerCount, 2)
+	eq(yard.workerCount, 10)
+
+	last = w.Command("dump")
+	local _, replies = w.Command("dump")
+	truthy(replies[1]:find("worker=12"), replies[1])
+	truthy(replies[2]:find("bricks=150"), replies[2])
+
+	last = w.Command("roundtrip")
+	truthy(last:find("round trip ok"), last)
+	local again = State.Get(site.oid)
+	truthy(again ~= site and again.unitID == site.unitID, "units reattached after the round trip")
+
+	truthy(w.Command("spawn nonsense"):find("unknown unit"))
+	truthy(w.Command("frobnicate"):find("unknown command"))
+	truthy(w.Command("give bricks"):find("usage"))
+end)
+
+test("dev commands refuse without cheats, and ignore other messages", function()
+	local w, State, yard = started()
+	w.cheats = false
+	truthy(w.Command("give bricks 50"):find("need /cheat"))
+	eq(yard.resources.bricks, 100)
+	w.callAll("RecvLuaMsg", "something else entirely", 0) -- not ours: no reply, no error
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
