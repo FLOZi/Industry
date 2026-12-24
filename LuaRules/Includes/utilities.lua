@@ -95,18 +95,22 @@ function table.serialize(val, name, skipnewlines, depth)
     return tmp
 end
 
-	-- TODO: figure out if this hack is really required (Euler Angles, Handedness, etc)
-	Spring.MoveCtrl = Spring.MoveCtrl or {}
+-- TODO: figure out if this hack is really required (Euler Angles, Handedness, etc)
+-- This file is included from several places (main.lua, game_trains, lus_helper), so
+-- the wrap must only ever happen once: wrapping again would flip the sign back.
+-- The marker lives on MoveCtrl itself because every include shares that table.
+-- (In the unitdefs Lua state there is no MoveCtrl; then there is nothing to wrap.)
+if Spring and Spring.MoveCtrl and Spring.MoveCtrl.SetRotation and not Spring.MoveCtrl.rotationSignFlipped then
 	local origMcSetUnitRotation = Spring.MoveCtrl.SetRotation
 	local origMcSetUnitRotationVelocity = Spring.MoveCtrl.SetRotationVelocity
 
-	local function newMcSetUnitRotation(unitID, x, y, z)
+	Spring.MoveCtrl.SetRotation = function(unitID, x, y, z)
 		return origMcSetUnitRotation(unitID, -x, -y, -z)
 	end
 
-	local function newMcSetUnitRotationVelocity(unitID, x, y, z)
+	Spring.MoveCtrl.SetRotationVelocity = function(unitID, x, y, z)
 		return origMcSetUnitRotationVelocity(unitID, -x, -y, -z)
 	end
-	
-	Spring.MoveCtrl.SetRotation = newMcSetUnitRotation
-	Spring.MoveCtrl.SetRotationVelocity = newMcSetUnitRotationVelocity
+
+	Spring.MoveCtrl.rotationSignFlipped = true
+end
