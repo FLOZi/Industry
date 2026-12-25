@@ -79,7 +79,7 @@ for j = 1, 6 do
 			},
 		},
 	}
-	returnable["field_" .. i] = fields[i]
+	--returnable["field_" .. i] = fields[i]
 end
 	
 return lowerkeys(returnable)
