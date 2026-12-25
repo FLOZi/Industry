@@ -148,7 +148,11 @@ function H.New(opts)
 	S.GetGroundBlocked = function() return false end
 	S.InsertUnitCmdDesc = function() end
 	S.FindUnitCmdDesc = function() return nil end
-	S.MarkerAddLine = function() world.markerLines = (world.markerLines or 0) + 1 end
+	world.markers = {}
+	S.MarkerAddLine = function(...)
+		world.markerLines = (world.markerLines or 0) + 1
+		world.markers[world.markerLines] = { ... }
+	end
 	G.CMDTYPE = { ICON_UNIT = 15 }
 	S.IsCheatingEnabled = function() return world.cheats ~= false end
 	S.SendMessageToPlayer = function(_, text) world.replies[#world.replies + 1] = text end

@@ -180,10 +180,30 @@ commands.eat = function(playerID, words)
 	Reply(playerID, "ate " .. (amount - left) .. " " .. goods)
 end
 
-commands.fields = function(playerID)
-	local function Line(x1, z1, x2, z2)
-		Spring.MarkerAddLine(x1, Spring.GetGroundHeight(x1, z1), z1, x2, Spring.GetGroundHeight(x2, z2), z2, true)
+-- Draws a map mark line that follows the ground: split wherever a straight line would be
+-- more than DRAPE_ERROR elmos above or below it, so flat ground still takes only one mark
+local DRAPE_STEP, DRAPE_ERROR = 16, 3
+local function DrapeLine(x1, z1, x2, z2)
+	local y1, y2 = Spring.GetGroundHeight(x1, z1), Spring.GetGroundHeight(x2, z2)
+	local samples = math.ceil(math.sqrt((x2 - x1) ^ 2 + (z2 - z1) ^ 2) / DRAPE_STEP)
+	local worst, wx, wz = DRAPE_ERROR, nil, nil
+	for i = 1, samples - 1 do
+		local t = i / samples
+		local x, z = x1 + (x2 - x1) * t, z1 + (z2 - z1) * t
+		local off = math.abs(Spring.GetGroundHeight(x, z) - (y1 + (y2 - y1) * t))
+		if off > worst then
+			worst, wx, wz = off, x, z
+		end
 	end
+	if wx then
+		DrapeLine(x1, z1, wx, wz)
+		DrapeLine(wx, wz, x2, z2)
+	else
+		Spring.MarkerAddLine(x1, y1, z1, x2, y2, z2, true)
+	end
+end
+
+commands.fields = function(playerID)
 	local count = 0
 	State.ForEach(function(obj)
 		if obj.type ~= "postfield" then return end
@@ -197,10 +217,10 @@ commands.fields = function(playerID)
 			.. obj:Stock("wheat") .. "/" .. obj:Capacity("wheat"))
 		for i, a in ipairs(obj.outline) do
 			local b = obj.outline[i % #obj.outline + 1]
-			Line(a.x, a.z, b.x, b.z)
+			DrapeLine(a.x, a.z, b.x, b.z)
 		end
 		for _, f in ipairs(obj.furrows) do
-			Line(f.x1, f.z1, f.x2, f.z2)
+			DrapeLine(f.x1, f.z1, f.x2, f.z2)
 		end
 	end)
 	if count == 0 then Reply(playerID, "there are no fields made with posts") end

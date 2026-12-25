@@ -216,6 +216,21 @@ test("a field lies fallow, is sown, grows, is cut, and lies fallow again", funct
 	eq(#gate.outline, 5)
 end)
 
+test("the drawn lines follow the ground", function()
+	local w, State, yard, place, spawn = started()
+	square(spawn, 1200, 1200)
+	local function height(x) return 40 * math.sin(x / 60) + 50 end
+	w.G.Spring.GetGroundHeight = height
+	w.Command("fields")
+	for _, m in ipairs(w.markers) do
+		for s = 0, 10 do
+			local t = s / 10
+			local off = math.abs(m[2] + (m[5] - m[2]) * t - height(m[1] + (m[4] - m[1]) * t))
+			truthy(off < 6, "a line is " .. off .. " off the ground")
+		end
+	end
+end)
+
 test("a crop is lost only if the field is", function()
 	local w, State, yard, place, spawn = started()
 	local gate, a, b = square(spawn, 1200, 1200)
