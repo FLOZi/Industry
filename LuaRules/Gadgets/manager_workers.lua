@@ -100,7 +100,12 @@ Object.Begin = function(cls, defName, x, y, z, facing, noBuild)
 	return obj
 end
 
+-- Returns true if the goods were taken, false if not (unknown goods).
 Object.ReceiveResource = function(self, resource, amount)
+	if not GG.Goods.Valid(resource) then
+		Spring.Echo("[manager_workers] unknown goods '" .. tostring(resource) .. "'")
+		return false
+	end
 	--Spring.Echo(self.oid .. "(" .. self.defName .. ") received " .. amount .. " " .. resource)
 	if self.costs and self.costs[resource] then -- if for construction deduct from costs
 		self.costs[resource] = math.max(self.costs[resource] - amount, 0)
@@ -120,6 +125,7 @@ Object.ReceiveResource = function(self, resource, amount)
 		self.resources[resource] = (self.resources[resource] or 0) + amount
 		SendToUnsynced("SetUnitResourceEvent", self.unitID, resource, self.resources[resource])
 	end
+	return true
 end
 
 -- toOid is the *oid* of the receiving object. Returns false, moving nothing, if this

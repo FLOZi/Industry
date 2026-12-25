@@ -193,6 +193,15 @@ test("resources are conserved: transfers never create any", function()
 	eq(worker.resources.bricks, 5)
 end)
 
+test("unknown goods are refused, and the dev command says what is known", function()
+	local w, State, yard = started()
+	eq(yard:ReceiveResource("brciks", 5), false)
+	eq(yard.resources.brciks, nil, "no phantom goods")
+	eq(yard:ReceiveResource("bricks", 5), true)
+	local reply = w.Command("give brciks 5")
+	truthy(reply:find("unknown goods") and reply:find("bricks, timber, wheat"), reply)
+end)
+
 test("a dead worker leaves its workplace", function()
 	local w, State, yard = started()
 	local victim

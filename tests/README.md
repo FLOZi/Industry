@@ -6,6 +6,7 @@ Plain Lua, no dependencies. Run from the repository root with any Lua 5.1+ inter
     texlua tests/test_state.lua      # the state module on its own (LuaRules/Includes/state.lua)
     texlua tests/test_gameplay.lua   # the real gadgets, against a stub engine
     texlua tests/test_utilities.lua  # the shared helpers (include must be idempotent)
+    texlua tests/test_goods.lua      # the goods definitions
 
 `harness.lua` is a stub of the engine, just enough to load the real gadgets and run them
 for thousands of frames: unit IDs are handed out and reused after death, callins fire in

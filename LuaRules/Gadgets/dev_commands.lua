@@ -59,6 +59,9 @@ commands.give = function(playerID, words)
 	if not yard then
 		return Reply(playerID, "there is no yard")
 	end
+	if not GG.Goods.Valid(goods) then
+		return Reply(playerID, "unknown goods '" .. goods .. "' (known: " .. table.concat(GG.Goods.List(), ", ") .. ")")
+	end
 	yard:ReceiveResource(goods, amount)
 	Reply(playerID, "yard now holds " .. (yard.resources[goods] or 0) .. " " .. goods)
 end
