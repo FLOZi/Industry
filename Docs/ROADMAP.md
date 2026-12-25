@@ -19,12 +19,22 @@ existing map picked from outside the repo.
 - Fix the `TransferResource` quirk (it creates resources if the sender has too few) and the
   stale `deliverys[unitID]` left behind when a delivery is rejected.
 
-## Phase 1: goods and storage (no new art)
+## Phase 1: goods and storage (no new art) - done
 
-- A goods definition table (bricks, timber, wheat, ...).
-- Per-building stockpiles with storage limits, replacing the disabled `game_resources.lua`.
-  Items are tracked by oid.
-- Test with the existing yard and `test` building.
+- `GG.Goods` (`LuaRules/Includes/goods.lua`) lists the goods; anything unknown is refused.
+  Add a goods by adding an entry there.
+- Objects hold only what their unitdef's `stores` allows; workers carry up to their
+  `capacity`. Transfers are all-or-nothing and never create goods.
+- A refused task step (yard out of stock, site full) is retried every 30 frames while the
+  worker is still on the task.
+- Abandoned deliveries: leftover cargo is deposited at the workplace on arrival. A worker
+  that dies mid-task releases its reservation and its place in the task is refilled. The
+  load it was carrying is lost.
+- `game_resources.lua` removed.
+
+Carried into later phases: delivery is still hard-wired to bricks (`TODO` in `cmd_deliver`);
+a delivery to a storage target does not reserve space for loads still on their way;
+a dead worker is not replaced by a new one; retries never give up.
 
 ## Phase 2: first production chain
 
