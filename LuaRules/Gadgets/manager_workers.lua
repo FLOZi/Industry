@@ -620,6 +620,10 @@ Field.Tick = function (self)
 			self.state = 1
 		end
 	end
+	-- a nearly full store sends its excess to a warehouse, if there is one (production.lua)
+	if GG.HaulExcess then
+		GG.HaulExcess(self, crop.resource, math.max(math.floor(squares / 4), 1))
+	end
 end
 
 

@@ -76,6 +76,20 @@ local function Count(set)
 	return n
 end
 
+-- The nearest warehouse with room for `goods`
+local function FindStore(from, goods)
+	local best, bestD
+	State.ForEach(function(obj)
+		if obj ~= from and obj.isWarehouse and obj.finished and obj:Free(goods) > 0 then
+			local d = Distance2(from, obj)
+			if not best or d < bestD or (d == bestD and obj.oid < best.oid) then
+				best, bestD = obj, d
+			end
+		end
+	end)
+	return best
+end
+
 -- Sends one idle worker of `building` to fetch `goods` from `source` for `target`
 local function StartHaul(building, workerOid, targetOid, sourceOid, goods)
 	local task = Task:Create({
@@ -86,6 +100,32 @@ local function StartHaul(building, workerOid, targetOid, sourceOid, goods)
 	task.buildingOid = building.oid
 	task:AllocateWorker(workerOid)
 	return task
+end
+
+
+-- The one push in the system: when the store for `goods` has less than `keepFree` room
+-- left, an idle worker carries some to the nearest warehouse. (Everything else is pulled.)
+local function HaulExcess(building, goods, keepFree)
+	if building:Capacity(goods) - building:Stock(goods) >= keepFree then return end
+	if building:Available(goods) <= 0 then return end
+	local workerOid = FirstIdleWorker(building)
+	if not workerOid then return end
+	local store = FindStore(building, goods)
+	if store then
+		StartHaul(building, workerOid, store.oid, building.oid, goods)
+	end
+end
+GG.HaulExcess = HaulExcess
+
+
+-- WAREHOUSE
+-- Holds any goods. Producers send their excess here, and consumers can fetch from here
+-- when no producer has any to spare.
+local Warehouse = State.NewClass("warehouse", Building)
+Warehouse.maxWorkers = 2
+Warehouse.isWarehouse = true
+Warehouse.Offers = function(self, goods)
+	return self.finished and GG.Goods.Valid(goods)
 end
 
 
@@ -151,6 +191,7 @@ Producer.Tick = function(self)
 	if not self.recipe then return end
 	self:Work()
 	self:Supply()
+	HaulExcess(self, self.recipe.output, self.recipe.amount * 2)
 end
 
 GG.FindSource = FindSource

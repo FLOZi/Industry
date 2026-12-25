@@ -601,6 +601,37 @@ test("field cycle: growing needs no workers, sowing and harvesting do", function
 	eq(f.yield, 16)
 end)
 
+test("warehouse: a nearly full producer sends its excess there, and consumers can pull from it", function()
+	local w, State, yard = started({ capacity = 2 })
+	local mill = makeProducer(w, State, "mill", 1500, 1000)
+	local wh = w.G.GG.ObjectFactory["warehouse"]:Begin("warehouse", 1500, 0, 1600, 0, true)
+	for _ = 1, 2 do wh:AssignWorker(w.G.GG.ObjectFactory["worker"]:Begin(1520, 0, 1620)) end
+	mill.resources.flour = 18 -- of 20: less than two batches of room
+	w.StepUntil(function() return wh:Stock("flour") > 0 end, 1500, "excess reached the warehouse")
+	w.Step(2000)
+	truthy(mill:Capacity("flour") - mill:Stock("flour") >= 2, "the mill has room again")
+	truthy(wh:Stock("flour") > 0 and wh:Stock("flour") <= 18)
+	eq(mill:Outgoing("flour"), 0); eq(wh:Incoming("flour"), 0, "nothing left reserved")
+	-- a bakery pulls flour: the mill is the direct link and goes first
+	local bakery = makeProducer(w, State, "bakery", 1500, 1400)
+	w.StepUntil(function() return bakery:Stock("flour") > 0 end, 2000, "bakery got flour")
+	local viaMill = mill:Stock("flour")
+	-- with the mill empty, the warehouse is used
+	mill.resources.flour = 0
+	bakery.resources.flour = 0
+	local before = wh:Stock("flour")
+	w.StepUntil(function() return wh:Stock("flour") < before end, 3000, "bakery fetched from the warehouse")
+end)
+
+test("warehouse: with none, nothing is hauled and nothing breaks", function()
+	local w, State, yard = started({ capacity = 2 })
+	local mill = makeProducer(w, State, "mill", 1500, 1000)
+	mill.resources.flour = 20
+	w.Step(300)
+	eq(mill:Stock("flour"), 20)
+	eq(countType(State, "task"), 0)
+end)
+
 test("unknown goods are refused, and the dev command says what is known", function()
 	local w, State, yard = started()
 	eq(yard:ReceiveResource("brciks", 5), false)

@@ -67,7 +67,31 @@ local bakery = Building:New{
 	},
 }
 
+local warehouse = Building:New{
+	description			= "Warehouse",
+	objectName			= "building/test.s3o",
+	buildTime			= 80,
+	footprintX			= 5,
+	footprintZ			= 4,
+	yardmap				= SolidYardmap(5, 4),
+	customParams = {
+		object = "warehouse",
+		costs = {
+			bricks = 20,
+			timber = 30,
+		},
+		stores = {
+			bricks = 200,
+			timber = 200,
+			wheat = 200,
+			flour = 200,
+			bread = 200,
+		},
+	},
+}
+
 return lowerkeys({
+	["warehouse"] = warehouse,
 	["mill"] = mill,
 	["bakery"] = bakery,
 })
