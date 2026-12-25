@@ -137,7 +137,7 @@ Producer.progress = 0
 Producer.Begin = function(cls, defName, ...)
 	local obj = Building.Begin(cls, defName, ...)
 	if obj then
-		obj.recipe = table.unserialize(UnitDefNames[defName].customParams.recipe)
+		obj.recipe = table.unserialize(UnitDefNames[obj.defName].customParams.recipe) -- (defName may be a unitdef ID)
 	end
 	return obj
 end
