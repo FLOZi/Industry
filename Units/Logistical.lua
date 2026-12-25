@@ -74,6 +74,9 @@ for j = 1, 6 do
 				bricks = i,
 				--timber = i,
 			},
+			stores = {
+				wheat = i * i, -- one per square
+			},
 		},
 	}
 	returnable["field_" .. i] = fields[i]

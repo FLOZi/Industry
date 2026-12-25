@@ -100,10 +100,34 @@ Object.Begin = function(cls, defName, x, y, z, facing, noBuild)
 	return obj
 end
 
--- Returns true if the goods were taken, false if not (unknown goods).
+-- STORAGE
+-- obj.stores[goods] is how much of that goods the object can hold (from the unitdef's
+-- `stores`; for workers, what they can carry). Anything not listed cannot be held.
+Object.Stock = function(self, goods)
+	return self.resources[goods] or 0
+end
+Object.Capacity = function(self, goods)
+	return self.stores and self.stores[goods] or 0
+end
+Object.Free = function(self, goods)
+	return math.max(self:Capacity(goods) - self:Stock(goods), 0)
+end
+-- Would ReceiveResource take this much? Materials a site is waiting for are consumed
+-- on arrival, so they never count against its storage.
+Object.CanReceive = function(self, goods, amount)
+	if self.costs and self.costs[goods] then
+		return true
+	end
+	return self:Free(goods) >= amount
+end
+
+-- Returns true if the goods were taken, false if not (unknown goods, or no room).
 Object.ReceiveResource = function(self, resource, amount)
 	if not GG.Goods.Valid(resource) then
 		Spring.Echo("[manager_workers] unknown goods '" .. tostring(resource) .. "'")
+		return false
+	end
+	if not self:CanReceive(resource, amount) then
 		return false
 	end
 	--Spring.Echo(self.oid .. "(" .. self.defName .. ") received " .. amount .. " " .. resource)
@@ -121,19 +145,19 @@ Object.ReceiveResource = function(self, resource, amount)
 				costsTask:Finish()
 			end
 		end
-	else -- otherwise add to our stockpile TODO: limited storage
+	else -- otherwise add to our stockpile
 		self.resources[resource] = (self.resources[resource] or 0) + amount
 		SendToUnsynced("SetUnitResourceEvent", self.unitID, resource, self.resources[resource])
 	end
 	return true
 end
 
--- toOid is the *oid* of the receiving object. Returns false, moving nothing, if this
--- object does not hold enough or the receiver is gone.
+-- toOid is the *oid* of the receiving object. All or nothing: returns false, moving
+-- nothing, if this object does not hold enough, the receiver has no room, or it is gone.
 Object.TransferResource = function(self, toOid, resource, amount)
 	-- TODO: sanity check on separation?
 	local to = State.Get(toOid)
-	if not to or (self.resources[resource] or 0) < amount then
+	if not to or self:Stock(resource) < amount or not to:CanReceive(resource, amount) then
 		return false
 	end
 	self.resources[resource] = self.resources[resource] - amount
@@ -171,6 +195,12 @@ Worker.Begin = function(cls, x, y, z)
 	end
 	local ud = UnitDefs[Spring.GetUnitDefID(worker.unitID)]
 	local cp = ud.customParams
+	-- a worker can carry up to `capacity` of any one goods
+	local carry = tonumber(cp.capacity) or 0
+	worker.stores = {}
+	for _, goods in ipairs(GG.Goods.List()) do
+		worker.stores[goods] = carry
+	end
 	local names = table.unserialize(cp.names)
 	worker:SetName(names[1][math.random(1, #names[1])] .. " " .. names[2][math.random(1, #names[2])])
 	Spring.SetUnitTooltip(worker.unitID, worker.name)

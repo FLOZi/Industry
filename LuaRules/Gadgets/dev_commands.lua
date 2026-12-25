@@ -62,8 +62,12 @@ commands.give = function(playerID, words)
 	if not GG.Goods.Valid(goods) then
 		return Reply(playerID, "unknown goods '" .. goods .. "' (known: " .. table.concat(GG.Goods.List(), ", ") .. ")")
 	end
-	yard:ReceiveResource(goods, amount)
-	Reply(playerID, "yard now holds " .. (yard.resources[goods] or 0) .. " " .. goods)
+	local given = math.min(amount, yard:Free(goods))
+	if given <= 0 or not yard:ReceiveResource(goods, given) then
+		return Reply(playerID, "yard has no room for " .. goods .. " (" .. yard:Stock(goods) .. "/" .. yard:Capacity(goods) .. ")")
+	end
+	Reply(playerID, "yard now holds " .. yard:Stock(goods) .. "/" .. yard:Capacity(goods) .. " " .. goods
+		.. (given < amount and (" (only " .. given .. " fitted)") or ""))
 end
 
 commands.spawn = function(playerID, words)
@@ -133,7 +137,7 @@ commands.dump = function(playerID)
 		if obj.type == "yard" then
 			local stock = {}
 			for goods, amount in pairs(obj.resources) do
-				stock[#stock + 1] = goods .. "=" .. amount
+				stock[#stock + 1] = goods .. "=" .. amount .. "/" .. obj:Capacity(goods)
 			end
 			table.sort(stock)
 			Reply(playerID, "yard " .. obj.oid .. " stock: " .. table.concat(stock, " ") .. ", workers " .. obj.workerCount)

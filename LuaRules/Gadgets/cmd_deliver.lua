@@ -86,6 +86,12 @@ function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOpt
 				Spring.Echo("Nah blud, I'm full")
 				return false -- we already allocated all needed resources
 			end
+			if not worker:CanReceive(resource, amount) then
+				return false -- already carrying, or cannot carry that much
+			end
+			if not target.needs and not target:CanReceive(resource, amount) then
+				return false -- the target has no room
+			end
 			local base = GG.State.Get(worker.workplaceOid)
 			if (base.resources[resource] or 0) < amount then
 				Spring.Echo("Base is out of " .. resource)

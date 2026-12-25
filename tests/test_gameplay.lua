@@ -193,6 +193,44 @@ test("resources are conserved: transfers never create any", function()
 	eq(worker.resources.bricks, 5)
 end)
 
+test("storage limits: capacity, partial give, all-or-nothing transfers", function()
+	local w, State, yard = started()
+	local S = w.G.Spring
+	local CMD_DELIVER = w.G.GG.CustomCommands.GetCmdID("CMD_DELIVER")
+	eq(yard:Capacity("bricks"), 500); eq(yard:Free("bricks"), 400)
+	eq(yard:Capacity("wheat"), 0, "a yard stores no wheat")
+	eq(yard:ReceiveResource("wheat", 1), false)
+
+	truthy(w.Command("give bricks 450"):find("only 400 fitted"))
+	eq(yard.resources.bricks, 500)
+	truthy(w.Command("give bricks 1"):find("no room"))
+	eq(yard.resources.bricks, 500)
+
+	-- workers carry up to their capacity (10 in the test defs) and no more
+	local worker
+	State.ForEach(function(o) if o.type == "worker" then worker = o end end)
+	eq(worker:Capacity("timber"), 10)
+	eq(yard:TransferResource(worker.oid, "bricks", 11), false, "more than a worker can carry")
+	eq(yard.resources.bricks, 500, "nothing left the yard")
+	eq(yard:TransferResource(worker.oid, "bricks", 10), true)
+	eq(worker:TransferResource(yard.oid, "bricks", 10), true, "and back again")
+	eq(yard.resources.bricks, 500)
+
+	-- a transfer to a receiver that is full moves nothing
+	yard.resources.bricks = 495
+	local other = w.G.GG.ObjectFactory["yard"]:Begin("log_buildersyard", 800, 0, 800, 0, true)
+	other.resources.bricks = 495
+	eq(yard:TransferResource(other.oid, "bricks", 10), false)
+	eq(yard.resources.bricks, 495); eq(other.resources.bricks, 495)
+
+	-- an order to deliver somewhere with no room is refused outright
+	other.resources.bricks = 495
+	eq(S.GiveOrderToUnit(worker.unitID, CMD_DELIVER, { other.unitID }, {}), false, "target has no room")
+	eq(yard.resources.bricks, 495, "nothing picked up")
+	other.resources.bricks = 100
+	truthy(S.GiveOrderToUnit(worker.unitID, CMD_DELIVER, { other.unitID }, {}), "...and has room")
+end)
+
 test("unknown goods are refused, and the dev command says what is known", function()
 	local w, State, yard = started()
 	eq(yard:ReceiveResource("brciks", 5), false)
@@ -236,7 +274,7 @@ end)
 test("dev commands: give, spawn, workers, dump, roundtrip", function()
 	local w, State, yard = started()
 	local last = w.Command("give bricks 50")
-	truthy(last:find("150 bricks"), last)
+	truthy(last:find("150/500 bricks"), last)
 	eq(yard.resources.bricks, 150)
 
 	last = w.Command("spawn test 1300 1300")
@@ -255,7 +293,7 @@ test("dev commands: give, spawn, workers, dump, roundtrip", function()
 	last = w.Command("dump")
 	local _, replies = w.Command("dump")
 	truthy(replies[1]:find("worker=12"), replies[1])
-	truthy(replies[2]:find("bricks=150"), replies[2])
+	truthy(replies[2]:find("bricks=150/500"), replies[2])
 
 	last = w.Command("roundtrip")
 	truthy(last:find("round trip ok"), last)
