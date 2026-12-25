@@ -357,6 +357,95 @@ test("reservations: promised space and stock are not offered twice", function()
 	eq(other2:Free("bricks"), 6); eq(yard2:Available("timber"), 91)
 end)
 
+-- Two yards stand in for a source and a store until the producers exist
+local function fetchSetup(opts)
+	local w, State, yard = started(opts)
+	local store = w.G.GG.ObjectFactory["yard"]:Begin("log_buildersyard", 1000, 0, 1400, 0, true)
+	store.resources.bricks = 40
+	local workers = {}
+	State.ForEach(function(o) if o.type == "worker" then workers[#workers + 1] = o end end)
+	table.sort(workers, function(a, b) return a.oid < b.oid end)
+	local idx = w.G.GG.Goods.Index("bricks")
+	local CMD_DELIVER = w.G.GG.CustomCommands.GetCmdID("CMD_DELIVER")
+	-- fetch bricks from `store` to `yard` (the workers' own workplace)
+	local function order(worker) return w.G.Spring.GiveOrderToUnit(worker.unitID, CMD_DELIVER, { yard.unitID, store.unitID, idx }, {}) end
+	return w, State, yard, store, workers, order
+end
+
+test("fetch: a worker collects from one building and delivers to another, reserving both ends", function()
+	local w, State, yard, store, workers, order = fetchSetup({ capacity = 4 })
+	local wk = workers[1]
+	truthy(order(wk), "order accepted")
+	eq(store:Available("bricks"), 36, "stock promised")
+	eq(yard:Free("bricks"), 500 - 100 - 4, "space promised") -- yard started with 100 bricks of 500
+	eq(store:Stock("bricks"), 40, "nothing has moved yet")
+	w.StepUntil(function() return wk:Stock("bricks") == 4 end, 600, "picked up")
+	eq(store:Stock("bricks"), 36); eq(store:Outgoing("bricks"), 0, "pick-up used the promise")
+	eq(yard:Stock("bricks"), 100, "not delivered yet")
+	w.StepUntil(function() return yard:Stock("bricks") == 104 end, 900, "delivered")
+	eq(yard:Incoming("bricks"), 0, "delivery used the promise")
+	eq(wk:Stock("bricks"), 0)
+	w.StepUntil(function() return wk.idle end, 600, "worker home and idle")
+end)
+
+test("fetch: refused when there is nothing to fetch, no room, or the worker is already loaded", function()
+	local w, State, yard, store, workers, order = fetchSetup({ capacity = 4 })
+	store.resources.bricks = 0
+	eq(order(workers[1]), false, "nothing to fetch")
+	eq(yard:Incoming("bricks"), 0); eq(store:Outgoing("bricks"), 0, "and nothing left reserved")
+	store.resources.bricks = 40
+	yard.resources.bricks = 500
+	eq(order(workers[1]), false, "target full")
+	eq(store:Outgoing("bricks"), 0)
+	yard.resources.bricks = 100
+	workers[2].resources.timber = 1
+	eq(order(workers[2]), false, "already carrying something")
+	eq(store:Outgoing("bricks"), 0)
+	-- the last bit of stock goes to one worker; the next is refused
+	store.resources.bricks = 5
+	truthy(order(workers[3]))
+	truthy(order(workers[4]), "the last 1 is still promised")
+	eq(order(workers[5]), false, "all promised")
+	eq(store:Outgoing("bricks"), 5)
+end)
+
+test("fetch: a worker dying on the way gives its reservations back", function()
+	local w, State, yard, store, workers, order = fetchSetup({ capacity = 4 })
+	truthy(order(workers[1]))
+	w.Step(3)
+	w.G.Spring.DestroyUnit(workers[1].unitID)
+	eq(store:Outgoing("bricks"), 0, "stock no longer promised"); eq(yard:Incoming("bricks"), 0, "space no longer promised")
+	eq(store:Stock("bricks"), 40, "nothing was taken")
+
+	-- ...and also after the pick-up: the load dies with it, the space is free again
+	truthy(order(workers[2]))
+	w.StepUntil(function() return workers[2]:Stock("bricks") == 4 end, 600, "picked up")
+	w.G.Spring.DestroyUnit(workers[2].unitID)
+	eq(yard:Incoming("bricks"), 0); eq(store:Stock("bricks"), 36)
+end)
+
+test("fetch: the source or the target destroyed mid-trip releases the reservations and sends the worker home", function()
+	local w, State, yard, store, workers, order = fetchSetup({ capacity = 4 })
+	truthy(order(workers[1]))
+	w.Step(3)
+	w.G.Spring.DestroyUnit(store.unitID)
+	w.Step(2)
+	eq(yard:Incoming("bricks"), 0, "target space released")
+	w.StepUntil(function() return workers[1].idle end, 800, "worker back home")
+	eq(workers[1]:Stock("bricks"), 0)
+
+	local store2 = w.G.GG.ObjectFactory["yard"]:Begin("log_buildersyard", 1000, 0, 1400, 0, true)
+	store2.resources.bricks = 40
+	local dest = w.G.GG.ObjectFactory["yard"]:Begin("log_buildersyard", 1400, 0, 1000, 0, true)
+	truthy(w.G.Spring.GiveOrderToUnit(workers[2].unitID, w.G.GG.CustomCommands.GetCmdID("CMD_DELIVER"), { dest.unitID, store2.unitID, w.G.GG.Goods.Index("bricks") }, {}))
+	w.StepUntil(function() return workers[2]:Stock("bricks") == 4 end, 600, "picked up")
+	w.G.Spring.DestroyUnit(dest.unitID) -- the target goes while the load is carried
+	w.StepUntil(function() return workers[2].idle end, 1500, "worker gave up and went home")
+	eq(store2:Outgoing("bricks"), 0)
+	eq(workers[2]:Stock("bricks"), 0, "the load went back to the workplace")
+	eq(yard:Stock("bricks"), 104)
+end)
+
 test("unknown goods are refused, and the dev command says what is known", function()
 	local w, State, yard = started()
 	eq(yard:ReceiveResource("brciks", 5), false)

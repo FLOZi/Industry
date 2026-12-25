@@ -40,4 +40,12 @@ function Goods.List()
 	return list
 end
 
+-- Position of a goods in Goods.List(), for passing it in a numeric command parameter
+function Goods.Index(goods)
+	for i, g in ipairs(Goods.List()) do
+		if g == goods then return i end
+	end
+	return nil
+end
+
 return Goods

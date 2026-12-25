@@ -97,6 +97,62 @@ local function ChooseGoods(target, base, capacity)
 end
 
 
+-- Fetching: CMD_DELIVER with params {target, source, goods index}. The worker walks to
+-- the source, picks the goods up there, and carries them to the target. The stock at the
+-- source and the space at the target are reserved for the whole trip, so nobody else is
+-- promised them. delivery.stage is "toSource" and then "carry".
+local function IsCarrying(worker)
+	for _, amount in pairs(worker.resources) do
+		if amount > 0 then return true end
+	end
+	return false
+end
+
+local function AllowFetch(unitID, worker, cp, cmdParams)
+	local target = GG.GetObjectFromID(cmdParams[1])
+	local source = GG.GetObjectFromID(cmdParams[2])
+	local goods = GG.Goods.List()[cmdParams[3] or 0]
+	if not target or not source or not goods or target == source or IsCarrying(worker) then
+		return false
+	end
+	local amount = math.min(tonumber(cp.capacity), source:Available(goods), target:Free(goods))
+	if amount <= 0 or not worker:CanReceive(goods, amount) then
+		return false -- nothing to fetch, or nowhere to put it (the task retries)
+	end
+	if not source:ReserveOutgoing(goods, amount) then return false end
+	if not target:ReserveIncoming(goods, amount) then
+		source:ReleaseOutgoing(goods, amount)
+		return false
+	end
+	local sx, _, sz = GetUnitPosition(cmdParams[2])
+	local tx, _, tz = GetUnitPosition(cmdParams[1])
+	deliverys[unitID] = {
+		stage = "toSource",
+		sourceOid = source.oid, src = { x = sx, z = sz, half = HalfSize(cmdParams[2]) },
+		targetOid = target.oid, x = tx, z = tz, half = HalfSize(cmdParams[1]),
+		resource = goods, amount = amount,
+		outReserved = true, inReserved = true, -- which reservations are still held
+	}
+	returning[unitID] = nil
+	worker.idle = false
+	return true
+end
+
+-- Gives back whatever a fetch still has reserved (it finished, was abandoned, or its worker died)
+local function ReleaseFetch(delivery)
+	if delivery.outReserved then
+		local source = GG.State.Get(delivery.sourceOid)
+		if source then source:ReleaseOutgoing(delivery.resource, delivery.amount) end
+		delivery.outReserved = false
+	end
+	if delivery.inReserved then
+		local target = GG.State.Get(delivery.targetOid)
+		if target then target:ReleaseIncoming(delivery.resource, delivery.amount) end
+		delivery.inReserved = false
+	end
+end
+
+
 -- Callins
 
 function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
@@ -109,6 +165,9 @@ function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOpt
 			local target = GG.GetObjectFromID(targetID)
 			local worker = GG.GetObjectFromID(unitID)
 			--if not worker.idle then return false end
+			if cmdParams[2] and cmdParams[2] ~= 0 then
+				return AllowFetch(unitID, worker, cp, cmdParams)
+			end
 			if not target or not IsAlive(worker.workplaceOid) then
 				return false -- nothing to deliver to, or nowhere to collect from
 			end
@@ -255,10 +314,36 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 	end
 	if cmdID == CMD_DELIVER then
 		local delivery = deliverys[unitID]
-		-- unit already on a delivery? => (should always be true if this point is reached)
-		--if delivery then 
-		--Spring.Echo("CommandFallback found a CMD_DELIVERY")
+		if not delivery then
+			return true, true -- nothing recorded (e.g. after a load): done
+		end
 		local x, y, z = GetUnitPosition(unitID)
+		if delivery.stage == "toSource" then
+			local source, target = GG.State.Get(delivery.sourceOid), GG.State.Get(delivery.targetOid)
+			if not (IsAlive(delivery.sourceOid) and IsAlive(delivery.targetOid)) then
+				ReleaseFetch(delivery) -- one end is gone: nothing was picked up yet
+				deliverys[unitID] = nil
+				GoHome(unitID)
+				return true, true
+			end
+			if not AtTarget(x, z, delivery.src) then
+				GoTo(unitID, delivery.src)
+				return true, false
+			end
+			-- at the source: the promised stock becomes the worker's load
+			local worker = GG.GetObjectFromID(unitID)
+			source:ReleaseOutgoing(delivery.resource, delivery.amount)
+			delivery.outReserved = false
+			if not source:TransferResource(worker.oid, delivery.resource, delivery.amount) then
+				ReleaseFetch(delivery)
+				deliverys[unitID] = nil
+				GoHome(unitID)
+				return true, true
+			end
+			delivery.stage = "carry"
+			GoTo(unitID, delivery)
+			return true, false
+		end
 		-- target still exists? =>
 		if IsAlive(delivery.targetOid) then
 			-- unit arrived at target?=>
@@ -267,7 +352,16 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 				--GG.Resources.TransferUnitResource(unitID, delivery.target, delivery.resource, delivery.amount)
 				local worker = GG.GetObjectFromID(unitID)
 				delivery.reserved = nil -- arrived: the reservation is used up
+				if delivery.inReserved then
+					-- the promised space becomes space to put the load in
+					GG.State.Get(delivery.targetOid):ReleaseIncoming(delivery.resource, delivery.amount)
+					delivery.inReserved = false
+				end
 				worker:TransferResource(delivery.targetOid, delivery.resource, delivery.amount)
+				if delivery.stage then -- a fetch: finished with it
+					deliverys[unitID] = nil
+					if not worker.taskOid then GoHome(unitID) end
+				end
 				--GoHome(unitID)
 				if worker.taskOid then
 					worker:TaskNextCmd()
@@ -278,6 +372,7 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 				return true, false -- used, not finished
 			end
 		else -- target no longer exists, rtb with cargo
+			ReleaseFetch(delivery)
 			GoHome(unitID)
 			return true, true
 		end
@@ -352,6 +447,9 @@ function gadget:UnitDestroyed(unitID)
 		if target and target.needs then
 			target.needs[delivery.resource] = target.needs[delivery.resource] + delivery.reserved
 		end
+	end
+	if delivery and delivery.stage then
+		ReleaseFetch(delivery)
 	end
 	deliverys[unitID] = nil
 	returning[unitID] = nil
