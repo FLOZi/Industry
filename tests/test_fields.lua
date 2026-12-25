@@ -410,5 +410,25 @@ test("work goes on after a save and load, and where refusals are not reported", 
 	truthy(math.abs(gate.yield - gate:Capacity("wheat")) < 1)
 end)
 
+test("the food chain runs from a gate field: wheat to the mill to the bakery", function()
+	local w, State, yard, place, spawn = started()
+	local gate = square(spawn, 1200, 1200)
+	w.Command("workers 5")
+	local function producer(defName, x, z)
+		local P = w.G.GG.ObjectFactory["producer"]:Begin(defName, x, 0, z, 0, true)
+		for _ = 1, 2 do P:AssignWorker(w.G.GG.ObjectFactory["worker"]:Begin(x + 40, 0, z + 40)) end
+		return P
+	end
+	local mill, bakery = producer("mill", 1800, 1200), producer("bakery", 1800, 1600)
+	truthy(gate:Offers("wheat") and not gate:Offers("flour"), "the gate offers wheat")
+	w.StepUntil(function() return gate:Stock("wheat") > 0 end, 20000, "first wheat harvested")
+	w.StepUntil(function() return mill:Stock("flour") > 0 end, 6000, "the mill fetched wheat from the gate")
+	w.StepUntil(function() return bakery:Stock("bread") > 0 end, 6000, "bread")
+	local _, replies = w.Command("dump")
+	local seen = false
+	for _, r in ipairs(replies) do if r:find("postfield") and r:find("crop") and r:find("wheat=") then seen = true end end
+	truthy(seen, "ind_dump shows the gate field's crop and store")
+end)
+
 print(("fields: %d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

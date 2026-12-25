@@ -154,7 +154,7 @@ commands.dump = function(playerID)
 				stock[#stock + 1] = goods .. "=" .. amount .. "/" .. obj:Capacity(goods)
 			end
 			table.sort(stock)
-			local extra = obj.type == "field" and (" crop " .. obj.state .. " (1 sow, 2 grow, 3 harvest) standing " .. obj.yield .. " growth " .. obj.growth) or ""
+			local extra = (obj.type == "field" or obj.type == "postfield") and (" crop " .. obj.state .. " (0 fallow, 1 sow, 2 grow, 3 harvest) standing " .. obj.yield .. " growth " .. obj.growth) or ""
 			Reply(playerID, obj.type .. " " .. obj.oid .. " (" .. obj.defName .. ") stock: " .. table.concat(stock, " ")
 				.. ", workers " .. obj.workerCount .. extra)
 		end
