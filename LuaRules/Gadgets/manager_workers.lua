@@ -694,8 +694,11 @@ end
 function gadget:UnitFinished(unitID)
 	local object = State.GetByUnit(unitID)
 	if object and object.type ~= "worker" then
+		-- they turn up just outside it: the middle of a solid building is no place to start
+		local ud = UnitDefNames[object.defName]
+		local x, z = object.xyz[1], object.xyz[3] + math.max(ud.xsize, ud.zsize) * 4 + 8
 		for i = 1, object.recruits do -- TODO: remove hack!
-			object:AssignWorker(Worker:Begin(unpack(object.xyz)))
+			object:AssignWorker(Worker:Begin(x, Spring.GetGroundHeight(x, z), z))
 		end
 	end
 end

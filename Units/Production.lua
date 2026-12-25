@@ -11,8 +11,9 @@
 -- Docs/ART.md says what a model needs to work in the engine.
 
 -- A yardmap with every square blocked, for a footprint of x by z squares
+-- ("o" is solid; "y" would let folk walk through and other buildings go on top)
 local function SolidYardmap(x, z)
-	return string.rep("y", x * z)
+	return string.rep("o", x * z)
 end
 
 local mill = Building:New{

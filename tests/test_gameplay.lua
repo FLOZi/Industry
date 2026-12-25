@@ -791,6 +791,22 @@ test("dev commands: dump and eat cope with tasks under way", function()
 	truthy(w.Command("eat bread 5"):find("ate 0 bread"))
 end)
 
+test("a new building's folk turn up outside it, and the engine is not asked to build a solid one", function()
+	local w, State, yard = started()
+	local ordered = w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.mill.id, { 1200, 0, 1200, 0 }, {})
+	eq(ordered, false, "the build order stops at Lua:")
+	local mill
+	State.ForEach(function(o) if o.type == "producer" then mill = o end end)
+	truthy(mill and mill.yardOid == yard.oid, "but the site is placed")
+	w.callAll("UnitFinished", mill.unitID, w.def.mill.id, 0)
+	truthy(mill.recipe, "with its recipe")
+	eq(mill.workerCount, 2)
+	for oid in pairs(mill.workers) do
+		local x, _, z = w.G.Spring.GetUnitPosition(State.UnitOf(oid))
+		truthy(math.max(math.abs(x - 1200), math.abs(z - 1200)) > 16, "outside")
+	end
+end)
+
 test("dev commands refuse without cheats, and ignore other messages", function()
 	local w, State, yard = started()
 	w.cheats = false

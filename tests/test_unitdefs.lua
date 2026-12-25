@@ -75,6 +75,9 @@ for name, def in pairs(defs) do
 		end
 		check(def.footprintx and def.footprintz and def.yardmap and #def.yardmap == def.footprintx * def.footprintz, name .. " yardmap matches footprint")
 	end
+	if cp.object == "producer" or cp.object == "warehouse" then
+		check(def.yardmap and not def.yardmap:find("[^o]"), name .. " is solid")
+	end
 end
 check(defs.mill and defs.bakery, "mill and bakery are defined")
 check(defs.mill.customparams.baseclass == "Building", "buildings from Production.lua are build options")

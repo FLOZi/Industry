@@ -123,6 +123,7 @@ GG.HaulExcess = HaulExcess
 -- when no producer has any to spare.
 local Warehouse = State.NewClass("warehouse", Building)
 Warehouse.maxWorkers = 2
+Warehouse.luaPlaced = true -- solid, so the yard's engine builder would "assist" the site for free
 Warehouse.isWarehouse = true
 Warehouse.Offers = function(self, goods)
 	return self.finished and GG.Goods.Valid(goods)
@@ -132,6 +133,7 @@ end
 -- PRODUCER
 local Producer = State.NewClass("producer", Building)
 Producer.maxWorkers = 2
+Producer.luaPlaced = true -- as for warehouses
 Producer.progress = 0
 
 Producer.Begin = function(cls, defName, ...)
