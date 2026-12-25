@@ -707,7 +707,8 @@ test("dev commands: give, spawn, workers, dump, roundtrip", function()
 	truthy(site and site.unitID, "spawned building is an object bound to a unit")
 	eq(site.xyz[1], 1300)
 
-	-- the yard is full (10/10), so new workers go to the next building with room
+	-- spawning staffed it; the yard is full too (10/10), so new workers have nowhere to go
+	eq(site.workerCount, 2)
 	last = w.Command("workers 2")
 	truthy(last:find("2 worker"), last)
 	eq(site.workerCount, 2)
@@ -715,7 +716,7 @@ test("dev commands: give, spawn, workers, dump, roundtrip", function()
 
 	last = w.Command("dump")
 	local _, replies = w.Command("dump")
-	truthy(replies[1]:find("worker=12"), replies[1])
+	truthy(replies[1]:find("worker=14"), replies[1])
 	truthy(replies[2]:find("bricks=150/500"), replies[2])
 
 	last = w.Command("roundtrip")
@@ -726,6 +727,25 @@ test("dev commands: give, spawn, workers, dump, roundtrip", function()
 	truthy(w.Command("spawn nonsense"):find("unknown unit"))
 	truthy(w.Command("frobnicate"):find("unknown command"))
 	truthy(w.Command("give bricks"):find("usage"))
+end)
+
+test("dev commands: spawning a producer staffs it, eat removes goods, dump lists stock", function()
+	local w, State, yard = started({ capacity = 2 })
+	w.Command("spawn field_4 1300 1300")
+	w.Command("spawn mill 1500 1000")
+	local mill
+	State.ForEach(function(o) if o.defName == "mill" then mill = o end end)
+	eq(mill.workerCount, 2, "spawned finished and staffed")
+	mill.resources.flour = 7
+	local reply = w.Command("eat flour 5")
+	truthy(reply:find("ate 5 flour"), reply)
+	eq(mill:Stock("flour"), 2)
+	truthy(w.Command("eat flour 9"):find("ate 2 flour"), "only what exists")
+	truthy(w.Command("eat cheese 1"):find("usage"))
+	local _, replies = w.Command("dump")
+	local seen = false
+	for _, r in ipairs(replies) do if r:find("producer") and r:find("mill") then seen = true end end
+	truthy(seen, "dump lists the mill")
 end)
 
 test("dev commands refuse without cheats, and ignore other messages", function()

@@ -1,7 +1,7 @@
 function gadget:GetInfo()
 	return {
 		name = "Dev Commands",
-		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_dump, ind_roundtrip",
+		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_roundtrip",
 		author = "Industry",
 		date = "24 December 2026",
 		license = "GNU GPL v2",
@@ -18,6 +18,8 @@ end
 --                                  (at the mouse cursor if x z are left out)
 --   /luarules ind_workers [n]               spawn n workers (default 1), assigned to the first
 --                                  building with room for them
+--   /luarules ind_eat <goods> <amount>      remove goods from the buildings holding it (the folk
+--                                  do not eat yet): to watch a chain keep producing
 --   /luarules ind_dump                      print what the state holds
 --   /luarules ind_roundtrip                 save the state and load it straight back: catches
 --                                  anything that cannot be saved, using the real game state
@@ -89,6 +91,12 @@ commands.spawn = function(playerID, words)
 		if not obj then
 			return Reply(playerID, "could not create " .. defName)
 		end
+		-- spawned finished, so the "building finished" recruiting never ran: staff it
+		if obj.AssignWorker and obj.type ~= "worker" then
+			for _ = 1, math.min(2, obj.maxWorkers) do
+				obj:AssignWorker(State.classes.worker:Begin(x + 40, y, z + 40))
+			end
+		end
 		Reply(playerID, defName .. " created as object " .. obj.oid)
 	else
 		local unitID = Spring.CreateUnit(defName, x, y, z, 0, 0)
@@ -133,16 +141,38 @@ commands.dump = function(playerID)
 	end
 	table.sort(parts)
 	Reply(playerID, total .. " objects: " .. table.concat(parts, " "))
+	-- every building that holds goods
 	State.ForEach(function(obj)
-		if obj.type == "yard" then
+		if obj.type ~= "worker" and next(obj.resources) then
 			local stock = {}
 			for goods, amount in pairs(obj.resources) do
 				stock[#stock + 1] = goods .. "=" .. amount .. "/" .. obj:Capacity(goods)
 			end
 			table.sort(stock)
-			Reply(playerID, "yard " .. obj.oid .. " stock: " .. table.concat(stock, " ") .. ", workers " .. obj.workerCount)
+			local extra = obj.type == "field" and (" crop " .. obj.state .. " (1 sow, 2 grow, 3 harvest) standing " .. obj.yield .. " growth " .. obj.growth) or ""
+			Reply(playerID, obj.type .. " " .. obj.oid .. " (" .. obj.defName .. ") stock: " .. table.concat(stock, " ")
+				.. ", workers " .. obj.workerCount .. extra)
 		end
 	end)
+end
+
+-- Stands in for the folk eating, until there are homes (Phase 3): takes goods away from
+-- the buildings that hold them, to see the chain keep running.
+commands.eat = function(playerID, words)
+	local goods, amount = words[1], math.floor(tonumber(words[2]) or 0)
+	if not GG.Goods.Valid(goods) or amount <= 0 then
+		return Reply(playerID, "usage: eat <goods> <amount> (known: " .. table.concat(GG.Goods.List(), ", ") .. ")")
+	end
+	local left = amount
+	State.ForEach(function(obj)
+		if left > 0 and obj.type ~= "worker" and obj.type ~= "yard" and obj:Available(goods) > 0 then
+			local take = math.min(left, obj:Available(goods))
+			obj.resources[goods] = obj:Stock(goods) - take
+			SendToUnsynced("SetUnitResourceEvent", obj.unitID, goods, obj.resources[goods])
+			left = left - take
+		end
+	end)
+	Reply(playerID, "ate " .. (amount - left) .. " " .. goods)
 end
 
 commands.roundtrip = function(playerID)

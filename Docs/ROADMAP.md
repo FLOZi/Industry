@@ -36,14 +36,30 @@ Carried into later phases: delivery is still hard-wired to bricks (`TODO` in `cm
 a delivery to a storage target does not reserve space for loads still on their way;
 a dead worker is not replaced by a new one; retries never give up.
 
-## Phase 2: first production chain
+## Phase 2: first production chain (done, apart from engine testing)
 
-- A producer building class: inputs to outputs over time, staffed by workers.
-- Suggested chain: wheat field, mill, bakery. Or timber, sawmill, which also feeds construction.
-- New unitdefs: one per stage (mill, bakery, woodcutter's hut).
-- New models: the same number. Recoloured blockouts are enough to test.
-- New features: a tree feature def and model if timber is chosen, since harvesting from the
-  map needs resource nodes.
+The food chain: wheat field, mill, bakery, plus warehouses.
+
+- **Goods:** flour and bread added.
+- **Logistics:** everything is pulled. A building that has room for an input and an idle
+  worker sends that worker to fetch it from the nearest building that offers it (producers
+  offer what they make, warehouses everything; direct producers are preferred to
+  warehouses). The one push is overflow: a nearly full output store has a worker haul the
+  excess to the nearest warehouse. Stock and space are reserved for each trip.
+- **Fields:** sow, grow and harvest on timers (no seasons until Phase 8), staffed by the
+  idle workers present. A full store pauses the harvest.
+- **Producers:** a recipe from the unitdef; work advances with the number of idle workers,
+  so staffing sets the pace. A worker on a supply errand is not working.
+- **Orders:** refusals are detected by the command gadget itself rather than the return
+  value of `GiveOrderToUnit`; one-off errands give up after four refusals.
+- **Unitdefs:** `mill`, `bakery`, `warehouse` in `Units/Production.lua`, all on the placeholder
+  model. `Docs/ART.md` says what real models need.
+- **Dev:** `/luarules ind_eat <goods> <n>` stands in for the folk eating; `ind_spawn` now staffs
+  what it spawns; `ind_dump` lists every store.
+
+Not done, carried forward: timber (how trees are harvested needs the same design
+discussion as non-rectangular fields), spoilage, a worker's supply errands are lost on
+save/load until Phase 5, and a producer whose workplace is destroyed strands its workers.
 
 ## Phase 3: homes and demand
 
