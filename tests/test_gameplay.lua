@@ -446,6 +446,80 @@ test("fetch: the source or the target destroyed mid-trip releases the reservatio
 	eq(yard:Stock("bricks"), 104)
 end)
 
+-- A finished producer with workers (spawned finished, as the dev command does)
+local function makeProducer(w, State, defName, x, z, workers)
+	local P = w.G.GG.ObjectFactory["producer"]:Begin(defName, x, 0, z, 0, true)
+	for _ = 1, workers or 2 do
+		P:AssignWorker(w.G.GG.ObjectFactory["worker"]:Begin(x + 20, 0, z + 20))
+	end
+	return P
+end
+local function makeFarm(w, wheat, x, z)
+	local f = w.G.GG.ObjectFactory["field"]:Begin("field_4", x or 1300, 0, z or 1300, 0, true)
+	f.resources.wheat = wheat
+	f.Tick = function() end -- the field's own growing is not under test here
+	return f
+end
+
+test("producer: fetches its input from a field, turns it into output, and stops when the store is full", function()
+	local w, State, yard = started({ capacity = 2 })
+	local farm = makeFarm(w, 16)
+	local mill = makeProducer(w, State, "mill", 1500, 1000)
+	w.StepUntil(function() return mill:Stock("flour") >= 1 end, 3000, "first flour")
+	truthy(farm:Stock("wheat") < 16, "the wheat came from the field")
+	w.StepUntil(function() return mill:Stock("flour") == 6 end, 6000, "flour store full")
+	local wheatAtFull = farm:Stock("wheat") + mill:Stock("wheat")
+	w.Step(600)
+	eq(mill:Stock("flour"), 6, "full store: no more output")
+	eq(farm:Stock("wheat") + mill:Stock("wheat"), wheatAtFull, "and no wheat used or moved")
+	eq(mill:Incoming("wheat"), 0, "no reservations left hanging")
+	eq(farm:Outgoing("wheat"), 0)
+end)
+
+test("producer: more workers make it faster, none make it stop", function()
+	local function flourAfter(workers, frames)
+		local w, State = started({ capacity = 2 })
+		makeFarm(w, 16)
+		local mill = makeProducer(w, State, "mill", 1500, 1000, workers)
+		-- stock up so only staffing limits the pace
+		mill.resources.wheat = 6
+		w.Step(frames)
+		return mill:Stock("flour")
+	end
+	local one, two, none = flourAfter(1, 600), flourAfter(2, 600), flourAfter(0, 600)
+	eq(none, 0, "nobody to work")
+	truthy(one > 0, "one worker works")
+	truthy(two > one, "two workers are faster (" .. one .. " vs " .. two .. ")")
+end)
+
+test("producer: a chain, field to mill to bakery", function()
+	local w, State, yard = started({ capacity = 2 })
+	makeFarm(w, 16)
+	local mill = makeProducer(w, State, "mill", 1500, 1000)
+	local bakery = makeProducer(w, State, "bakery", 1500, 1400)
+	w.StepUntil(function() return bakery:Stock("bread") >= 4 end, 12000, "bread")
+	truthy(mill:Offers("flour") and not mill:Offers("wheat"), "mill offers flour, not its input")
+	truthy(not bakery:Offers("flour"), "bakery does not offer its input")
+end)
+
+test("producer: a worker that dies on an errand does not leave the producer stuck", function()
+	local w, State, yard = started({ capacity = 2 })
+	local farm = makeFarm(w, 16)
+	local mill = makeProducer(w, State, "mill", 1500, 1000)
+	w.Step(120)
+	local killed
+	for oid in pairs(mill.workers) do
+		local wk = State.Get(oid)
+		if wk and not wk.idle then killed = wk; w.G.Spring.DestroyUnit(wk.unitID) break end
+	end
+	truthy(killed, "a worker was out on an errand")
+	eq(mill:Incoming("wheat"), 0, "dead worker's promise given back")
+	eq(farm:Outgoing("wheat"), 0)
+	local tasks = 0
+	State.ForEach(function(o) if o.type == "task" then tasks = tasks + 1 end end)
+	eq(tasks, 0, "the supply task went with its worker")
+end)
+
 test("unknown goods are refused, and the dev command says what is known", function()
 	local w, State, yard = started()
 	eq(yard:ReceiveResource("brciks", 5), false)

@@ -96,6 +96,10 @@ Object.Begin = function(cls, defName, x, y, z, facing, noBuild)
 		obj.needs = table.unserialize(cp.costs)
 	end
 	obj.stores = table.unserialize(cp.stores)
+	if noBuild then -- placed finished (not through a site): it works from the start
+		obj.finished = true
+		State.AddTicker(obj.oid)
+	end
 
 	return obj
 end
@@ -204,6 +208,12 @@ Object.TransferResource = function(self, toOid, resource, amount)
 	return true
 end
 
+-- Does this object hand out this goods to anyone who comes for it? (Producers offer what
+-- they make, warehouses everything; what a building needs as input is never offered.)
+Object.Offers = function(self, goods)
+	return false
+end
+
 -- Called every 10 frames for objects in the ticker list. Most objects do nothing.
 Object.Tick = function(self)
 end
@@ -283,7 +293,8 @@ Task.allocated = 0
 Task.finished = false
 Task.Init = function(self)
 	self.name = ""
-	-- cmdQ[i] = {cmd = "CMD_NAME", targetOid = oid or nil}
+	-- cmdQ[i] = {cmd = "CMD_NAME", targetOid = oid or nil, sourceOid = oid or nil, goods = "name" or nil}
+	-- (sourceOid and goods are for CMD_DELIVER fetching from a building.)
 	-- Targets are oids and become unit IDs only when the order is given to the engine.
 	self.cmdQ = {}
 	self.workerIndex = {} -- [workerOid] = index into cmdQ of that worker's current command
@@ -306,7 +317,7 @@ local RETRY_FRAMES = 30
 -- refuses the order (say the yard is out of stock, or the site is full), try again
 -- shortly: the refusal is usually temporary. The retries stop by themselves when the
 -- task finishes, the worker dies, or the target is gone.
-IssueStep = function(workerOid, taskOid, cmdName, targetOid)
+IssueStep = function(workerOid, taskOid, cmdName, targetOid, sourceOid, goods)
 	local worker = State.Get(workerOid)
 	if not worker or not worker.unitID or worker.taskOid ~= taskOid then
 		return
@@ -318,19 +329,32 @@ IssueStep = function(workerOid, taskOid, cmdName, targetOid)
 			return -- target no longer exists
 		end
 		params = {targetUnitID}
+		if sourceOid then
+			local sourceUnitID = State.UnitOf(sourceOid)
+			if not sourceUnitID then
+				return -- source no longer exists
+			end
+			params = {targetUnitID, sourceUnitID, GG.Goods.Index(goods) or 0}
+		end
 	end
 	local accepted = Spring.GiveOrderToUnit(worker.unitID, GG.CustomCommands.GetCmdID(cmdName), params, table.empty)
 	if accepted == false then
-		GG.Delay.DelayCall(IssueStep, {workerOid, taskOid, cmdName, targetOid}, RETRY_FRAMES)
+		GG.Delay.DelayCall(IssueStep, {workerOid, taskOid, cmdName, targetOid, sourceOid, goods}, RETRY_FRAMES)
 	end
 end
 
 Task.NextCommand = function(self, workerOid)
 	local nextIndex = self.workerIndex[workerOid] + 1
-	if nextIndex > #self.cmdQ then nextIndex = 1 end -- commands can repeat without the task being finished
+	if nextIndex > #self.cmdQ then
+		if self.once then
+			self:Finish() -- a one-off job: that was the last step
+			return
+		end
+		nextIndex = 1 -- commands can repeat without the task being finished
+	end
 	local nextCmd = self.cmdQ[nextIndex]
 	Spring.Echo(workerOid, "NextCommand", nextCmd.cmd)
-	GG.Delay.DelayCall(IssueStep, {workerOid, self.oid, nextCmd.cmd, nextCmd.targetOid}, 10)
+	GG.Delay.DelayCall(IssueStep, {workerOid, self.oid, nextCmd.cmd, nextCmd.targetOid, nextCmd.sourceOid, nextCmd.goods}, 10)
 	self.workerIndex[workerOid] = nextIndex
 end
 
@@ -540,6 +564,10 @@ Field.state = 0 -- 1 sowing, 2 growing, 3 harvesting, 4 spoiling
 Field.growth = 0
 Field.maxWorkers = 5
 
+Field.Offers = function(self, goods)
+	return self.finished and CROPS[self.cropName].resource == goods
+end
+
 Field.Tick = function (self)
 	local crop = CROPS[self.cropName]
 	--Spring.Echo("I'm ticking!", crop.resource)
@@ -562,6 +590,8 @@ end
 
 
 -- Make available globally
+GG.AllocateIdleWorkers = AllocateIdleWorkers
+GG.Task = Task
 GG.ObjectFactory = State.classes -- [typeName] = class, e.g. GG.ObjectFactory["yard"]:Begin(...)
 
 
@@ -626,7 +656,9 @@ function gadget:UnitDestroyed(unitID)
 		if task then
 			task:ReleaseWorker(object.oid)
 			local yard = State.Get(task.yardOid)
-			if yard and not task.finished then
+			if task.once then
+				task:Finish() -- a one-off job dies with its worker; the owner will start another
+			elseif yard and not task.finished then
 				AllocateIdleWorkers(yard, task, 1)
 			end
 		end

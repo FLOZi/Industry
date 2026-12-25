@@ -1,0 +1,161 @@
+function gadget:GetInfo()
+	return {
+		name = "Production",
+		desc = "Buildings that turn goods into other goods: mills, bakeries, and the warehouses that back them up",
+		author = "FLOZi",
+		date = "25 December 2026",
+		license = "GNU GPL v2",
+		layer = 0,
+		enabled = true
+	}
+end
+
+if (gadgetHandler:IsSyncedCode()) then
+--SYNCED
+
+--------------------------------------------------------------------------------
+-- NOTE: this file is named to load AFTER manager_workers.lua, whose classes it extends
+-- (gadgets load in file name order).
+--
+-- A producer follows a recipe from its unitdef's customParams:
+--
+--   recipe = { inputs = { wheat = 2 }, output = "flour", amount = 1, work = 60 }
+--   stores = { wheat = 20, flour = 20 }
+--
+-- Every tick (10 frames) it
+--   * WORKS: if it holds the inputs and has room for the output, each idle worker at the
+--     building adds one point of progress; at `work` points the inputs are used up and
+--     `amount` of the output appears. No workers, no output: staffing decides the pace.
+--   * SUPPLIES itself: if an input store has room, an idle worker is sent to fetch some
+--     from the nearest building that offers it. A worker on an errand is not working.
+--
+-- Goods flow by being pulled: nothing is pushed to a producer. Buildings say what they
+-- offer (Object.Offers); a producer's inputs are never offered.
+--------------------------------------------------------------------------------
+
+local State = GG.State
+local Building = State.classes.building
+local Task = GG.Task
+
+local SUPPLY_TASK_NAME = "supply"
+
+
+-- The idle worker to use next: the lowest oid, so the choice never depends on table order
+local function FirstIdleWorker(building)
+	local best
+	for oid in pairs(building.idleWorkers) do
+		if not best or oid < best then best = oid end
+	end
+	return best
+end
+
+local function Distance2(a, b)
+	local dx, dz = a.xyz[1] - b.xyz[1], a.xyz[3] - b.xyz[3]
+	return dx * dx + dz * dz
+end
+
+-- The nearest object that offers `goods` and has some unpromised. Buildings that make
+-- the goods are preferred to warehouses (direct links first), then nearest wins.
+local function FindSource(from, goods)
+	local best, bestKey
+	State.ForEach(function(obj)
+		if obj ~= from and obj.Offers and obj:Offers(goods) and obj:Available(goods) > 0 then
+			local key = { obj.isWarehouse and 1 or 0, Distance2(from, obj), obj.oid }
+			if not bestKey or key[1] < bestKey[1]
+				or (key[1] == bestKey[1] and (key[2] < bestKey[2] or (key[2] == bestKey[2] and key[3] < bestKey[3]))) then
+				best, bestKey = obj, key
+			end
+		end
+	end)
+	return best
+end
+
+local function Count(set)
+	local n = 0
+	for _ in pairs(set) do n = n + 1 end
+	return n
+end
+
+-- Sends one idle worker of `building` to fetch `goods` from `source` for `target`
+local function StartHaul(building, workerOid, targetOid, sourceOid, goods)
+	local task = Task:Create({
+		{cmd = "CMD_DELIVER", targetOid = targetOid, sourceOid = sourceOid, goods = goods},
+		{cmd = "CMD_RETURN"},
+	}, 1, SUPPLY_TASK_NAME)
+	task.once = true
+	task.buildingOid = building.oid
+	task:AllocateWorker(workerOid)
+	return task
+end
+
+
+-- PRODUCER
+local Producer = State.NewClass("producer", Building)
+Producer.maxWorkers = 2
+Producer.progress = 0
+
+Producer.Begin = function(cls, defName, ...)
+	local obj = Building.Begin(cls, defName, ...)
+	if obj then
+		obj.recipe = table.unserialize(UnitDefNames[defName].customParams.recipe)
+	end
+	return obj
+end
+
+Producer.Offers = function(self, goods)
+	return self.finished and self.recipe ~= nil and self.recipe.output == goods
+end
+
+-- Takes goods out of the store (the opposite of ReceiveResource, but only for use up)
+Producer.Consume = function(self, goods, amount)
+	self.resources[goods] = math.max(self:Stock(goods) - amount, 0)
+	SendToUnsynced("SetUnitResourceEvent", self.unitID, goods, self.resources[goods])
+end
+
+Producer.CanWork = function(self)
+	local r = self.recipe
+	for goods, amount in pairs(r.inputs) do
+		if self:Stock(goods) < amount then return false end
+	end
+	return self:Capacity(r.output) - self:Stock(r.output) >= r.amount
+end
+
+Producer.Work = function(self)
+	local r = self.recipe
+	if not self:CanWork() then return end
+	self.progress = self.progress + Count(self.idleWorkers)
+	if self.progress >= r.work then
+		self.progress = self.progress - r.work
+		for goods, amount in pairs(r.inputs) do
+			self:Consume(goods, amount)
+		end
+		self:ReceiveResource(r.output, r.amount)
+	end
+end
+
+-- Fetch missing inputs, one errand per input goods per tick, while workers are free
+Producer.Supply = function(self)
+	for _, goods in ipairs(GG.Goods.List()) do
+		if self.recipe.inputs[goods] and self:Free(goods) > 0 then
+			local workerOid = FirstIdleWorker(self)
+			if not workerOid then return end
+			local source = FindSource(self, goods)
+			if source then
+				StartHaul(self, workerOid, self.oid, source.oid, goods)
+			end
+		end
+	end
+end
+
+Producer.Tick = function(self)
+	if not self.recipe then return end
+	self:Work()
+	self:Supply()
+end
+
+GG.FindSource = FindSource
+
+
+else
+-- UNSYNCED
+end

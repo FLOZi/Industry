@@ -19,6 +19,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/cmd_deliver.lua",
 	"LuaRules/Gadgets/dev_commands.lua",
 	"LuaRules/Gadgets/manager_workers.lua",
+	"LuaRules/Gadgets/production.lua",
 }
 
 local MOVE_SPEED = 8 -- elmos per frame
@@ -59,6 +60,11 @@ function H.New(opts)
 		{ name = "log_buildersyard", xsize = 14, zsize = 14, buildTime = 1, customParams = { object = "yard", stores = "{bricks=500,timber=500}" } },
 		{ name = "test", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=10}" } },
 		{ name = "mixedtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=6,timber=5}" } },
+		{ name = "mill", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "producer", costs = "{bricks=4}",
+			stores = "{wheat=6,flour=6}", recipe = "{inputs={wheat=2},output='flour',amount=1,work=6}" } },
+		{ name = "bakery", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "producer", costs = "{bricks=4}",
+			stores = "{flour=6,bread=6}", recipe = "{inputs={flour=1},output='bread',amount=2,work=6}" } },
+		{ name = "field_4", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "field", costs = "{bricks=4}", stores = "{wheat=16}" } },
 		{ name = "bigtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=25}" } },
 	}
 	G.UnitDefs, G.UnitDefNames = {}, {}
