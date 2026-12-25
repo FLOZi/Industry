@@ -310,6 +310,9 @@ end
 
 -- How long (in frames) before a refused step is tried again
 local RETRY_FRAMES = 30
+-- A one-off job (a supply errand) that has been refused this many times is dropped: what
+-- it was for has probably been taken care of by someone else. Standing tasks never give up.
+local GIVE_UP_TRIES = 4
 
 -- Resolves oids to unit IDs at the moment the order is given, so nothing here can go
 -- stale across the delay (or a save/load) in between.
@@ -317,7 +320,7 @@ local RETRY_FRAMES = 30
 -- refuses the order (say the yard is out of stock, or the site is full), try again
 -- shortly: the refusal is usually temporary. The retries stop by themselves when the
 -- task finishes, the worker dies, or the target is gone.
-IssueStep = function(workerOid, taskOid, cmdName, targetOid, sourceOid, goods)
+IssueStep = function(workerOid, taskOid, cmdName, targetOid, sourceOid, goods, tries)
 	local worker = State.Get(workerOid)
 	if not worker or not worker.unitID or worker.taskOid ~= taskOid then
 		return
@@ -337,9 +340,20 @@ IssueStep = function(workerOid, taskOid, cmdName, targetOid, sourceOid, goods)
 			params = {targetUnitID, sourceUnitID, GG.Goods.Index(goods) or 0}
 		end
 	end
+	-- Refusals are told apart two ways: GiveOrderToUnit may say so itself, and the command
+	-- gadget notes any refusal it makes (not every engine version reports them).
+	local deliver = GG.Deliver
+	if deliver then deliver.refused[worker.unitID] = nil end
 	local accepted = Spring.GiveOrderToUnit(worker.unitID, GG.CustomCommands.GetCmdID(cmdName), params, table.empty)
-	if accepted == false then
-		GG.Delay.DelayCall(IssueStep, {workerOid, taskOid, cmdName, targetOid, sourceOid, goods}, RETRY_FRAMES)
+	if accepted == false or (deliver and deliver.refused[worker.unitID]) then
+		if deliver then deliver.refused[worker.unitID] = nil end
+		tries = (tries or 0) + 1
+		local task = State.Get(taskOid)
+		if task and task.once and tries >= GIVE_UP_TRIES then
+			task:Finish()
+		else
+			GG.Delay.DelayCall(IssueStep, {workerOid, taskOid, cmdName, targetOid, sourceOid, goods, tries}, RETRY_FRAMES)
+		end
 	end
 end
 

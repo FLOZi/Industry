@@ -155,7 +155,22 @@ end
 
 -- Callins
 
+-- Whether the engine's GiveOrderToUnit says so or not, a refusal made here is recorded in
+-- GG.Deliver.refused[unitID], so whoever gave the order can tell and try again later.
+-- (They clear the entry before giving the order and look at it straight after: AllowCommand
+-- runs inside GiveOrderToUnit.)
+GG.Deliver = { refused = {} }
+local AllowDeliveryCommand
+
 function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
+	local allowed = AllowDeliveryCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
+	if not allowed and localCMDs[cmdID] then
+		GG.Deliver.refused[unitID] = true
+	end
+	return allowed
+end
+
+AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
 	if cmdID == CMD_DELIVER then
 		--Spring.Echo("CMD_DELIVER issued to", unitID, deliverys[unitID])
 		local ud = UnitDefs[unitDefID]
@@ -454,6 +469,7 @@ function gadget:UnitDestroyed(unitID)
 	deliverys[unitID] = nil
 	returning[unitID] = nil
 	buildsites[unitID] = nil
+	GG.Deliver.refused[unitID] = nil
 end
 
 function gadget:UnitCreated(unitID, unitDefID, teamID)

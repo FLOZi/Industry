@@ -152,7 +152,9 @@ function H.New(opts)
 		for _, g in ipairs(world.gadgets) do
 			local allow = g.gadget.AllowCommand
 			if allow and not allow(g.gadget, id, u.defID, u.team, cmdID, params, options or {}) then
-				return false
+				-- opts.lenient: an engine that does not report refusals (we can't be sure
+				-- that Spring does), so nothing may depend on this return value
+				return opts.lenient and true or false
 			end
 		end
 		u.order = { cmdID = cmdID, params = params }

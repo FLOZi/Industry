@@ -225,6 +225,47 @@ test("a refused step is retried: a worker waits for stock, then delivers", funct
 	eq(countType(State, "task"), 0)
 end)
 
+-- We cannot be sure Spring.GiveOrderToUnit reports an AllowCommand refusal. These run
+-- against a harness whose GiveOrderToUnit always says true, as the pessimistic engine would.
+test("lenient engine: a refused step is still retried", function()
+	local w, State, yard = started({ lenient = true })
+	yard.resources.bricks = 0
+	local site = placeSite(w, State, yard, "test", 1200, 1200)
+	w.Step(200)
+	truthy(not site.readyToBuild, "nothing could be delivered")
+	eq(site.needs.bricks, 10, "nothing reserved while refused")
+	yard.resources.bricks = 100
+	w.StepUntil(function() return site.finished end, 4000, "site finished once stocked")
+	eq(countType(State, "task"), 0)
+end)
+
+test("lenient engine: a one-off errand that keeps being refused is dropped and its worker freed", function()
+	local w, State, yard = started({ lenient = true, capacity = 2 })
+	local farm = w.G.GG.ObjectFactory["field"]:Begin("field_4", 1300, 0, 1300, 0, true)
+	farm.resources.wheat = 16
+	farm.Tick = function() end
+	local mill = w.G.GG.ObjectFactory["producer"]:Begin("mill", 1500, 0, 1000, 0, true)
+	local wk = w.G.GG.ObjectFactory["worker"]:Begin(1520, 0, 1020)
+	mill:AssignWorker(wk)
+	w.Step(35) -- the supply task is created at the first tick; its order is issued 10 frames later
+	truthy(wk.taskOid, "on an errand")
+	farm.resources.wheat = 0 -- the wheat is gone before the order can be given
+	w.StepUntil(function() return wk.taskOid == nil end, 600, "errand dropped")
+	truthy(wk.idle, "worker free again")
+	eq(countType(State, "task"), 0)
+	eq(mill:Incoming("wheat"), 0)
+end)
+
+test("lenient engine: the production chain still runs", function()
+	local w, State, yard = started({ lenient = true, capacity = 2 })
+	local farm = w.G.GG.ObjectFactory["field"]:Begin("field_4", 1300, 0, 1300, 0, true)
+	farm.resources.wheat = 16
+	farm.Tick = function() end
+	local mill = w.G.GG.ObjectFactory["producer"]:Begin("mill", 1500, 0, 1000, 0, true)
+	for _ = 1, 2 do mill:AssignWorker(w.G.GG.ObjectFactory["worker"]:Begin(1520, 0, 1020)) end
+	w.StepUntil(function() return mill:Stock("flour") >= 3 end, 6000, "flour")
+end)
+
 test("no order is given to a worker whose task has already finished", function()
 	local w, State, yard = started()
 	local site = placeSite(w, State, yard, "test", 1200, 1200)
