@@ -33,6 +33,8 @@ end
 --------------------------------------------------------------------------------
 
 local PREFIX = "industry "
+-- Every command, for the unsynced half to register. Each needs a commands.<name> below.
+local COMMANDS = {"give", "spawn", "workers", "eat", "dump", "roundtrip", "fields"}
 
 if gadgetHandler:IsSyncedCode() then
 --SYNCED
@@ -146,7 +148,7 @@ commands.dump = function(playerID)
 	Reply(playerID, total .. " objects: " .. table.concat(parts, " "))
 	-- every building that holds goods
 	State.ForEach(function(obj)
-		if obj.type ~= "worker" and next(obj.resources) then
+		if obj.type ~= "worker" and obj.resources and next(obj.resources) then -- (tasks have none)
 			local stock = {}
 			for goods, amount in pairs(obj.resources) do
 				stock[#stock + 1] = goods .. "=" .. amount .. "/" .. obj:Capacity(goods)
@@ -168,7 +170,7 @@ commands.eat = function(playerID, words)
 	end
 	local left = amount
 	State.ForEach(function(obj)
-		if left > 0 and obj.type ~= "worker" and obj.type ~= "yard" and obj:Available(goods) > 0 then
+		if left > 0 and obj.resources and obj.type ~= "worker" and obj.type ~= "yard" and obj:Available(goods) > 0 then
 			local take = math.min(left, obj:Available(goods))
 			obj.resources[goods] = obj:Stock(goods) - take
 			SendToUnsynced("SetUnitResourceEvent", obj.unitID, goods, obj.resources[goods])
@@ -226,6 +228,14 @@ commands.roundtrip = function(playerID)
 	Reply(playerID, "round trip ok: " .. #text .. " bytes, " .. objects .. " objects")
 end
 
+-- A command that is not in the list can't be typed, and the other way round
+for _, name in ipairs(COMMANDS) do
+	assert(commands[name], "dev command without a function: " .. name)
+end
+for name in pairs(commands) do
+	assert(table.contains(COMMANDS, name), "dev command missing from COMMANDS: " .. name)
+end
+
 function gadget:RecvLuaMsg(msg, playerID)
 	if msg:sub(1, #PREFIX) ~= PREFIX then
 		return -- not ours
@@ -274,13 +284,13 @@ local function Forward(name)
 end
 
 function gadget:Initialize()
-	for _, name in ipairs({"give", "spawn", "workers", "dump", "roundtrip", "fields"}) do
+	for _, name in ipairs(COMMANDS) do
 		gadgetHandler:AddChatAction("ind_" .. name, Forward(name), "Industry dev command (needs /cheat)")
 	end
 end
 
 function gadget:Shutdown()
-	for _, name in ipairs({"give", "spawn", "workers", "dump", "roundtrip", "fields"}) do
+	for _, name in ipairs(COMMANDS) do
 		gadgetHandler:RemoveChatAction("ind_" .. name)
 	end
 end

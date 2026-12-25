@@ -782,6 +782,15 @@ test("dev commands: spawning a producer staffs it, eat removes goods, dump lists
 	truthy(seen, "dump lists the mill")
 end)
 
+test("dev commands: dump and eat cope with tasks under way", function()
+	local w, State, yard = started()
+	placeSite(w, State, yard, "test", 1200, 1200)
+	truthy(countType(State, "task") > 0)
+	local _, replies = w.Command("dump")
+	truthy(replies[2]:find("bricks="), replies[2])
+	truthy(w.Command("eat bread 5"):find("ate 0 bread"))
+end)
+
 test("dev commands refuse without cheats, and ignore other messages", function()
 	local w, State, yard = started()
 	w.cheats = false
