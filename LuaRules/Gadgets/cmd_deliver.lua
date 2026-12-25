@@ -270,6 +270,9 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 		end
 	elseif cmdID == CMD_BUILD then
 		local delivery = buildsites[unitID]
+		if not delivery then
+			return true, true -- nothing recorded to build: done
+		end
 		local x, y, z = GetUnitPosition(unitID)
 		-- TODO: work until tired, rather than until the building is finished
 		if IsAlive(delivery.targetOid) then
@@ -283,14 +286,19 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 						return true, false -- used, not yet finished check again
 					end
 				end
+				buildsites[unitID] = nil
 				GoHome(unitID)
-				return false, true -- no site, finish
+				return true, true -- built (or nothing to build): handled, finished
 			else -- not there yet, move closer
 				SetUnitMoveGoal(unitID, delivery.x, 0, delivery.z, STOP_DIST)
 				--Spring.MarkerAddPoint(delivery.x, 0, delivery.z)
 				--Spring.Echo("brap")
 				return true, false
 			end
+		else -- the site is gone
+			buildsites[unitID] = nil
+			GoHome(unitID)
+			return true, true
 		end
 	else
 		return false, true

@@ -152,6 +152,38 @@ test("a site destroyed mid-delivery (its unit ID then reused) is cleaned up, not
 	end)
 end)
 
+test("finishing a build sends each builder home once", function()
+	local w, State, yard = started()
+	local site = placeSite(w, State, yard, "test", 1200, 1200)
+	w.StepUntil(function() return site.finished end, 4000, "site finished")
+	local returns = 0
+	local give = w.G.Spring.GiveOrderToUnit
+	w.G.Spring.GiveOrderToUnit = function(id, cmd, ...)
+		if w.G.GG.CustomCommands.names[cmd] == "CMD_RETURN" then returns = returns + 1 end
+		return give(id, cmd, ...)
+	end
+	w.Step(300)
+	eq(returns, 2, "one RETURN for each of the two builders")
+	for _, u in pairs(w.units) do
+		if u.def.name == "folk_male" then eq(u.order, nil, "worker unit " .. u.id .. " has no order left") end
+	end
+end)
+
+test("a site destroyed mid-build: builders go home and are free again", function()
+	local w, State, yard = started()
+	local site = placeSite(w, State, yard, "test", 1200, 1200)
+	w.StepUntil(function() return site.readyToBuild and site.buildLeft < site.buildTime end, 4000, "building under way")
+	w.G.Spring.DestroyUnit(site.unitID)
+	w.Step(400)
+	eq(countType(State, "task"), 0)
+	State.ForEach(function(o)
+		if o.type == "worker" then truthy(o.idle, "worker " .. o.oid .. " idle") end
+	end)
+	for _, u in pairs(w.units) do
+		if u.def.name == "folk_male" then eq(u.order, nil, "worker unit " .. u.id .. " has no order left") end
+	end
+end)
+
 test("a rejected delivery leaves no trace: the worker can deliver elsewhere", function()
 	local w, State, yard = started()
 	local S = w.G.Spring
