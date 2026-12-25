@@ -1,0 +1,268 @@
+--------------------------------------------------------------------------------
+-- fieldshape.lua
+--
+-- The geometry of a field: an outline of posts, and the furrows that fill it.
+-- Pure Lua, no Spring dependency. Knows nothing of units, workers or crops.
+--
+--   outline  Array of {x = , z = }, in order around the field (either way round), at
+--            least 3. The last point joins back to the first. May be concave, but its
+--            edges must not cross or touch (IsSimple).
+--   furrow   {x1, z1, x2, z2, length, row}: a line to walk from (x1, z1) to (x2, z2).
+--            Alternate rows run opposite ways, so the end of one is near the start of
+--            the next. A row that crosses a dent or bad ground gives several furrows.
+--
+-- Nothing here changes its arguments. Results depend only on the arguments (ties are
+-- broken by index), so synced code can use all of it.
+--------------------------------------------------------------------------------
+
+local FieldShape = {}
+
+local sqrt, abs, floor, huge = math.sqrt, math.abs, math.floor, math.huge
+local EPSILON = 0.001
+
+local function Distance(ax, az, bx, bz)
+	return sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
+end
+
+-- Distance from a point to the segment a-b
+local function DistanceToEdge(x, z, a, b)
+	local dx, dz = b.x - a.x, b.z - a.z
+	local len2 = dx * dx + dz * dz
+	local t = len2 > 0 and ((x - a.x) * dx + (z - a.z) * dz) / len2 or 0
+	t = math.max(0, math.min(1, t))
+	return Distance(x, z, a.x + t * dx, a.z + t * dz)
+end
+
+-- Which side of the line a-b is c on? > 0, < 0, or 0 if in line
+local function Side(a, b, c)
+	return (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)
+end
+
+-- c is known to be in line with a-b: is it between them?
+local function Between(a, b, c)
+	return math.min(a.x, b.x) <= c.x and c.x <= math.max(a.x, b.x)
+		and math.min(a.z, b.z) <= c.z and c.z <= math.max(a.z, b.z)
+end
+
+-- Do the segments a-b and c-d cross or touch?
+local function SegmentsMeet(a, b, c, d)
+	local s1, s2 = Side(a, b, c), Side(a, b, d)
+	local s3, s4 = Side(c, d, a), Side(c, d, b)
+	if ((s1 > 0 and s2 < 0) or (s1 < 0 and s2 > 0))
+		and ((s3 > 0 and s4 < 0) or (s3 < 0 and s4 > 0)) then
+		return true
+	end
+	return (s1 == 0 and Between(a, b, c)) or (s2 == 0 and Between(a, b, d))
+		or (s3 == 0 and Between(c, d, a)) or (s4 == 0 and Between(c, d, b))
+end
+
+-- Area enclosed, in square elmos
+function FieldShape.Area(outline)
+	local sum = 0
+	for i, a in ipairs(outline) do
+		local b = outline[i % #outline + 1]
+		sum = sum + a.x * b.z - b.x * a.z
+	end
+	return abs(sum) / 2
+end
+
+-- Total length of the edges (what a wall or hedge around the field would need)
+function FieldShape.Perimeter(outline)
+	local sum = 0
+	for i, a in ipairs(outline) do
+		local b = outline[i % #outline + 1]
+		sum = sum + Distance(a.x, a.z, b.x, b.z)
+	end
+	return sum
+end
+
+-- Is this a usable outline? At least 3 points, some area, and no edges that cross,
+-- touch, or double back on themselves.
+function FieldShape.IsSimple(outline)
+	local n = #outline
+	if n < 3 or FieldShape.Area(outline) < EPSILON then
+		return false
+	end
+	for i = 1, n do
+		local a, b = outline[i], outline[i % n + 1]
+		local c = outline[(i + 1) % n + 1]
+		if a.x == b.x and a.z == b.z then
+			return false -- two posts in the same place
+		end
+		-- the next edge shares b, so it may only fail by folding back along this one
+		if Side(a, b, c) == 0 and (a.x - b.x) * (c.x - b.x) + (a.z - b.z) * (c.z - b.z) > 0 then
+			return false
+		end
+		for j = i + 2, n do
+			if not (i == 1 and j == n) then -- the last edge is next to the first
+				if SegmentsMeet(a, b, outline[j], outline[j % n + 1]) then
+					return false
+				end
+			end
+		end
+	end
+	return true
+end
+
+-- Is the point inside the outline?
+function FieldShape.Contains(outline, x, z)
+	local inside = false
+	for i, a in ipairs(outline) do
+		local b = outline[i % #outline + 1]
+		if (a.z > z) ~= (b.z > z) and x < a.x + (z - a.z) / (b.z - a.z) * (b.x - a.x) then
+			inside = not inside
+		end
+	end
+	return inside
+end
+
+-- Adds a post by splitting the nearest edge that can take it without edges crossing.
+-- A post outside the field pushes the boundary out, one inside dents it in.
+-- Returns the new outline and the index of the new post, or nil if no edge can take it.
+-- With fewer than 3 posts there is no field yet, so the post just goes on the end.
+function FieldShape.Insert(outline, x, z)
+	local n = #outline
+	local post = { x = x, z = z }
+	local function With(index)
+		local new = {}
+		for i = 1, n do new[i] = outline[i] end
+		table.insert(new, index, post)
+		return new
+	end
+
+	if n < 2 then
+		if n == 1 and outline[1].x == x and outline[1].z == z then return nil end
+		return With(n + 1), n + 1
+	elseif n == 2 then
+		local new = With(3)
+		if FieldShape.IsSimple(new) then return new, 3 end
+		return nil
+	end
+
+	local edges = {}
+	for i, a in ipairs(outline) do
+		local b = outline[i % n + 1]
+		edges[i] = {
+			index = i,
+			dist = DistanceToEdge(x, z, a, b),
+			-- a post beyond a corner is equally near both its edges: take the shorter detour
+			detour = Distance(a.x, a.z, x, z) + Distance(x, z, b.x, b.z) - Distance(a.x, a.z, b.x, b.z),
+		}
+	end
+	table.sort(edges, function(p, q)
+		if p.dist ~= q.dist then return p.dist < q.dist end
+		if p.detour ~= q.detour then return p.detour < q.detour end
+		return p.index < q.index
+	end)
+	for _, edge in ipairs(edges) do
+		local new = With(edge.index + 1)
+		if FieldShape.IsSimple(new) then
+			return new, edge.index + 1
+		end
+	end
+	return nil
+end
+
+-- Unit vector along the longest edge: the way the furrows run, since long furrows mean
+-- fewer turns.
+function FieldShape.Direction(outline)
+	local best, dx, dz = 0, 1, 0
+	for i, a in ipairs(outline) do
+		local b = outline[i % #outline + 1]
+		local length = Distance(a.x, a.z, b.x, b.z)
+		if length > best + EPSILON then
+			best, dx, dz = length, (b.x - a.x) / length, (b.z - a.z) / length
+		end
+	end
+	return dx, dz
+end
+
+-- Fills the outline with furrows. Returns an array of furrows and their total length.
+-- options (all optional):
+--   spacing    elmos between rows (16)
+--   margin     elmos left clear at each end of a furrow, to turn in (8)
+--   minLength  shorter furrows are dropped (16)
+--   across     true to run at right angles to the longest edge
+--   usable     function(x, z) -> boolean: can this spot be worked? (slope, water,
+--              buildings). Tested every `step` elmos; furrows stop at bad ground.
+--   step       (8)
+function FieldShape.Furrows(outline, options)
+	options = options or {}
+	local spacing = options.spacing or 16
+	local margin = options.margin or 8
+	local minLength = options.minLength or 16
+	local usable = options.usable
+	local step = options.step or 8
+
+	-- Work in (u, v): u along the rows, v across them
+	local dx, dz = FieldShape.Direction(outline)
+	if options.across then dx, dz = -dz, dx end
+	local us, vs = {}, {}
+	local vMin, vMax = huge, -huge
+	for i, p in ipairs(outline) do
+		us[i] = p.x * dx + p.z * dz
+		vs[i] = p.z * dx - p.x * dz
+		vMin, vMax = math.min(vMin, vs[i]), math.max(vMax, vs[i])
+	end
+
+	local furrows, total = {}, 0
+	local rows = floor((vMax - vMin) / spacing + EPSILON)
+	local first = vMin + ((vMax - vMin) - (rows - 1) * spacing) / 2 -- share the slack
+
+	local function Add(u1, u2, v, row)
+		local length = u2 - u1
+		if length < minLength then return end
+		if row % 2 == 0 then u1, u2 = u2, u1 end
+		furrows[#furrows + 1] = {
+			x1 = u1 * dx - v * dz, z1 = u1 * dz + v * dx,
+			x2 = u2 * dx - v * dz, z2 = u2 * dz + v * dx,
+			length = length, row = row,
+		}
+		total = total + length
+	end
+
+	for row = 1, rows do
+		local v = first + (row - 1) * spacing
+		local crossings = {}
+		for i = 1, #outline do
+			local j = i % #outline + 1
+			if (vs[i] > v) ~= (vs[j] > v) then
+				crossings[#crossings + 1] = us[i] + (v - vs[i]) / (vs[j] - vs[i]) * (us[j] - us[i])
+			end
+		end
+		table.sort(crossings)
+
+		local from = #furrows + 1
+		for k = 1, #crossings, 2 do
+			local u1, u2 = crossings[k] + margin, crossings[k + 1] - margin
+			if not usable then
+				Add(u1, u2, v, row)
+			elseif u2 > u1 then
+				local samples = math.max(1, math.ceil((u2 - u1) / step))
+				local start, last
+				for s = 0, samples do
+					local u = u1 + (u2 - u1) * s / samples
+					if usable(u * dx - v * dz, u * dz + v * dx) then
+						start = start or u
+						last = u
+					elseif start then
+						Add(start, last, v, row)
+						start = nil
+					end
+				end
+				if start then Add(start, last, v, row) end
+			end
+		end
+		-- a row walked backwards meets its pieces in the opposite order too
+		if row % 2 == 0 then
+			local to = #furrows
+			while from < to do
+				furrows[from], furrows[to] = furrows[to], furrows[from]
+				from, to = from + 1, to - 1
+			end
+		end
+	end
+	return furrows, total
+end
+
+return FieldShape

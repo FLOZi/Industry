@@ -1,0 +1,88 @@
+-- texlua tests/test_fieldshape.lua
+local F = dofile("LuaRules/Includes/fieldshape.lua")
+local failed = 0
+local function check(cond, msg) if not cond then failed = failed + 1; print("FAIL " .. msg) end end
+local function near(a, b, tol) return math.abs(a - b) <= (tol or 0.01) end
+local function P(...)
+	local t, out = { ... }, {}
+	for i = 1, #t, 2 do out[#out + 1] = { x = t[i], z = t[i + 1] } end
+	return out
+end
+
+local square = P(0, 0, 320, 0, 320, 320, 0, 320)
+local dented = P(0, 0, 400, 0, 400, 300, 200, 100, 0, 300) -- a notch in the bottom edge
+
+-- outlines
+check(F.Area(square) == 320 * 320 and F.Perimeter(square) == 1280, "area and perimeter")
+check(near(F.Area(P(0, 0, 0, 100, 100, 0)), 5000), "area does not depend on the way round")
+check(F.IsSimple(square) and F.IsSimple(dented), "square and concave outlines are fine")
+check(not F.IsSimple(P(0, 0, 100, 100, 100, 0, 0, 100)), "a bow tie is not")
+check(not F.IsSimple(P(0, 0, 100, 0)), "two posts are not a field")
+check(not F.IsSimple(P(0, 0, 50, 0, 100, 0)), "three posts in a line are not")
+check(not F.IsSimple(P(0, 0, 100, 0, 100, 100, 100, 0)), "nor is a repeated post")
+check(not F.IsSimple(P(0, 0, 200, 0, 100, 0, 100, 100)), "nor an edge that folds back")
+check(F.Contains(square, 10, 10) and not F.Contains(square, -10, 10), "contains")
+check(not F.Contains(dented, 200, 200) and F.Contains(dented, 50, 200), "the notch is outside")
+
+-- adding posts
+local o = {}
+for _, p in ipairs(P(0, 0, 320, 0, 320, 320)) do o = F.Insert(o, p.x, p.z) end
+check(#o == 3 and F.IsSimple(o), "three posts make a field")
+check(F.Insert(P(0, 0, 100, 0), 50, 0) == nil, "a third post in line is refused")
+local out, at = F.Insert(square, 160, -80)
+check(at == 2 and #out == 5 and F.Area(out) > F.Area(square), "a post outside pushes the edge out")
+check(#square == 4, "the original is untouched")
+local dent, at2 = F.Insert(square, 160, 80)
+check(at2 == 2 and F.Area(dent) < F.Area(square), "a post inside dents the edge in")
+check(F.Insert(square, 320, 0) == nil, "a post on top of a post is refused")
+local corner = F.Insert(square, 400, -80)
+check(corner and F.IsSimple(corner), "a post beyond a corner")
+
+-- furrows
+local f, total = F.Furrows(square, { margin = 0 })
+check(#f == 20 and near(total, 6400), "a 320 square is 20 rows of 320")
+check(near(f[1].x1, f[2].x2) and near(f[1].x2, f[2].x1), "alternate rows run opposite ways")
+check(near(f[1].z1, 8) and near(f[20].z1, 312), "rows sit half a spacing inside the edge")
+f, total = F.Furrows(square)
+check(near(total, 20 * 304), "a margin at each end")
+f = F.Furrows(P(0, 0, 320, 0, 320, 100, 0, 100), { across = true })
+check(#f == 20 and near(f[1].x1, f[1].x2), "across the longest edge")
+
+f = F.Furrows(dented, { margin = 0 })
+local split, inside = false, true
+for i, a in ipairs(f) do
+	if f[i + 1] and f[i + 1].row == a.row then split = true end
+	for s = 1, 9 do
+		inside = inside and F.Contains(dented, a.x1 + (a.x2 - a.x1) * s / 10, a.z1 + (a.z2 - a.z1) * s / 10)
+	end
+end
+check(split and inside, "rows split round the notch and never enter it")
+
+f = F.Furrows(square, { usable = function(x, z) return x < 100 or x > 200 end })
+local clear = #f == 40
+for _, a in ipairs(f) do
+	clear = clear and (math.max(a.x1, a.x2) < 100 or math.min(a.x1, a.x2) > 200)
+end
+check(clear, "furrows stop at bad ground and carry on beyond it")
+f, total = F.Furrows(square, { usable = function() return false end })
+check(#f == 0 and total == 0, "nothing usable, no furrows")
+
+-- Random fields, grown a post at a time on the 16-elmo grid
+math.randomseed(1)
+for n = 1, 500 do
+	local shape = {}
+	for _ = 1, 12 do
+		shape = F.Insert(shape, math.random(0, 60) * 16, math.random(0, 60) * 16) or shape
+	end
+	check(F.IsSimple(shape), "random field " .. n .. " is simple")
+	local fs, length = F.Furrows(shape, { margin = 0, minLength = 0, spacing = 4 })
+	check(near(length * 4 / F.Area(shape), 1, 0.05), "random field " .. n .. ": furrows cover the area")
+	for _, a in ipairs(fs) do
+		if not F.Contains(shape, (a.x1 + a.x2) / 2, (a.z1 + a.z2) / 2) and a.length > 0.1 then
+			check(false, "random field " .. n .. ": a furrow is outside")
+		end
+	end
+end
+
+print(failed == 0 and "fieldshape: ok" or (failed .. " failed"))
+os.exit(failed == 0 and 0 or 1)
