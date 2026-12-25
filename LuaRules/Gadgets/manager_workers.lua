@@ -259,11 +259,18 @@ Task.Create = function(cls, cmdQ, limit, name)
 	return task
 end
 
+-- How long (in frames) before a refused step is tried again
+local RETRY_FRAMES = 30
+
 -- Resolves oids to unit IDs at the moment the order is given, so nothing here can go
 -- stale across the delay (or a save/load) in between.
-IssueStep = function(workerOid, cmdName, targetOid)
+-- Only acts while the worker is still on the task that issued the step. If the engine
+-- refuses the order (say the yard is out of stock, or the site is full), try again
+-- shortly: the refusal is usually temporary. The retries stop by themselves when the
+-- task finishes, the worker dies, or the target is gone.
+IssueStep = function(workerOid, taskOid, cmdName, targetOid)
 	local worker = State.Get(workerOid)
-	if not worker or not worker.unitID then
+	if not worker or not worker.unitID or worker.taskOid ~= taskOid then
 		return
 	end
 	local params = table.empty
@@ -274,7 +281,10 @@ IssueStep = function(workerOid, cmdName, targetOid)
 		end
 		params = {targetUnitID}
 	end
-	Spring.GiveOrderToUnit(worker.unitID, GG.CustomCommands.GetCmdID(cmdName), params, table.empty)
+	local accepted = Spring.GiveOrderToUnit(worker.unitID, GG.CustomCommands.GetCmdID(cmdName), params, table.empty)
+	if accepted == false then
+		GG.Delay.DelayCall(IssueStep, {workerOid, taskOid, cmdName, targetOid}, RETRY_FRAMES)
+	end
 end
 
 Task.NextCommand = function(self, workerOid)
@@ -282,7 +292,7 @@ Task.NextCommand = function(self, workerOid)
 	if nextIndex > #self.cmdQ then nextIndex = 1 end -- commands can repeat without the task being finished
 	local nextCmd = self.cmdQ[nextIndex]
 	Spring.Echo(workerOid, "NextCommand", nextCmd.cmd)
-	GG.Delay.DelayCall(IssueStep, {workerOid, nextCmd.cmd, nextCmd.targetOid}, 10)
+	GG.Delay.DelayCall(IssueStep, {workerOid, self.oid, nextCmd.cmd, nextCmd.targetOid}, 10)
 	self.workerIndex[workerOid] = nextIndex
 end
 

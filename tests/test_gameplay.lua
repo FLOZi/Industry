@@ -184,6 +184,38 @@ test("a site destroyed mid-build: builders go home and are free again", function
 	end
 end)
 
+test("a refused step is retried: a worker waits for stock, then delivers", function()
+	local w, State, yard = started()
+	yard.resources.bricks = 0 -- nothing to carry yet
+	local site = placeSite(w, State, yard, "test", 1200, 1200)
+	w.Step(200)
+	truthy(not site.readyToBuild, "nothing could be delivered")
+	eq(site.needs.bricks, 10, "nothing reserved while refused")
+	truthy(State.Get(site.costsTaskOid), "the task is still waiting")
+	local waiting = 0
+	State.ForEach(function(o) if o.type == "worker" and o.taskOid then waiting = waiting + 1 end end)
+	eq(waiting, 2, "both workers still on the task")
+
+	yard.resources.bricks = 100 -- stock arrives
+	w.StepUntil(function() return site.finished end, 4000, "site finished once stocked")
+	eq(countType(State, "task"), 0)
+end)
+
+test("no order is given to a worker whose task has already finished", function()
+	local w, State, yard = started()
+	local site = placeSite(w, State, yard, "test", 1200, 1200)
+	w.StepUntil(function() return site.finished end, 4000, "site finished")
+	local stray = 0
+	local give = w.G.Spring.GiveOrderToUnit
+	w.G.Spring.GiveOrderToUnit = function(id, cmd, ...)
+		-- the builders' trip home is expected; a task step (deliver, build) is not
+		if w.G.GG.CustomCommands.names[cmd] ~= "CMD_RETURN" then stray = stray + 1 end
+		return give(id, cmd, ...)
+	end
+	w.Step(300) -- any leftover delayed steps would fire here
+	eq(stray, 0, "no stray task steps")
+end)
+
 test("a rejected delivery leaves no trace: the worker can deliver elsewhere", function()
 	local w, State, yard = started()
 	local S = w.G.Spring

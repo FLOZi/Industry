@@ -83,8 +83,7 @@ function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOpt
 			-- trace (a stale deliverys[unitID] would block every later delivery).
 			-- check if target is fillings its costs
 			if target.needs and (target.needs[resource] or 0) <= 0 then
-				Spring.Echo("Nah blud, I'm full")
-				return false -- we already allocated all needed resources
+				return false -- we already allocated all needed resources (the task retries)
 			end
 			if not worker:CanReceive(resource, amount) then
 				return false -- already carrying, or cannot carry that much
@@ -94,8 +93,7 @@ function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOpt
 			end
 			local base = GG.State.Get(worker.workplaceOid)
 			if (base.resources[resource] or 0) < amount then
-				Spring.Echo("Base is out of " .. resource)
-				return false -- nothing to pick up
+				return false -- nothing to pick up (the task retries)
 			end
 			local x,y,z = GetUnitPosition(targetID)
 			local delivery = {}
