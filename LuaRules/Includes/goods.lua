@@ -16,6 +16,8 @@ Goods.defs = {
 	bricks = { name = "Bricks" },
 	timber = { name = "Timber" },
 	wheat  = { name = "Wheat" },
+	flour  = { name = "Flour" },
+	bread  = { name = "Bread" },
 }
 
 function Goods.Valid(goods)

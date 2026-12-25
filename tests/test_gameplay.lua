@@ -320,7 +320,7 @@ test("unknown goods are refused, and the dev command says what is known", functi
 	eq(yard.resources.brciks, nil, "no phantom goods")
 	eq(yard:ReceiveResource("bricks", 5), true)
 	local reply = w.Command("give brciks 5")
-	truthy(reply:find("unknown goods") and reply:find("bricks, timber, wheat"), reply)
+	truthy(reply:find("unknown goods") and reply:find("bread, bricks, flour, timber, wheat"), reply)
 end)
 
 test("a worker dying mid-delivery: reservation released, place in the task refilled", function()
