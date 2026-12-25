@@ -213,7 +213,9 @@ commands.fields = function(playerID)
 			if State.Get(oid).finished then built = built + 1 end
 		end
 		Reply(playerID, "field " .. obj.oid .. ": " .. (obj.formed and "formed" or "not formed") .. (obj:CanChange() and ", open to new posts" or ", under crop") .. ", corners built "
-			.. built .. "/" .. #obj.posts .. ", furrows " .. #obj.furrows .. ", wheat "
+			.. built .. "/" .. #obj.posts .. ", furrows " .. #obj.furrows .. " (+" .. obj.unreachable .. " out of reach)"
+			.. ", " .. (({[0] = "fallow", "sowing", "growing", "harvesting"})[obj.state] or "?")
+			.. ", standing " .. math.floor(obj.yield) .. ", workers " .. obj.workerCount .. ", wheat "
 			.. obj:Stock("wheat") .. "/" .. obj:Capacity("wheat"))
 		for i, a in ipairs(obj.outline) do
 			local b = obj.outline[i % #obj.outline + 1]

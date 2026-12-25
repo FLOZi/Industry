@@ -236,9 +236,178 @@ test("a crop is lost only if the field is", function()
 	local gate, a, b = square(spawn, 1200, 1200)
 	gate.state, gate.yield = 3, gate:Capacity("wheat")
 	w.G.Spring.DestroyUnit(a.unitID)
-	eq(gate.state, 3); eq(gate.yield, gate:Capacity("wheat"), "cut down to the smaller field")
+	eq(gate.state, 3)
+	truthy(math.abs(gate.yield - gate:Capacity("wheat")) < 1, "cut down to the smaller field")
+	eq(gate.furrows[1].done, 0, "and all still to be cut")
 	w.G.Spring.DestroyUnit(b.unitID)
 	eq(gate.formed, false); eq(gate.state, 0); eq(gate.yield, 0)
+end)
+
+-- A formed field with n workers, about to be sown
+local function staffed(spawn, w, State, x, z, n)
+	local gate = square(spawn, x, z)
+	for _ = 1, n do gate:AssignWorker(State.classes.worker:Begin(x + 20, 0, z + 20)) end
+	gate.fallowTicks = 1000
+	w.StepUntil(function() return gate.state == 1 end, 50, "sowing")
+	return gate
+end
+local function done(gate)
+	local sum = 0
+	for _, f in ipairs(gate.furrows) do sum = sum + f.done end
+	return sum
+end
+
+test("workers walk every furrow, one worker to each", function()
+	local w, State, yard, place, spawn = started()
+	local gate = staffed(spawn, w, State, 1200, 1200, 5)
+	local visited, most = {}, 0
+	while gate.state == 1 do
+		w.Step(1)
+		local out, claimed = 0, {}
+		for oid in pairs(gate.workers) do
+			local worker = State.Get(oid)
+			if worker.furrow then
+				out = out + 1
+				truthy(not claimed[worker.furrow], "two workers on furrow " .. worker.furrow)
+				claimed[worker.furrow] = true
+				local f = gate.furrows[worker.furrow]
+				local x, _, z = w.G.Spring.GetUnitPosition(worker.unitID)
+				if f and math.abs((z - f.z1) * (f.x2 - f.x1) - (x - f.x1) * (f.z2 - f.z1)) / f.length < 12 then
+					visited[f.row] = math.max(visited[f.row] or 0, f.done)
+				end
+			end
+		end
+		most = math.max(most, out)
+		if w.frame > 20000 then error("never sown") end
+	end
+	eq(most, 5, "all five were out at once")
+	for _, f in ipairs(gate.furrows) do truthy((visited[f.row] or 0) > f.length * 0.8, "row " .. f.row .. " was walked") end
+	truthy(math.abs(gate.yield - done(gate) / 16) < 0.01, "what is standing is what was sown")
+	w.Step(400) -- (the crop takes 500)
+	for oid in pairs(gate.workers) do truthy(gate.idleWorkers[oid], "back at the gate with nothing to do") end
+	eq(count(State, "task"), 0)
+end)
+
+test("no workers, no sowing", function()
+	local w, State, yard, place, spawn = started()
+	local gate = staffed(spawn, w, State, 1200, 1200, 0)
+	w.Step(3000)
+	eq(gate.state, 1); eq(gate.yield, 0)
+end)
+
+test("a furrow is finished by someone else if its worker dies", function()
+	local w, State, yard, place, spawn = started()
+	local gate = staffed(spawn, w, State, 1200, 1200, 2)
+	local victim
+	w.StepUntil(function()
+		for oid in pairs(gate.workers) do
+			local worker = State.Get(oid)
+			local f = worker.furrow and gate.furrows[worker.furrow]
+			if f and f.done > 100 and f.done < 200 then victim = worker; return true end
+		end
+	end, 3000, "a part-worked furrow")
+	local index = victim.furrow
+	local part = gate.furrows[index].done
+	w.G.Spring.DestroyUnit(victim.unitID)
+	eq(gate.furrows[index].done, part, "the work is kept"); eq(gate:ClaimedBy(index), nil)
+	w.StepUntil(function() return gate.state == 2 end, 30000, "sown")
+	truthy(math.abs(gate.yield - gate:Capacity("wheat")) < 1, "all of it, none twice")
+end)
+
+test("a full store stops the harvest until some is fetched", function()
+	local w, State, yard, place, spawn = started()
+	local gate = staffed(spawn, w, State, 1200, 1200, 5)
+	local full = gate:Capacity("wheat")
+	gate:ReceiveResource("wheat", full - 50)
+	w.StepUntil(function() return gate:Free("wheat") == 0 end, 30000, "store full")
+	w.Step(1000)
+	eq(gate.state, 3)
+	for oid in pairs(gate.workers) do truthy(gate.idleWorkers[oid], "waiting at the gate") end
+	eq(gate:Stock("wheat"), full, "no more than it holds")
+	gate.resources.wheat = 0
+	w.StepUntil(function() return gate.state == 0 end, 30000, "harvest finished")
+	truthy(gate:Stock("wheat") + 50 >= full - 1 and gate:Stock("wheat") + 50 <= full, "nothing lost or invented: " .. gate:Stock("wheat"))
+end)
+
+test("a full store is emptied into a warehouse by the field's own folk", function()
+	local w, State, yard, place, spawn = started()
+	local store = w.G.GG.ObjectFactory["warehouse"]:Begin("warehouse", 1100, 0, 1500, 0, true)
+	local gate = staffed(spawn, w, State, 1200, 1200, 5)
+	gate:ReceiveResource("wheat", gate:Capacity("wheat"))
+	w.StepUntil(function() return gate.state == 3 end, 30000, "harvest")
+	w.StepUntil(function() return store:Stock("wheat") > 5 end, 10000, "hauling")
+end)
+
+test("furrows across a river with no way over are left out", function()
+	local w, State, yard, place, spawn = started()
+	local function dry(x) return x < 1340 or x > 1380 end
+	w.G.Spring.GetGroundHeight = function(x) return dry(x) and 0 or -20 end
+	w.G.Spring.TestMoveOrder = function(_, x) return dry(x) end
+	local gate = square(spawn, 1200, 1200)
+	truthy(#gate.furrows > 0); truthy(gate.unreachable > 0)
+	for _, f in ipairs(gate.furrows) do truthy(f.x1 < 1340 and f.x2 < 1340, "only the gate's side") end
+	truthy(gate:Capacity("wheat") < 200, "and the field holds only what grows there")
+	-- a bridge: found when it is next sown
+	w.G.Spring.TestMoveOrder = function(_, x, _, z) return dry(x) or z < 1100 end
+	gate.fallowTicks = 1000
+	w.Step(20)
+	eq(gate.unreachable, 0)
+end)
+
+test("a worker who gets stuck skips the furrow, and the field carries on", function()
+	local w, State, yard, place, spawn = started()
+	local gate = staffed(spawn, w, State, 1200, 1200, 2)
+	-- a wall nobody told the field about, across the middle of a few rows
+	w.G.GG.ObjectFactory["building"]:Begin("test", 1368, 0, 1368, 0, true)
+	local move = w.G.Spring.SetUnitMoveGoal
+	w.G.Spring.SetUnitMoveGoal = function(id, x, y, z, r)
+		local ux, _, uz = w.G.Spring.GetUnitPosition(id)
+		if math.abs(uz - 1368) < 20 and math.abs(ux - 1368) < 30 then x, z = ux, uz end -- can't get by
+		return move(id, x, y, z, r)
+	end
+	w.StepUntil(function() return gate.state == 2 end, 60000, "sown")
+	local skipped = 0
+	for _, f in ipairs(gate.furrows) do if f.skipped then skipped = skipped + 1 end end
+	truthy(skipped > 0 and skipped < 6, skipped .. " skipped")
+	truthy(gate.yield < gate:Capacity("wheat"), "a smaller crop")
+	w.G.Spring.SetUnitMoveGoal = move
+	w.StepUntil(function() return gate.state == 0 end, 60000, "harvested all the same")
+	truthy(gate:Stock("wheat") < gate:Capacity("wheat"))
+end)
+
+test("a post lost while folk are out working does not confuse them", function()
+	local w, State, yard, place, spawn = started()
+	local gate, a = square(spawn, 1200, 1200)
+	for _ = 1, 5 do gate:AssignWorker(State.classes.worker:Begin(1220, 0, 1220)) end
+	gate.fallowTicks = 1000
+	w.Step(400)
+	w.G.Spring.DestroyUnit(a.unitID)
+	w.StepUntil(function() return gate.state == 2 end, 30000, "sown")
+	truthy(math.abs(gate.yield - gate:Capacity("wheat")) < 1)
+	-- and losing the gate leaves nobody working
+	gate.growth = 99
+	w.Step(200)
+	w.G.Spring.DestroyUnit(gate.unitID)
+	w.Step(1000)
+	eq(count(State, "task"), 0)
+end)
+
+test("work goes on after a save and load, and where refusals are not reported", function()
+	local w = H.New({ capacity = 1, lenient = true })
+	w.Start()
+	local State = w.G.GG.State
+	local gate = w.G.GG.ObjectFactory["postfield"]:Begin("field_gate", 1200, 0, 1200, 0, true)
+	for _, p in ipairs({ { 1520, 1200 }, { 1520, 1520 }, { 1200, 1520 } }) do
+		w.G.GG.ObjectFactory["fieldpost"]:Begin("field_post", p[1], 0, p[2], 0, true)
+	end
+	for _ = 1, 3 do gate:AssignWorker(State.classes.worker:Begin(1220, 0, 1220)) end
+	gate.fallowTicks = 1000
+	w.Step(500)
+	truthy(done(gate) > 0)
+	truthy(w.Command("roundtrip"):find("round trip ok"))
+	gate = State.Get(gate.oid)
+	w.StepUntil(function() return gate.state == 2 end, 30000, "sown")
+	truthy(math.abs(gate.yield - gate:Capacity("wheat")) < 1)
 end)
 
 print(("fields: %d passed, %d failed"):format(passed, failed))

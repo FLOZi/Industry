@@ -41,6 +41,7 @@ local CROPS = {
 		spoilRate   = 1, -- how quickly the crop deteriorates after harvesting window passes
 	},
 }
+GG.Crops = CROPS
 
 -- Returns the object for an engine unit ID. NOTE: the argument is a *unitID*. To look
 -- an object up by its stable ID use GG.State.Get(oid).

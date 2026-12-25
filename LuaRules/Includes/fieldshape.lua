@@ -275,4 +275,100 @@ function FieldShape.Furrows(outline, options)
 	return furrows, total
 end
 
+-- Marks each furrow with furrow.patch, a number shared by all those that can be reached
+-- from one another by stepping from row to row. (Good ground either side of a river, say,
+-- makes two patches.) Returns the number of patches.
+function FieldShape.MarkPatches(furrows)
+	if #furrows == 0 then return 0 end
+	local f = furrows[1]
+	local dx, dz = (f.x2 - f.x1) / f.length, (f.z2 - f.z1) / f.length
+	local parent, from, to, byRow = {}, {}, {}, {}
+	for i, f in ipairs(furrows) do
+		local u1, u2 = f.x1 * dx + f.z1 * dz, f.x2 * dx + f.z2 * dz
+		parent[i], from[i], to[i] = i, math.min(u1, u2), math.max(u1, u2)
+		byRow[f.row] = byRow[f.row] or {}
+		table.insert(byRow[f.row], i)
+	end
+	local function Root(i)
+		while parent[i] ~= i do i = parent[i] end
+		return i
+	end
+	for i, f in ipairs(furrows) do
+		for _, j in ipairs(byRow[f.row + 1] or {}) do
+			if from[i] < to[j] and from[j] < to[i] then -- side by side somewhere
+				local a, b = Root(i), Root(j)
+				parent[math.max(a, b)] = math.min(a, b)
+			end
+		end
+	end
+	local number, count = {}, 0
+	for i, f in ipairs(furrows) do
+		local root = Root(i)
+		if not number[root] then
+			count = count + 1
+			number[root] = count
+		end
+		f.patch = number[root]
+	end
+	return count
+end
+
+-- Which patches can be walked to from x, z? Spreads out over a grid of `cell` elmos from
+-- there until every patch is found or there is nowhere left to go.
+--   walkable   function(x, z) -> boolean: can folk stand here?
+--   margin     how far beyond the furrows to look for a way round (512)
+-- Returns {[patch] = true}. Call MarkPatches first.
+function FieldShape.ReachablePatches(furrows, x, z, walkable, margin)
+	local CELL, WIDTH = 16, 65536 -- a cell's key is ix * WIDTH + iz
+	margin = margin or 512
+	local reached, wanted, left = {}, {}, 0
+	local ix, iz = floor(x / CELL), floor(z / CELL)
+	local xMin, xMax, zMin, zMax = ix, ix, iz, iz
+	local counted = {}
+	for _, f in ipairs(furrows) do
+		if not counted[f.patch] then
+			counted[f.patch] = true
+			left = left + 1
+		end
+		for _, t in ipairs({ 0, 0.5, 1 }) do
+			local cx = floor((f.x1 + (f.x2 - f.x1) * t) / CELL)
+			local cz = floor((f.z1 + (f.z2 - f.z1) * t) / CELL)
+			local key = cx * WIDTH + cz
+			wanted[key] = wanted[key] or {}
+			wanted[key][f.patch] = true
+			xMin, xMax = math.min(xMin, cx), math.max(xMax, cx)
+			zMin, zMax = math.min(zMin, cz), math.max(zMax, cz)
+		end
+	end
+	local extra = floor(margin / CELL)
+	xMin, xMax, zMin, zMax = xMin - extra, xMax + extra, zMin - extra, zMax + extra
+
+	local queueX, queueZ, head = { ix }, { iz }, 1
+	local seen = { [ix * WIDTH + iz] = true }
+	local function Try(cx, cz)
+		if cx < xMin or cx > xMax or cz < zMin or cz > zMax then return end
+		local key = cx * WIDTH + cz
+		if seen[key] then return end
+		seen[key] = true
+		if walkable((cx + 0.5) * CELL, (cz + 0.5) * CELL) then
+			queueX[#queueX + 1], queueZ[#queueZ + 1] = cx, cz
+		end
+	end
+	while left > 0 and queueX[head] do
+		local cx, cz = queueX[head], queueZ[head]
+		head = head + 1
+		for patch in pairs(wanted[cx * WIDTH + cz] or {}) do
+			if not reached[patch] then
+				reached[patch] = true
+				left = left - 1
+			end
+		end
+		Try(cx + 1, cz)
+		Try(cx - 1, cz)
+		Try(cx, cz + 1)
+		Try(cx, cz - 1)
+	end
+	return reached
+end
+
 return FieldShape

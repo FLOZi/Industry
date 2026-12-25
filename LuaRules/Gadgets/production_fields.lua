@@ -31,8 +31,26 @@ if (gadgetHandler:IsSyncedCode()) then
 -- * Neighbouring fields can share a post: the yard's "Join Post" command adds a post that
 --   already exists to the field that a new post there would have joined.
 --
+-- Sowing and harvesting are done on foot, at a walk. A worker claims a furrow, goes to its
+-- nearer end and walks it (CMD_WORK), then claims the next: the nearest one left in the
+-- same patch of ground, or else the nearest anywhere in the field. When there are none
+-- left it goes back to the gate. Work done is kept in the furrow, so a worker who dies or
+-- is called away leaves a part-worked furrow for the next. The wheat goes straight into
+-- the field's store as it is cut; if that is full, the harvest waits for it to be fetched.
+--
+-- The furrows are laid when the field forms, and again before each sowing in case something
+-- has been built there. Furrows that can't be walked to from the gate are left out, and
+-- one that a worker gets stuck on the way to is skipped until the next sowing.
+--
+-- A furrow (see fieldshape.lua) also has:
+--   patch      from FieldShape.MarkPatches
+--   done       elmos worked so far, from x1, z1
+--   workerOid  who claimed it. Only counts while that worker says the same: see ClaimedBy
+--   skipped    given up on until the next sowing
+--
 -- Fields that hold oids:
 --   postfield  posts[i]      the corners in order round the field, itself included
+--              furrows[i].workerOid
 --   fieldpost  fieldOids[i]  the fields this post is a corner of
 --------------------------------------------------------------------------------
 
@@ -41,13 +59,24 @@ local Building = State.classes.building
 local Field = State.classes.field
 local FieldShape = VFS.Include("LuaRules/Includes/fieldshape.lua", nil, VFS.ZIP)
 
+local Task = GG.Task
+
 local CMD_JOIN_POST = GG.CustomCommands.GetCmdID("CMD_JOIN_POST")
+local CMD_WORK = GG.CustomCommands.GetCmdID("CMD_WORK")
 
 local GRID = 16 -- elmos: a 1x1 footprint
-local FALLOW, SOWING, HARVESTING = 0, 1, 3 -- Field.state
+local FALLOW, SOWING, GROWING, HARVESTING = 0, 1, 2, 3 -- Field.state
 local FALLOW_TICKS = 180 -- a minute, at a tick every 10 frames. TODO: seasons should decide this
 local ELMOS_PER_WHEAT = 16 -- of furrow, so a 16x16 elmo square gives one, as in the square fields
 local MIN_NORMAL_Y = math.cos(math.rad(20)) -- ground steeper than this is not worked
+
+
+-- Walking furrows, in elmos
+local GOAL_RADIUS = 8
+local ARRIVE_DIST = 16 -- near enough to the start of a furrow to begin on it
+local END_DIST = 12 -- near enough to the far end to call it done
+local MAX_STRAY = 24 -- further than this to the side of a furrow is not working it
+local STUCK_DIST, STUCK_FRAMES = 16, 300 -- not getting further than this in ten seconds
 
 -- To the centre of a grid square, as the engine does for a 1x1 building
 local function Snap(x)
@@ -72,6 +101,8 @@ local PostField = State.NewClass("postfield", Field)
 PostField.luaPlaced = true
 PostField.formed = false
 PostField.fallowTicks = 0 -- how long it has been fallow
+PostField.unreachable = 0 -- how many furrows were left out as there is no way to them
+PostField.sheaf = 0 -- cut, but not yet a whole unit of wheat (or no room for it)
 PostField.Init = function(self)
 	self.posts = {}
 	self.outline = {} -- {x, z} of each corner, once formed
@@ -147,9 +178,7 @@ PostField.RemovePost = function(self, postOid)
 		self.outline, self.furrows = {}, {}
 		self.stores.wheat = nil
 	end
-	if self:TryForm() then
-		self.yield = math.min(self.yield, self.stores.wheat)
-	else -- no longer a field: whatever was growing is lost
+	if not self:TryForm() then -- no longer a field: whatever was growing is lost
 		self.state, self.yield, self.growth = FALLOW, 0, 0
 	end
 end
@@ -178,17 +207,52 @@ local function MakeUsable()
 	end
 end
 
+local folkDefID = UnitDefNames["folk_male"].id
+local function Walkable(x, z)
+	return x >= 0 and z >= 0 and x < Game.mapSizeX and z < Game.mapSizeZ
+		and Spring.TestMoveOrder(folkDefID, x, Spring.GetGroundHeight(x, z), z)
+end
+
+-- Fills the outline with fresh furrows, leaving out any there is no way to
+PostField.LayFurrows = function(self)
+	local all = FieldShape.Furrows(self.outline, { usable = MakeUsable() })
+	FieldShape.MarkPatches(all)
+	local reached = FieldShape.ReachablePatches(all, self.xyz[1], self.xyz[3], Walkable)
+	self.furrows = {}
+	local length = 0
+	for _, furrow in ipairs(all) do
+		if reached[furrow.patch] then
+			furrow.done = 0
+			self.furrows[#self.furrows + 1] = furrow
+			length = length + furrow.length
+		end
+	end
+	self.unreachable = #all - #self.furrows
+	self.stores.wheat = math.floor(length / ELMOS_PER_WHEAT)
+	return length
+end
+
 PostField.TryForm = function(self)
 	if #self.posts < 3 or not self:AllBuilt() then return false end
 	local outline = self:Corners()
 	if not FieldShape.IsSimple(outline) then return false end
-	local furrows, length = FieldShape.Furrows(outline, { usable = MakeUsable() })
 	self.outline = outline
-	self.furrows = furrows
-	self.stores.wheat = math.floor(length / ELMOS_PER_WHEAT)
+	local length = self:LayFurrows()
 	self.formed = true
+	if self.state ~= FALLOW then
+		-- It changed shape with a crop in it (a post was lost). Keep what was standing, as far
+		-- as it still fits, by calling the first furrows worked and the rest not.
+		self.yield = math.min(self.yield, length / ELMOS_PER_WHEAT)
+		local worked = self.yield * ELMOS_PER_WHEAT
+		if self.state == HARVESTING then worked = length - worked end
+		for _, furrow in ipairs(self.furrows) do
+			furrow.done = math.min(furrow.length, worked)
+			worked = worked - furrow.done
+		end
+	end
 	self.fallowTicks = 0 -- time to add another post, if it is fallow
-	Spring.Echo("[fields] field " .. self.oid .. ": " .. #outline .. " corners, " .. #furrows .. " furrows")
+	Spring.Echo("[fields] field " .. self.oid .. ": " .. #outline .. " corners, " .. #self.furrows .. " furrows"
+		.. (self.unreachable > 0 and (", " .. self.unreachable .. " more out of reach") or ""))
 	return true
 end
 
@@ -205,19 +269,249 @@ PostField.OnDestroyed = function(self)
 	end
 end
 
+PostField.Crop = function(self)
+	return GG.Crops[self.cropName]
+end
+
+local function IsDone(furrow)
+	return furrow.skipped or furrow.done >= furrow.length
+end
+
+-- The worker on this furrow, if there is one. Both have to agree, and the worker has to be
+-- on a job, so a claim lapses by itself if the worker dies or is given something else to do.
+PostField.ClaimedBy = function(self, index)
+	local worker = State.Get(self.furrows[index].workerOid)
+	if worker and worker.furrow == index and worker.taskOid and worker.workplaceOid == self.oid then
+		return worker
+	end
+	return nil
+end
+
+-- The furrow this worker has claimed and not finished, or nil
+PostField.FurrowOf = function(self, worker)
+	local furrow = self.furrows[worker.furrow or 0]
+	if furrow and furrow.workerOid == worker.oid and not IsDone(furrow) then
+		return furrow
+	end
+	return nil
+end
+
+-- Finds the worker at x, z its next furrow: in `patch` if there is one, then the nearest.
+-- Returns nil if there is nothing left to claim.
+PostField.Claim = function(self, worker, x, z, patch)
+	worker.furrow = nil
+	local best, bestAway, bestDist, bestFlip
+	for i, f in ipairs(self.furrows) do
+		if not IsDone(f) and not self:ClaimedBy(i) then
+			local t = f.done / f.length
+			local dist = (f.x1 + (f.x2 - f.x1) * t - x) ^ 2 + (f.z1 + (f.z2 - f.z1) * t - z) ^ 2
+			local flip = false
+			if f.done == 0 then -- not begun: either end will do
+				local dist2 = (f.x2 - x) ^ 2 + (f.z2 - z) ^ 2
+				if dist2 < dist then dist, flip = dist2, true end
+			end
+			local away = (patch and f.patch ~= patch) and 1 or 0
+			if not best or away < bestAway or (away == bestAway and dist < bestDist) then
+				best, bestAway, bestDist, bestFlip = i, away, dist, flip
+			end
+		end
+	end
+	if not best then return nil end
+	local furrow = self.furrows[best]
+	if bestFlip then
+		furrow.x1, furrow.z1, furrow.x2, furrow.z2 = furrow.x2, furrow.z2, furrow.x1, furrow.z1
+	end
+	furrow.workerOid = worker.oid
+	worker.furrow = best
+	return furrow
+end
+
+-- Puts whole units of what has been cut into the store, as far as there is room
+PostField.Bank = function(self)
+	local goods = self:Crop().resource
+	local amount = math.min(math.floor(self.sheaf + 0.001), self:Free(goods))
+	if amount > 0 and self:ReceiveResource(goods, amount) then
+		self.sheaf = math.max(self.sheaf - amount, 0)
+	end
+end
+
+-- Is there work for folk to do in the furrows now? Not if there is nowhere to put the wheat.
+PostField.CanWork = function(self)
+	return self.formed and (self.state == SOWING or (self.state == HARVESTING and self.sheaf + 0.001 < 1))
+end
+
+-- A worker has worked the next `distance` elmos of the furrow
+PostField.WorkFurrow = function(self, furrow, distance)
+	distance = math.min(distance, furrow.length - furrow.done)
+	furrow.done = furrow.done + distance
+	local amount = distance / ELMOS_PER_WHEAT
+	if self.state == SOWING then
+		self.yield = self.yield + amount
+	elseif self.state == HARVESTING then
+		self.yield = math.max(self.yield - amount, 0)
+		self.sheaf = self.sheaf + amount * self.yieldMult
+		self:Bank()
+	end
+end
+
+-- Gives up on a furrow until the next sowing, and on what grew or would have grown there
+PostField.SkipFurrow = function(self, furrow)
+	local lost = self.state == SOWING and furrow.done or furrow.length - furrow.done
+	self.yield = math.max(self.yield - lost / ELMOS_PER_WHEAT, 0)
+	furrow.skipped = true
+	Spring.Echo("[fields] field " .. self.oid .. ": a worker got stuck, so a furrow has been skipped")
+end
+
+PostField.AllDone = function(self)
+	for _, furrow in ipairs(self.furrows) do
+		if not IsDone(furrow) then return false end
+	end
+	return true
+end
+
+-- Sends every idle worker there is a furrow for out to work, lowest oid first
+PostField.SendWorkers = function(self)
+	local idle = {}
+	for oid in pairs(self.idleWorkers) do idle[#idle + 1] = oid end
+	table.sort(idle)
+	for _, oid in ipairs(idle) do
+		local worker = State.Get(oid)
+		local x, _, z = Spring.GetUnitPosition(worker.unitID)
+		if not self:Claim(worker, x, z) then return end
+		local task = Task:Create({
+			{ cmd = "CMD_WORK", targetOid = self.oid },
+			{ cmd = "CMD_RETURN" },
+		}, 1, "furrows")
+		task.once = true
+		task.buildingOid = self.oid
+		task:AllocateWorker(oid)
+	end
+end
+
 PostField.Tick = function(self)
 	if not self.formed then return end
+	local crop = self:Crop()
 	if self.state == FALLOW then
 		self.fallowTicks = self.fallowTicks + 1
-		if self.fallowTicks < FALLOW_TICKS or not self:AllBuilt() then return end
-		self.state = SOWING
+		if self.fallowTicks >= FALLOW_TICKS and self:AllBuilt() then
+			self:LayFurrows()
+			self.yield = 0
+			self.state = SOWING
+		end
+	elseif self.state == SOWING then
+		if self:AllDone() then
+			self.growth = 0
+			self.state = GROWING
+		end
+	elseif self.state == GROWING then
+		self.growth = self.growth + crop.growthRate
+		if self.growth >= 100 then
+			for _, furrow in ipairs(self.furrows) do
+				furrow.done = 0 -- (those skipped at sowing stay skipped: nothing grew there)
+			end
+			self.sheaf = 0
+			self.state = HARVESTING
+		end
+	elseif self.state == HARVESTING then
+		self:Bank()
+		if self:AllDone() and self:CanWork() then -- all cut, and all put away
+			self.yield, self.sheaf = 0, 0
+			self.fallowTicks = 0
+			self.state = FALLOW
+		end
 	end
-	local before = self.state
-	Field.Tick(self)
-	if before == HARVESTING and self.state == SOWING then -- all cut: rest it first
-		self.state = FALLOW
-		self.fallowTicks = 0
+	-- a nearly full store sends its excess to a warehouse, if there is one (production.lua).
+	-- This comes first, or a harvest that is waiting for room would never get it.
+	if GG.HaulExcess then
+		GG.HaulExcess(self, crop.resource, math.max(math.floor(self:Capacity(crop.resource) / 4), 1))
 	end
+	if self:CanWork() then
+		self:SendWorkers()
+	end
+end
+
+
+-- CMD_WORK, given to a worker with its field's gate as the target
+-- Runtime only: walking[unitID] = {furrow, started, x, z, frame}. started: it has reached
+-- the furrow. x, z, frame: where it was when it last got anywhere.
+local walking = {}
+
+local function AllowWork(unitID, gateID)
+	local worker, field = State.GetByUnit(unitID), State.GetByUnit(gateID)
+	return worker and worker.type == "worker" and field and field.type == "postfield"
+		and worker.workplaceOid == field.oid and field:CanWork() or false
+end
+
+-- Returns true when the worker is finished here
+local function WorkStep(unitID, gateID)
+	if not AllowWork(unitID, gateID) then return true end
+	local worker, field = State.GetByUnit(unitID), State.GetByUnit(gateID)
+	local x, _, z = Spring.GetUnitPosition(unitID)
+	local frame = Spring.GetGameFrame()
+
+	local furrow = field:FurrowOf(worker) or field:Claim(worker, x, z)
+	if not furrow then return true end
+	local walk = walking[unitID]
+	if not walk or walk.furrow ~= furrow then
+		walk = { furrow = furrow, started = false, x = x, z = z, frame = frame }
+		walking[unitID] = walk
+	end
+
+	-- where it is along the furrow, and how far to the side
+	local dx, dz = (furrow.x2 - furrow.x1) / furrow.length, (furrow.z2 - furrow.z1) / furrow.length
+	local along = (x - furrow.x1) * dx + (z - furrow.z1) * dz
+	local aside = math.abs((z - furrow.z1) * dx - (x - furrow.x1) * dz)
+	if not walk.started and math.abs(along - furrow.done) < ARRIVE_DIST and aside < ARRIVE_DIST then
+		walk.started = true
+	end
+	if walk.started and aside < MAX_STRAY and along > furrow.done then
+		if furrow.length - along < END_DIST then along = furrow.length end
+		field:WorkFurrow(furrow, along - furrow.done)
+	end
+
+	if (x - walk.x) ^ 2 + (z - walk.z) ^ 2 > STUCK_DIST ^ 2 then
+		walk.x, walk.z, walk.frame = x, z, frame
+	elseif frame - walk.frame > STUCK_FRAMES then
+		-- Back to the gate, rather than on to the next: if it is the worker that is trapped,
+		-- not the furrow that is blocked, it would give up on the whole field one by one.
+		field:SkipFurrow(furrow)
+		return true
+	end
+	if not field:CanWork() then return true end -- the store is full
+	if IsDone(furrow) then
+		furrow = field:Claim(worker, x, z, furrow.patch)
+		if not furrow then return true end
+		walk = { furrow = furrow, started = false, x = x, z = z, frame = frame }
+		walking[unitID] = walk
+	end
+
+	local gx, gz = furrow.x2, furrow.z2
+	if not walk.started then
+		local t = furrow.done / furrow.length
+		gx, gz = furrow.x1 + (furrow.x2 - furrow.x1) * t, furrow.z1 + (furrow.z2 - furrow.z1) * t
+	end
+	Spring.SetUnitMoveGoal(unitID, gx, Spring.GetGroundHeight(gx, gz), gz, GOAL_RADIUS)
+	return false
+end
+
+function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
+	if cmdID ~= CMD_WORK then
+		return false
+	end
+	if not WorkStep(unitID, cmdParams[1]) then
+		return true, false
+	end
+	walking[unitID] = nil
+	local worker = State.GetByUnit(unitID)
+	if worker then
+		worker.furrow = nil
+		worker:TaskNextCmd() -- back to the gate
+	end
+	return true, true
+end
+
+function gadget:UnitDestroyed(unitID)
+	walking[unitID] = nil
 end
 
 
@@ -309,13 +603,18 @@ function gadget:UnitCreated(unitID, unitDefID)
 end
 
 function gadget:Initialize()
+	Spring.SetCustomCommandDrawData(CMD_WORK, "Working", {1,0.5,0,.8}, false)
 	for _, unitID in ipairs(Spring.GetAllUnits()) do
 		gadget:UnitCreated(unitID, Spring.GetUnitDefID(unitID))
 	end
 end
 
 function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
-	if cmdID ~= CMD_JOIN_POST then
+	if cmdID == CMD_WORK then
+		local allowed = AllowWork(unitID, cmdParams[1])
+		if not allowed then GG.Deliver.refused[unitID] = true end -- see cmd_deliver.lua
+		return allowed
+	elseif cmdID ~= CMD_JOIN_POST then
 		return true
 	end
 	local post = State.GetByUnit(cmdParams[1])

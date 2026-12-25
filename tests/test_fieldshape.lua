@@ -69,6 +69,26 @@ check(clear, "furrows stop at bad ground and carry on beyond it")
 f, total = F.Furrows(square, { usable = function() return false end })
 check(#f == 0 and total == 0, "nothing usable, no furrows")
 
+-- patches, and which of them can be reached
+f = F.Furrows(square)
+check(F.MarkPatches(f) == 1, "an open field is one patch")
+local bank = F.Furrows(square, { usable = function(x, z) return math.abs(x - z) > 40 end })
+check(F.MarkPatches(bank) == 2, "a river corner to corner makes two")
+local function river(x, z) return math.abs(x - z) > 20 end
+local got = F.ReachablePatches(bank, 300, 10, river)
+local ways = 0
+for _ in pairs(got) do ways = ways + 1 end
+check(ways == 1, "only the near bank can be reached")
+for _, a in ipairs(bank) do
+	if got[a.patch] then check(a.x1 > a.z1, "and it is the near one") end
+end
+local function ford(x, z) return river(x, z) or x > 500 end
+got = F.ReachablePatches(bank, 300, 10, ford)
+check(got[1] and got[2], "both can by a ford outside the field")
+got = F.ReachablePatches(bank, 300, 10, ford, 64)
+check(not (got[1] and got[2]), "but not one beyond the margin")
+check(next(F.ReachablePatches({}, 0, 0, river)) == nil and F.MarkPatches({}) == 0, "no furrows, no patches")
+
 -- Random fields, grown a post at a time on the 16-elmo grid
 math.randomseed(1)
 for n = 1, 500 do

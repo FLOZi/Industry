@@ -146,6 +146,8 @@ function H.New(opts)
 	S.GetGroundHeight = function() return 0 end
 	S.GetGroundNormal = function() return 0, 1, 0, 0 end
 	S.GetGroundBlocked = function() return false end
+	S.TestMoveOrder = function() return true end
+	G.Game = { mapSizeX = 8192, mapSizeZ = 8192 }
 	S.InsertUnitCmdDesc = function() end
 	S.FindUnitCmdDesc = function() return nil end
 	world.markers = {}
