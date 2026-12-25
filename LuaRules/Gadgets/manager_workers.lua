@@ -36,7 +36,7 @@ local CROPS = {
 	wheat = {
 		resource    = "wheat",
 		sowingRate  = 1, -- how many worker ticks are required to sow each square
-		growthRate  = 1, -- %/tick
+		growthRate  = 2, -- %/tick
 		harvestRate = 1, -- how much is harvested per worker tick
 		spoilRate   = 1, -- how quickly the crop deteriorates after harvesting window passes
 	},
@@ -568,23 +568,43 @@ Field.Offers = function(self, goods)
 	return self.finished and CROPS[self.cropName].resource == goods
 end
 
+-- The crop cycle, one step per tick (10 frames), on timers: no seasons yet.
+--   1 sowing:     each idle worker at the field sows `sowingRate` squares per tick, up to
+--                 the field's size. (yield counts what is standing in the field.)
+--   2 growing:    `growthRate` percent per tick. No workers needed.
+--   3 harvesting: each idle worker cuts `harvestRate` per tick into the field's store,
+--                 which is where the crop is offered from. A full store pauses the harvest.
+--                 When it is all cut, the field is sown again.
+-- (4, spoiling, is not used yet.)
 Field.Tick = function (self)
 	local crop = CROPS[self.cropName]
-	--Spring.Echo("I'm ticking!", crop.resource)
-	self:ReceiveResource(crop.resource, 1)
-	if self.workerCount > 0 then
-		if self.state == 1 then -- sowing
-			self.yield = self.yield + self.workerCount * crop.sowingRate
-		elseif self.state >= 3 and self.yield > 0 then -- harvesting
-			local collected = self.workerCount * crop.harvestRate
-			self.yield = math.max(self.yield - collected, 0)
-			self:ReceiveResource(crop.resource, collected)
-		end
-	elseif self.state == 2 then -- growing doesn't require workers present
-		self.growth = self.growth + crop.growthRate
+	local squares = self:Capacity(crop.resource) -- one per square
+	local workers = 0
+	for _ in pairs(self.idleWorkers) do workers = workers + 1 end
+	if self.state == 0 then
+		self.state = 1
 	end
-	if self.state == 4 and self.yield > 0 then -- spoiling
-		self.yield = self.yield - crop.spoilRate
+	if self.state == 1 then
+		self.yield = math.min(self.yield + workers * crop.sowingRate, squares)
+		if self.yield >= squares then
+			self.state = 2
+			self.growth = 0
+		end
+	elseif self.state == 2 then
+		self.growth = self.growth + crop.growthRate
+		if self.growth >= 100 then
+			self.state = 3
+		end
+	elseif self.state == 3 then
+		local cut = math.min(workers * crop.harvestRate, self.yield, self:Free(crop.resource))
+		if cut > 0 then
+			self.yield = self.yield - cut
+			self:ReceiveResource(crop.resource, cut * self.yieldMult)
+		end
+		if self.yield <= 0 then
+			self.yield = 0
+			self.state = 1
+		end
 	end
 end
 

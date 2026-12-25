@@ -520,6 +520,46 @@ test("producer: a worker that dies on an errand does not leave the producer stuc
 	eq(tasks, 0, "the supply task went with its worker")
 end)
 
+test("field cycle: sow, grow, harvest into the store, sow again; stops when the store is full", function()
+	local w, State, yard = started()
+	local f = w.G.GG.ObjectFactory["field"]:Begin("field_4", 1300, 0, 1300, 0, true)
+	for _ = 1, 2 do f:AssignWorker(w.G.GG.ObjectFactory["worker"]:Begin(1320, 0, 1320)) end
+	w.Step(10)
+	eq(f.state, 1, "starts by sowing")
+	truthy(f.yield > 0 and f.yield < 16, "partly sown")
+	w.StepUntil(function() return f.state == 2 end, 400, "sown, now growing")
+	eq(f.yield, 16, "every square sown")
+	local g1 = f.growth
+	w.Step(100)
+	truthy(f.growth > g1, "growing")
+	eq(f:Stock("wheat"), 0, "nothing to harvest yet")
+	w.StepUntil(function() return f.state == 3 end, 1000, "ready to harvest")
+	w.StepUntil(function() return f.state == 1 end, 400, "harvested, sown again")
+	eq(f:Stock("wheat"), 16, "the whole crop is in the store")
+	-- the store is full: the next crop grows but cannot be cut
+	w.StepUntil(function() return f.state == 3 end, 2000, "second crop ready")
+	w.Step(300)
+	eq(f.state, 3, "waiting to harvest")
+	eq(f:Stock("wheat"), 16, "store still full")
+	eq(f.yield, 16, "crop left standing")
+	-- someone takes some wheat: harvesting resumes
+	f.resources.wheat = 10
+	w.StepUntil(function() return f:Stock("wheat") == 16 end, 200, "harvest resumed")
+	w.Step(1)
+end)
+
+test("field cycle: growing needs no workers, sowing and harvesting do", function()
+	local w, State, yard = started()
+	local f = w.G.GG.ObjectFactory["field"]:Begin("field_4", 1300, 0, 1300, 0, true)
+	w.Step(300)
+	eq(f.yield, 0, "nobody to sow")
+	f.state, f.yield = 2, 16
+	w.StepUntil(function() return f.state == 3 end, 1000, "grew by itself")
+	w.Step(200)
+	eq(f:Stock("wheat"), 0, "nobody to harvest")
+	eq(f.yield, 16)
+end)
+
 test("unknown goods are refused, and the dev command says what is known", function()
 	local w, State, yard = started()
 	eq(yard:ReceiveResource("brciks", 5), false)
