@@ -180,6 +180,16 @@ local function GoHome(unitID)
 	delivery.inbound = true -- switch states to head home]]
 end
 
+-- Whatever a worker is still carrying goes back to its workplace. Normally that is
+-- nothing; it is the load of a delivery that was abandoned (target destroyed).
+local function DepositCargo(worker)
+	for goods, amount in pairs(worker.resources) do
+		if amount > 0 then
+			worker:TransferResource(worker.workplaceOid, goods, amount)
+		end
+	end
+end
+
 --[[function gadget:UnitIdle(unitID, unitDefID)
 	if UnitDefs[unitDefID].speed > 0 then
 		Spring.Echo(unitID, "is IDLE!")
@@ -241,6 +251,7 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 					--Spring.Echo("I'm home mofo!", math.sqrt(distance2), MIN_DIST2)
 					returning[unitID] = nil
 					local worker = GG.GetObjectFromID(unitID)
+					DepositCargo(worker)
 					if worker.taskOid then
 						worker:TaskNextCmd()
 					else -- no task to go back to (e.g. it was abandoned): available again

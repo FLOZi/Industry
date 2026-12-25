@@ -146,6 +146,10 @@ test("a site destroyed mid-delivery (its unit ID then reused) is cleaned up, not
 		if o.type == "worker" then truthy(o.idle, "worker " .. o.oid .. " idle again") end
 	end)
 	eq(#yard.sites, 0)
+	eq(yard.resources.bricks, 100, "the load picked up for the demolished site went back to the yard")
+	State.ForEach(function(o)
+		if o.type == "worker" then eq(o.resources.bricks or 0, 0, "worker " .. o.oid .. " carries nothing") end
+	end)
 end)
 
 test("a rejected delivery leaves no trace: the worker can deliver elsewhere", function()
