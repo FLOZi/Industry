@@ -1,0 +1,230 @@
+-- texlua tests/test_fields.lua
+-- Gates, posts and field forming, through the real gadgets against the stub engine
+local H = dofile("tests/harness.lua")
+local passed, failed = 0, 0
+local function test(name, fn)
+	local ok, err = pcall(fn)
+	if ok then passed = passed + 1 else failed = failed + 1; print("FAIL " .. name .. "\n     " .. tostring(err)) end
+end
+local function eq(a, b, msg) if a ~= b then error((msg or "") .. " expected " .. tostring(b) .. " got " .. tostring(a), 2) end end
+local function truthy(v, msg) if not v then error(msg or "expected truthy", 2) end end
+
+local function count(State, typeName)
+	local n = 0
+	State.ForEach(function(o) if o.type == typeName then n = n + 1 end end)
+	return n
+end
+
+local function started()
+	local w = H.New({ capacity = 1 })
+	w.Start()
+	local State, yard = w.G.GG.State, nil
+	State.ForEach(function(o) if o.type == "yard" then yard = o end end)
+	-- order the yard to place something; returns the new object, or nil if it was refused
+	local function place(defName, x, z)
+		local before = State.Town().nextOid
+		eq(w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def[defName].id, { x, 0, z, 0 }, {}), false, "the engine must not build it too:")
+		local new
+		State.ForEach(function(o) if o.oid >= before and (o.type == "postfield" or o.type == "fieldpost") then new = o end end)
+		return new
+	end
+	-- the same, but already built
+	local function spawn(defName, x, z)
+		return w.G.GG.ObjectFactory[defName == "field_gate" and "postfield" or "fieldpost"]:Begin(defName, x, 0, z, 0, true)
+	end
+	local function join(post)
+		w.G.Spring.GiveOrderToUnit(yard.unitID, w.G.GG.CustomCommands.GetCmdID("CMD_JOIN_POST"), { post.unitID }, {})
+	end
+	return w, State, yard, place, spawn, join
+end
+
+-- A formed 320x320 field with its gate at x, z
+local function square(spawn, x, z)
+	local gate = spawn("field_gate", x, z)
+	return gate, spawn("field_post", x + 320, z), spawn("field_post", x + 320, z + 320), spawn("field_post", x, z + 320)
+end
+
+test("folk build a gate and posts, and the field forms once they are all done", function()
+	local w, State, yard, place = started()
+	local gate = place("field_gate", 1200, 1200)
+	local posts = { place("field_post", 1500, 1200), place("field_post", 1500, 1500), place("field_post", 1200, 1500),
+		place("field_post", 1100, 1350), place("field_post", 1350, 1100), place("field_post", 1600, 1350) }
+	eq(#posts, 6); eq(#gate.posts, 7)
+	eq(gate.xyz[1], 1208, "snapped to the middle of a grid square")
+	while not gate.formed do
+		w.Step(1)
+		if w.frame > 20000 then error("never formed") end
+	end
+	for _, post in ipairs(posts) do truthy(post.finished, "every post is built first") end
+	eq(#gate.outline, 7); truthy(#gate.furrows > 10)
+	truthy(gate:Capacity("wheat") > 200, "it can hold what it grows")
+	w.Step(600)
+	eq(yard.resources.timber, 100 - 2 - 6, "timber paid")
+	eq(count(State, "task"), 0); eq(#yard.sites, 0)
+end)
+
+test("posts bring no folk with them, a gate does", function()
+	local w, State, _, place = started()
+	local gate = place("field_gate", 1200, 1200)
+	local post = place("field_post", 1500, 1200)
+	w.callAll("UnitFinished", post.unitID, w.def.field_post.id, 0)
+	eq(count(State, "worker"), 10)
+	w.callAll("UnitFinished", gate.unitID, w.def.field_gate.id, 0)
+	eq(count(State, "worker"), 12)
+end)
+
+test("no gate, no posts; and a post that does not fit is refused", function()
+	local w, State, yard, place = started()
+	eq(place("field_post", 1500, 1200), nil, "no field to join")
+	eq(#yard.sites, 0); eq(count(State, "fieldpost"), 0)
+	local gate = place("field_gate", 1200, 1200)
+	truthy(place("field_post", 1400, 1200))
+	eq(place("field_post", 1600, 1200), nil, "three corners in a line")
+	eq(#gate.posts, 2)
+end)
+
+test("a post is added to a formed field only while it is fallow", function()
+	local w, State, yard, place, spawn = started()
+	local gate = square(spawn, 1200, 1200)
+	truthy(gate.formed); eq(#gate.outline, 4)
+	gate.state = 2 -- growing
+	eq(place("field_post", 1360, 1100), nil, "refused while a crop is in")
+	gate.state = 0
+	local before = gate:Capacity("wheat")
+	local post = place("field_post", 1360, 1100)
+	truthy(post); eq(#gate.posts, 5)
+	truthy(gate.formed); eq(#gate.outline, 4, "the old outline stays until it is built")
+	w.StepUntil(function() return post.finished end, 5000, "post built")
+	eq(#gate.outline, 5); truthy(gate:Capacity("wheat") > before)
+end)
+
+test("a new gate takes the next posts, even right beside another field", function()
+	local w, State, yard, place, spawn = started()
+	local first = square(spawn, 1200, 1200)
+	local second = spawn("field_gate", 1600, 1200)
+	spawn("field_post", 1552, 1520) -- nearer to the first field
+	eq(#second.posts, 2); eq(#first.posts, 4)
+end)
+
+test("a post joins the nearest of several fallow fields", function()
+	local w, State, yard, place, spawn = started()
+	local a = square(spawn, 1200, 1200)
+	local b = square(spawn, 2200, 1200)
+	spawn("field_post", 2360, 1100)
+	eq(#a.posts, 4); eq(#b.posts, 5)
+end)
+
+test("neighbours share posts", function()
+	local w, State, yard, place, spawn, join = started()
+	local a, a2, a3 = square(spawn, 1200, 1200)
+	local b = spawn("field_gate", 1840, 1360)
+	join(a2); join(a3)
+	truthy(b.formed); eq(#b.outline, 3); eq(#a2.fieldOids, 2)
+	join(a2)
+	eq(#b.posts, 3, "joining twice changes nothing"); eq(#a.posts, 4)
+	w.G.Spring.DestroyUnit(a2.unitID)
+	eq(#a.outline, 3, "the first field re-forms without it")
+	eq(b.formed, false, "the second no longer has enough"); eq(#b.furrows, 0); eq(b:Capacity("wheat"), 0)
+end)
+
+test("losing the gate loses the field, not the posts", function()
+	local w, State, yard, place, spawn, join = started()
+	local a, a2 = square(spawn, 1200, 1200)
+	w.G.Spring.DestroyUnit(a.unitID)
+	eq(count(State, "postfield"), 0); eq(count(State, "fieldpost"), 3); eq(#a2.fieldOids, 0)
+	local b = spawn("field_gate", 1200, 1200)
+	join(a2); eq(#b.posts, 2, "they can be used again")
+	w.Step(50)
+end)
+
+test("a post destroyed while it is being built does not hold the field up", function()
+	local w, State, yard, place = started()
+	local gate = place("field_gate", 1200, 1200)
+	place("field_post", 1500, 1200); place("field_post", 1500, 1500)
+	local doomed = place("field_post", 1200, 1500)
+	w.Step(30)
+	w.G.Spring.DestroyUnit(doomed.unitID)
+	w.StepUntil(function() return gate.formed end, 8000, "formed without it")
+	eq(#gate.outline, 3)
+	w.Step(600)
+	eq(count(State, "task"), 0)
+end)
+
+test("losing a corner that kept the edges apart still leaves a sound outline", function()
+	math.randomseed(2)
+	local F = dofile("LuaRules/Includes/fieldshape.lua")
+	for _ = 1, 40 do
+		local w, State, yard, place, spawn = started()
+		local gate = spawn("field_gate", 1500, 1500)
+		local posts = {}
+		for _ = 1, 12 do posts[#posts + 1] = spawn("field_post", math.random(60, 125) * 16, math.random(60, 125) * 16) end
+		while #posts > 0 do
+			w.G.Spring.DestroyUnit(table.remove(posts, math.random(#posts)).unitID)
+			eq(gate.formed, #gate.posts >= 3)
+			truthy(not gate.formed or F.IsSimple(gate.outline))
+		end
+	end
+end)
+
+test("furrows keep off buildings, water and steep ground", function()
+	local w, State, yard, place, spawn = started()
+	w.G.GG.ObjectFactory["building"]:Begin("test", 1368, 0, 1368, 0, true)
+	w.G.Spring.GetGroundHeight = function(x) return x < 1260 and -5 or 0 end
+	w.G.Spring.GetGroundNormal = function(_, z) if z > 1460 then return 0.6, 0.8, 0 end return 0, 1, 0 end
+	local gate = square(spawn, 1200, 1200)
+	truthy(#gate.furrows > 0)
+	for _, f in ipairs(gate.furrows) do
+		for s = 0, 10 do
+			local x, z = f.x1 + (f.x2 - f.x1) * s / 10, f.z1 + (f.z2 - f.z1) * s / 10
+			truthy(x >= 1260, "water"); truthy(z <= 1460, "slope")
+			truthy(not (math.abs(x - 1368) < 16 and math.abs(z - 1368) < 16), "building")
+		end
+	end
+end)
+
+test("fields survive a save and load, and the dev command draws them", function()
+	local w, State, yard, place, spawn = started()
+	local gate = square(spawn, 1200, 1200)
+	truthy(w.Command("roundtrip"):find("round trip ok"))
+	local again = State.Get(gate.oid)
+	truthy(again ~= gate and again.formed); eq(#again.furrows, #gate.furrows)
+	truthy(w.Command("fields"):find("formed, open to new posts, corners built 4/4"))
+	eq(w.markerLines, 4 + #gate.furrows)
+	w.Step(100)
+	truthy(again.fallowTicks > 0, "and it still ticks")
+end)
+
+test("a field lies fallow, is sown, grows, is cut, and lies fallow again", function()
+	local w, State, yard, place, spawn = started()
+	local gate = square(spawn, 1200, 1200)
+	w.Command("workers 5")
+	eq(gate.workerCount, 5)
+	w.Step(1700); eq(gate.state, 0, "fallow for a minute")
+	w.StepUntil(function() return gate.state == 1 end, 200, "sowing")
+	eq(place("field_post", 1360, 1100), nil, "too late to change it")
+	w.StepUntil(function() return gate.state == 3 end, 6000, "harvest")
+	w.StepUntil(function() return gate.state == 0 end, 6000, "fallow again")
+	eq(gate:Stock("wheat"), gate:Capacity("wheat"), "one full crop")
+	-- and it waits for a post that is slow to be built
+	yard.resources.timber = 0
+	local post = place("field_post", 1360, 1100)
+	truthy(post)
+	w.Step(4000)
+	eq(gate.state, 0, "still fallow"); eq(#gate.outline, 4)
+	yard.resources.timber = 5
+	w.StepUntil(function() return gate.state == 1 end, 6000, "sown once the post is in")
+	eq(#gate.outline, 5)
+end)
+
+test("a crop is lost only if the field is", function()
+	local w, State, yard, place, spawn = started()
+	local gate, a, b = square(spawn, 1200, 1200)
+	gate.state, gate.yield = 3, gate:Capacity("wheat")
+	w.G.Spring.DestroyUnit(a.unitID)
+	eq(gate.state, 3); eq(gate.yield, gate:Capacity("wheat"), "cut down to the smaller field")
+	w.G.Spring.DestroyUnit(b.unitID)
+	eq(gate.formed, false); eq(gate.state, 0); eq(gate.yield, 0)
+end)
+
+print(("fields: %d passed, %d failed"):format(passed, failed))
+os.exit(failed == 0 and 0 or 1)

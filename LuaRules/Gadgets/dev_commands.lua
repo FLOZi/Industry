@@ -1,7 +1,7 @@
 function gadget:GetInfo()
 	return {
 		name = "Dev Commands",
-		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_roundtrip",
+		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_roundtrip, ind_fields",
 		author = "Industry",
 		date = "24 December 2026",
 		license = "GNU GPL v2",
@@ -23,6 +23,9 @@ end
 --   /luarules ind_dump                      print what the state holds
 --   /luarules ind_roundtrip                 save the state and load it straight back: catches
 --                                  anything that cannot be saved, using the real game state
+--
+--   /luarules ind_fields                    list the fields made with posts, and draw their outlines
+--                                  and furrows as map marks (/clearmapmarks removes them)
 --
 -- To skip time, use the engine's own /setminspeed and /setmaxspeed.
 --
@@ -175,6 +178,32 @@ commands.eat = function(playerID, words)
 	Reply(playerID, "ate " .. (amount - left) .. " " .. goods)
 end
 
+commands.fields = function(playerID)
+	local function Line(x1, z1, x2, z2)
+		Spring.MarkerAddLine(x1, Spring.GetGroundHeight(x1, z1), z1, x2, Spring.GetGroundHeight(x2, z2), z2, true)
+	end
+	local count = 0
+	State.ForEach(function(obj)
+		if obj.type ~= "postfield" then return end
+		count = count + 1
+		local built = 0
+		for _, oid in ipairs(obj.posts) do
+			if State.Get(oid).finished then built = built + 1 end
+		end
+		Reply(playerID, "field " .. obj.oid .. ": " .. (obj.formed and "formed" or "not formed") .. (obj:CanChange() and ", open to new posts" or ", under crop") .. ", corners built "
+			.. built .. "/" .. #obj.posts .. ", furrows " .. #obj.furrows .. ", wheat "
+			.. obj:Stock("wheat") .. "/" .. obj:Capacity("wheat"))
+		for i, a in ipairs(obj.outline) do
+			local b = obj.outline[i % #obj.outline + 1]
+			Line(a.x, a.z, b.x, b.z)
+		end
+		for _, f in ipairs(obj.furrows) do
+			Line(f.x1, f.z1, f.x2, f.z2)
+		end
+	end)
+	if count == 0 then Reply(playerID, "there are no fields made with posts") end
+end
+
 commands.roundtrip = function(playerID)
 	local unitOf = {}
 	State.ForEach(function(obj) unitOf[obj.oid] = obj.unitID end)
@@ -245,13 +274,13 @@ local function Forward(name)
 end
 
 function gadget:Initialize()
-	for _, name in ipairs({"give", "spawn", "workers", "dump", "roundtrip"}) do
+	for _, name in ipairs({"give", "spawn", "workers", "dump", "roundtrip", "fields"}) do
 		gadgetHandler:AddChatAction("ind_" .. name, Forward(name), "Industry dev command (needs /cheat)")
 	end
 end
 
 function gadget:Shutdown()
-	for _, name in ipairs({"give", "spawn", "workers", "dump", "roundtrip"}) do
+	for _, name in ipairs({"give", "spawn", "workers", "dump", "roundtrip", "fields"}) do
 		gadgetHandler:RemoveChatAction("ind_" .. name)
 	end
 end

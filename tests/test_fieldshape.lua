@@ -24,6 +24,8 @@ check(not F.IsSimple(P(0, 0, 200, 0, 100, 0, 100, 100)), "nor an edge that folds
 check(F.Contains(square, 10, 10) and not F.Contains(square, -10, 10), "contains")
 check(not F.Contains(dented, 200, 200) and F.Contains(dented, 50, 200), "the notch is outside")
 
+check(F.DistanceTo(square, 10, 10) == 0 and F.DistanceTo(square, 350, 100) == 30, "distance to a field")
+
 -- adding posts
 local o = {}
 for _, p in ipairs(P(0, 0, 320, 0, 320, 320)) do o = F.Insert(o, p.x, p.z) end

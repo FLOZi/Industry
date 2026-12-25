@@ -275,8 +275,14 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 			local cp = ud.customParams
 			local yard = GG.GetObjectFromID(unitID)
 			local site = GG.ObjectFactory[cp.object]:Begin(-cmdID,unpack(cmdParams))
+			if not site then
+				return false -- it can't go there
+			end
 			site:SetYard(yard.oid)
 			yard:AddSite(site.oid)
+			if site.luaPlaced then
+				return false -- placed: the yard must not try to build it as well
+			end
 		end
 		return true
 	else

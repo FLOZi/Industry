@@ -116,6 +116,16 @@ function FieldShape.Contains(outline, x, z)
 	return inside
 end
 
+-- How far the point is from the field: 0 inside, else the distance to the nearest edge
+function FieldShape.DistanceTo(outline, x, z)
+	if FieldShape.Contains(outline, x, z) then return 0 end
+	local best = huge
+	for i, a in ipairs(outline) do
+		best = math.min(best, DistanceToEdge(x, z, a, outline[i % #outline + 1]))
+	end
+	return best
+end
+
 -- Adds a post by splitting the nearest edge that can take it without edges crossing.
 -- A post outside the field pushes the boundary out, one inside dents it in.
 -- Returns the new outline and the index of the new post, or nil if no edge can take it.

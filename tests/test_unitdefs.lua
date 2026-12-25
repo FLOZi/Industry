@@ -79,5 +79,16 @@ end
 check(defs.mill and defs.bakery, "mill and bakery are defined")
 check(defs.mill.customparams.baseclass == "Building", "buildings from Production.lua are build options")
 
+-- fields made with a gate and posts
+local gate, post = defs.field_gate, defs.field_post
+check(gate and gate.customparams.object == "postfield" and post and post.customparams.object == "fieldpost", "gate and post have their own classes")
+for name, def in pairs({ gate = gate, post = post }) do
+	check(def.footprintx == 1 and def.footprintz == 1, "a " .. name .. " is 1x1")
+	check(def.objectname == "building/empty.s3o", "a " .. name .. " has the placeholder model")
+	check(def.script == "Building.lua" and def.customparams.baseclass == "Building" and not def.builder, "a " .. name .. " is a Building and builds nothing")
+end
+check(gate.yardmap == "u" and post.yardmap == "o", "a gate can be walked through, a post cannot")
+check(gate.customparams.costs.timber == 2 and post.customparams.costs.timber == 1, "the gate's costs are its own")
+
 print(failed == 0 and "unitdefs: ok" or (failed .. " failed"))
 os.exit(failed == 0 and 0 or 1)

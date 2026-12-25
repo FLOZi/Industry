@@ -214,6 +214,10 @@ Object.Offers = function(self, goods)
 	return false
 end
 
+-- Called just before the object is removed because its unit has died
+Object.OnDestroyed = function(self)
+end
+
 -- Called every 10 frames for objects in the ticker list. Most objects do nothing.
 Object.Tick = function(self)
 end
@@ -432,6 +436,8 @@ Building.workerCount = 0
 Building.buildTime = 0
 Building.buildLeft = 0
 Building.buildSite = true
+Building.recruits = 2 -- how many folk turn up when it is finished. TODO: remove hack!
+Building.luaPlaced = false -- true: its site is wholly ours, so the engine never sees the build order
 Building.readyToBuild = false
 Building.inProgress = false
 Building.finished = false
@@ -480,11 +486,15 @@ Building.BuildStep = function(self, amount)
 		end
 		self.finished = true
 		State.AddTicker(self.oid)
+		self:OnBuilt()
 		local buildTask = State.Get(self.buildTaskOid)
 		if buildTask then
 			buildTask:Finish()
 		end
 	end
+end
+-- Called once, when construction is complete
+Building.OnBuilt = function(self)
 end
 Building.SetYard = function (self, yardOid)
 	self.yardOid = yardOid
@@ -593,7 +603,7 @@ local Field = State.NewClass("field", Building)
 Field.cropName = "wheat" -- a key of CROPS
 Field.yieldMult = 1 -- for +/- effects like manure, disease etc
 Field.yield = 0 -- each 'square' produces 1 so a 16x16 produces 256 if all is sown and harvested
-Field.state = 0 -- 1 sowing, 2 growing, 3 harvesting, 4 spoiling
+Field.state = 0 -- 0 fallow, 1 sowing, 2 growing, 3 harvesting, 4 spoiling
 Field.growth = 0
 Field.maxWorkers = 5
 
@@ -684,7 +694,7 @@ end
 function gadget:UnitFinished(unitID)
 	local object = State.GetByUnit(unitID)
 	if object and object.type ~= "worker" then
-		for i = 1, 2 do -- TODO: remove hack!
+		for i = 1, object.recruits do -- TODO: remove hack!
 			object:AssignWorker(Worker:Begin(unpack(object.xyz)))
 		end
 	end
@@ -708,6 +718,7 @@ function gadget:UnitDestroyed(unitID)
 		if yard then
 			yard:RemoveSite(object.oid)
 		end
+		object:OnDestroyed()
 		State.Remove(object.oid)
 		-- A worker that dies mid-task leaves a gap: free its place and give it to an idle worker
 		if task then

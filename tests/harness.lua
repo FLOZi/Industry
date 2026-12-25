@@ -20,6 +20,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/dev_commands.lua",
 	"LuaRules/Gadgets/manager_workers.lua",
 	"LuaRules/Gadgets/production.lua",
+	"LuaRules/Gadgets/production_fields.lua",
 }
 
 local MOVE_SPEED = 8 -- elmos per frame
@@ -67,6 +68,8 @@ function H.New(opts)
 		{ name = "field_4", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "field", costs = "{bricks=4}", stores = "{wheat=16}" } },
 		{ name = "warehouse", xsize = 5, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "warehouse", costs = "{bricks=4}",
 			stores = "{bricks=100,timber=100,wheat=100,flour=100,bread=100}" } },
+		{ name = "field_gate", xsize = 2, zsize = 2, buildTime = opts.buildTime or 5, customParams = { object = "postfield", costs = "{timber=2}" } },
+		{ name = "field_post", xsize = 2, zsize = 2, buildTime = opts.buildTime or 5, customParams = { object = "fieldpost", costs = "{timber=1}" } },
 		{ name = "bigtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=25}" } },
 	}
 	G.UnitDefs, G.UnitDefNames = {}, {}
@@ -141,6 +144,12 @@ function H.New(opts)
 	S.SetUnitTooltip = function(id, text) units[id].tooltip = text end
 	S.SetUnitMoveGoal = function(id, x, y, z, radius) units[id].goal = { x = x, z = z, radius = radius } end
 	S.GetGroundHeight = function() return 0 end
+	S.GetGroundNormal = function() return 0, 1, 0, 0 end
+	S.GetGroundBlocked = function() return false end
+	S.InsertUnitCmdDesc = function() end
+	S.FindUnitCmdDesc = function() return nil end
+	S.MarkerAddLine = function() world.markerLines = (world.markerLines or 0) + 1 end
+	G.CMDTYPE = { ICON_UNIT = 15 }
 	S.IsCheatingEnabled = function() return world.cheats ~= false end
 	S.SendMessageToPlayer = function(_, text) world.replies[#world.replies + 1] = text end
 	S.SetCustomCommandDrawData = function() end

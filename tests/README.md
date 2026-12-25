@@ -6,6 +6,8 @@ Plain Lua, no dependencies. Run from the repository root with any Lua 5.1+ inter
     texlua tests/test_state.lua      # the state module on its own (LuaRules/Includes/state.lua)
     texlua tests/test_gameplay.lua   # the real gadgets, against a stub engine
     texlua tests/test_utilities.lua  # the shared helpers (include must be idempotent)
+    texlua tests/test_fields.lua     # gates, posts and field forming, against the stub engine
+    texlua tests/test_unitdefs.lua   # the real unitdefs, run through the class system
     texlua tests/test_goods.lua      # the goods definitions
     texlua tests/test_fieldshape.lua # field outlines and furrows
 
