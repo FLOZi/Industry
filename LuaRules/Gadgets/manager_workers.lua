@@ -109,8 +109,46 @@ end
 Object.Capacity = function(self, goods)
 	return self.stores and self.stores[goods] or 0
 end
+-- Space that is promised to loads already on their way counts as taken, so two workers
+-- are never sent to fill the same gap.
+Object.Incoming = function(self, goods)
+	return self.incoming and self.incoming[goods] or 0
+end
 Object.Free = function(self, goods)
-	return math.max(self:Capacity(goods) - self:Stock(goods), 0)
+	return math.max(self:Capacity(goods) - self:Stock(goods) - self:Incoming(goods), 0)
+end
+-- Stock that is promised to a worker on the way to collect it
+Object.Outgoing = function(self, goods)
+	return self.outgoing and self.outgoing[goods] or 0
+end
+-- What can still be promised to someone else
+Object.Available = function(self, goods)
+	return math.max(self:Stock(goods) - self:Outgoing(goods), 0)
+end
+
+-- Reservations. Each Reserve is paired with a Release (when the load is picked up or
+-- dropped, or its worker dies). Both fail rather than over-promise.
+Object.ReserveIncoming = function(self, goods, amount)
+	if amount <= 0 or self:Free(goods) < amount then return false end
+	self.incoming = self.incoming or {}
+	self.incoming[goods] = self:Incoming(goods) + amount
+	return true
+end
+Object.ReleaseIncoming = function(self, goods, amount)
+	if not self.incoming then return end
+	self.incoming[goods] = math.max(self:Incoming(goods) - amount, 0)
+	if self.incoming[goods] == 0 then self.incoming[goods] = nil end
+end
+Object.ReserveOutgoing = function(self, goods, amount)
+	if amount <= 0 or self:Available(goods) < amount then return false end
+	self.outgoing = self.outgoing or {}
+	self.outgoing[goods] = self:Outgoing(goods) + amount
+	return true
+end
+Object.ReleaseOutgoing = function(self, goods, amount)
+	if not self.outgoing then return end
+	self.outgoing[goods] = math.max(self:Outgoing(goods) - amount, 0)
+	if self.outgoing[goods] == 0 then self.outgoing[goods] = nil end
 end
 -- Would ReceiveResource take this much? Materials a site is waiting for are consumed
 -- on arrival, so they never count against its storage.

@@ -323,6 +323,40 @@ test("storage limits: capacity, partial give, all-or-nothing transfers", functio
 	truthy(S.GiveOrderToUnit(worker.unitID, CMD_DELIVER, { other.unitID }, {}), "...and has room")
 end)
 
+test("reservations: promised space and stock are not offered twice", function()
+	local w, State, yard = started()
+	local other = w.G.GG.ObjectFactory["yard"]:Begin("log_buildersyard", 800, 0, 800, 0, true)
+	other.resources.bricks = 490 -- room for 10
+	eq(other:Free("bricks"), 10)
+	eq(other:ReserveIncoming("bricks", 6), true)
+	eq(other:Free("bricks"), 4, "6 of the 10 are promised")
+	eq(other:ReserveIncoming("bricks", 5), false, "cannot promise more than is free")
+	eq(other:Free("bricks"), 4, "a refused reservation changes nothing")
+	eq(other:CanReceive("bricks", 5), false)
+	other:ReleaseIncoming("bricks", 6)
+	eq(other:Free("bricks"), 10); eq(other.incoming.bricks, nil, "released fully: no entry left")
+	other:ReleaseIncoming("bricks", 3) -- releasing what was never reserved is harmless
+	eq(other:Free("bricks"), 10)
+
+	eq(yard:Available("bricks"), 100)
+	eq(yard:ReserveOutgoing("bricks", 70), true)
+	eq(yard:Available("bricks"), 30)
+	eq(yard:Stock("bricks"), 100, "reserving does not move anything")
+	eq(yard:ReserveOutgoing("bricks", 31), false)
+	eq(yard:ReserveOutgoing("timber", 0), false, "nothing to reserve")
+	yard:ReleaseOutgoing("bricks", 70)
+	eq(yard:Available("bricks"), 100)
+
+	-- reservations are plain data: they survive a save and load
+	other:ReserveIncoming("bricks", 4)
+	yard:ReserveOutgoing("timber", 9)
+	local saved = State.Serialize()
+	State.Deserialize(saved)
+	local other2, yard2
+	State.ForEach(function(o) if o.type == "yard" then if o.oid == other.oid then other2 = o else yard2 = o end end end)
+	eq(other2:Free("bricks"), 6); eq(yard2:Available("timber"), 91)
+end)
+
 test("unknown goods are refused, and the dev command says what is known", function()
 	local w, State, yard = started()
 	eq(yard:ReceiveResource("brciks", 5), false)
