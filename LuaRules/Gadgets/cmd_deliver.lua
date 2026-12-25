@@ -107,6 +107,7 @@ function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOpt
 			returning[unitID] = nil
 			if target.needs then
 				target.needs[resource] = target.needs[resource] - amount
+				delivery.reserved = amount -- given back if the worker dies before arriving
 				--Spring.Echo("target", targetID, "needs ", target.needs[resource], resource)
 			end
 			--Spring.Echo("Transfer", delivery.resource, delivery.amount, "from base", delivery.baseOid, "to worker", worker.name, worker.oid)
@@ -223,6 +224,7 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 				--Spring.Echo("I arrived! Better transfer resources", delivery.resource, delivery.amount)
 				--GG.Resources.TransferUnitResource(unitID, delivery.target, delivery.resource, delivery.amount)
 				local worker = GG.GetObjectFromID(unitID)
+				delivery.reserved = nil -- arrived: the reservation is used up
 				worker:TransferResource(delivery.targetOid, delivery.resource, delivery.amount)
 				--GoHome(unitID)
 				if worker.taskOid then
@@ -304,6 +306,15 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 end
 
 function gadget:UnitDestroyed(unitID)
+	-- A worker that dies on its way to a site takes its load with it, but the site's
+	-- reservation for that load is given back, so another worker can bring it.
+	local delivery = deliverys[unitID]
+	if delivery and delivery.reserved then
+		local target = GG.State.Get(delivery.targetOid)
+		if target and target.needs then
+			target.needs[delivery.resource] = target.needs[delivery.resource] + delivery.reserved
+		end
+	end
 	deliverys[unitID] = nil
 	returning[unitID] = nil
 	buildsites[unitID] = nil

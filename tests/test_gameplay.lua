@@ -308,6 +308,28 @@ test("unknown goods are refused, and the dev command says what is known", functi
 	truthy(reply:find("unknown goods") and reply:find("bricks, timber, wheat"), reply)
 end)
 
+test("a worker dying mid-delivery: reservation released, place in the task refilled", function()
+	local w, State, yard = started()
+	local site = placeSite(w, State, yard, "test", 1400, 1400)
+	w.Step(40) -- pickups done, workers on their way
+	local carrier
+	State.ForEach(function(o) if o.type == "worker" and (o.resources.bricks or 0) > 0 then carrier = o end end)
+	truthy(carrier, "a worker is carrying bricks")
+	eq(site.needs.bricks, 0, "the site's needs are reserved")
+	local task = State.Get(site.costsTaskOid)
+	eq(task.allocated, 2)
+
+	w.G.Spring.DestroyUnit(carrier.unitID)
+	eq(site.needs.bricks, 10, "reservation given back")
+	eq(task.workerIndex[carrier.oid], nil, "the dead worker no longer holds a place")
+	eq(task.allocated, 2, "and an idle worker has taken it")
+	eq(yard.resources.bricks, 90, "the dead worker's load is lost")
+
+	w.StepUntil(function() return site.finished end, 6000, "site finished anyway")
+	eq(countType(State, "task"), 0)
+	eq(yard.resources.bricks, 80, "a second load was fetched")
+end)
+
 test("a dead worker leaves its workplace", function()
 	local w, State, yard = started()
 	local victim

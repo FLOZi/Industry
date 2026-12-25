@@ -307,6 +307,14 @@ Task.AllocateWorker = function(self, workerOid)
 	worker:TaskAllocated(self)
 end
 
+-- A worker leaves the task for good (it died): free its place
+Task.ReleaseWorker = function(self, workerOid)
+	if self.workerIndex[workerOid] then
+		self.workerIndex[workerOid] = nil
+		self.allocated = self.allocated - 1
+	end
+end
+
 Task.Finish = function(self)
 	-- let the workers know
 	for workerOid in pairs(self.workerIndex) do
@@ -562,18 +570,28 @@ function gadget:UnitDestroyed(unitID)
 	local object = State.GetByUnit(unitID)
 	if object then
 		local costsTaskOid, buildTaskOid = object.costsTaskOid, object.buildTaskOid
+		local task, workplace
 		if object.type == "worker" then
 			-- don't leave a dead worker in its workplace's lists
-			local workplace = State.Get(object.workplaceOid)
+			workplace = State.Get(object.workplaceOid)
 			if workplace then
 				workplace:UnassignWorker(object.oid)
 			end
+			task = State.Get(object.taskOid)
 		end
 		local yard = State.Get(object.yardOid)
 		if yard then
 			yard:RemoveSite(object.oid)
 		end
 		State.Remove(object.oid)
+		-- A worker that dies mid-task leaves a gap: free its place and give it to an idle worker
+		if task then
+			task:ReleaseWorker(object.oid)
+			local yard = State.Get(task.yardOid)
+			if yard and not task.finished then
+				AllocateIdleWorkers(yard, task, 1)
+			end
+		end
 		-- A site that dies mid-construction leaves tasks pointing at nothing. Finish them
 		-- (after the site is gone, so the yard does not start a build task for it) to
 		-- release their workers.
