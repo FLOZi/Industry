@@ -58,6 +58,7 @@ function H.New(opts)
 		{ name = "folk_male", xsize = 2, zsize = 2, customParams = { capacity = tostring(opts.capacity or 10), names = "{{'Adam','Bert'},{'Smith','Jones'}}" } },
 		{ name = "log_buildersyard", xsize = 14, zsize = 14, buildTime = 1, customParams = { object = "yard", stores = "{bricks=500,timber=500}" } },
 		{ name = "test", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=10}" } },
+		{ name = "mixedtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=6,timber=5}" } },
 		{ name = "bigtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=25}" } },
 	}
 	G.UnitDefs, G.UnitDefNames = {}, {}

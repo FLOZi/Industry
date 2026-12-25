@@ -81,6 +81,22 @@ local function IsAlive(oid)
 end
 
 
+-- Picks what to carry to a site: its first missing material (in goods order) that the
+-- base holds. Returns the goods and the amount, or nil if there is nothing to bring.
+local function ChooseGoods(target, base, capacity)
+	for _, goods in ipairs(GG.Goods.List()) do
+		local need = target.needs[goods] or 0
+		if need > 0 then
+			local amount = math.min(capacity, need)
+			if base:Stock(goods) >= amount then
+				return goods, amount
+			end
+		end
+	end
+	return nil
+end
+
+
 -- Callins
 
 function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
@@ -96,23 +112,28 @@ function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOpt
 			if not target or not IsAlive(worker.workplaceOid) then
 				return false -- nothing to deliver to, or nowhere to collect from
 			end
-			local resource = "bricks" -- TODO: not sure how to deal with this
-			local amount = tonumber(cp.capacity) -- assuming that units always carry full amount, which seems a sensible simplification to enforce
+			local capacity = tonumber(cp.capacity) -- units always carry a full load, or what is left to deliver
+			local base = GG.State.Get(worker.workplaceOid)
 			-- Check everything before recording anything: a rejected order must leave no
 			-- trace (a stale deliverys[unitID] would block every later delivery).
-			-- check if target is fillings its costs
-			if target.needs and (target.needs[resource] or 0) <= 0 then
-				return false -- we already allocated all needed resources (the task retries)
+			local resource, amount
+			if target.needs then
+				-- a site: bring whichever of its missing materials the base can supply
+				resource, amount = ChooseGoods(target, base, capacity)
+				if not resource then
+					return false -- all allocated already, or nothing to pick up (the task retries)
+				end
+			else
+				-- a store: carries what it is told to, as cmdParams[3], an index into
+				-- GG.Goods.List(). (Bricks if not told: how the first tests did it.)
+				resource = GG.Goods.List()[cmdParams[3] or 0] or "bricks"
+				amount = math.min(capacity, base:Stock(resource))
+				if amount <= 0 or not target:CanReceive(resource, amount) then
+					return false -- nothing to pick up, or the target has no room
+				end
 			end
 			if not worker:CanReceive(resource, amount) then
 				return false -- already carrying, or cannot carry that much
-			end
-			if not target.needs and not target:CanReceive(resource, amount) then
-				return false -- the target has no room
-			end
-			local base = GG.State.Get(worker.workplaceOid)
-			if (base.resources[resource] or 0) < amount then
-				return false -- nothing to pick up (the task retries)
 			end
 			local x,y,z = GetUnitPosition(targetID)
 			local delivery = {}

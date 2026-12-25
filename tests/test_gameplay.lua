@@ -77,6 +77,15 @@ test("a site is built from placement to completion", function()
 	eq(site.workerCount, 2)
 end)
 
+test("a site that needs more than one material gets all of them", function()
+	local w, State, yard = started({ capacity = 4 })
+	local site = placeSite(w, State, yard, "mixedtest", 1200, 1200)
+	w.StepUntil(function() return site.finished end, 6000, "mixed site finished")
+	eq(site.costs.bricks, 0); eq(site.costs.timber, 0)
+	eq(yard.resources.bricks, 100 - 6, "exactly the bricks it needed left the yard")
+	eq(yard.resources.timber, 100 - 5, "and exactly the timber (no over-delivery)")
+end)
+
 -- Folk carry one brick per trip, so a site costing 10 takes ten round trips. The yard is
 -- 7x7 squares: its centre is unreachable, so arriving has to be judged from its edge.
 test("building with the real carry capacity: ten round trips to a big yard", function()
