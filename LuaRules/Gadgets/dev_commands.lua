@@ -192,12 +192,11 @@ local function Forward(name)
 		-- spawn defaults to where the mouse is pointing
 		if name == "spawn" and #args < 3 then
 			local mx, my = Spring.GetMouseState()
-			local a, b, c = Spring.TraceScreenRay(mx, my, true)
+			-- With onlyCoords this returns "ground", {x, y, z} (or nil if the cursor is off the map)
+			local what, pos = Spring.TraceScreenRay(mx, my, true)
 			local x, z
-			if type(a) == "table" then
-				x, z = a[1], a[3]
-			elseif type(a) == "number" then
-				x, z = a, c
+			if type(pos) == "table" then
+				x, z = pos[1], pos[3]
 			end
 			if x then
 				args[2], args[3] = tostring(x), tostring(z)
