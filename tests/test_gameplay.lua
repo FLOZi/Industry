@@ -77,6 +77,21 @@ test("a site is built from placement to completion", function()
 	eq(site.workerCount, 2)
 end)
 
+-- Folk carry one brick per trip, so a site costing 10 takes ten round trips. The yard is
+-- 7x7 squares: its centre is unreachable, so arriving has to be judged from its edge.
+test("building with the real carry capacity: ten round trips to a big yard", function()
+	local w, State, yard = started({ capacity = 1 })
+	local site = placeSite(w, State, yard, "test", 1200, 1200)
+	w.StepUntil(function() return site.finished end, 6000, "site finished")
+	w.Step(600) -- the builders walk home
+	eq(yard.resources.bricks, 90)
+	eq(countType(State, "task"), 0)
+	for _, u in pairs(w.units) do
+		if u.def.name == "folk_male" then eq(u.order, nil, "worker unit " .. u.id .. " has no order left") end
+	end
+	State.ForEach(function(o) if o.type == "worker" then truthy(o.idle, "worker " .. o.oid .. " idle") end end)
+end)
+
 test("two sites at once", function()
 	local w, State, yard = started()
 	local a = placeSite(w, State, yard, "test", 1200, 1200)

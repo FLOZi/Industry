@@ -55,10 +55,10 @@ function H.New(opts)
 
 	-- Unit definitions ------------------------------------------------------------
 	local defs = {
-		{ name = "folk_male", customParams = { capacity = "10", names = "{{'Adam','Bert'},{'Smith','Jones'}}" } },
-		{ name = "log_buildersyard", buildTime = 1, customParams = { object = "yard", stores = "{bricks=500,timber=500}" } },
-		{ name = "test", buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=10}" } },
-		{ name = "bigtest", buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=25}" } },
+		{ name = "folk_male", xsize = 2, zsize = 2, customParams = { capacity = tostring(opts.capacity or 10), names = "{{'Adam','Bert'},{'Smith','Jones'}}" } },
+		{ name = "log_buildersyard", xsize = 14, zsize = 14, buildTime = 1, customParams = { object = "yard", stores = "{bricks=500,timber=500}" } },
+		{ name = "test", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=10}" } },
+		{ name = "bigtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=25}" } },
 	}
 	G.UnitDefs, G.UnitDefNames = {}, {}
 	for i, d in ipairs(defs) do
@@ -130,7 +130,7 @@ function H.New(opts)
 		return ids
 	end
 	S.SetUnitTooltip = function(id, text) units[id].tooltip = text end
-	S.SetUnitMoveGoal = function(id, x, y, z, radius) units[id].goal = { x = x, z = z } end
+	S.SetUnitMoveGoal = function(id, x, y, z, radius) units[id].goal = { x = x, z = z, radius = radius } end
 	S.GetGroundHeight = function() return 0 end
 	S.IsCheatingEnabled = function() return world.cheats ~= false end
 	S.SendMessageToPlayer = function(_, text) world.replies[#world.replies + 1] = text end
@@ -183,6 +183,21 @@ function H.New(opts)
 	callAll("Initialize")
 
 	-- Simulation ----------------------------------------------------------------------
+	-- Buildings block movement: a unit cannot step into another building's footprint
+	-- (it can leave one it already stands in), so it stops at the edge, as in the engine.
+	local function inFootprint(b, x, z)
+		local half = b.def.xsize * 4
+		return math.abs(x - b.x) < half and math.abs(z - b.z) < half
+	end
+	local function blocked(u, x, z)
+		for _, b in pairs(units) do
+			if b ~= u and b.def.xsize >= 4 and inFootprint(b, x, z) and not inFootprint(b, u.x, u.z) then
+				return true
+			end
+		end
+		return false
+	end
+
 	local function stepUnit(u)
 		-- move toward the goal that was set this frame
 		local goal = u.goal
@@ -190,10 +205,21 @@ function H.New(opts)
 		if goal then
 			local dx, dz = goal.x - u.x, goal.z - u.z
 			local d = math.sqrt(dx * dx + dz * dz)
-			if d <= MOVE_SPEED then
-				u.x, u.z = goal.x, goal.z
-			else
-				u.x, u.z = u.x + dx / d * MOVE_SPEED, u.z + dz / d * MOVE_SPEED
+			if d > (goal.radius or 0) then
+				local nx, nz
+				if d <= MOVE_SPEED then
+					nx, nz = goal.x, goal.z
+				else
+					nx, nz = u.x + dx / d * MOVE_SPEED, u.z + dz / d * MOVE_SPEED
+				end
+				-- no pathfinding: straight at the goal, else slide along the wall
+				if not blocked(u, nx, nz) then
+					u.x, u.z = nx, nz
+				elseif not blocked(u, nx, u.z) and math.abs(nx - u.x) > 0.5 then
+					u.x = nx
+				elseif not blocked(u, u.x, nz) and math.abs(nz - u.z) > 0.5 then
+					u.z = nz
+				end
 			end
 		end
 	end
