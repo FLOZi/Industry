@@ -110,6 +110,40 @@ test("two sites at once", function()
 	eq(countType(State, "task"), 0)
 end)
 
+test("more sites than workers: every site is built in the end", function()
+	local w, State, yard = started({ capacity = 1 })
+	local sites = {}
+	for i = 1, 8 do sites[i] = placeSite(w, State, yard, "test", 700 + i * 60, 1200) end
+	w.StepUntil(function()
+		for _, site in ipairs(sites) do if not site.finished then return false end end
+		return true
+	end, 20000, "all eight sites finished")
+	w.Step(600)
+	eq(#yard.sites, 0)
+	eq(countType(State, "task"), 0)
+	eq(yard.resources.bricks, 20, "ten bricks each, none lost or invented")
+	State.ForEach(function(o) if o.type == "worker" then truthy(o.idle, "worker " .. o.oid .. " idle") end end)
+end)
+
+test("loads are only picked up at the yard", function()
+	local w, State, yard = started({ capacity = 1 })
+	for i = 1, 8 do placeSite(w, State, yard, "test", 700 + i * 60, 1300) end
+	local carried = {}
+	for _ = 1, 8000 do
+		w.Step(1)
+		State.ForEach(function(o)
+			if o.type == "worker" then
+				local has = o:Stock("bricks") > 0
+				if has and not carried[o.oid] then
+					local x, _, z = w.G.Spring.GetUnitPosition(o.unitID)
+					truthy(math.max(math.abs(x - 1000), math.abs(z - 1000)) < 90, "picked up at " .. x .. "," .. z)
+				end
+				carried[o.oid] = has
+			end
+		end)
+	end
+end)
+
 test("save and restore mid-construction, then carry on", function()
 	local w, State, yard = started()
 	local a = placeSite(w, State, yard, "test", 1200, 1200)

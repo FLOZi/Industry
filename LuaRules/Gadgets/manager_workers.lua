@@ -229,6 +229,7 @@ Worker.Init = function(self)
 	-- workplaceOid, taskOid: set when assigned, nil otherwise
 end
 Worker.idle = true
+Worker.step = 0 -- counts the task steps this worker has been given, see IssueStep
 
 -- methods
 Worker.SetName = function(self, newName)
@@ -320,9 +321,11 @@ local GIVE_UP_TRIES = 4
 -- refuses the order (say the yard is out of stock, or the site is full), try again
 -- shortly: the refusal is usually temporary. The retries stop by themselves when the
 -- task finishes, the worker dies, or the target is gone.
-IssueStep = function(workerOid, taskOid, cmdName, targetOid, sourceOid, goods, tries)
+-- step is the worker's step counter when this step was chosen: if the worker has been
+-- given another step since, this one is out of date and must not interrupt it.
+IssueStep = function(workerOid, taskOid, step, cmdName, targetOid, sourceOid, goods, tries)
 	local worker = State.Get(workerOid)
-	if not worker or not worker.unitID or worker.taskOid ~= taskOid then
+	if not worker or not worker.unitID or worker.taskOid ~= taskOid or worker.step ~= step then
 		return
 	end
 	local params = table.empty
@@ -352,7 +355,7 @@ IssueStep = function(workerOid, taskOid, cmdName, targetOid, sourceOid, goods, t
 		if task and task.once and tries >= GIVE_UP_TRIES then
 			task:Finish()
 		else
-			GG.Delay.DelayCall(IssueStep, {workerOid, taskOid, cmdName, targetOid, sourceOid, goods, tries}, RETRY_FRAMES)
+			GG.Delay.DelayCall(IssueStep, {workerOid, taskOid, step, cmdName, targetOid, sourceOid, goods, tries}, RETRY_FRAMES)
 		end
 	end
 end
@@ -368,7 +371,9 @@ Task.NextCommand = function(self, workerOid)
 	end
 	local nextCmd = self.cmdQ[nextIndex]
 	Spring.Echo(workerOid, "NextCommand", nextCmd.cmd)
-	GG.Delay.DelayCall(IssueStep, {workerOid, self.oid, nextCmd.cmd, nextCmd.targetOid, nextCmd.sourceOid, nextCmd.goods}, 10)
+	local worker = State.Get(workerOid)
+	worker.step = worker.step + 1
+	GG.Delay.DelayCall(IssueStep, {workerOid, self.oid, worker.step, nextCmd.cmd, nextCmd.targetOid, nextCmd.sourceOid, nextCmd.goods}, 10)
 	self.workerIndex[workerOid] = nextIndex
 end
 
@@ -520,8 +525,8 @@ Yard.AddSite = function(self, siteOid)
 	pqueue.insert(self.sites, siteOid, priority)
 
 	local costsTask = Task:Create({
+		{cmd = "CMD_RETURN"}, -- first: loads are picked up at the yard, and an idle worker may be elsewhere
 		{cmd = "CMD_DELIVER", targetOid = siteOid},
-		{cmd = "CMD_RETURN"},
 	}, site.maxBuilders, "costs")
 	costsTask.yardOid = self.oid
 	costsTask.siteOid = siteOid
@@ -545,6 +550,20 @@ Yard.TaskFinished = function(self, task)
 		end
 	elseif task.name == "build" then
 		Spring.Echo("Build task completed")
+	end
+end
+
+-- Sites placed while everyone was busy wait here for a worker to become free. Checked on
+-- every tick rather than when a worker goes idle, so it also covers new workers, a worker
+-- replaced, and a loaded game. Best priority first (the end of the array).
+Yard.Tick = function(self)
+	for i = #self.sites, 1, -1 do
+		if not next(self.idleWorkers) then return end
+		local site = State.Get(self.sites[i].item)
+		local task = site and State.Get(site.readyToBuild and site.buildTaskOid or site.costsTaskOid)
+		if task and task.allocated < task.limit then
+			AllocateIdleWorkers(self, task, task.limit - task.allocated)
+		end
 	end
 end
 
