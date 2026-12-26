@@ -443,7 +443,7 @@ local function fetchSetup(opts)
 	local idx = w.G.GG.Goods.Index("bricks")
 	local CMD_DELIVER = w.G.GG.CustomCommands.GetCmdID("CMD_DELIVER")
 	-- fetch bricks from `store` to `yard` (the workers' own workplace)
-	local function order(worker) return w.G.Spring.GiveOrderToUnit(worker.unitID, CMD_DELIVER, { yard.unitID, store.unitID, idx }, {}) end
+	local function order(worker) return w.G.GG.Deliver.Fetch(worker.unitID, yard.unitID, store.unitID, "bricks") end
 	return w, State, yard, store, workers, order
 end
 
@@ -512,7 +512,7 @@ test("fetch: the source or the target destroyed mid-trip releases the reservatio
 	local store2 = w.G.GG.ObjectFactory["yard"]:Begin("log_buildersyard", 1000, 0, 1400, 0, true)
 	store2.resources.bricks = 40
 	local dest = w.G.GG.ObjectFactory["yard"]:Begin("log_buildersyard", 1400, 0, 1000, 0, true)
-	truthy(w.G.Spring.GiveOrderToUnit(workers[2].unitID, w.G.GG.CustomCommands.GetCmdID("CMD_DELIVER"), { dest.unitID, store2.unitID, w.G.GG.Goods.Index("bricks") }, {}))
+	truthy(w.G.GG.Deliver.Fetch(workers[2].unitID, dest.unitID, store2.unitID, "bricks"))
 	w.StepUntil(function() return workers[2]:Stock("bricks") == 4 end, 600, "picked up")
 	w.G.Spring.DestroyUnit(dest.unitID) -- the target goes while the load is carried
 	w.StepUntil(function() return workers[2].idle end, 1500, "worker gave up and went home")

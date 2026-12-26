@@ -108,10 +108,9 @@ local function IsCarrying(worker)
 	return false
 end
 
-local function AllowFetch(unitID, worker, cp, cmdParams)
-	local target = GG.GetObjectFromID(cmdParams[1])
-	local source = GG.GetObjectFromID(cmdParams[2])
-	local goods = GG.Goods.List()[cmdParams[3] or 0]
+local function AllowFetch(unitID, worker, cp, targetID, sourceID, goods)
+	local target = GG.GetObjectFromID(targetID)
+	local source = GG.GetObjectFromID(sourceID)
 	if not target or not source or not goods or target == source or IsCarrying(worker) then
 		return false
 	end
@@ -124,12 +123,12 @@ local function AllowFetch(unitID, worker, cp, cmdParams)
 		source:ReleaseOutgoing(goods, amount)
 		return false
 	end
-	local sx, _, sz = GetUnitPosition(cmdParams[2])
-	local tx, _, tz = GetUnitPosition(cmdParams[1])
+	local sx, _, sz = GetUnitPosition(sourceID)
+	local tx, _, tz = GetUnitPosition(targetID)
 	deliverys[unitID] = {
 		stage = "toSource",
-		sourceOid = source.oid, src = { x = sx, z = sz, half = HalfSize(cmdParams[2]) },
-		targetOid = target.oid, x = tx, z = tz, half = HalfSize(cmdParams[1]),
+		sourceOid = source.oid, src = { x = sx, z = sz, half = HalfSize(sourceID) },
+		targetOid = target.oid, x = tx, z = tz, half = HalfSize(targetID),
 		resource = goods, amount = amount,
 		outReserved = true, inReserved = true, -- which reservations are still held
 	}
@@ -155,19 +154,34 @@ end
 
 -- Callins
 
--- Whether the engine's GiveOrderToUnit says so or not, a refusal made here is recorded in
--- GG.Deliver.refused[unitID], so whoever gave the order can tell and try again later.
--- (They clear the entry before giving the order and look at it straight after: AllowCommand
--- runs inside GiveOrderToUnit.)
-GG.Deliver = { refused = {} }
+-- GiveOrderToUnit's own return value cannot be relied on, so what happened to an order is
+-- recorded here: GG.Deliver.result[unitID] is true if this gadget accepted it, false if it
+-- refused it, and nil if it never saw it (the engine dropped it first). Whoever gives an
+-- order clears the entry, gives the order, and looks straight after: AllowCommand runs
+-- inside GiveOrderToUnit. Only an accepted order counts as given.
+--
+-- A fetch's source and goods are not command parameters: the engine checks the number of
+-- parameters of a unit-target command and may drop an order with more than one. They go
+-- in GG.Deliver.pending[workerUnitID] for the length of the call, via GG.Deliver.Fetch.
+GG.Deliver = { result = {}, pending = {} }
 local AllowDeliveryCommand
 
 function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
 	local allowed = AllowDeliveryCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
-	if not allowed and localCMDs[cmdID] then
-		GG.Deliver.refused[unitID] = true
+	if localCMDs[cmdID] then
+		GG.Deliver.result[unitID] = allowed and true or false
 	end
 	return allowed
+end
+
+-- Sends a worker to collect `goods` from the source and bring it to the target (unit IDs).
+-- Returns whether the order was accepted.
+GG.Deliver.Fetch = function(workerUnitID, targetUnitID, sourceUnitID, goods)
+	GG.Deliver.pending[workerUnitID] = { sourceID = sourceUnitID, goods = goods }
+	GG.Deliver.result[workerUnitID] = nil
+	GiveOrderToUnit(workerUnitID, CMD_DELIVER, { targetUnitID }, {})
+	GG.Deliver.pending[workerUnitID] = nil
+	return GG.Deliver.result[workerUnitID] == true
 end
 
 AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
@@ -180,8 +194,9 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 			local target = GG.GetObjectFromID(targetID)
 			local worker = GG.GetObjectFromID(unitID)
 			--if not worker.idle then return false end
-			if cmdParams[2] and cmdParams[2] ~= 0 then
-				return AllowFetch(unitID, worker, cp, cmdParams)
+			local fetch = GG.Deliver.pending[unitID]
+			if fetch then
+				return AllowFetch(unitID, worker, cp, targetID, fetch.sourceID, fetch.goods)
 			end
 			if not target or not IsAlive(worker.workplaceOid) then
 				return false -- nothing to deliver to, or nowhere to collect from
@@ -198,9 +213,9 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 					return false -- all allocated already, or nothing to pick up (the task retries)
 				end
 			else
-				-- a store: carries what it is told to, as cmdParams[3], an index into
-				-- GG.Goods.List(). (Bricks if not told: how the first tests did it.)
-				resource = GG.Goods.List()[cmdParams[3] or 0] or "bricks"
+				-- a store, with no source named: takes bricks from the base (how the first
+				-- tests did it; anything else is a fetch)
+				resource = "bricks"
 				amount = math.min(capacity, base:Stock(resource))
 				if amount <= 0 or not target:CanReceive(resource, amount) then
 					return false -- nothing to pick up, or the target has no room
@@ -475,7 +490,8 @@ function gadget:UnitDestroyed(unitID)
 	deliverys[unitID] = nil
 	returning[unitID] = nil
 	buildsites[unitID] = nil
-	GG.Deliver.refused[unitID] = nil
+	GG.Deliver.result[unitID] = nil
+	GG.Deliver.pending[unitID] = nil
 end
 
 function gadget:UnitCreated(unitID, unitDefID, teamID)

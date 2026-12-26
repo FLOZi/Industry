@@ -166,6 +166,12 @@ function H.New(opts)
 		local u = units[id]
 		if not u then return false end
 		params = { G.unpack(params or {}) }
+		-- The engine may drop a unit-target custom command that has more than one parameter
+		-- (it checks the count for that command type), without calling AllowCommand and
+		-- while saying true. Assume it does, so nothing may rely on extra parameters.
+		if cmdID >= 1000 and #params > 1 and not opts.looseParams then
+			return true
+		end
 		for _, g in ipairs(world.gadgets) do
 			local allow = g.gadget.AllowCommand
 			if allow and not allow(g.gadget, id, u.defID, u.team, cmdID, params, options or {}) then

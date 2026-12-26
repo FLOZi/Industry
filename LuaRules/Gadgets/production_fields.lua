@@ -612,7 +612,7 @@ end
 function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
 	if cmdID == CMD_WORK then
 		local allowed = AllowWork(unitID, cmdParams[1])
-		if not allowed then GG.Deliver.refused[unitID] = true end -- see cmd_deliver.lua
+		GG.Deliver.result[unitID] = allowed and true or false -- an order IssueStep gives must be acknowledged: see cmd_deliver.lua
 		return allowed
 	elseif cmdID ~= CMD_JOIN_POST then
 		return true

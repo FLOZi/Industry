@@ -333,28 +333,32 @@ IssueStep = function(workerOid, taskOid, step, cmdName, targetOid, sourceOid, go
 	if not worker or not worker.unitID or worker.taskOid ~= taskOid or worker.step ~= step then
 		return
 	end
-	local params = table.empty
+	local targetUnitID, sourceUnitID
 	if targetOid then
-		local targetUnitID = State.UnitOf(targetOid)
+		targetUnitID = State.UnitOf(targetOid)
 		if not targetUnitID then
 			return -- target no longer exists
 		end
-		params = {targetUnitID}
 		if sourceOid then
-			local sourceUnitID = State.UnitOf(sourceOid)
+			sourceUnitID = State.UnitOf(sourceOid)
 			if not sourceUnitID then
 				return -- source no longer exists
 			end
-			params = {targetUnitID, sourceUnitID, GG.Goods.Index(goods) or 0}
 		end
 	end
-	-- Refusals are told apart two ways: GiveOrderToUnit may say so itself, and the command
-	-- gadget notes any refusal it makes (not every engine version reports them).
+	-- Only an order that cmd_deliver says it accepted counts as given. Neither the return
+	-- value of GiveOrderToUnit nor the order queue is trusted: an order the engine drops
+	-- (or refuses without saying) must be retried, or the worker would stand there for good.
 	local deliver = GG.Deliver
-	if deliver then deliver.refused[worker.unitID] = nil end
-	local accepted = Spring.GiveOrderToUnit(worker.unitID, GG.CustomCommands.GetCmdID(cmdName), params, table.empty)
-	if accepted == false or (deliver and deliver.refused[worker.unitID]) then
-		if deliver then deliver.refused[worker.unitID] = nil end
+	local accepted
+	if sourceUnitID then
+		accepted = deliver.Fetch(worker.unitID, targetUnitID, sourceUnitID, goods)
+	else
+		deliver.result[worker.unitID] = nil
+		Spring.GiveOrderToUnit(worker.unitID, GG.CustomCommands.GetCmdID(cmdName), targetUnitID and {targetUnitID} or table.empty, table.empty)
+		accepted = deliver.result[worker.unitID] == true
+	end
+	if not accepted then
 		tries = (tries or 0) + 1
 		local task = State.Get(taskOid)
 		if task and task.once and tries >= GIVE_UP_TRIES then
