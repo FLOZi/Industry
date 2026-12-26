@@ -79,6 +79,16 @@ for name, def in pairs(defs) do
 		check(def.yardmap and not def.yardmap:find("[^o]"), name .. " is solid")
 	end
 end
+for name, def in pairs(defs) do
+	local cp = serialize(def.customparams)
+	if cp.object == "home" then
+		check(tonumber(cp.residents) and tonumber(cp.residents) > 0, name .. " says how many residents")
+		local stores = table.unserialize(cp.stores)
+		check(stores and (stores.bread or 0) >= tonumber(cp.residents), name .. " can store a meal for everyone")
+		check(def.footprintx and def.yardmap and #def.yardmap == def.footprintx * def.footprintz, name .. " yardmap matches footprint")
+	end
+end
+check(defs.cottage and defs.terrace, "cottage and terrace are defined")
 check(defs.mill and defs.bakery, "mill and bakery are defined")
 check(defs.mill.customparams.baseclass == "Building", "buildings from Production.lua are build options")
 

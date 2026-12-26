@@ -20,6 +20,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/dev_commands.lua",
 	"LuaRules/Gadgets/manager_workers.lua",
 	"LuaRules/Gadgets/production.lua",
+	"LuaRules/Gadgets/settlement.lua",
 	"LuaRules/Gadgets/production_fields.lua",
 }
 
@@ -70,6 +71,8 @@ function H.New(opts)
 			stores = "{bricks=100,timber=100,wheat=100,flour=100,bread=100}" } },
 		{ name = "field_gate", xsize = 2, zsize = 2, buildTime = opts.buildTime or 5, customParams = { object = "postfield", costs = "{timber=2}" } },
 		{ name = "field_post", xsize = 2, zsize = 2, buildTime = opts.buildTime or 5, customParams = { object = "fieldpost", costs = "{timber=1}" } },
+		{ name = "cottage", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "home", costs = "{bricks=4}",
+			residents = "2", stores = "{bread=6}" } },
 		{ name = "bigtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=25}" } },
 	}
 	G.UnitDefs, G.UnitDefNames = {}, {}
@@ -160,7 +163,10 @@ function H.New(opts)
 	S.SendMessageToPlayer = function(_, text) world.replies[#world.replies + 1] = text end
 	S.SetCustomCommandDrawData = function() end
 	S.SetGameRulesParam = function() end
-	S.MoveCtrl = { SetRotation = function() end, SetRotationVelocity = function() end }
+	-- walking speed, as far as hunger is concerned: units start at 1.6 and it can be changed
+	S.GetUnitMoveTypeData = function(id) return units[id] and { maxSpeed = units[id].maxSpeed or 1.6 } end
+	S.MoveCtrl = { SetRotation = function() end, SetRotationVelocity = function() end,
+		SetGroundMoveTypeData = function(id, key, value) if units[id] and key == "maxSpeed" then units[id].maxSpeed = value end end }
 	S.UnitScript = { GetScriptEnv = function() return nil end, CallAsUnit = function() end }
 	S.GiveOrderToUnit = function(id, cmdID, params, options)
 		local u = units[id]

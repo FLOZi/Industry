@@ -155,6 +155,10 @@ commands.dump = function(playerID)
 			end
 			table.sort(stock)
 			local extra = (obj.type == "field" or obj.type == "postfield") and (" crop " .. obj.state .. " (0 fallow, 1 sow, 2 grow, 3 harvest) standing " .. obj.yield .. " growth " .. obj.growth) or ""
+			if obj.type == "home" then
+				extra = " hunger " .. obj.hunger .. "/3, bread eaten " .. obj.breadEaten .. ", next meal in "
+					.. (obj.eatTicks - obj.mealClock) .. " ticks"
+			end
 			if obj.type == "producer" then
 				local idle = 0
 				for _ in pairs(obj.idleWorkers) do idle = idle + 1 end

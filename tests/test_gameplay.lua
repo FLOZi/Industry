@@ -684,6 +684,74 @@ test("warehouse: with none, nothing is hauled and nothing breaks", function()
 	eq(countType(State, "task"), 0)
 end)
 
+-- Homes
+local function makeHome(w, x, z)
+	local H = w.G.GG.ObjectFactory["home"]:Begin("cottage", x, 0, z, 0, true)
+	for _ = 1, H.maxWorkers do
+		H:AssignWorker(w.G.GG.ObjectFactory["worker"]:Begin(x + 40, 0, z + 40))
+	end
+	return H
+end
+local function speedOf(w, resident) return w.G.Spring.GetUnitMoveTypeData(resident.unitID).maxSpeed end
+local function anyResident(State, home)
+	local r; State.ForEach(function(o) if o.type == "worker" and o.workplaceOid == home.oid then r = o end end)
+	return r
+end
+
+test("home: residents fetch bread from a bakery, and eat it", function()
+	local w, State, yard = started({ capacity = 1 })
+	local bakery = makeProducer(w, State, "bakery", 1800, 1400)
+	bakery.resources.bread = 6
+	local home = makeHome(w, 1500, 1000)
+	eq(home.workerCount, 2, "two residents")
+	eq(home:Offers("bread"), false, "a home gives nothing away")
+	w.StepUntil(function() return home:Stock("bread") >= 2 end, 3000, "bread fetched")
+	home.eatTicks = 20; home.mealClock = 0
+	w.Step(210) -- one meal
+	eq(home.breadEaten, 2, "two residents ate one bread each")
+	eq(home.hunger, 0, "well fed")
+end)
+
+test("home: no bread means hunger and slower walking; food brings the pace back", function()
+	local w, State, yard = started({ capacity = 1 })
+	local home = makeHome(w, 1500, 1000)
+	home.eatTicks = 10
+	local r = anyResident(State, home)
+	eq(speedOf(w, r), 1.6, "normal pace")
+	w.Step(110); eq(home.hunger, 1)
+	truthy(math.abs(speedOf(w, r) - 1.6 * 0.8) < 1e-6, "slower when hungry")
+	w.Step(500); eq(home.hunger, 3, "hunger stops rising at the maximum")
+	truthy(math.abs(speedOf(w, r) - 1.6 * 0.4) < 1e-6)
+	home.resources.bread = 6
+	w.Step(110); eq(home.hunger, 2, "a meal helps one level at a time")
+	w.Step(250); eq(home.hunger, 0)
+	truthy(math.abs(speedOf(w, r) - 1.6) < 1e-6, "back to normal")
+end)
+
+test("home: a warehouse will do when there is no bakery, and a home can refuse sources", function()
+	local w, State, yard = started({ capacity = 1 })
+	local wh = w.G.GG.ObjectFactory["warehouse"]:Begin("warehouse", 1800, 0, 1400, 0, true)
+	wh.resources.bread = 20
+	local home = makeHome(w, 1500, 1000)
+	w.StepUntil(function() return home:Stock("bread") >= 1 end, 3000, "fetched from the warehouse")
+
+	local w2, State2 = started({ capacity = 1 })
+	local wh2 = w2.G.GG.ObjectFactory["warehouse"]:Begin("warehouse", 1800, 0, 1400, 0, true)
+	wh2.resources.bread = 20
+	local home2 = makeHome(w2, 1500, 1000)
+	home2.CanFetchFrom = function(self, source) return not source.isWarehouse end
+	w2.Step(3000)
+	eq(home2:Stock("bread"), 0, "shops only: the warehouse is off limits")
+end)
+
+test("home: eating with nobody home does nothing", function()
+	local w, State, yard = started({ capacity = 1 })
+	local home = w.G.GG.ObjectFactory["home"]:Begin("cottage", 1500, 0, 1000, 0, true)
+	home.eatTicks = 5
+	w.Step(100)
+	eq(home.hunger, 0, "nobody to go hungry")
+end)
+
 test("unknown goods are refused, and the dev command says what is known", function()
 	local w, State, yard = started()
 	eq(yard:ReceiveResource("brciks", 5), false)
