@@ -68,6 +68,18 @@ save/load until Phase 5, and a producer whose workplace is destroyed strands its
 - New unitdefs and models: cottage and terrace, plus a female and a child folk unit (or at
   least tint variants).
 
+Status: implemented, tested in the engine to the extent that cottages work; hunger speed
+effect unconfirmed.
+- `cottage` (2 residents) and `terrace` (4) in `Units/Housing.lua`; residents are folk
+  assigned to the home. Every 100 ticks each resident eats 1 bread; a missed meal raises the
+  home's hunger (0..3), each level taking 20% off its residents' walking speed.
+- Homes pull bread like producers do (`GG.SupplyInputs`), from a bakery or a warehouse. The
+  `CanFetchFrom` hook lets a building restrict its sources (later: shops only).
+- Only residents eat. Workers at other sites do not, yet.
+- Deferred: starvation, disease vulnerability, residents getting fed up and leaving, shops,
+  other needs (fuel).
+- `ind_dump` lists each home's residents with hunger and max speed.
+
 ## Phase 4: RmlUi HUD
 
 - A goods panel, a build menu and a building info panel.

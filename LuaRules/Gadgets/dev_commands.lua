@@ -150,7 +150,7 @@ commands.dump = function(playerID)
 	Reply(playerID, total .. " objects: " .. table.concat(parts, " "))
 	-- every building that holds goods
 	State.ForEach(function(obj)
-		if obj.type ~= "worker" and obj.resources and next(obj.resources) then -- (tasks have none)
+		if obj.type ~= "worker" and obj.resources and (next(obj.resources) or obj.type == "home") then -- (tasks have none; homes show even when empty, being hungry)
 			local stock = {}
 			for goods, amount in pairs(obj.resources) do
 				stock[#stock + 1] = goods .. "=" .. amount .. "/" .. obj:Capacity(goods)
@@ -169,6 +169,23 @@ commands.dump = function(playerID)
 			end
 			Reply(playerID, obj.type .. " " .. obj.oid .. " (" .. obj.defName .. ") stock: " .. table.concat(stock, " ")
 				.. ", workers " .. obj.workerCount .. extra)
+			if obj.type == "home" then
+				-- hunger belongs to the home; each resident shares it, so show the effect on each
+				local oids = {}
+				for oid in pairs(obj.workers) do oids[#oids + 1] = oid end
+				table.sort(oids)
+				for _, oid in ipairs(oids) do
+					local resident = State.Get(oid)
+					local uid = resident and resident.unitID
+					if uid then
+						local data = Spring.GetUnitMoveTypeData and Spring.GetUnitMoveTypeData(uid)
+						local normal = UnitDefs[Spring.GetUnitDefID(uid)].speed
+						local x, _, z = Spring.GetUnitPosition(uid)
+						Reply(playerID, string.format("    resident %d (unit %d): hunger %d/3, max speed %s of %s, at (%.0f, %.0f)",
+							oid, uid, obj.hunger, data and string.format("%.1f", data.maxSpeed) or "?", string.format("%.1f", normal or 0), x or 0, z or 0))
+					end
+				end
+			end
 		end
 	end)
 end

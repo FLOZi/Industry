@@ -868,6 +868,19 @@ test("dev commands: spawning a producer staffs it, eat removes goods, dump lists
 	truthy(seen, "dump lists the mill")
 end)
 
+test("dev commands: dump lists each resident's hunger and speed", function()
+	local w, State, yard = started({ capacity = 1 })
+	local home = makeHome(w, 1500, 1000)
+	home.eatTicks = 10
+	w.Step(110) -- no bread: hungry
+	local _, replies = w.Command("dump")
+	local lines = 0
+	for _, r in ipairs(replies) do
+		if r:find("resident") and r:find("hunger 1/3") and r:find("max speed 1.3 of") then lines = lines + 1 end
+	end
+	eq(lines, home.workerCount, "one line per resident, showing the slowed speed")
+end)
+
 test("dev commands: dump and eat cope with tasks under way", function()
 	local w, State, yard = started()
 	placeSite(w, State, yard, "test", 1200, 1200)
