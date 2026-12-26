@@ -180,6 +180,52 @@ function FieldShape.Squares(outline, size)
 	return xs, zs
 end
 
+-- Does going round `a` with the inside of it on one hand ever have the inside of b there
+-- too? Its edges are looked at piece by piece, cut wherever they touch a corner of b.
+local function InsideMeets(a, b)
+	local turn = 0
+	for i, p in ipairs(a) do
+		local q = a[i % #a + 1]
+		turn = turn + (p.x * q.z - q.x * p.z)
+	end
+	turn = turn > 0 and 1 or -1
+	for i, p in ipairs(a) do
+		local q = a[i % #a + 1]
+		local length = Distance(p.x, p.z, q.x, q.z)
+		local dx, dz = (q.x - p.x) / length, (q.z - p.z) / length
+		local cuts = { 0, length }
+		for _, c in ipairs(b) do
+			if Side(p, q, c) == 0 and Between(p, q, c) then
+				cuts[#cuts + 1] = Distance(p.x, p.z, c.x, c.z)
+			end
+		end
+		table.sort(cuts)
+		for k = 1, #cuts - 1 do
+			if cuts[k + 1] - cuts[k] > 0.1 then
+				local t = (cuts[k] + cuts[k + 1]) / 2
+				local x, z = p.x + dx * t - dz * turn * 0.05, p.z + dz * t + dx * turn * 0.05
+				if FieldShape.Contains(b, x, z) then return true end
+			end
+		end
+	end
+	return false
+end
+
+-- Do two outlines overlap? Sharing a corner or an edge, or part of one, does not count.
+function FieldShape.Overlap(a, b)
+	for i, p in ipairs(a) do
+		local q = a[i % #a + 1]
+		for j, r in ipairs(b) do
+			local s = b[j % #b + 1]
+			local s1, s2, s3, s4 = Side(p, q, r), Side(p, q, s), Side(r, s, p), Side(r, s, q)
+			if ((s1 > 0 and s2 < 0) or (s1 < 0 and s2 > 0)) and ((s3 > 0 and s4 < 0) or (s3 < 0 and s4 > 0)) then
+				return true -- two edges cross
+			end
+		end
+	end
+	return InsideMeets(a, b) or InsideMeets(b, a)
+end
+
 -- Adds a post by splitting the nearest edge that can take it without edges crossing.
 -- A post outside the field pushes the boundary out, one inside dents it in.
 -- Returns the new outline and the index of the new post, or nil if no edge can take it.

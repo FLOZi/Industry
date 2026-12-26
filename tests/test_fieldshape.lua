@@ -107,6 +107,53 @@ for f = 1, 60 do
 	end
 end
 
+-- overlapping
+local function overlap(a, b)
+	local r = F.Overlap(a, b)
+	check(r == F.Overlap(b, a), "overlap is the same both ways")
+	return r
+end
+local function box(x, z, w, h) return P(x, z, x + w, z, x + w, z + h, x, z + h) end
+check(overlap(box(0, 0, 100, 100), box(50, 50, 100, 100)), "corners overlap")
+check(overlap(box(0, 0, 100, 100), box(20, 20, 20, 20)), "one inside the other")
+check(overlap(box(0, 0, 100, 100), box(0, 0, 100, 100)), "the same field twice")
+check(overlap(box(0, 0, 100, 100), P(100, 100, 100, 0, 0, 0)), "half of it, edges and corners shared")
+check(overlap(box(0, 40, 300, 20), box(140, 0, 20, 100)), "a cross")
+check(overlap(box(0, 0, 100, 100), box(50, 0, 100, 100)), "side by side in the same row")
+check(not overlap(box(0, 0, 100, 100), box(100, 0, 100, 100)), "sharing an edge is fine")
+check(not overlap(box(0, 0, 100, 100), box(100, 30, 100, 20)), "or part of one")
+check(not overlap(box(0, 0, 100, 100), box(100, 100, 50, 50)), "or a corner")
+check(not overlap(box(0, 0, 100, 100), box(200, 0, 50, 50)), "nowhere near")
+check(not overlap(dented, P(0, 300, 200, 100, 400, 300)), "filling a dent exactly")
+check(overlap(dented, P(0, 300, 200, 84, 400, 300)), "and a little more than fills it")
+math.randomseed(4)
+for t = 1, 400 do
+	local s = {}
+	for k = 1, 2 do
+		s[k] = {}
+		for _ = 1, 6 do s[k] = F.Insert(s[k], math.random(0, 9) * 16 + 7000, math.random(0, 9) * 16 + 7000) or s[k] end
+	end
+	if #s[1] > 2 and #s[2] > 2 then
+		local both = 0 -- by brute force
+		for x = 7001, 7143, 2 do
+			for z = 7001.3, 7143, 2 do
+				if F.Contains(s[1], x, z) and F.Contains(s[2], x, z) then both = both + 1 end
+			end
+		end
+		local r = overlap(s[1], s[2])
+		if both > 0 then check(r, "random pair " .. t .. " overlap") end
+		if r and both == 0 then -- only a sliver could slip between the samples
+			local n = 0
+			for x = 7000.1, 7144, 0.35 do
+				for z = 7000.17, 7144, 0.35 do
+					if F.Contains(s[1], x, z) and F.Contains(s[2], x, z) then n = n + 1 end
+				end
+			end
+			check(n > 0, "random pair " .. t .. " do not overlap")
+		end
+	end
+end
+
 -- patches, and which of them can be reached
 f = F.Furrows(square)
 check(F.MarkPatches(f) == 1, "an open field is one patch")

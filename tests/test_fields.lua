@@ -390,6 +390,25 @@ test("the masks are right after a load, and after the gadgets are reloaded", fun
 	eq(blocked(w), 0)
 end)
 
+test("a field can't be laid out over another", function()
+	local w, State, yard, place, spawn, join = started()
+	local a, a2, a3 = square(spawn, 1200, 1200)
+	local b = spawn("field_gate", 1840, 1200)
+	truthy(place("field_post", 1840, 1520))
+	eq(place("field_post", 1360, 1360), nil, "into the middle of the first")
+	eq(place("field_post", 1104, 1360), nil, "or right across it")
+	eq(#b.posts, 2)
+	join(a2)
+	eq(#b.posts, 3, "sharing a post is fine")
+	join(a3)
+	eq(#b.posts, 4, "and an edge")
+	-- one that has not formed yet is in the way too
+	local c = spawn("field_gate", 2200, 1200)
+	eq(b.formed, false, "still waiting for a post")
+	place("field_post", 2200, 1520)
+	eq(place("field_post", 1700, 1360), nil)
+end)
+
 -- The engine's Lua has 32-bit float numbers: whole numbers are only exact up to 16,777,216.
 -- texlua's are 64-bit, so there this only proves the squares are right, not that they
 -- would be in the engine; see tests/README.md.

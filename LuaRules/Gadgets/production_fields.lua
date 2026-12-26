@@ -27,7 +27,8 @@ if (gadgetHandler:IsSyncedCode()) then
 --   FALLOW_TICKS after each harvest. It stays fallow, with its old outline, until every
 --   post it is waiting for is built.
 -- * A new post joins the latest field that has not formed yet, or else the nearest
---   fallow one.
+--   fallow one, and is refused if that would make it overlap another: see
+--   LuaRules/Includes/fieldplan.lua. gui_fields.lua shows this before it is placed.
 -- * Neighbouring fields can share a post: the yard's "Join Post" command adds a post that
 --   already exists to the field that a new post there would have joined.
 --
@@ -62,6 +63,7 @@ local State = GG.State
 local Building = State.classes.building
 local Field = State.classes.field
 local FieldShape = VFS.Include("LuaRules/Includes/fieldshape.lua", nil, VFS.ZIP)
+local FieldPlan = VFS.Include("LuaRules/Includes/fieldplan.lua", nil, VFS.ZIP)
 
 local Task = GG.Task
 
@@ -266,6 +268,46 @@ PostField.TryForm = function(self)
 	Spring.Echo("[fields] field " .. self.oid .. ": " .. #outline .. " corners, " .. #self.furrows .. " furrows"
 		.. (self.unreachable > 0 and (", " .. self.unreachable .. " more out of reach") or ""))
 	return true
+end
+
+-- Every field, as fieldplan.lua wants them
+local function Plans()
+	local plans = {}
+	State.ForEach(function(obj) -- (goes up in oid order)
+		if obj.type == "postfield" then
+			plans[#plans + 1] = { oid = obj.oid, formed = obj.formed, open = obj:CanChange(),
+				corners = obj:Corners(), outline = obj.outline }
+		end
+	end)
+	return plans
+end
+
+-- Tells gui_fields.lua about any field whose plan has changed.
+-- Runtime only: sentPlans[oid] = what was last sent, as text
+local sentPlans = {}
+local function SendPlans()
+	local function Text(points)
+		local t = {}
+		for i, p in ipairs(points) do t[i] = p.x .. " " .. p.z end
+		return table.concat(t, " ")
+	end
+	local present = {}
+	for _, plan in ipairs(Plans()) do
+		local formed, open = plan.formed and 1 or 0, plan.open and 1 or 0
+		local corners, outline = Text(plan.corners), Text(plan.outline)
+		local text = table.concat({ formed, open, corners, outline }, "|")
+		present[plan.oid] = true
+		if sentPlans[plan.oid] ~= text then
+			sentPlans[plan.oid] = text
+			SendToUnsynced("FieldPlan", plan.oid, formed, open, corners, outline)
+		end
+	end
+	for oid in pairs(sentPlans) do
+		if not present[oid] then
+			sentPlans[oid] = nil
+			SendToUnsynced("FieldPlanGone", oid)
+		end
+	end
 end
 
 -- BUILDING MASK
@@ -616,6 +658,9 @@ end
 -- Loading a game replaces every object without destroying the old ones. Fields that are in
 -- the loaded game put themselves right (Tick); this clears away any that are not.
 function gadget:GameFrame(n)
+	if n % 5 == 0 then
+		SendPlans()
+	end
 	if n % 30 ~= 0 then return end
 	local gone = {}
 	for oid in pairs(covered) do
@@ -658,25 +703,6 @@ function gadget:UnitDestroyed(unitID)
 end
 
 
--- The field that a post at x, z would join (leaving out any that has postOid already)
-local function FindField(x, z, postOid)
-	local forming, nearest, nearestDistance
-	State.ForEach(function(obj)
-		if obj.type == "postfield" and obj:CanChange() and not (postOid and table.contains(obj.posts, postOid)) then
-			if not obj.formed then
-				forming = obj -- ForEach goes up in oid order, so the last is the latest
-			else
-				local distance = FieldShape.DistanceTo(obj.outline, x, z)
-				if not nearest or distance < nearestDistance then
-					nearest, nearestDistance = obj, distance
-				end
-			end
-		end
-	end)
-	return forming or nearest
-end
-
-
 -- FIELDPOST
 local FieldPost = State.NewClass("fieldpost", Building)
 FieldPost.luaPlaced = true
@@ -691,12 +717,11 @@ end
 FieldPost.Begin = function(cls, defName, x, y, z, facing, noBuild)
 	if not x then return nil end
 	x, z = Snap(x), Snap(z)
-	local field = FindField(x, z)
-	if not field then
-		return Refuse("place a gate first (posts can only be added to a fallow field)")
-	elseif not field:IndexFor(x, z) then
-		return Refuse("the field's edges would cross")
+	local result = FieldPlan.Try(Plans(), x, z)
+	if not result.ok then
+		return Refuse(result.reason)
 	end
+	local field = State.Get(result.plan.oid)
 	local post = Building.Begin(cls, defName, x, y, z, facing, noBuild)
 	if post then
 		field:AddPost(post)
@@ -719,13 +744,12 @@ FieldPost.OnDestroyed = function(self)
 end
 
 FieldPost.Join = function(self)
-	local x, z = self.xyz[1], self.xyz[3]
-	local field = FindField(x, z, self.oid)
-	if not field then
-		return Refuse("there is no other field to join it to")
-	elseif not field:AddPost(self) then
-		return Refuse("the field's edges would cross")
+	local result = FieldPlan.Try(Plans(), self.xyz[1], self.xyz[3], true)
+	if not result.ok then
+		return Refuse(result.reason)
 	end
+	local field = State.Get(result.plan.oid)
+	field:AddPost(self)
 	return field
 end
 
