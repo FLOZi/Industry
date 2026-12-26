@@ -59,6 +59,25 @@ local function AtTarget(x, z, rec)
 	return dx * dx + dz * dz < MIN_DIST2
 end
 
+-- The engine may stop a unit some way short of where it was sent (the goal is a radius, and
+-- a crowded or awkward spot can end the move early), and a worker standing still a little
+-- way off would otherwise never count as arrived. So: close enough, or standing still for
+-- a while and not far.
+local STILL_FRAMES = 45
+local GIVE_UP_DIST = 60 -- elmos from the target's edge
+local function Arrived(rec, x, z)
+	if AtTarget(x, z, rec) then return true end
+	local frame = Spring.GetGameFrame()
+	if not rec.lastX or math.abs(x - rec.lastX) > 0.3 or math.abs(z - rec.lastZ) > 0.3 then
+		rec.lastX, rec.lastZ, rec.stillSince = x, z, frame
+		return false
+	end
+	if frame - (rec.stillSince or frame) < STILL_FRAMES then return false end
+	local dx = math.max(math.abs(x - rec.x) - rec.half, 0)
+	local dz = math.max(math.abs(z - rec.z) - rec.half, 0)
+	return dx * dx + dz * dz < GIVE_UP_DIST * GIVE_UP_DIST
+end
+
 local function GoTo(unitID, rec)
 	SetUnitMoveGoal(unitID, rec.x, 0, rec.z, rec.half + STOP_DIST)
 end
@@ -378,7 +397,7 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 				GoHome(unitID)
 				return true, true
 			end
-			if not AtTarget(x, z, delivery.src) then
+			if not Arrived(delivery.src, x, z) then
 				ReportIfSlow(unitID, delivery, x, z)
 				GoTo(unitID, delivery.src)
 				return true, false
@@ -394,13 +413,14 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 				return true, true
 			end
 			delivery.stage = "carry"
+			delivery.lastX = nil -- a new leg: standing-still is counted afresh
 			GoTo(unitID, delivery)
 			return true, false
 		end
 		-- target still exists? =>
 		if IsAlive(delivery.targetOid) then
 			-- unit arrived at target?=>
-						if AtTarget(x, z, delivery) then -- arrived, transfer resource
+						if Arrived(delivery, x, z) then -- arrived, transfer resource
 				--Spring.Echo("I arrived! Better transfer resources", delivery.resource, delivery.amount)
 				--GG.Resources.TransferUnitResource(unitID, delivery.target, delivery.resource, delivery.amount)
 				local worker = GG.GetObjectFromID(unitID)
@@ -436,7 +456,7 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 			local x, y, z = GetUnitPosition(unitID)
 			if IsAlive(delivery.targetOid) then
 				-- unit arrived at target?=>
-				if AtTarget(x, z, delivery) then -- arrived home, delivery complete
+				if Arrived(delivery, x, z) then -- arrived home, delivery complete
 					returning[unitID] = nil
 					local worker = GG.GetObjectFromID(unitID)
 					DepositCargo(worker)
@@ -465,7 +485,7 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 		-- TODO: work until tired, rather than until the building is finished
 		if IsAlive(delivery.targetOid) then
 			-- unit arrived at target?=>
-						if AtTarget(x, z, delivery) then -- arrived, now build
+						if Arrived(delivery, x, z) then -- arrived, now build
 				local site = GG.State.Get(delivery.targetOid)
 				if site and site.readyToBuild then
 					if site.buildLeft > 0 then

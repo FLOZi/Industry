@@ -893,6 +893,18 @@ test("a new building's folk turn up outside it, and the engine is not asked to b
 	end
 end)
 
+test("workers the engine stops short of a site still deliver and build", function()
+	local w, State, yard = started({ capacity = 1, stopShort = 45 })
+	local site = placeSite(w, State, yard, "test", 1200, 1200)
+	w.StepUntil(function() return site.finished end, 8000, "built despite the workers stopping 45 elmos out")
+	eq(countType(State, "task"), 0)
+	-- and ones that are stopped far away do not count as arrived
+	local w2, State2, yard2 = started({ capacity = 1, stopShort = 200 })
+	local site2 = placeSite(w2, State2, yard2, "test", 1200, 1200)
+	w2.Step(1500)
+	eq(site2.costs.bricks, 10, "nothing delivered from 200 elmos away")
+end)
+
 test("dev commands: sites lists what a site still needs", function()
 	local w, State, yard = started({ capacity = 1 })
 	local _, none = w.Command("sites")

@@ -145,7 +145,8 @@ function H.New(opts)
 		return ids
 	end
 	S.SetUnitTooltip = function(id, text) units[id].tooltip = text end
-	S.SetUnitMoveGoal = function(id, x, y, z, radius) units[id].goal = { x = x, z = z, radius = radius } end
+	-- opts.stopShort: units end their move that far outside the radius asked for, as the engine can
+	S.SetUnitMoveGoal = function(id, x, y, z, radius) units[id].goal = { x = x, z = z, radius = radius + (opts.stopShort or 0) } end
 	S.GetGroundHeight = function() return 0 end
 	S.GetGroundNormal = function() return 0, 1, 0, 0 end
 	S.GetGroundBlocked = function() return false end
