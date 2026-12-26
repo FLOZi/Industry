@@ -68,10 +68,9 @@ save/load until Phase 5, and a producer whose workplace is destroyed strands its
 - New unitdefs and models: cottage and terrace, plus a female and a child folk unit (or at
   least tint variants).
 
-Status: implemented, tested in the engine to the extent that cottages work; hunger speed
-effect unconfirmed.
+Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, the labour pool).
 - `cottage` (2 residents) and `terrace` (4) in `Units/Housing.lua`; residents are folk
-  assigned to the home. Every 100 ticks each resident eats 1 bread; a missed meal raises the
+  assigned to the home. Every 250 ticks each resident eats 1 bread; a missed meal raises the
   home's hunger (0..3), each level taking 20% off its residents' walking speed.
 - Homes pull bread like producers do (`GG.SupplyInputs`), from a bakery or a warehouse. The
   `CanFetchFrom` hook lets a building restrict its sources (later: shops only).
@@ -84,6 +83,13 @@ effect unconfirmed.
 - Folk recruited by other buildings (`recruits`, a hack) have no home yet, so they do not
   eat. Planned: newcomers arrive homeless and jobless, faster when jobs are open, and move
   into free housing; new towns start with pre-spawned houses.
+- Carrying is by weight: each goods has a weight (`goods.lua`) and each folk a `carryweight`
+  (5), so a trip takes 1 brick or plank, 2 wheat or flour, or 5 loaves. One goods type per
+  trip; mixed loads are possible later but complicate delivery.
+- Selecting a building lists its workers (a home lists residents, hunger and jobs) via
+  `cmd_distIcon.lua`, a stop-gap until Phase 4.
+- Models `res_cottage.s3o` and `res_terrace.s3o` (made from the yard's model) are not yet
+  wired into the unitdefs.
 - Deferred: starvation, disease vulnerability, residents getting fed up and leaving, shops,
   other needs (fuel).
 - `ind_dump` lists each home's residents with hunger, job and max speed.
