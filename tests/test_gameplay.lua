@@ -567,6 +567,24 @@ test("producer: more workers make it faster, none make it stop", function()
 	truthy(two > one, "two workers are faster (" .. one .. " vs " .. two .. ")")
 end)
 
+test("producer: fetching input does not starve the work (one worker works while another fetches)", function()
+	local w, State, yard = started({ capacity = 1 })
+	makeFarm(w, 16).resources.wheat = 16
+	local mill = makeProducer(w, State, "mill", 1800, 1000)
+	mill.stores.wheat = 40 -- a big input store: always something to fetch
+	mill.recipe.work = 20 -- as the real mill
+	w.Step(1000)
+	truthy(mill:Stock("flour") >= 1, "the mill produced while still fetching (flour " .. mill:Stock("flour") .. ")")
+	-- with a single worker, the same: fetch only when about to run dry, otherwise work
+	local w2, State2 = started({ capacity = 1 })
+	makeFarm(w2, 16).resources.wheat = 16
+	local mill2 = makeProducer(w2, State2, "mill", 1800, 1000, 1)
+	mill2.stores.wheat = 40
+	mill2.recipe.work = 20
+	w2.Step(6000)
+	truthy(mill2:Stock("flour") >= 2, "one worker still gets work done (flour " .. mill2:Stock("flour") .. ")")
+end)
+
 test("producer: a chain, field to mill to bakery", function()
 	local w, State, yard = started({ capacity = 2 })
 	makeFarm(w, 16)

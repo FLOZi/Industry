@@ -178,9 +178,16 @@ end
 -- Fetch missing inputs, one errand per input goods per tick, while workers are free
 Producer.Supply = function(self)
 	for _, goods in ipairs(GG.Goods.List()) do
-		if self.recipe.inputs[goods] and self:Free(goods) > 0 then
+		local batch = self.recipe.inputs[goods]
+		if batch and self:Free(goods) > 0 then
 			local workerOid = FirstIdleWorker(self)
 			if not workerOid then return end
+			-- Only the last idle worker stays behind to work: while there is input to work
+			-- with, someone must be working or nothing is ever made. When about to run dry
+			-- (less than a batch in store or on its way) everyone fetches.
+			if Count(self.idleWorkers) < 2 and self:Stock(goods) + self:Incoming(goods) >= batch then
+				return
+			end
 			local source = FindSource(self, goods)
 			if source then
 				StartHaul(self, workerOid, self.oid, source.oid, goods)

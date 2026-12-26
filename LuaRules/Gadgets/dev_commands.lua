@@ -155,6 +155,12 @@ commands.dump = function(playerID)
 			end
 			table.sort(stock)
 			local extra = (obj.type == "field" or obj.type == "postfield") and (" crop " .. obj.state .. " (0 fallow, 1 sow, 2 grow, 3 harvest) standing " .. obj.yield .. " growth " .. obj.growth) or ""
+			if obj.type == "producer" then
+				local idle = 0
+				for _ in pairs(obj.idleWorkers) do idle = idle + 1 end
+				extra = " idle " .. idle .. " progress " .. obj.progress .. "/" .. obj.recipe.work
+					.. " finished " .. tostring(obj.finished)
+			end
 			Reply(playerID, obj.type .. " " .. obj.oid .. " (" .. obj.defName .. ") stock: " .. table.concat(stock, " ")
 				.. ", workers " .. obj.workerCount .. extra)
 		end

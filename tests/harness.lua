@@ -247,10 +247,18 @@ function H.New(opts)
 				-- no pathfinding: straight at the goal, else slide along the wall
 				if not blocked(u, nx, nz) then
 					u.x, u.z = nx, nz
+					u.side = nil
+				elseif u.side and not blocked(u, u.x + u.side, u.z) then
+					u.x = u.x + u.side -- still going round a wall, the way it started
 				elseif not blocked(u, nx, u.z) and math.abs(nx - u.x) > 0.5 then
 					u.x = nx
 				elseif not blocked(u, u.x, nz) and math.abs(nz - u.z) > 0.5 then
 					u.z = nz
+				else
+					-- head-on against a wall: walk along it, towards the goal's side, to
+					-- its corner (a pathfinder would go round)
+					u.side = (goal.x >= u.x) and MOVE_SPEED or -MOVE_SPEED
+					if not blocked(u, u.x + u.side, u.z) then u.x = u.x + u.side end
 				end
 			end
 		end
