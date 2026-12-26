@@ -390,6 +390,52 @@ test("the masks are right after a load, and after the gadgets are reloaded", fun
 	eq(blocked(w), 0)
 end)
 
+test("furrows leave room around trees and rocks, but not what doesn't block", function()
+	local w, State, yard, place, spawn = started()
+	local function field(features)
+		for id in pairs(w.features) do w.features[id] = nil end
+		for id, f in pairs(features) do w.features[id] = f end
+		local gate = square(spawn, 1200, 1200)
+		local furrows, wheat = gate.furrows, gate:Capacity("wheat")
+		w.G.Spring.DestroyUnit(gate.unitID)
+		return furrows, wheat
+	end
+	local clear, all = field({})
+	local bush = field({ { x = 1368, z = 1368, blocking = false, def = 1 } })
+	eq(#bush, #clear, "a bush is ploughed over")
+	-- nearest any strip comes to a point, along the axes
+	local function gap(furrows, x, z)
+		local best = math.huge
+		for _, f in ipairs(furrows) do
+			local s = f.strip
+			local x1, x2 = math.min(s[1], s[3], s[5], s[7]), math.max(s[1], s[3], s[5], s[7])
+			local z1, z2 = math.min(s[2], s[4], s[6], s[8]), math.max(s[2], s[4], s[6], s[8])
+			best = math.min(best, math.max(x1 - x, x - x2, z1 - z, z - z2))
+		end
+		return best
+	end
+	local trees, less = field({ { x = 1368, z = 1368, blocking = true, def = 1 } })
+	truthy(#trees > #clear, "rows are split")
+	truthy(less < all and less > all * 0.9, "for a little less wheat")
+	truthy(gap(trees, 1368, 1368) >= 8 and gap(trees, 1368, 1368) <= 24, "room round a tree: " .. gap(trees, 1368, 1368))
+	local rocks = field({ { x = 1300, z = 1400, blocking = true, def = 2 } })
+	truthy(gap(rocks, 1300, 1400) >= 24, "more round a rock: " .. gap(rocks, 1300, 1400))
+	local edge = field({ { x = 1190, z = 1360, blocking = true, def = 2 } })
+	truthy(gap(edge, 1190, 1360) >= 24, "one just outside the fence counts too")
+	-- a wood, some way from the origin of the map, is still quick and still right
+	local wood = {}
+	math.randomseed(6)
+	for i = 1, 200 do wood[i] = { x = math.random(1200, 1520), z = math.random(1200, 1520), blocking = true, def = 1 } end
+	for _, f in ipairs(field(wood)) do
+		for s = 0, 20 do
+			local x, z = f.x1 + (f.x2 - f.x1) * s / 20, f.z1 + (f.z2 - f.z1) * s / 20
+			for _, tree in ipairs(wood) do
+				truthy(math.max(math.abs(x - tree.x), math.abs(z - tree.z)) >= 8, "a furrow goes through a tree")
+			end
+		end
+	end
+end)
+
 test("a field can't be laid out over another", function()
 	local w, State, yard, place, spawn, join = started()
 	local a, a2, a3 = square(spawn, 1200, 1200)

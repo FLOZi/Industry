@@ -152,6 +152,20 @@ function H.New(opts)
 	S.GetGroundHeight = function() return 0 end
 	S.GetGroundNormal = function() return 0, 1, 0, 0 end
 	S.GetGroundBlocked = function() return false end
+	-- world.features[id] = {x, z, blocking, def}; put them there yourself
+	world.features = {}
+	G.FeatureDefs = { { name = "tree", xsize = 2, zsize = 2 }, { name = "rock", xsize = 6, zsize = 4 } }
+	S.GetFeaturesInRectangle = function(x1, z1, x2, z2)
+		local ids = {}
+		for id, f in pairs(world.features) do
+			if f.x >= x1 and f.x <= x2 and f.z >= z1 and f.z <= z2 then ids[#ids + 1] = id end
+		end
+		table.sort(ids)
+		return ids
+	end
+	S.GetFeatureBlocking = function(id) return world.features[id].blocking end
+	S.GetFeatureDefID = function(id) return world.features[id].def end
+	S.GetFeaturePosition = function(id) return world.features[id].x, 0, world.features[id].z end
 	world.masks = {} -- masks["x,z"], by 16-elmo square; 1 unless set
 	S.SetSquareBuildingMask = function(x, z, mask)
 		assert(x >= 0 and z >= 0 and x < 512 and z < 512, "square is off the map")

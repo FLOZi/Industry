@@ -74,6 +74,7 @@ local GRID = 16 -- elmos: a 1x1 footprint
 local FALLOW, SOWING, GROWING, HARVESTING = 0, 1, 2, 3 -- Field.state
 local FALLOW_TICKS = 180 -- a minute, at a tick every 10 frames. TODO: seasons should decide this
 local ELMOS_PER_WHEAT = 16 -- of furrow, so a 16x16 elmo square gives one, as in the square fields
+local FEATURE_CLEARANCE = 8 -- elmos left unworked around a tree or rock: half a row
 local MIN_NORMAL_Y = math.cos(math.rad(20)) -- ground steeper than this is not worked
 
 
@@ -196,24 +197,55 @@ PostField.RemovePost = function(self, postOid)
 	end
 end
 
--- Returns function(x, z) -> can this spot be worked?
-local function MakeUsable()
-	-- Footprints, not the engine's blocking map: some buildings don't block (a yard)
-	local rects = {}
+-- Returns function(x, z) -> can this spot, in a field with this outline, be worked?
+local function MakeUsable(outline)
+	-- What is in the way, as rectangles, sorted into BIN-elmo squares of the map so that each
+	-- spot need only be tested against what is near it (there may be a wood in the field)
+	local BIN = 64
+	local bins = {}
+	local function Key(bx, bz) return (bx + 64) * 4096 + bz + 64 end
+	local function Add(x, z, halfX, halfZ)
+		local rect = { x = x, z = z, halfX = halfX, halfZ = halfZ }
+		for bx = math.floor((x - halfX) / BIN), math.floor((x + halfX) / BIN) do
+			for bz = math.floor((z - halfZ) / BIN), math.floor((z + halfZ) / BIN) do
+				local key = Key(bx, bz)
+				bins[key] = bins[key] or {}
+				table.insert(bins[key], rect)
+			end
+		end
+	end
+
+	-- Buildings by their footprints, not the engine's blocking map: some don't block (a yard)
 	State.ForEach(function(obj)
 		if obj.workers and obj.type ~= "postfield" and obj.type ~= "fieldpost" then
 			local ud = UnitDefNames[obj.defName]
 			local halfX, halfZ = ud.xsize * 4, ud.zsize * 4
 			if (tonumber(obj.facing) or 0) % 2 == 1 then halfX, halfZ = halfZ, halfX end
-			rects[#rects + 1] = { x = obj.xyz[1], z = obj.xyz[3], halfX = halfX, halfZ = halfZ }
+			Add(obj.xyz[1], obj.xyz[3], halfX, halfZ)
 		end
 	end)
+
+	-- Trees and rocks, with some room around them. Features that don't block are ploughed over.
+	local xMin, xMax, zMin, zMax = math.huge, -math.huge, math.huge, -math.huge
+	for _, c in ipairs(outline) do
+		xMin, xMax = math.min(xMin, c.x), math.max(xMax, c.x)
+		zMin, zMax = math.min(zMin, c.z), math.max(zMax, c.z)
+	end
+	for _, featureID in ipairs(Spring.GetFeaturesInRectangle(xMin - BIN, zMin - BIN, xMax + BIN, zMax + BIN)) do
+		if Spring.GetFeatureBlocking(featureID) then
+			local fd = FeatureDefs[Spring.GetFeatureDefID(featureID)]
+			local x, _, z = Spring.GetFeaturePosition(featureID)
+			local half = math.max(fd.xsize, fd.zsize) * 4 + FEATURE_CLEARANCE -- whichever way it faces
+			Add(x, z, half, half)
+		end
+	end
+
 	return function(x, z)
 		if Spring.GetGroundHeight(x, z) < 0 then return false end
 		local _, normalY = Spring.GetGroundNormal(x, z)
 		if normalY < MIN_NORMAL_Y then return false end
 		if Spring.GetGroundBlocked(x, z) == "feature" then return false end
-		for _, r in ipairs(rects) do
+		for _, r in ipairs(bins[Key(math.floor(x / BIN), math.floor(z / BIN))] or {}) do
 			if math.abs(x - r.x) < r.halfX and math.abs(z - r.z) < r.halfZ then return false end
 		end
 		return true
@@ -228,7 +260,7 @@ end
 
 -- Fills the outline with fresh furrows, leaving out any there is no way to
 PostField.LayFurrows = function(self)
-	local all = FieldShape.Furrows(self.outline, { usable = MakeUsable() })
+	local all = FieldShape.Furrows(self.outline, { usable = MakeUsable(self.outline) })
 	FieldShape.MarkPatches(all)
 	local reached = FieldShape.ReachablePatches(all, self.xyz[1], self.xyz[3], Walkable)
 	self.furrows = {}
