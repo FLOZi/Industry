@@ -115,7 +115,7 @@ for _, name in ipairs({ "cottage", "terrace" }) do
 	local def = defs[name]
 	check(def.objectname == "building/res_" .. name .. ".s3o", name .. " has its own model")
 	check(def.footprintx == 4 and def.footprintz == 6 and #def.yardmap == 24, name .. " is 4 x 6, fully blocked")
-	local f = io.open("Objects3d/" .. def.objectname, "rb")
+	local f = io.open("Objects3d/Building/" .. def.objectname:match("[^/]+$"), "rb") -- (the engine ignores case; this does not)
 	check(f ~= nil, name .. "'s model file exists")
 	if f then f:close() end
 end
