@@ -99,7 +99,9 @@ commands.spawn = function(playerID, words)
 			return Reply(playerID, "could not create " .. defName)
 		end
 		-- spawned finished, so the "building finished" recruiting never ran: staff it
-		if obj.AssignWorker and obj.type ~= "worker" then
+		if obj.MoveIn then
+			obj:MoveIn()
+		elseif obj.AssignWorker and obj.type ~= "worker" then
 			for _ = 1, math.min(2, obj.maxWorkers) do
 				obj:AssignWorker(State.classes.worker:Begin(x + 40, y, z + 40))
 			end
@@ -158,7 +160,7 @@ commands.dump = function(playerID)
 			table.sort(stock)
 			local extra = (obj.type == "field" or obj.type == "postfield") and (" crop " .. obj.state .. " (0 fallow, 1 sow, 2 grow, 3 harvest) standing " .. obj.yield .. " growth " .. obj.growth) or ""
 			if obj.type == "home" then
-				extra = " hunger " .. obj.hunger .. "/3, bread eaten " .. obj.breadEaten .. ", next meal in "
+				extra = " residents " .. obj:ResidentCount() .. ", bread eaten " .. obj.breadEaten .. ", next meal in "
 					.. (obj.eatTicks - obj.mealClock) .. " ticks"
 			end
 			if obj.type == "producer" then
@@ -170,9 +172,8 @@ commands.dump = function(playerID)
 			Reply(playerID, obj.type .. " " .. obj.oid .. " (" .. obj.defName .. ") stock: " .. table.concat(stock, " ")
 				.. ", workers " .. obj.workerCount .. extra)
 			if obj.type == "home" then
-				-- hunger belongs to the home; each resident shares it, so show the effect on each
 				local oids = {}
-				for oid in pairs(obj.workers) do oids[#oids + 1] = oid end
+				for oid in pairs(obj.residents) do oids[#oids + 1] = oid end
 				table.sort(oids)
 				for _, oid in ipairs(oids) do
 					local resident = State.Get(oid)
@@ -181,8 +182,9 @@ commands.dump = function(playerID)
 						local data = Spring.GetUnitMoveTypeData and Spring.GetUnitMoveTypeData(uid)
 						local normal = UnitDefs[Spring.GetUnitDefID(uid)].speed
 						local x, _, z = Spring.GetUnitPosition(uid)
-						Reply(playerID, string.format("    resident %d (unit %d): hunger %d/3, max speed %s of %s, at (%.0f, %.0f)",
-							oid, uid, obj.hunger, data and string.format("%.1f", data.maxSpeed) or "?", string.format("%.1f", normal or 0), x or 0, z or 0))
+						local job = resident.workplaceOid and State.Get(resident.workplaceOid)
+						Reply(playerID, string.format("    resident %d (unit %d): hunger %d/3, works at %s, max speed %s of %s, at (%.0f, %.0f)",
+							oid, uid, resident.hunger, job and (job.defName .. " " .. job.oid) or "nothing", data and string.format("%.1f", data.maxSpeed) or "?", string.format("%.1f", normal or 0), x or 0, z or 0))
 					end
 				end
 			end

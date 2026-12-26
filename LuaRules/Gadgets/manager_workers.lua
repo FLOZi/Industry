@@ -22,7 +22,7 @@ if (gadgetHandler:IsSyncedCode()) then
 --   * obj.unitID is the engine handle: transient, only used when calling Spring.
 --
 -- Fields that hold oids, for reference:
---   worker    workplaceOid, taskOid
+--   worker    workplaceOid, homeOid, taskOid
 --   building  yardOid, costsTaskOid, buildTaskOid, workers[oid], idleWorkers[oid]
 --   yard      sites[i].item                 (queue entries, see GG.pqueue)
 --   task      yardOid, siteOid, workerIndex[oid], cmdQ[i].targetOid
@@ -240,6 +240,7 @@ Worker.Init = function(self)
 	-- workplaceOid, taskOid: set when assigned, nil otherwise
 end
 Worker.idle = true
+Worker.hunger = 0 -- 0 (fed) .. 3, see settlement.lua; homeOid: the home they live in and eat at, if any
 Worker.step = 0 -- counts the task steps this worker has been given, see IssueStep
 
 -- methods
@@ -725,6 +726,10 @@ function gadget:UnitDestroyed(unitID)
 			workplace = State.Get(object.workplaceOid)
 			if workplace then
 				workplace:UnassignWorker(object.oid)
+			end
+			local home = State.Get(object.homeOid)
+			if home and home.residents then
+				home.residents[object.oid] = nil
 			end
 			task = State.Get(object.taskOid)
 		end

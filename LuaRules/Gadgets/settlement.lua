@@ -16,14 +16,16 @@ if (gadgetHandler:IsSyncedCode()) then
 --------------------------------------------------------------------------------
 -- NOTE: named to load AFTER manager_workers.lua and production.lua, which it builds on.
 --
--- A home is a building whose "workers" are its residents (folk units that come with it).
+-- A home is where folk live and eat. Residents come with it (customParams.residents). One of
+-- them is its housekeeper (its one worker, who fetches the bread); the rest have no job until
+-- a building has a vacancy, when they are taken on automatically.
 -- Its customParams: residents = n, stores = { bread = capacity }.
 --
--- Residents fetch their own bread, pulling it from the nearest building that offers it
+-- The housekeeper fetches bread for everyone, pulling it from the nearest building that offers it
 -- (bakeries and, for now, warehouses: a home can refuse sources with CanFetchFrom later).
--- Every `eatTicks` ticks (10 frames each) each resident eats one bread. If there is not
--- enough, hunger rises one level (to MAX_HUNGER); a full meal lowers it one level. Hungry
--- residents walk more slowly. Starvation, disease and leaving town come later.
+-- Every `eatTicks` ticks (10 frames each) each resident eats one bread if there is any:
+-- a meal lowers that person's hunger a level, going without raises it (to MAX_HUNGER). Hungry
+-- folk walk more slowly. Hunger belongs to the person. Starvation, disease and leaving town come later.
 --------------------------------------------------------------------------------
 
 local State = GG.State
@@ -50,52 +52,85 @@ local function SetSpeedFactor(unitID, factor)
 end
 
 local Home = State.NewClass("home", Building)
-Home.maxWorkers = 2
-Home.recruits = 2
-Home.hunger = 0
+Home.maxWorkers = 1 -- the housekeeper: the one resident who fetches the bread
+Home.recruits = 0 -- residents move in when it is built, see MoveIn
+Home.residentCount = 2
 Home.mealClock = 0
 Home.eatTicks = 100
 Home.breadEaten = 0 -- running total, for the record
 
+Home.Init = function(self)
+	self.residents = {} -- [workerOid] = true: everyone who lives and eats here
+end
+
 Home.Begin = function(cls, defName, ...)
 	local obj = Building.Begin(cls, defName, ...)
 	if obj then
-		local residents = tonumber(UnitDefNames[obj.defName].customParams.residents) or 2
-		obj.maxWorkers = residents
-		obj.recruits = residents
+		obj.residentCount = tonumber(UnitDefNames[obj.defName].customParams.residents) or 2
 	end
 	return obj
 end
 
--- Walking speed for the current hunger
-Home.SpeedFactor = function(self)
-	return 1 - SLOW_PER_LEVEL * self.hunger
+-- Walking speed for a hunger level
+local function SpeedFactor(hunger)
+	return 1 - SLOW_PER_LEVEL * hunger
 end
 
-Home.ApplyHunger = function(self)
-	for oid in pairs(self.workers) do
+local function ApplyHunger(resident)
+	if resident.unitID then
+		SetSpeedFactor(resident.unitID, SpeedFactor(resident.hunger))
+	end
+end
+
+-- Someone starts living here. The first to arrive keeps house (fetches the bread); the
+-- others are free to take work wherever there is a vacancy.
+Home.AddResident = function(self, worker)
+	worker.homeOid = self.oid
+	self.residents[worker.oid] = true
+	if self.workerCount < self.maxWorkers and not worker.workplaceOid then
+		self:AssignWorker(worker)
+	end
+	ApplyHunger(worker)
+end
+
+-- The residents it comes with turn up just outside it: the middle of a solid building is no
+-- place to start
+Home.MoveIn = function(self)
+	local ud = UnitDefNames[self.defName]
+	local x, z = self.xyz[1], self.xyz[3] + math.max(ud.xsize, ud.zsize) * 4 + 8
+	for _ = 1, self.residentCount do
+		local worker = State.classes.worker:Begin(x, Spring.GetGroundHeight(x, z), z)
+		if not worker then break end
+		self:AddResident(worker)
+	end
+end
+Home.OnBuilt = Home.MoveIn
+
+Home.ResidentCount = function(self)
+	local n = 0
+	for _ in pairs(self.residents) do n = n + 1 end
+	return n
+end
+
+-- One meal: each resident eats one bread if there is any. A meal lowers that person's hunger
+-- a level, going without raises it.
+Home.Eat = function(self)
+	local oids = {}
+	for oid in pairs(self.residents) do oids[#oids + 1] = oid end
+	table.sort(oids)
+	for _, oid in ipairs(oids) do
 		local resident = State.Get(oid)
-		if resident and resident.unitID then
-			SetSpeedFactor(resident.unitID, self:SpeedFactor())
+		if resident then
+			if self:Stock(FOOD) >= 1 then
+				self:Consume(FOOD, 1)
+				self.breadEaten = self.breadEaten + 1
+				resident.hunger = math.max(resident.hunger - 1, 0)
+			else
+				resident.hunger = math.min(resident.hunger + 1, MAX_HUNGER)
+			end
+			ApplyHunger(resident)
 		end
 	end
-end
-
--- One meal: each resident eats one bread
-Home.Eat = function(self)
-	local residents = self.workerCount
-	if residents == 0 then return end
-	local eaten = math.min(residents, self:Stock(FOOD))
-	if eaten > 0 then
-		self:Consume(FOOD, eaten)
-		self.breadEaten = self.breadEaten + eaten
-	end
-	if eaten < residents then
-		self.hunger = math.min(self.hunger + 1, MAX_HUNGER)
-	else
-		self.hunger = math.max(self.hunger - 1, 0)
-	end
-	self:ApplyHunger()
 end
 
 Home.Tick = function(self)
@@ -107,13 +142,44 @@ Home.Tick = function(self)
 	GG.SupplyInputs(self, { [FOOD] = 1 }, false)
 end
 
--- Residents who move in later (or are replaced) start at the home's current pace
-Home.AssignWorker = function(self, worker)
-	local result = Building.AssignWorker(self, worker)
-	if worker and worker.unitID and self.hunger > 0 then
-		SetSpeedFactor(worker.unitID, self:SpeedFactor())
+--------------------------------------------------------------------------------
+-- Work for the jobless: folk with a home but no workplace take vacancies, nearest first.
+-- (Later: weights and enforced allocations from the player.)
+
+local EMPLOY_FRAMES = 90
+
+local function Employ()
+	local jobless = {}
+	State.ForEach(function(o)
+		if o.type == "worker" and o.homeOid and not o.workplaceOid and o.unitID then jobless[#jobless + 1] = o end
+	end)
+	if #jobless == 0 then return end
+	table.sort(jobless, function(a, b) return a.oid < b.oid end)
+	local vacancies = {}
+	State.ForEach(function(o)
+		if o.type ~= "worker" and o.type ~= "home" and o.AssignWorker and o.finished and o.unitID
+			and o.workerCount < o.maxWorkers then
+			vacancies[#vacancies + 1] = o
+		end
+	end)
+	table.sort(vacancies, function(a, b) return a.oid < b.oid end)
+	for _, building in ipairs(vacancies) do
+		local bx, _, bz = Spring.GetUnitPosition(building.unitID)
+		while building.workerCount < building.maxWorkers and #jobless > 0 do
+			local best, bestD
+			for i, w in ipairs(jobless) do
+				local x, _, z = Spring.GetUnitPosition(w.unitID)
+				local d = (x - bx) ^ 2 + (z - bz) ^ 2
+				if not bestD or d < bestD then best, bestD = i, d end
+			end
+			building:AssignWorker(table.remove(jobless, best))
+		end
+		if #jobless == 0 then return end
 	end
-	return result
+end
+
+function gadget:GameFrame(n)
+	if n % EMPLOY_FRAMES == 0 then Employ() end
 end
 
 function gadget:UnitDestroyed(unitID)

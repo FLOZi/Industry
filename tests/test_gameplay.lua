@@ -687,45 +687,98 @@ end)
 -- Homes
 local function makeHome(w, x, z)
 	local H = w.G.GG.ObjectFactory["home"]:Begin("cottage", x, 0, z, 0, true)
-	for _ = 1, H.maxWorkers do
-		H:AssignWorker(w.G.GG.ObjectFactory["worker"]:Begin(x + 40, 0, z + 40))
-	end
+	H:MoveIn()
 	return H
 end
 local function speedOf(w, resident) return w.G.Spring.GetUnitMoveTypeData(resident.unitID).maxSpeed end
-local function anyResident(State, home)
-	local r; State.ForEach(function(o) if o.type == "worker" and o.workplaceOid == home.oid then r = o end end)
-	return r
+local function residents(State, home)
+	local list = {}
+	for oid in pairs(home.residents) do list[#list + 1] = State.Get(oid) end
+	table.sort(list, function(a, b) return a.oid < b.oid end)
+	return list
 end
 
-test("home: residents fetch bread from a bakery, and eat it", function()
+test("home: residents move in, one keeps house, the rest are jobless", function()
+	local w, State, yard = started({ capacity = 1 })
+	local home = makeHome(w, 1500, 1000)
+	eq(home:ResidentCount(), 2)
+	eq(home.workerCount, 1, "one housekeeper")
+	local list = residents(State, home)
+	eq(list[1].homeOid, home.oid)
+	eq(list[1].workplaceOid, home.oid, "the housekeeper works at home")
+	eq(list[2].workplaceOid, nil, "the other has no job")
+end)
+
+test("home: the housekeeper fetches bread from a bakery, and everyone eats it", function()
 	local w, State, yard = started({ capacity = 1 })
 	local bakery = makeProducer(w, State, "bakery", 1800, 1400)
 	bakery.resources.bread = 6
 	local home = makeHome(w, 1500, 1000)
-	eq(home.workerCount, 2, "two residents")
 	eq(home:Offers("bread"), false, "a home gives nothing away")
 	w.StepUntil(function() return home:Stock("bread") >= 2 end, 3000, "bread fetched")
 	home.eatTicks = 20; home.mealClock = 0
 	w.Step(210) -- one meal
 	eq(home.breadEaten, 2, "two residents ate one bread each")
-	eq(home.hunger, 0, "well fed")
+	for _, r in ipairs(residents(State, home)) do eq(r.hunger, 0, "well fed") end
 end)
 
-test("home: no bread means hunger and slower walking; food brings the pace back", function()
+test("home: no bread means hunger and slower walking, per person; food brings the pace back", function()
 	local w, State, yard = started({ capacity = 1 })
 	local home = makeHome(w, 1500, 1000)
 	home.eatTicks = 10
-	local r = anyResident(State, home)
+	local r = residents(State, home)[2]
 	eq(speedOf(w, r), 1.6, "normal pace")
-	w.Step(110); eq(home.hunger, 1)
+	w.Step(110); eq(r.hunger, 1)
 	truthy(math.abs(speedOf(w, r) - 1.6 * 0.8) < 1e-6, "slower when hungry")
-	w.Step(500); eq(home.hunger, 3, "hunger stops rising at the maximum")
+	w.Step(500); eq(r.hunger, 3, "hunger stops rising at the maximum")
 	truthy(math.abs(speedOf(w, r) - 1.6 * 0.4) < 1e-6)
 	home.resources.bread = 6
-	w.Step(110); eq(home.hunger, 2, "a meal helps one level at a time")
-	w.Step(250); eq(home.hunger, 0)
+	w.Step(110); eq(r.hunger, 2, "a meal helps one level at a time")
+	w.Step(250); eq(r.hunger, 0)
 	truthy(math.abs(speedOf(w, r) - 1.6) < 1e-6, "back to normal")
+end)
+
+test("home: a resident with a job elsewhere still eats at home, and goes hungry on his own", function()
+	local w, State, yard = started({ capacity = 1 })
+	local home = makeHome(w, 1500, 1000)
+	home.eatTicks = 10
+	home.resources.bread = 1 -- one loaf for two people
+	local list = residents(State, home)
+	w.Step(110)
+	eq(list[1].hunger + list[2].hunger, 1, "one fed, one hungry")
+	eq(math.max(list[1].hunger, list[2].hunger), 1)
+end)
+
+test("the jobless take a vacancy at a finished building, nearest first", function()
+	local w, State, yard = started({ capacity = 1 })
+	local near = makeProducer(w, State, "mill", 1500, 1300)
+	local far = makeProducer(w, State, "mill", 2800, 2800)
+	for _, m in ipairs({ near, far }) do
+		for oid in pairs(m.workers) do m:UnassignWorker(oid); State.Get(oid).workplaceOid = nil end
+	end
+	local home = makeHome(w, 1500, 1000)
+	w.Step(200)
+	local list = residents(State, home)
+	eq(list[2].workplaceOid, near.oid, "the jobless resident took the nearer mill")
+	eq(list[1].workplaceOid, home.oid, "the housekeeper keeps house")
+end)
+
+test("a cottage built at the yard fills with residents when it is finished", function()
+	local w, State, yard = started({ capacity = 1 })
+	assert(w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.cottage.id, { 1400, 0, 1200, 0 }, {}), "yard refused the site")
+	local site
+	State.ForEach(function(o) if o.type == "home" then site = o end end)
+	truthy(site, "a home site exists")
+	w.StepUntil(function() return site.finished end, 8000, "cottage built")
+	eq(site:ResidentCount(), 2)
+end)
+
+test("a resident who dies leaves the home's books", function()
+	local w, State, yard = started({ capacity = 1 })
+	local home = makeHome(w, 1500, 1000)
+	local r = residents(State, home)[2]
+	w.G.Spring.DestroyUnit(r.unitID)
+	eq(home:ResidentCount(), 1)
 end)
 
 test("home: a warehouse will do when there is no bakery, and a home can refuse sources", function()
@@ -749,7 +802,7 @@ test("home: eating with nobody home does nothing", function()
 	local home = w.G.GG.ObjectFactory["home"]:Begin("cottage", 1500, 0, 1000, 0, true)
 	home.eatTicks = 5
 	w.Step(100)
-	eq(home.hunger, 0, "nobody to go hungry")
+	eq(home.breadEaten, 0, "nobody to go hungry")
 end)
 
 test("unknown goods are refused, and the dev command says what is known", function()
@@ -878,7 +931,7 @@ test("dev commands: dump lists each resident's hunger and speed", function()
 	for _, r in ipairs(replies) do
 		if r:find("resident") and r:find("hunger 1/3") and r:find("max speed 1.3 of") then lines = lines + 1 end
 	end
-	eq(lines, home.workerCount, "one line per resident, showing the slowed speed")
+	eq(lines, home:ResidentCount(), "one line per resident, showing the slowed speed")
 end)
 
 test("dev commands: dump and eat cope with tasks under way", function()
