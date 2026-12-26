@@ -30,6 +30,7 @@ local field_post = FieldCorner:New{
 	description			= "Field Post",
 	objectName			= "building/empty.s3o", -- TODO: needs a field post model
 	yardmap				= "o",
+	buildingMask		= 0, -- can go on a field, where buildings can't: see production_fields.lua
 	buildTime			= 5,
 	customParams = {
 		object = "fieldpost",

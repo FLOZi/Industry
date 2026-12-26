@@ -339,6 +339,12 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 			local ud = UnitDefs[-cmdID]
 			local cp = ud.customParams
 			local yard = GG.GetObjectFromID(unitID)
+			-- The engine makes this test too, but only after we have placed the site
+			local x, y, z, facing = unpack(cmdParams)
+			if x and Spring.TestBuildOrder(-cmdID, x, y, z, facing or 0) == 0 then
+				Spring.Echo("Can't build " .. ud.name .. " there: the ground is blocked")
+				return false
+			end
 			local site = GG.ObjectFactory[cp.object]:Begin(-cmdID,unpack(cmdParams))
 			if not site then
 				return false -- it can't go there

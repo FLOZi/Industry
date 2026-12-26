@@ -69,6 +69,44 @@ check(clear, "furrows stop at bad ground and carry on beyond it")
 f, total = F.Furrows(square, { usable = function() return false end })
 check(#f == 0 and total == 0, "nothing usable, no furrows")
 
+-- squares covered
+local function squares(outline)
+	local xs, zs = F.Squares(outline, 16)
+	local set = {}
+	for i = 1, #xs do
+		local key = xs[i] .. "," .. zs[i]
+		check(not set[key], "a square is listed once")
+		set[key] = true
+	end
+	return set, #xs
+end
+local _, n = squares(square)
+check(n == 400, "a field along the grid lines covers just the squares inside")
+_, n = squares(P(8, 8, 328, 8, 328, 328, 8, 328))
+check(n == 441, "through the middle of the squares, where posts stand, it covers those too: " .. n)
+_, n = squares({})
+check(n == 0, "no outline, no squares")
+math.randomseed(3)
+for f = 1, 60 do
+	local shape = {}
+	for _ = 1, 8 do shape = F.Insert(shape, math.random(0, 25) * 16 + 8, math.random(0, 25) * 16 + 8) or shape end
+	local set = squares(shape)
+	for ix = -1, 27 do
+		for iz = -1, 27 do
+			local any = false -- by brute force
+			for sx = 0.25, 15.75, 0.5 do
+				for sz = 0.25, 15.75, 0.5 do
+					if not any and F.Contains(shape, ix * 16 + sx, iz * 16 + sz) then any = true end
+				end
+			end
+			check(not any or set[ix .. "," .. iz], "field " .. f .. " covers " .. ix .. "," .. iz)
+			if set[ix .. "," .. iz] and not any then
+				check(F.DistanceTo(shape, ix * 16 + 8, iz * 16 + 8) < 11.4, "field " .. f .. " is nowhere near " .. ix .. "," .. iz)
+			end
+		end
+	end
+end
+
 -- patches, and which of them can be reached
 f = F.Furrows(square)
 check(F.MarkPatches(f) == 1, "an open field is one patch")

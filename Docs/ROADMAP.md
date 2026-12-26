@@ -90,7 +90,8 @@ save/load until Phase 5, and a producer whose workplace is destroyed strands its
 ## Phase 7: composite sites
 
 - Placement rules for multi-part industrial sites. Decide first between `buildingMask` and
-  Lua-side placement validation.
+  Lua-side placement validation. (Fields now use the mask to keep buildings off, see
+  `production_fields.lua`: it is per map square, and Lua can set but not read it.)
 - New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a
   chimney) so the placement rules can be tested.
 

@@ -70,7 +70,7 @@ function H.New(opts)
 		{ name = "warehouse", xsize = 5, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "warehouse", costs = "{bricks=4}",
 			stores = "{bricks=100,timber=100,wheat=100,flour=100,bread=100}" } },
 		{ name = "field_gate", xsize = 2, zsize = 2, buildTime = opts.buildTime or 5, customParams = { object = "postfield", costs = "{timber=2}" } },
-		{ name = "field_post", xsize = 2, zsize = 2, buildTime = opts.buildTime or 5, customParams = { object = "fieldpost", costs = "{timber=1}" } },
+		{ name = "field_post", xsize = 2, zsize = 2, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "fieldpost", costs = "{timber=1}" } },
 		{ name = "cottage", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "home", costs = "{bricks=4}",
 			residents = "2", stores = "{bread=6}" } },
 		{ name = "bigtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=25}" } },
@@ -151,6 +151,24 @@ function H.New(opts)
 	S.GetGroundHeight = function() return 0 end
 	S.GetGroundNormal = function() return 0, 1, 0, 0 end
 	S.GetGroundBlocked = function() return false end
+	world.masks = {} -- masks["x,z"], by 16-elmo square; 1 unless set
+	S.SetSquareBuildingMask = function(x, z, mask)
+		assert(x >= 0 and z >= 0 and x < 512 and z < 512, "square is off the map")
+		world.masks[("%d,%d"):format(x, z)] = mask
+	end
+	-- only the building mask, not slope or what is in the way. 0: blocked, 2: open
+	S.TestBuildOrder = function(defID, x, y, z, facing)
+		local ud = G.UnitDefs[defID]
+		local w, h = ud.xsize / 2, ud.zsize / 2
+		if facing % 2 == 1 then w, h = h, w end
+		for ix = math.floor((x - w * 8) / 16 + 0.5), math.floor((x + w * 8) / 16 + 0.5) - 1 do
+			for iz = math.floor((z - h * 8) / 16 + 0.5), math.floor((z + h * 8) / 16 + 0.5) - 1 do
+				local mask = world.masks[("%d,%d"):format(ix, iz)] or 1
+				if (ud.buildingMask or 1) == 1 and mask % 2 == 0 then return 0 end
+			end
+		end
+		return 2
+	end
 	S.TestMoveOrder = function() return true end
 	G.Game = { mapSizeX = 8192, mapSizeZ = 8192 }
 	S.InsertUnitCmdDesc = function() end

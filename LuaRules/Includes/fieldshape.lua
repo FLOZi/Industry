@@ -128,6 +128,58 @@ function FieldShape.DistanceTo(outline, x, z)
 	return best
 end
 
+-- Every square of a `size`-elmo grid that the field covers any part of (one it only touches
+-- does not count). Returns two arrays, the squares' x and z numbers, from 0.
+function FieldShape.Squares(outline, size)
+	local rows = {} -- rows[iz] = {[ix] = true}
+	local function Mark(iz, x1, x2)
+		rows[iz] = rows[iz] or {}
+		for ix = floor((x1 + EPSILON) / size), floor((x2 - EPSILON) / size) do
+			rows[iz][ix] = true
+		end
+	end
+	local zMin, zMax = huge, -huge
+	-- squares that an edge goes through
+	for i, a in ipairs(outline) do
+		local b = outline[i % #outline + 1]
+		if a.z > b.z then a, b = b, a end
+		zMin, zMax = math.min(zMin, a.z), math.max(zMax, b.z)
+		for iz = floor((a.z + EPSILON) / size), floor((b.z - EPSILON) / size) do
+			local z1, z2 = math.max(a.z, iz * size), math.min(b.z, (iz + 1) * size)
+			local x1 = a.x + (b.x - a.x) * (z1 - a.z) / (b.z - a.z)
+			local x2 = a.x + (b.x - a.x) * (z2 - a.z) / (b.z - a.z)
+			Mark(iz, math.min(x1, x2), math.max(x1, x2))
+		end
+	end
+	-- and those inside, a row at a time. The line is a hair off the middle of the row, as
+	-- that is just where posts stand, and an edge lying along it would be missed.
+	for iz = floor(zMin / size), floor(zMax / size) do
+		for _, z in ipairs({ (iz + 0.5) * size - 0.01, (iz + 0.5) * size + 0.01 }) do
+			local crossings = {}
+			for i, a in ipairs(outline) do
+				local b = outline[i % #outline + 1]
+				if (a.z > z) ~= (b.z > z) then
+					crossings[#crossings + 1] = a.x + (z - a.z) / (b.z - a.z) * (b.x - a.x)
+				end
+			end
+			table.sort(crossings)
+			for k = 1, #crossings, 2 do
+				Mark(iz, crossings[k], crossings[k + 1])
+			end
+		end
+	end
+	local xs, zs = {}, {}
+	for iz = floor(zMin / size), floor(zMax / size) do
+		local list = {}
+		for ix in pairs(rows[iz] or {}) do list[#list + 1] = ix end
+		table.sort(list)
+		for _, ix in ipairs(list) do
+			xs[#xs + 1], zs[#zs + 1] = ix, iz
+		end
+	end
+	return xs, zs
+end
+
 -- Adds a post by splitting the nearest edge that can take it without edges crossing.
 -- A post outside the field pushes the boundary out, one inside dents it in.
 -- Returns the new outline and the index of the new post, or nil if no edge can take it.

@@ -327,6 +327,76 @@ test("a worker who can't quite reach the start begins anyway", function()
 	for _, f in ipairs(gate.furrows) do truthy(not f.skipped, "nothing skipped") end
 end)
 
+local function blocked(w)
+	local n = 0
+	for _, mask in pairs(w.masks) do if mask ~= 1 then n = n + 1 end end
+	return n
+end
+
+test("nothing but posts can be built on a field, fallow or not", function()
+	local w, State, yard, place, spawn = started()
+	local function build(name, x, z)
+		local before = State.Town().nextOid
+		w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def[name].id, { x, 0, z, 0 }, {})
+		return State.Town().nextOid > before
+	end
+	local gate = spawn("field_gate", 1200, 1200)
+	spawn("field_post", 1520, 1200)
+	eq(blocked(w), 0, "two posts are not a field")
+	spawn("field_post", 1520, 1520); spawn("field_post", 1200, 1520)
+	eq(blocked(w), 21 * 21)
+	truthy(not build("test", 1360, 1360), "in the middle")
+	truthy(not build("mill", 1200, 1360), "across the edge")
+	truthy(not build("field_gate", 1360, 1360), "another field's gate")
+	truthy(build("test", 1360, 1600), "beside it is fine")
+	gate.state = 2
+	truthy(not build("test", 1360, 1360), "under crop")
+	gate.state = 0
+	truthy(build("field_post", 1360, 1300), "but a post can dent it")
+	eq(#gate.posts, 5)
+	-- the dent is given back once the post is in
+	w.StepUntil(function() return #gate.outline == 5 end, 5000, "post built")
+	truthy(build("test", 1360, 1232), "in the dent")
+end)
+
+test("a field gives its ground back when it goes, but not what a neighbour shares", function()
+	local w, State, yard, place, spawn, join = started()
+	local a, a2, a3 = square(spawn, 1200, 1200)
+	local b = spawn("field_gate", 1840, 1360)
+	join(a2); join(a3)
+	local both = blocked(w)
+	w.G.Spring.DestroyUnit(b.unitID)
+	eq(blocked(w), 21 * 21, "only the first field's")
+	truthy(both > 21 * 21)
+	w.G.Spring.DestroyUnit(a2.unitID)
+	truthy(blocked(w) > 0 and blocked(w) < 21 * 21, "a smaller field")
+	w.G.Spring.DestroyUnit(a3.unitID)
+	eq(blocked(w), 0, "no longer a field")
+end)
+
+test("the masks are right after a load, and after the gadgets are reloaded", function()
+	local w, State, yard, place, spawn = started()
+	local before = State.Serialize()
+	square(spawn, 1200, 1200)
+	eq(blocked(w), 21 * 21)
+	truthy(w.Command("roundtrip"):find("round trip ok"))
+	w.Step(30); eq(blocked(w), 21 * 21)
+	truthy(State.Deserialize(before))
+	w.Step(60)
+	eq(blocked(w), 0, "a game from before there was a field")
+	square(spawn, 1600, 1600)
+	truthy(blocked(w) > 0)
+	w.callAll("Shutdown")
+	eq(blocked(w), 0)
+end)
+
+test("a field at the very edge of the map", function()
+	local w, State, yard, place, spawn = started()
+	local gate = spawn("field_gate", 8184, 8184)
+	spawn("field_post", 8000, 8184); spawn("field_post", 8184, 8000)
+	truthy(gate.formed); truthy(blocked(w) > 0)
+end)
+
 test("no workers, no sowing", function()
 	local w, State, yard, place, spawn = started()
 	local gate = staffed(spawn, w, State, 1200, 1200, 0)

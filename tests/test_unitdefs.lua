@@ -101,6 +101,10 @@ for name, def in pairs({ gate = gate, post = post }) do
 	check(def.script == "Building.lua" and def.customparams.baseclass == "Building" and not def.builder, "a " .. name .. " is a Building and builds nothing")
 end
 check(gate.yardmap == "u" and post.yardmap == "o", "a gate can be walked through, a post cannot")
+check(post.buildingmask == 0, "a post can go on a field")
+for name, def in pairs(defs) do
+	check(name == "field_post" or (def.buildingmask or 1) == 1, name .. " can't be built on a field")
+end
 check(gate.customparams.costs.timber == 2 and post.customparams.costs.timber == 1, "the gate's costs are its own")
 
 print(failed == 0 and "unitdefs: ok" or (failed .. " failed"))

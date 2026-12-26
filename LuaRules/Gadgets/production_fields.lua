@@ -48,6 +48,10 @@ if (gadgetHandler:IsSyncedCode()) then
 --   workerOid  who claimed it. Only counts while that worker says the same: see ClaimedBy
 --   skipped    given up on until the next sowing
 --
+-- Nothing can be built on a formed field, fallow or not, but its posts. The engine sees to
+-- that: each map square a field covers is given a building mask that ordinary buildings
+-- (buildingMask 1, the default) don't match, so they show as blocked there.
+--
 -- Fields that hold oids:
 --   postfield  posts[i]      the corners in order round the field, itself included
 --              furrows[i].workerOid
@@ -186,6 +190,7 @@ PostField.RemovePost = function(self, postOid)
 	end
 	if not self:TryForm() then -- no longer a field: whatever was growing is lost
 		self.state, self.yield, self.growth = FALLOW, 0, 0
+		self:Protect()
 	end
 end
 
@@ -257,9 +262,58 @@ PostField.TryForm = function(self)
 		end
 	end
 	self.fallowTicks = 0 -- time to add another post, if it is fallow
+	self:Protect()
 	Spring.Echo("[fields] field " .. self.oid .. ": " .. #outline .. " corners, " .. #self.furrows .. " furrows"
 		.. (self.unreachable > 0 and (", " .. self.unreachable .. " more out of reach") or ""))
 	return true
+end
+
+-- BUILDING MASK
+-- The engine lets a unit be placed on a map square only if the square's mask has every bit
+-- of the unitdef's buildingMask. Squares start as 1. A unit with 0 can go anywhere: posts.
+-- (Something with 2 could be built only on fields.) NOTE: there is no way to read a mask
+-- back, so if anything else comes to set them, it will have to share this code.
+local MASK_NORMAL, MASK_FIELD = 1, 2
+local MASK_SQUARE = 16
+
+-- Runtime only, and not reset by loading a game: covered[oid] = {outline, xs, zs}, and how
+-- many fields cover each square, as neighbours overlap along a shared edge.
+local covered = {}
+local coverCount = {}
+
+local function Uncover(oid)
+	local cover = covered[oid]
+	if not cover then return end
+	covered[oid] = nil
+	for i, x in ipairs(cover.xs) do
+		local z = cover.zs[i]
+		local key = x * 65536 + z
+		coverCount[key] = coverCount[key] - 1
+		if coverCount[key] == 0 then
+			coverCount[key] = nil
+			Spring.SetSquareBuildingMask(x, z, MASK_NORMAL)
+		end
+	end
+end
+
+-- Keeps buildings off the field as it is now (or lets them back, if it has no outline)
+PostField.Protect = function(self)
+	if covered[self.oid] and covered[self.oid].outline == self.outline then return end
+	Uncover(self.oid)
+	local cover = { outline = self.outline, xs = {}, zs = {} }
+	local xs, zs = FieldShape.Squares(self.outline, MASK_SQUARE)
+	for i, x in ipairs(xs) do
+		local z = zs[i]
+		if x >= 0 and z >= 0 and x < Game.mapSizeX / MASK_SQUARE and z < Game.mapSizeZ / MASK_SQUARE then
+			cover.xs[#cover.xs + 1], cover.zs[#cover.zs + 1] = x, z
+			local key = x * 65536 + z
+			coverCount[key] = (coverCount[key] or 0) + 1
+			if coverCount[key] == 1 then
+				Spring.SetSquareBuildingMask(x, z, MASK_FIELD)
+			end
+		end
+	end
+	covered[self.oid] = cover
 end
 
 PostField.OnBuilt = function(self)
@@ -307,6 +361,7 @@ PostField.ShowFurrow = function(self, furrow)
 end
 
 PostField.OnDestroyed = function(self)
+	Uncover(self.oid)
 	shown[self.oid] = nil
 	SendToUnsynced("FieldGone", self.oid)
 	for _, oid in ipairs(self.posts) do
@@ -439,6 +494,7 @@ PostField.SendWorkers = function(self)
 end
 
 PostField.Tick = function(self)
+	self:Protect() -- does nothing unless the game has just been loaded
 	if not self.formed then
 		self:Show()
 		return
@@ -550,6 +606,30 @@ local function WorkStep(unitID, gateID)
 	local gx, gz = furrow.x1 + (furrow.x2 - furrow.x1) * t, furrow.z1 + (furrow.z2 - furrow.z1) * t
 	Spring.SetUnitMoveGoal(unitID, gx, Spring.GetGroundHeight(gx, gz), gz, GOAL_RADIUS)
 	return false
+end
+
+-- Loading a game replaces every object without destroying the old ones. Fields that are in
+-- the loaded game put themselves right (Tick); this clears away any that are not.
+function gadget:GameFrame(n)
+	if n % 30 ~= 0 then return end
+	local gone = {}
+	for oid in pairs(covered) do
+		local field = State.Get(oid)
+		if not field or field.type ~= "postfield" then gone[#gone + 1] = oid end
+	end
+	table.sort(gone)
+	for _, oid in ipairs(gone) do
+		Uncover(oid)
+		shown[oid] = nil
+		SendToUnsynced("FieldGone", oid)
+	end
+end
+
+-- The engine remembers the masks when the gadgets are reloaded; the fields are forgotten
+function gadget:Shutdown()
+	local oids = {}
+	for oid in pairs(covered) do oids[#oids + 1] = oid end
+	for _, oid in ipairs(oids) do Uncover(oid) end
 end
 
 function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
