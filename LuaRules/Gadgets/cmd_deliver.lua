@@ -65,7 +65,7 @@ end
 -- hardly progressing for a while (less than STALL_DIST in STALL_FRAMES) and not far off.
 local STALL_FRAMES = 90
 local STALL_DIST = 8
-local GIVE_UP_DIST = 80 -- elmos from the target's edge
+local GIVE_UP_DIST = 150 -- elmos from the target's edge
 local function Arrived(rec, x, z)
 	if AtTarget(x, z, rec) then return true end
 	local frame = Spring.GetGameFrame()
@@ -107,6 +107,14 @@ local function ReportIfSlow(unitID, delivery, x, z)
 		local _, _, _, speed = Spring.GetUnitVelocity(unitID)
 		local _, ny = Spring.GetGroundNormal(x, z)
 		local data = Spring.GetUnitMoveTypeData and Spring.GetUnitMoveTypeData(unitID)
+		local near = {}
+		for _, id in ipairs(Spring.GetUnitsInCylinder(x, z, 100) or {}) do
+			if id ~= unitID then
+				local ud = UnitDefs[Spring.GetUnitDefID(id)]
+				near[#near + 1] = (ud and ud.name or "?") .. "#" .. id
+			end
+		end
+		Spring.Echo("[industry]   near the stuck unit (100 elmos): " .. (#near > 0 and table.concat(near, ", ", 1, math.min(#near, 12)) or "nothing"))
 		Spring.Echo(string.format("[industry] slow delivery: unit %d (%s) for %d frames at (%.0f, %.0f); target at (%.0f, %.0f) half %d, %.0f from its edge; speed %.2f of max %s, ground normal y %.3f, ground height %.0f",
 			unitID, tostring(delivery.stage or "site"), frame - delivery.started, x, z, rec.x, rec.z, rec.half, math.sqrt(dx * dx + dz * dz),
 			speed or -1, data and tostring(data.maxSpeed) or "?", ny or -1, Spring.GetGroundHeight(x, z)))

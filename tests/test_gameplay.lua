@@ -912,6 +912,12 @@ test("workers crawling the last stretch to a site still deliver and build in goo
 	w.StepUntil(function() return site.finished end, 6000, "built despite the crawl")
 end)
 
+test("a worker the engine leaves 120 elmos short still delivers", function()
+	local w, State, yard = started({ capacity = 1, stopShort = 120 })
+	local site = placeSite(w, State, yard, "test", 1200, 1200)
+	w.StepUntil(function() return site.finished end, 6000, "built though workers stop 120 elmos short")
+end)
+
 test("move orders are not repeated every frame", function()
 	local w, State, yard = started({ capacity = 1 })
 	placeSite(w, State, yard, "test", 1800, 1800) -- a long way off

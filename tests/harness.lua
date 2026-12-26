@@ -110,6 +110,7 @@ function H.New(opts)
 		if opts.verbose then print(world.log[#world.log]) end
 	end
 	S.GetTeamStartPosition = function() return 1000, 0, 1000 end
+	S.GetUnitsInCylinder = function() return {} end
 	S.GetUnitVelocity = function() return 0, 0, 0, 0 end
 	S.GetGameFrame = function() return world.frame end
 	S.CreateUnit = function(defName, x, y, z, facing, team, build)
