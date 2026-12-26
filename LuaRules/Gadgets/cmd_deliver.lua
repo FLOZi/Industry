@@ -172,7 +172,8 @@ local function AllowFetch(unitID, worker, cp, targetID, sourceID, goods)
 	if not target or not source or not goods or target == source or IsCarrying(worker) then
 		return false
 	end
-	local amount = math.min(tonumber(cp.capacity), source:Available(goods), target:Free(goods))
+	local load = tonumber(cp.fetchcapacity) or tonumber(cp.capacity)
+	local amount = math.min(load, source:Available(goods), target:Free(goods))
 	if amount <= 0 or not worker:CanReceive(goods, amount) then
 		return false -- nothing to fetch, or nowhere to put it (the task retries)
 	end

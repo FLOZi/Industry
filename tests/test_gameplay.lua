@@ -763,6 +763,21 @@ test("the jobless take a vacancy at a finished building, nearest first", functio
 	eq(list[1].workplaceOid, home.oid, "the housekeeper keeps house")
 end)
 
+test("a supply errand carries a bigger load than a trip to a building site", function()
+	local w, State, yard = started({ capacity = 1, fetchCapacity = 5 })
+	local bakery = makeProducer(w, State, "bakery", 1800, 1400)
+	bakery.resources.bread = 12
+	local home = makeHome(w, 1500, 1000)
+	local frames = 0
+	while home:Stock("bread") < 5 and frames < 6000 do w.Step(10); frames = frames + 10 end
+	truthy(frames < 300, "five loaves took " .. frames .. " frames: more than one trip")
+	local site = placeSite(w, State, yard, "test", 1200, 1200)
+	w.Step(40)
+	local mostCarried = 0
+	State.ForEach(function(o) if o.type == "worker" then for _, n in pairs(o.resources) do mostCarried = math.max(mostCarried, n) end end end)
+	eq(mostCarried, 1, "a site still gets one item per trip")
+end)
+
 test("a cottage built at the yard fills with residents when it is finished", function()
 	local w, State, yard = started({ capacity = 1 })
 	assert(w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.cottage.id, { 1400, 0, 1200, 0 }, {}), "yard refused the site")

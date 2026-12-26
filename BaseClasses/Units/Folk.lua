@@ -24,7 +24,8 @@ local Folk = Unit:New{
 	upright				= true,
 	
 	customParams = {
-		capacity			= 1,
+		capacity			= 1, -- one brick or plank to a building site per trip
+		fetchcapacity		= 5, -- but a supply errand (food, wheat, flour) carries more
 		--soundcategory 		= "<SIDE>/Folk",
 	},
 }

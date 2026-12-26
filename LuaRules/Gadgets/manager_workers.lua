@@ -257,7 +257,7 @@ Worker.Begin = function(cls, x, y, z)
 	local ud = UnitDefs[Spring.GetUnitDefID(worker.unitID)]
 	local cp = ud.customParams
 	-- a worker can carry up to `capacity` of any one goods
-	local carry = tonumber(cp.capacity) or 0
+	local carry = math.max(tonumber(cp.capacity) or 0, tonumber(cp.fetchcapacity) or 0)
 	worker.stores = {}
 	for _, goods in ipairs(GG.Goods.List()) do
 		worker.stores[goods] = carry
