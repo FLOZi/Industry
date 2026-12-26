@@ -88,8 +88,9 @@ Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, th
   trip; mixed loads are possible later but complicate delivery.
 - Selecting a building lists its workers (a home lists residents, hunger and jobs) via
   `cmd_distIcon.lua`, a stop-gap until Phase 4.
-- Models `res_cottage.s3o` and `res_terrace.s3o` (made from the yard's model) are not yet
-  wired into the unitdefs.
+- Models `res_cottage.s3o` and `res_terrace.s3o` (made from the yard's model, centred on their
+  origin) are in use, both on a 4 x 6 footprint; the terrace is the cottage with taller walls.
+  No textures or UVs yet.
 - Deferred: starvation, disease vulnerability, residents getting fed up and leaving, shops,
   other needs (fuel).
 - `ind_dump` lists each home's residents with hunger, job and max speed.

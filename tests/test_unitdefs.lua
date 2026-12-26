@@ -110,5 +110,14 @@ check(gate.customparams.costs.timber == 2 and post.customparams.costs.timber == 
 local G = dofile("LuaRules/Includes/goods.lua")
 local cw = tonumber(defs.folk_male.customparams.carryweight)
 check(cw and G.Load(cw, "bricks") == 1 and G.Load(cw, "bread") == 5, "folk carry one brick, or five loaves")
+-- homes use their own models, and the footprint matches them (32 x 48 elmos)
+for _, name in ipairs({ "cottage", "terrace" }) do
+	local def = defs[name]
+	check(def.objectname == "building/res_" .. name .. ".s3o", name .. " has its own model")
+	check(def.footprintx == 4 and def.footprintz == 6 and #def.yardmap == 24, name .. " is 4 x 6, fully blocked")
+	local f = io.open("Objects3d/" .. def.objectname, "rb")
+	check(f ~= nil, name .. "'s model file exists")
+	if f then f:close() end
+end
 print(failed == 0 and "unitdefs: ok" or (failed .. " failed"))
 os.exit(failed == 0 and 0 or 1)

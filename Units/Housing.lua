@@ -6,7 +6,8 @@
 --   stores    = { bread = n }       how much bread it keeps
 --   costs     = { goods = amount }  what the yard delivers before it is built
 --
--- PLACEHOLDER MODELS: building/test.s3o. See Docs/ART.md.
+-- Models: building/res_cottage.s3o and res_terrace.s3o, both 32 x 48 elmos (4 x 6 squares). The
+-- terrace is the cottage with walls twice as tall. No textures or UVs yet. See Docs/ART.md.
 
 local function SolidYardmap(x, z)
 	return string.rep("y", x * z)
@@ -14,11 +15,11 @@ end
 
 local cottage = Building:New{
 	description			= "Cottage",
-	objectName			= "building/test.s3o",
+	objectName			= "building/res_cottage.s3o",
 	buildTime			= 40,
-	footprintX			= 3,
-	footprintZ			= 3,
-	yardmap				= SolidYardmap(3, 3),
+	footprintX			= 4,
+	footprintZ			= 6,
+	yardmap				= SolidYardmap(4, 6),
 	customParams = {
 		object = "home",
 		residents = 2,
@@ -34,11 +35,11 @@ local cottage = Building:New{
 
 local terrace = Building:New{
 	description			= "Terrace",
-	objectName			= "building/test.s3o",
+	objectName			= "building/res_terrace.s3o",
 	buildTime			= 70,
-	footprintX			= 5,
-	footprintZ			= 3,
-	yardmap				= SolidYardmap(5, 3),
+	footprintX			= 4,
+	footprintZ			= 6,
+	yardmap				= SolidYardmap(4, 6),
 	customParams = {
 		object = "home",
 		residents = 4,
