@@ -1,0 +1,98 @@
+function widget:GetInfo()
+	return {
+		name    = "Industry info panel",
+		desc    = "RmlUi panel: the selected building's name, stock, and its workers or residents",
+		author  = "FLOZi",
+		date    = "27 December 2026",
+		license = "GNU GPL, v2 or later",
+		layer   = 5,
+		enabled = true,
+	}
+end
+
+-- The first RmlUi widget (Phase 4), a spike to find out what works. It reads the same data
+-- cmd_distIcon.lua gets from the gadgets (WG.industry), so that widget has to be running too.
+-- Needs the engine's RmlUi; without it the widget does nothing.
+
+local FONT = "fonts/FreeSansBold.otf" -- ships with the engine
+local UPDATE_SECONDS = 0.25
+
+local context, document, handle
+local sinceUpdate = 0
+local shown = { visible = false, title = "", body = "" }
+
+local function Escape(text)
+	return (tostring(text):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+end
+
+-- What to show for the first selected unit that has anything to show, or nil
+local function Describe()
+	local data = WG.industry
+	if not data then return nil end
+	for _, unitID in ipairs(Spring.GetSelectedUnits()) do
+		local resources, lines = data.resources[unitID], data.info[unitID]
+		if resources or lines then
+			local parts = {}
+			local goods = {}
+			for name, amount in pairs(resources or {}) do
+				if amount > 0 then goods[#goods + 1] = name end
+			end
+			table.sort(goods)
+			for _, name in ipairs(goods) do
+				parts[#parts + 1] = Escape(name) .. ": " .. resources[name]
+			end
+			if #goods > 0 and lines and #lines > 0 then parts[#parts + 1] = "" end
+			for _, line in ipairs(lines or {}) do parts[#parts + 1] = Escape(line) end
+			local ud = UnitDefs[Spring.GetUnitDefID(unitID)]
+			return (ud and (ud.humanName ~= "" and ud.humanName or ud.name)) or "?", table.concat(parts, "<br/>")
+		end
+	end
+	return nil
+end
+
+function widget:Initialize()
+	if not RmlUi then
+		Spring.Echo("[industry] info panel: this engine has no RmlUi")
+		return
+	end
+	pcall(RmlUi.LoadFontFace, FONT, true)
+	context = RmlUi.GetContext and RmlUi.GetContext("industry") or nil
+	context = context or RmlUi.CreateContext("industry")
+	if not context then
+		Spring.Echo("[industry] info panel: could not create an RmlUi context")
+		return
+	end
+	local _, vsy = Spring.GetViewGeometry()
+	pcall(function() context.dp_ratio = math.max(vsy / 1080, 0.75) end)
+	handle = context:OpenDataModel("industry_info", shown)
+	if not handle then
+		Spring.Echo("[industry] info panel: could not open the data model")
+		return
+	end
+	document = context:LoadDocument("LuaUI/Widgets/gui_info_panel.rml", widget)
+	if not document then
+		Spring.Echo("[industry] info panel: could not load the document")
+		return
+	end
+	document:Show()
+	Spring.Echo("[industry] info panel: ready")
+end
+
+function widget:Update(dt)
+	if not handle then return end
+	sinceUpdate = sinceUpdate + dt
+	if sinceUpdate < UPDATE_SECONDS then return end
+	sinceUpdate = 0
+	local title, body = Describe()
+	local visible = title ~= nil
+	-- only assign what changed: each assignment re-renders
+	if visible ~= shown.visible then handle.visible = visible; shown.visible = visible end
+	if visible and title ~= shown.title then handle.title = title; shown.title = title end
+	if visible and body ~= shown.body then handle.body = body; shown.body = body end
+end
+
+function widget:Shutdown()
+	if context and handle then context:RemoveDataModel("industry_info") end
+	if document then document:Close() end
+	document, handle = nil, nil
+end

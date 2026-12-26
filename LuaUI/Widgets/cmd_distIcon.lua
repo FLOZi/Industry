@@ -14,6 +14,7 @@ local unitIconDist = 0
 
 local unitResources = {}
 local unitInfo = {} -- unitID -> its info lines (workers, or a home's residents), from the gadgets
+WG.industry = { resources = unitResources, info = unitInfo } -- for the info panel (gui_info_panel.lua)
 
 
 local function SetUnitResourceUI(unitID, resource, amount)

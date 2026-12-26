@@ -1,0 +1,30 @@
+<rml>
+<head>
+	<title>Industry info</title>
+	<style>
+		body {
+			pointer-events: none;
+			font-family: FreeSans;
+			font-size: 14dp;
+			color: #e8e4d8;
+		}
+		#panel {
+			pointer-events: auto;
+			position: absolute;
+			left: 12dp;
+			bottom: 12dp;
+			width: 260dp;
+			padding: 8dp 12dp;
+			background-color: #2a2622e0;
+			border: 1dp #7a6f5a;
+		}
+		#title { font-size: 17dp; color: #f2d98a; margin-bottom: 4dp; }
+	</style>
+</head>
+<body>
+	<div id="panel" data-model="industry_info" data-if="visible">
+		<div id="title">{{title}}</div>
+		<div data-rml="body"></div>
+	</div>
+</body>
+</rml>
