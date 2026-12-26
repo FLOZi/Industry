@@ -110,6 +110,7 @@ function H.New(opts)
 		if opts.verbose then print(world.log[#world.log]) end
 	end
 	S.GetTeamStartPosition = function() return 1000, 0, 1000 end
+	S.GetUnitVelocity = function() return 0, 0, 0, 0 end
 	S.GetGameFrame = function() return world.frame end
 	S.CreateUnit = function(defName, x, y, z, facing, team, build)
 		local d = G.UnitDefNames[defName]
@@ -146,7 +147,7 @@ function H.New(opts)
 	end
 	S.SetUnitTooltip = function(id, text) units[id].tooltip = text end
 	-- opts.stopShort: units end their move that far outside the radius asked for, as the engine can
-	S.SetUnitMoveGoal = function(id, x, y, z, radius) units[id].goal = { x = x, z = z, radius = radius + (opts.stopShort or 0) } end
+	S.SetUnitMoveGoal = function(id, x, y, z, radius) world.moveGoals = (world.moveGoals or 0) + 1; units[id].goal = { x = x, z = z, radius = radius + (opts.stopShort or 0) } end
 	S.GetGroundHeight = function() return 0 end
 	S.GetGroundNormal = function() return 0, 1, 0, 0 end
 	S.GetGroundBlocked = function() return false end
@@ -239,11 +240,23 @@ function H.New(opts)
 
 	local function stepUnit(u)
 		-- move toward the goal that was set this frame
+		-- (a goal stays until it is reached or replaced, as in the engine)
 		local goal = u.goal
-		u.goal = nil
 		if goal then
 			local dx, dz = goal.x - u.x, goal.z - u.z
 			local d = math.sqrt(dx * dx + dz * dz)
+			if d <= (goal.radius or 0) then u.goal = nil end
+			-- opts.crawlWithin: ground near buildings that slows units to a crawl
+			local MOVE_SPEED = MOVE_SPEED
+			if opts.crawlWithin then
+				for _, b in pairs(units) do
+					if b ~= u and b.def.xsize >= 4 and b.def.name ~= "log_buildersyard" then
+						local half = b.def.xsize * 4
+						local ex, ez = math.max(math.abs(u.x - b.x) - half, 0), math.max(math.abs(u.z - b.z) - half, 0)
+						if math.sqrt(ex * ex + ez * ez) < opts.crawlWithin then MOVE_SPEED = 0.04 break end
+					end
+				end
+			end
 			if d > (goal.radius or 0) then
 				local nx, nz
 				if d <= MOVE_SPEED then

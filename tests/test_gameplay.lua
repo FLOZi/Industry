@@ -905,6 +905,21 @@ test("workers the engine stops short of a site still deliver and build", functio
 	eq(site2.costs.bricks, 10, "nothing delivered from 200 elmos away")
 end)
 
+test("workers crawling the last stretch to a site still deliver and build in good time", function()
+	-- ground near buildings slows folk to 1/200 of their speed (as seen in the engine)
+	local w, State, yard = started({ capacity = 1, crawlWithin = 100 })
+	local site = placeSite(w, State, yard, "test", 1200, 1200)
+	w.StepUntil(function() return site.finished end, 6000, "built despite the crawl")
+end)
+
+test("move orders are not repeated every frame", function()
+	local w, State, yard = started({ capacity = 1 })
+	placeSite(w, State, yard, "test", 1800, 1800) -- a long way off
+	w.Step(400)
+	local calls = w.moveGoals or 0
+	truthy(calls > 0 and calls < 120, "move goals set " .. calls .. " times in 400 frames")
+end)
+
 test("dev commands: sites lists what a site still needs", function()
 	local w, State, yard = started({ capacity = 1 })
 	local _, none = w.Command("sites")

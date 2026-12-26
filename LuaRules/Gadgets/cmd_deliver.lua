@@ -60,25 +60,36 @@ local function AtTarget(x, z, rec)
 end
 
 -- The engine may stop a unit some way short of where it was sent (the goal is a radius, and
--- a crowded or awkward spot can end the move early), and a worker standing still a little
--- way off would otherwise never count as arrived. So: close enough, or standing still for
--- a while and not far.
-local STILL_FRAMES = 45
-local GIVE_UP_DIST = 60 -- elmos from the target's edge
+-- a crowded or awkward spot can end the move early), or it may crawl the last stretch. A
+-- worker like that would otherwise take forever to count as arrived. So: close enough, or
+-- hardly progressing for a while (less than STALL_DIST in STALL_FRAMES) and not far off.
+local STALL_FRAMES = 90
+local STALL_DIST = 8
+local GIVE_UP_DIST = 80 -- elmos from the target's edge
 local function Arrived(rec, x, z)
 	if AtTarget(x, z, rec) then return true end
 	local frame = Spring.GetGameFrame()
-	if not rec.lastX or math.abs(x - rec.lastX) > 0.3 or math.abs(z - rec.lastZ) > 0.3 then
-		rec.lastX, rec.lastZ, rec.stillSince = x, z, frame
+	if not rec.winFrame then
+		rec.winX, rec.winZ, rec.winFrame = x, z, frame
 		return false
 	end
-	if frame - (rec.stillSince or frame) < STILL_FRAMES then return false end
+	if frame - rec.winFrame < STALL_FRAMES then return false end
+	local mx, mz = x - rec.winX, z - rec.winZ
+	local stalled = mx * mx + mz * mz < STALL_DIST * STALL_DIST
+	rec.winX, rec.winZ, rec.winFrame = x, z, frame -- start a new window
+	if not stalled then return false end
 	local dx = math.max(math.abs(x - rec.x) - rec.half, 0)
 	local dz = math.max(math.abs(z - rec.z) - rec.half, 0)
 	return dx * dx + dz * dz < GIVE_UP_DIST * GIVE_UP_DIST
 end
 
+-- Sending a unit somewhere makes the engine plan a path, so the order is repeated only now
+-- and then (in case it has been lost), not every time we are asked
+local REISSUE_FRAMES = 60
 local function GoTo(unitID, rec)
+	local frame = Spring.GetGameFrame()
+	if rec.goalFrame and frame - rec.goalFrame < REISSUE_FRAMES then return end
+	rec.goalFrame = frame
 	SetUnitMoveGoal(unitID, rec.x, 0, rec.z, rec.half + STOP_DIST)
 end
 
@@ -93,8 +104,12 @@ local function ReportIfSlow(unitID, delivery, x, z)
 		local rec = delivery.stage == "toSource" and delivery.src or delivery
 		local dx = math.max(math.abs(x - rec.x) - rec.half, 0)
 		local dz = math.max(math.abs(z - rec.z) - rec.half, 0)
-		Spring.Echo(string.format("[industry] slow delivery: unit %d (%s) for %d frames at (%.0f, %.0f); target at (%.0f, %.0f) half %d, %.0f from its edge",
-			unitID, tostring(delivery.stage or "site"), frame - delivery.started, x, z, rec.x, rec.z, rec.half, math.sqrt(dx * dx + dz * dz)))
+		local _, _, _, speed = Spring.GetUnitVelocity(unitID)
+		local _, ny = Spring.GetGroundNormal(x, z)
+		local data = Spring.GetUnitMoveTypeData and Spring.GetUnitMoveTypeData(unitID)
+		Spring.Echo(string.format("[industry] slow delivery: unit %d (%s) for %d frames at (%.0f, %.0f); target at (%.0f, %.0f) half %d, %.0f from its edge; speed %.2f of max %s, ground normal y %.3f, ground height %.0f",
+			unitID, tostring(delivery.stage or "site"), frame - delivery.started, x, z, rec.x, rec.z, rec.half, math.sqrt(dx * dx + dz * dz),
+			speed or -1, data and tostring(data.maxSpeed) or "?", ny or -1, Spring.GetGroundHeight(x, z)))
 	end
 end
 local WAYPOINT_DIST = 100
@@ -413,7 +428,7 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 				return true, true
 			end
 			delivery.stage = "carry"
-			delivery.lastX = nil -- a new leg: standing-still is counted afresh
+			delivery.winFrame, delivery.goalFrame = nil, nil -- a new leg: counted afresh
 			GoTo(unitID, delivery)
 			return true, false
 		end
