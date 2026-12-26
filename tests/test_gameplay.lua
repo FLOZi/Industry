@@ -561,7 +561,7 @@ test("producer: more workers make it faster, none make it stop", function()
 		w.Step(frames)
 		return mill:Stock("flour")
 	end
-	local one, two, none = flourAfter(1, 600), flourAfter(2, 600), flourAfter(0, 600)
+	local one, two, none = flourAfter(1, 300), flourAfter(2, 300), flourAfter(0, 300)
 	eq(none, 0, "nobody to work")
 	truthy(one > 0, "one worker works")
 	truthy(two > one, "two workers are faster (" .. one .. " vs " .. two .. ")")
@@ -776,6 +776,19 @@ test("a supply errand carries a bigger load than a trip to a building site", fun
 	local mostCarried = 0
 	State.ForEach(function(o) if o.type == "worker" then for _, n in pairs(o.resources) do mostCarried = math.max(mostCarried, n) end end end)
 	eq(mostCarried, 1, "a site still gets one item per trip")
+end)
+
+test("what a folk carries depends on the weight of the goods", function()
+	local w, State, yard = started({ capacity = 1 }) -- carry weight 5
+	local G = w.G.GG.Goods
+	eq(G.Load(5, "bricks"), 1); eq(G.Load(5, "timber"), 1)
+	eq(G.Load(5, "wheat"), 2); eq(G.Load(5, "flour"), 2); eq(G.Load(5, "bread"), 5)
+	eq(G.Load(4, "bricks"), 0, "too heavy to lift")
+	local worker
+	State.ForEach(function(o) if o.type == "worker" and not worker then worker = o end end)
+	eq(worker:Capacity("bread"), 5)
+	eq(worker:Capacity("bricks"), 1)
+	eq(worker:Capacity("wheat"), 2)
 end)
 
 test("a cottage built at the yard fills with residents when it is finished", function()

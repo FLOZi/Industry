@@ -107,6 +107,8 @@ for name, def in pairs(defs) do
 end
 check(gate.customparams.costs.timber == 2 and post.customparams.costs.timber == 1, "the gate's costs are its own")
 
-check(tonumber(defs.folk_male.customparams.fetchcapacity) > tonumber(defs.folk_male.customparams.capacity), "folk carry more on a supply errand than to a site")
+local G = dofile("LuaRules/Includes/goods.lua")
+local cw = tonumber(defs.folk_male.customparams.carryweight)
+check(cw and G.Load(cw, "bricks") == 1 and G.Load(cw, "bread") == 5, "folk carry one brick, or five loaves")
 print(failed == 0 and "unitdefs: ok" or (failed .. " failed"))
 os.exit(failed == 0 and 0 or 1)

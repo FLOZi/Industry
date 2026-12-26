@@ -256,11 +256,11 @@ Worker.Begin = function(cls, x, y, z)
 	end
 	local ud = UnitDefs[Spring.GetUnitDefID(worker.unitID)]
 	local cp = ud.customParams
-	-- a worker can carry up to `capacity` of any one goods
-	local carry = math.max(tonumber(cp.capacity) or 0, tonumber(cp.fetchcapacity) or 0)
+	-- a worker carries one kind of goods at a time, as many as its carry weight allows
+	local carryWeight = tonumber(cp.carryweight) or 0
 	worker.stores = {}
 	for _, goods in ipairs(GG.Goods.List()) do
-		worker.stores[goods] = carry
+		worker.stores[goods] = GG.Goods.Load(carryWeight, goods)
 	end
 	local names = table.unserialize(cp.names)
 	worker:SetName(names[1][math.random(1, #names[1])] .. " " .. names[2][math.random(1, #names[2])])

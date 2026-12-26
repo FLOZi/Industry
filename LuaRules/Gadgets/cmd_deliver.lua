@@ -141,11 +141,11 @@ end
 
 -- Picks what to carry to a site: its first missing material (in goods order) that the
 -- base holds. Returns the goods and the amount, or nil if there is nothing to bring.
-local function ChooseGoods(target, base, capacity)
+local function ChooseGoods(target, base, carryWeight)
 	for _, goods in ipairs(GG.Goods.List()) do
 		local need = target.needs[goods] or 0
 		if need > 0 then
-			local amount = math.min(capacity, need)
+			local amount = math.min(GG.Goods.Load(carryWeight, goods), need)
 			if base:Stock(goods) >= amount then
 				return goods, amount
 			end
@@ -172,8 +172,7 @@ local function AllowFetch(unitID, worker, cp, targetID, sourceID, goods)
 	if not target or not source or not goods or target == source or IsCarrying(worker) then
 		return false
 	end
-	local load = tonumber(cp.fetchcapacity) or tonumber(cp.capacity)
-	local amount = math.min(load, source:Available(goods), target:Free(goods))
+	local amount = math.min(GG.Goods.Load(tonumber(cp.carryweight), goods), source:Available(goods), target:Free(goods))
 	if amount <= 0 or not worker:CanReceive(goods, amount) then
 		return false -- nothing to fetch, or nowhere to put it (the task retries)
 	end
@@ -248,7 +247,7 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 		--Spring.Echo("CMD_DELIVER issued to", unitID, deliverys[unitID])
 		local ud = UnitDefs[unitDefID]
 		local cp = ud.customParams
-		if cp and cp.capacity and not deliverys[unitID] then
+		if cp and cp.carryweight and not deliverys[unitID] then
 			local targetID = cmdParams[1]
 			local target = GG.GetObjectFromID(targetID)
 			local worker = GG.GetObjectFromID(unitID)
@@ -260,14 +259,14 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 			if not target or not IsAlive(worker.workplaceOid) then
 				return false -- nothing to deliver to, or nowhere to collect from
 			end
-			local capacity = tonumber(cp.capacity) -- units always carry a full load, or what is left to deliver
+			local carryWeight = tonumber(cp.carryweight) -- units always carry a full load, or what is left to deliver
 			local base = GG.State.Get(worker.workplaceOid)
 			-- Check everything before recording anything: a rejected order must leave no
 			-- trace (a stale deliverys[unitID] would block every later delivery).
 			local resource, amount
 			if target.needs then
 				-- a site: bring whichever of its missing materials the base can supply
-				resource, amount = ChooseGoods(target, base, capacity)
+				resource, amount = ChooseGoods(target, base, carryWeight)
 				if not resource then
 					return false -- all allocated already, or nothing to pick up (the task retries)
 				end
@@ -275,7 +274,7 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 				-- a store, with no source named: takes bricks from the base (how the first
 				-- tests did it; anything else is a fetch)
 				resource = "bricks"
-				amount = math.min(capacity, base:Stock(resource))
+				amount = math.min(GG.Goods.Load(carryWeight, resource), base:Stock(resource))
 				if amount <= 0 or not target:CanReceive(resource, amount) then
 					return false -- nothing to pick up, or the target has no room
 				end
@@ -408,7 +407,7 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 	end
 	local ud = UnitDefs[unitDefID]
 	local cp = ud and ud.customParams
-	if not cp or not cp.capacity then
+	if not cp or not cp.carryweight then
 		-- Don't take any action, the unit shouldn't be able to seliver 
 		--(we consider that they didn't get a delivery command)
 		return false

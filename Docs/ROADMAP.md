@@ -24,7 +24,7 @@ existing map picked from outside the repo.
 - `GG.Goods` (`LuaRules/Includes/goods.lua`) lists the goods; anything unknown is refused.
   Add a goods by adding an entry there.
 - Objects hold only what their unitdef's `stores` allows; workers carry up to their
-  `capacity`. Transfers are all-or-nothing and never create goods.
+  `capacity`. Folk carry by weight: each goods has a weight, each folk a `carryweight`. Transfers are all-or-nothing and never create goods.
 - A refused task step (yard out of stock, site full) is retried every 30 frames while the
   worker is still on the task.
 - Abandoned deliveries: leftover cargo is deposited at the workplace on arrival. A worker

@@ -7,17 +7,19 @@
 -- Anything that names a goods ("bricks") should be checked with Goods.Valid, so a typo
 -- is caught where it is made instead of quietly becoming a new kind of goods.
 --
--- To add a goods, add an entry to Goods.defs.
+-- To add a goods, add an entry to Goods.defs. A goods has a weight; a worker has a carry
+-- weight, so how much goes on one trip is carry weight / goods weight (rounded down, and
+-- at least one if the worker can carry it at all).
 --------------------------------------------------------------------------------
 
 local Goods = {}
 
 Goods.defs = {
-	bricks = { name = "Bricks" },
-	timber = { name = "Timber" },
-	wheat  = { name = "Wheat" },
-	flour  = { name = "Flour" },
-	bread  = { name = "Bread" },
+	bricks = { name = "Bricks", weight = 5 },
+	timber = { name = "Timber", weight = 5 },
+	wheat  = { name = "Wheat",  weight = 2 },
+	flour  = { name = "Flour",  weight = 2 },
+	bread  = { name = "Bread",  weight = 1 },
 }
 
 function Goods.Valid(goods)
@@ -28,6 +30,16 @@ end
 function Goods.Name(goods)
 	local def = Goods.defs[goods]
 	return def and def.name or tostring(goods)
+end
+
+function Goods.Weight(goods)
+	local def = Goods.defs[goods]
+	return def and def.weight or 1
+end
+
+-- How many of a goods fit in a carry weight (0 if even one is too heavy)
+function Goods.Load(carryWeight, goods)
+	return math.floor((carryWeight or 0) / Goods.Weight(goods))
 end
 
 -- The goods keys in a stable order

@@ -24,8 +24,7 @@ local Folk = Unit:New{
 	upright				= true,
 	
 	customParams = {
-		capacity			= 1, -- one brick or plank to a building site per trip
-		fetchcapacity		= 5, -- but a supply errand (food, wheat, flour) carries more
+		carryweight			= 5, -- see goods.lua: one brick or plank, 2 wheat or flour, 5 bread
 		--soundcategory 		= "<SIDE>/Folk",
 	},
 }
