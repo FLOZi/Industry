@@ -36,7 +36,7 @@ Carried into later phases: delivery is still hard-wired to bricks (`TODO` in `cm
 a delivery to a storage target does not reserve space for loads still on their way;
 a dead worker is not replaced by a new one; retries never give up.
 
-## Phase 2: first production chain (done, apart from engine testing)
+## Phase 2: first production chain (done, confirmed in the engine)
 
 The food chain: wheat field, mill, bakery, plus warehouses.
 
