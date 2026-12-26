@@ -75,7 +75,10 @@ effect unconfirmed.
   home's hunger (0..3), each level taking 20% off its residents' walking speed.
 - Homes pull bread like producers do (`GG.SupplyInputs`), from a bakery or a warehouse. The
   `CanFetchFrom` hook lets a building restrict its sources (later: shops only).
-- Only residents eat. Workers at other sites do not, yet.
+- Design intent: every folk belongs to a home and is allocated as a worker to a workplace
+  elsewhere, so everyone eats at their home. Today a home's residents are workers whose
+  workplace is the home itself (a stand-in), so only they eat. Fix: give each worker a
+  separate `home` (where they live and eat) and `workplace` (where they work).
 - Deferred: starvation, disease vulnerability, residents getting fed up and leaving, shops,
   other needs (fuel).
 - `ind_dump` lists each home's residents with hunger and max speed.
