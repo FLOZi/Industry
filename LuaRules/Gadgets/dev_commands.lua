@@ -1,7 +1,7 @@
 function gadget:GetInfo()
 	return {
 		name = "Dev Commands",
-		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_roundtrip, ind_fields",
+		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_sites, ind_roundtrip, ind_fields",
 		author = "Industry",
 		date = "24 December 2026",
 		license = "GNU GPL v2",
@@ -20,6 +20,8 @@ end
 --                                  building with room for them
 --   /luarules ind_eat <goods> <amount>      remove goods from the buildings holding it (the folk
 --                                  do not eat yet): to watch a chain keep producing
+--   /luarules ind_sites                     every construction site: what it still needs and who
+--                                  is carrying and building
 --   /luarules ind_dump                      print what the state holds
 --   /luarules ind_roundtrip                 save the state and load it straight back: catches
 --                                  anything that cannot be saved, using the real game state
@@ -34,7 +36,7 @@ end
 
 local PREFIX = "industry "
 -- Every command, for the unsynced half to register. Each needs a commands.<name> below.
-local COMMANDS = {"give", "spawn", "workers", "eat", "dump", "roundtrip", "fields"}
+local COMMANDS = {"give", "spawn", "workers", "eat", "dump", "sites", "roundtrip", "fields"}
 
 if gadgetHandler:IsSyncedCode() then
 --SYNCED
@@ -169,6 +171,28 @@ commands.dump = function(playerID)
 				.. ", workers " .. obj.workerCount .. extra)
 		end
 	end)
+end
+
+-- Every construction site: what it still needs, who is working on it, how far from the yard
+commands.sites = function(playerID, words)
+	local n = 0
+	State.ForEach(function(site)
+		if site.buildSite and not site.finished and site.defName then
+			n = n + 1
+			local yard = State.Get(site.yardOid)
+			local dist = yard and math.floor(Spring.GetUnitSeparation(yard.unitID, site.unitID)) or -1
+			local needs = {}
+			for goods, amount in pairs(site.needs or {}) do needs[#needs + 1] = goods .. "=" .. amount end
+			table.sort(needs)
+			local costs = State.Get(site.costsTaskOid)
+			local build = State.Get(site.buildTaskOid)
+			Reply(playerID, "site " .. site.oid .. " (" .. site.defName .. ") " .. dist .. " elmos from its yard, still needs "
+				.. (#needs > 0 and table.concat(needs, " ") or "nothing") .. ", ready to build: " .. tostring(site.readyToBuild and true or false)
+				.. ", carriers " .. (costs and costs.allocated .. "/" .. costs.limit or "-")
+				.. ", builders " .. (build and build.allocated .. "/" .. build.limit or "-"))
+		end
+	end)
+	if n == 0 then Reply(playerID, "no construction sites") end
 end
 
 -- Stands in for the folk eating, until there are homes (Phase 3): takes goods away from

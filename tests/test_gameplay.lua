@@ -893,6 +893,15 @@ test("a new building's folk turn up outside it, and the engine is not asked to b
 	end
 end)
 
+test("dev commands: sites lists what a site still needs", function()
+	local w, State, yard = started({ capacity = 1 })
+	local _, none = w.Command("sites")
+	truthy(none[1]:find("no construction sites"))
+	placeSite(w, State, yard, "mixedtest", 1200, 1200)
+	local _, replies = w.Command("sites")
+	truthy(replies[1]:find("mixedtest") and replies[1]:find("bricks=6") and replies[1]:find("timber=5") and replies[1]:find("carriers 2/2"), replies[1])
+end)
+
 test("dev commands refuse without cheats, and ignore other messages", function()
 	local w, State, yard = started()
 	w.cheats = false

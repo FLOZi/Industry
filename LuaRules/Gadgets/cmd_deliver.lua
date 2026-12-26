@@ -62,6 +62,22 @@ end
 local function GoTo(unitID, rec)
 	SetUnitMoveGoal(unitID, rec.x, 0, rec.z, rec.half + STOP_DIST)
 end
+
+-- A trip that takes suspiciously long says where everyone is, once in a while, so that a
+-- worker that cannot get where it is going shows up in the infolog.
+local SLOW_FRAMES = 900
+local function ReportIfSlow(unitID, delivery, x, z)
+	local frame = Spring.GetGameFrame()
+	delivery.started = delivery.started or frame
+	if frame - delivery.started >= SLOW_FRAMES and frame - (delivery.reported or 0) >= SLOW_FRAMES then
+		delivery.reported = frame
+		local rec = delivery.stage == "toSource" and delivery.src or delivery
+		local dx = math.max(math.abs(x - rec.x) - rec.half, 0)
+		local dz = math.max(math.abs(z - rec.z) - rec.half, 0)
+		Spring.Echo(string.format("[industry] slow delivery: unit %d (%s) for %d frames at (%.0f, %.0f); target at (%.0f, %.0f) half %d, %.0f from its edge",
+			unitID, tostring(delivery.stage or "site"), frame - delivery.started, x, z, rec.x, rec.z, rec.half, math.sqrt(dx * dx + dz * dz)))
+	end
+end
 local WAYPOINT_DIST = 100
 local DELIVER_TIME = 3000 -- time in ms to deliver an item once inside
 
@@ -363,6 +379,7 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 				return true, true
 			end
 			if not AtTarget(x, z, delivery.src) then
+				ReportIfSlow(unitID, delivery, x, z)
 				GoTo(unitID, delivery.src)
 				return true, false
 			end
@@ -404,6 +421,7 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 				end
 				return true, true
 			else -- not there yet, move closer
+				ReportIfSlow(unitID, delivery, x, z)
 				GoTo(unitID, delivery)
 				return true, false -- used, not finished
 			end
@@ -459,6 +477,7 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 				GoHome(unitID)
 				return true, true -- built (or nothing to build): handled, finished
 			else -- not there yet, move closer
+				ReportIfSlow(unitID, delivery, x, z)
 				GoTo(unitID, delivery)
 				--Spring.MarkerAddPoint(delivery.x, 0, delivery.z)
 				--Spring.Echo("brap")
