@@ -209,6 +209,12 @@ Object.TransferResource = function(self, toOid, resource, amount)
 	return true
 end
 
+-- Uses goods up (eaten, or made into something else): the opposite of ReceiveResource
+Object.Consume = function(self, goods, amount)
+	self.resources[goods] = math.max(self:Stock(goods) - amount, 0)
+	SendToUnsynced("SetUnitResourceEvent", self.unitID, goods, self.resources[goods])
+end
+
 -- Does this object hand out this goods to anyone who comes for it? (Producers offer what
 -- they make, warehouses everything; what a building needs as input is never offered.)
 Object.Offers = function(self, goods)

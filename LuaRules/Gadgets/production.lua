@@ -59,7 +59,10 @@ end
 local function FindSource(from, goods)
 	local best, bestKey
 	State.ForEach(function(obj)
-		if obj ~= from and obj.Offers and obj:Offers(goods) and obj:Available(goods) > 0 then
+		-- (a building can refuse some sources by defining CanFetchFrom(source, goods): homes
+		-- will one day shop at shops and not at warehouses)
+		if obj ~= from and obj.Offers and obj:Offers(goods) and obj:Available(goods) > 0
+			and (not from.CanFetchFrom or from:CanFetchFrom(obj, goods)) then
 			local key = { obj.isWarehouse and 1 or 0, Distance2(from, obj), obj.oid }
 			if not bestKey or key[1] < bestKey[1]
 				or (key[1] == bestKey[1] and (key[2] < bestKey[2] or (key[2] == bestKey[2] and key[3] < bestKey[3]))) then
@@ -148,12 +151,6 @@ Producer.Offers = function(self, goods)
 	return self.finished and self.recipe ~= nil and self.recipe.output == goods
 end
 
--- Takes goods out of the store (the opposite of ReceiveResource, but only for use up)
-Producer.Consume = function(self, goods, amount)
-	self.resources[goods] = math.max(self:Stock(goods) - amount, 0)
-	SendToUnsynced("SetUnitResourceEvent", self.unitID, goods, self.resources[goods])
-end
-
 Producer.CanWork = function(self)
 	local r = self.recipe
 	for goods, amount in pairs(r.inputs) do
@@ -175,25 +172,30 @@ Producer.Work = function(self)
 	end
 end
 
--- Fetch missing inputs, one errand per input goods per tick, while workers are free
-Producer.Supply = function(self)
+-- Fetch missing inputs, one errand per input goods per tick, while workers are free.
+-- keepWorking: always leave one idle worker behind to work while there is input to work with
+-- (fetching all the time makes nothing); when about to run dry, everyone fetches.
+local function SupplyInputs(building, inputs, keepWorking)
 	for _, goods in ipairs(GG.Goods.List()) do
-		local batch = self.recipe.inputs[goods]
-		if batch and self:Free(goods) > 0 then
-			local workerOid = FirstIdleWorker(self)
+		local batch = inputs[goods]
+		if batch and building:Free(goods) > 0 then
+			local workerOid = FirstIdleWorker(building)
 			if not workerOid then return end
-			-- Only the last idle worker stays behind to work: while there is input to work
-			-- with, someone must be working or nothing is ever made. When about to run dry
-			-- (less than a batch in store or on its way) everyone fetches.
-			if Count(self.idleWorkers) < 2 and self:Stock(goods) + self:Incoming(goods) >= batch then
+			if keepWorking and Count(building.idleWorkers) < 2
+				and building:Stock(goods) + building:Incoming(goods) >= batch then
 				return
 			end
-			local source = FindSource(self, goods)
+			local source = FindSource(building, goods)
 			if source then
-				StartHaul(self, workerOid, self.oid, source.oid, goods)
+				StartHaul(building, workerOid, building.oid, source.oid, goods)
 			end
 		end
 	end
+end
+GG.SupplyInputs = SupplyInputs
+
+Producer.Supply = function(self)
+	SupplyInputs(self, self.recipe.inputs, true)
 end
 
 Producer.Tick = function(self)
