@@ -17,3 +17,11 @@ for thousands of frames: unit IDs are handed out and reused after death, callins
 engine order, custom commands go through AllowCommand / CommandFallback. It has no
 pathfinding or physics. A pass here means the game logic is consistent; it does not mean
 the game works in Recoil, which has not been tried.
+
+## Numbers
+
+The engine's Lua stores numbers as 32-bit floats, and `texlua` as 64-bit. Whole numbers above
+16,777,216 (2^24) are not exact in the engine: `256 * 65536 + 1 == 256 * 65536`. Packing two
+numbers into one key is the usual way to get there, and these tests can't see it unless they
+are run with the engine's own Lua (`rts/lib/lua` in the Recoil source, which can be built
+alone with a few stub headers).

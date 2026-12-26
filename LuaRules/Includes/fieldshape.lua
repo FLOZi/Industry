@@ -395,7 +395,12 @@ end
 --   margin     how far beyond the furrows to look for a way round (512)
 -- Returns {[patch] = true}. Call MarkPatches first.
 function FieldShape.ReachablePatches(furrows, x, z, walkable, margin)
-	local CELL, WIDTH = 16, 65536 -- a cell's key is ix * WIDTH + iz
+	local CELL = 16
+	-- One number for each cell. The engine's Lua numbers are 32-bit floats, exact only up to
+	-- 2^24, so the multiplier can't be much bigger. 64: cells may be a little off the map.
+	local function Key(cx, cz)
+		return (cx + 64) * 4096 + cz + 64
+	end
 	margin = margin or 512
 	local reached, wanted, left = {}, {}, 0
 	local ix, iz = floor(x / CELL), floor(z / CELL)
@@ -409,7 +414,7 @@ function FieldShape.ReachablePatches(furrows, x, z, walkable, margin)
 		for _, t in ipairs({ 0, 0.5, 1 }) do
 			local cx = floor((f.x1 + (f.x2 - f.x1) * t) / CELL)
 			local cz = floor((f.z1 + (f.z2 - f.z1) * t) / CELL)
-			local key = cx * WIDTH + cz
+			local key = Key(cx, cz)
 			wanted[key] = wanted[key] or {}
 			wanted[key][f.patch] = true
 			xMin, xMax = math.min(xMin, cx), math.max(xMax, cx)
@@ -420,10 +425,10 @@ function FieldShape.ReachablePatches(furrows, x, z, walkable, margin)
 	xMin, xMax, zMin, zMax = xMin - extra, xMax + extra, zMin - extra, zMax + extra
 
 	local queueX, queueZ, head = { ix }, { iz }, 1
-	local seen = { [ix * WIDTH + iz] = true }
+	local seen = { [Key(ix, iz)] = true }
 	local function Try(cx, cz)
 		if cx < xMin or cx > xMax or cz < zMin or cz > zMax then return end
-		local key = cx * WIDTH + cz
+		local key = Key(cx, cz)
 		if seen[key] then return end
 		seen[key] = true
 		if walkable((cx + 0.5) * CELL, (cz + 0.5) * CELL) then
@@ -433,7 +438,7 @@ function FieldShape.ReachablePatches(furrows, x, z, walkable, margin)
 	while left > 0 and queueX[head] do
 		local cx, cz = queueX[head], queueZ[head]
 		head = head + 1
-		for patch in pairs(wanted[cx * WIDTH + cz] or {}) do
+		for patch in pairs(wanted[Key(cx, cz)] or {}) do
 			if not reached[patch] then
 				reached[patch] = true
 				left = left - 1

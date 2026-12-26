@@ -390,6 +390,23 @@ test("the masks are right after a load, and after the gadgets are reloaded", fun
 	eq(blocked(w), 0)
 end)
 
+-- The engine's Lua has 32-bit float numbers: whole numbers are only exact up to 16,777,216.
+-- texlua's are 64-bit, so there this only proves the squares are right, not that they
+-- would be in the engine; see tests/README.md.
+test("fields work the same far from the map's origin", function()
+	local near, far
+	for _, at in ipairs({ 1200, 7200 }) do
+		local w, State, yard, place, spawn = started()
+		local gate = square(spawn, at, at)
+		local n = blocked(w)
+		w.G.Spring.DestroyUnit(gate.unitID)
+		local result = n .. " squares, " .. #gate.furrows .. " furrows, " .. gate.unreachable .. " unreachable, "
+			.. blocked(w) .. " left blocked"
+		if near then far = result else near = result end
+	end
+	eq(far, near)
+end)
+
 test("a field at the very edge of the map", function()
 	local w, State, yard, place, spawn = started()
 	local gate = spawn("field_gate", 8184, 8184)

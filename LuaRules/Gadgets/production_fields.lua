@@ -281,13 +281,18 @@ local MASK_SQUARE = 16
 local covered = {}
 local coverCount = {}
 
+-- (The engine's Lua numbers are 32-bit floats, exact only up to 2^24: no bigger multiplier)
+local function SquareKey(x, z)
+	return x * 4096 + z
+end
+
 local function Uncover(oid)
 	local cover = covered[oid]
 	if not cover then return end
 	covered[oid] = nil
 	for i, x in ipairs(cover.xs) do
 		local z = cover.zs[i]
-		local key = x * 65536 + z
+		local key = SquareKey(x, z)
 		coverCount[key] = coverCount[key] - 1
 		if coverCount[key] == 0 then
 			coverCount[key] = nil
@@ -306,7 +311,7 @@ PostField.Protect = function(self)
 		local z = zs[i]
 		if x >= 0 and z >= 0 and x < Game.mapSizeX / MASK_SQUARE and z < Game.mapSizeZ / MASK_SQUARE then
 			cover.xs[#cover.xs + 1], cover.zs[#cover.zs + 1] = x, z
-			local key = x * 65536 + z
+			local key = SquareKey(x, z)
 			coverCount[key] = (coverCount[key] or 0) + 1
 			if coverCount[key] == 1 then
 				Spring.SetSquareBuildingMask(x, z, MASK_FIELD)
