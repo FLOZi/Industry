@@ -72,10 +72,16 @@ local MIN_NORMAL_Y = math.cos(math.rad(20)) -- ground steeper than this is not w
 
 
 -- Walking furrows, in elmos
-local GOAL_RADIUS = 8
-local ARRIVE_DIST = 16 -- near enough to the start of a furrow to begin on it
+-- A worker on a furrow is always sent to a point on it LEAD_DIST ahead, moved on at every
+-- check, rather than straight to the far end: that keeps pulling it back onto the row.
+-- Shorter holds the row more tightly, but it has to be well over what folk walk between
+-- checks (about 24: 15 frames at 1.6) or they will arrive and stop each time.
+local LEAD_DIST = 48
+local GOAL_RADIUS = 4
+local ARRIVE_DIST = 8 -- near enough to the start of a furrow to begin on it
+local NEARLY_DIST, NEARLY_FRAMES = 16, 45 -- or this near for this long (someone is in the way)
 local END_DIST = 12 -- near enough to the far end to call it done
-local MAX_STRAY = 24 -- further than this to the side of a furrow is not working it
+local MAX_STRAY = 12 -- further than this to the side of a furrow is not working it
 local STUCK_DIST, STUCK_FRAMES = 16, 300 -- not getting further than this in ten seconds
 
 -- To the centre of a grid square, as the engine does for a 1x1 building
@@ -432,8 +438,8 @@ end
 
 
 -- CMD_WORK, given to a worker with its field's gate as the target
--- Runtime only: walking[unitID] = {furrow, started, x, z, frame}. started: it has reached
--- the furrow. x, z, frame: where it was when it last got anywhere.
+-- Runtime only: walking[unitID] = {furrow, started, nearly, x, z, frame}. started: it has
+-- reached the furrow. nearly: the frame it got within NEARLY_DIST of the start. x, z, frame: where it was when it last got anywhere.
 local walking = {}
 
 local function AllowWork(unitID, gateID)
@@ -461,8 +467,10 @@ local function WorkStep(unitID, gateID)
 	local dx, dz = (furrow.x2 - furrow.x1) / furrow.length, (furrow.z2 - furrow.z1) / furrow.length
 	local along = (x - furrow.x1) * dx + (z - furrow.z1) * dz
 	local aside = math.abs((z - furrow.z1) * dx - (x - furrow.x1) * dz)
-	if not walk.started and math.abs(along - furrow.done) < ARRIVE_DIST and aside < ARRIVE_DIST then
-		walk.started = true
+	if not walk.started then
+		local away = math.max(math.abs(along - furrow.done), aside)
+		walk.nearly = away < NEARLY_DIST and (walk.nearly or frame) or nil
+		walk.started = away < ARRIVE_DIST or (walk.nearly ~= nil and frame - walk.nearly >= NEARLY_FRAMES)
 	end
 	if walk.started and aside < MAX_STRAY and along > furrow.done then
 		if furrow.length - along < END_DIST then along = furrow.length end
@@ -485,11 +493,13 @@ local function WorkStep(unitID, gateID)
 		walking[unitID] = walk
 	end
 
-	local gx, gz = furrow.x2, furrow.z2
-	if not walk.started then
-		local t = furrow.done / furrow.length
-		gx, gz = furrow.x1 + (furrow.x2 - furrow.x1) * t, furrow.z1 + (furrow.z2 - furrow.z1) * t
+	-- to where the work begins, or if it is there already, to a point a little way ahead
+	local to = furrow.done
+	if walk.started then
+		to = math.min(math.max(along, furrow.done) + LEAD_DIST, furrow.length)
 	end
+	local t = to / furrow.length
+	local gx, gz = furrow.x1 + (furrow.x2 - furrow.x1) * t, furrow.z1 + (furrow.z2 - furrow.z1) * t
 	Spring.SetUnitMoveGoal(unitID, gx, Spring.GetGroundHeight(gx, gz), gz, GOAL_RADIUS)
 	return false
 end

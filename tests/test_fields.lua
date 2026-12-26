@@ -288,6 +288,45 @@ test("workers walk every furrow, one worker to each", function()
 	eq(count(State, "task"), 0)
 end)
 
+test("a worker knocked off its row comes back to it, and misses nothing", function()
+	local w, State, yard, place, spawn = started()
+	local gate = staffed(spawn, w, State, 1200, 1200, 1)
+	local worker = State.Get(next(gate.workers))
+	local f
+	local function aside()
+		local x, _, z = w.G.Spring.GetUnitPosition(worker.unitID)
+		return math.abs((z - f.z1) * (f.x2 - f.x1) - (x - f.x1) * (f.z2 - f.z1)) / f.length
+	end
+	w.StepUntil(function()
+		f = gate.furrows[worker.furrow or 0]
+		return f and f.done > 60 and f.done < 100
+	end, 3000, "on a row")
+	truthy(aside() < 3, "on the row to begin with")
+	local unit = w.units[worker.unitID]
+	unit.x, unit.z = unit.x + 14, unit.z + 14 -- the rows run along an axis, so 14 to the side
+	w.Step(1)
+	truthy(aside() > 8, "knocked off")
+	w.StepUntil(function() return f.done > 220 end, 200, "further along the same row")
+	truthy(aside() < 2, "back on it, not on a slant to the far end: " .. aside())
+	w.StepUntil(function() return f.done == f.length end, 200, "finished")
+end)
+
+test("a worker who can't quite reach the start begins anyway", function()
+	local w, State, yard, place, spawn = started()
+	local gate = staffed(spawn, w, State, 1200, 1200, 1)
+	local worker = State.Get(next(gate.workers))
+	local move = w.G.Spring.SetUnitMoveGoal
+	local held = 0
+	w.G.Spring.SetUnitMoveGoal = function(id, x, y, z, r)
+		local f = gate.furrows[worker.furrow or 0]
+		if f and f.done == 0 and x == f.x1 and z == f.z1 then r = 12; held = held + 1 end -- stopped short
+		return move(id, x, y, z, r)
+	end
+	w.StepUntil(function() return gate.state == 2 end, 60000, "sown")
+	truthy(held > 45)
+	for _, f in ipairs(gate.furrows) do truthy(not f.skipped, "nothing skipped") end
+end)
+
 test("no workers, no sowing", function()
 	local w, State, yard, place, spawn = started()
 	local gate = staffed(spawn, w, State, 1200, 1200, 0)
