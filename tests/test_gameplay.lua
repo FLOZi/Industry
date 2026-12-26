@@ -791,6 +791,42 @@ test("what a folk carries depends on the weight of the goods", function()
 	eq(worker:Capacity("wheat"), 2)
 end)
 
+local function lastInfo(w, unitID)
+	local text
+	for _, m in ipairs(w.unsynced) do
+		if m[1] == "SetUnitInfoEvent" and m[2] == unitID then text = m[3] end
+	end
+	return text
+end
+
+test("a building tells the UI who works there", function()
+	local w, State, yard = started({ capacity = 1 })
+	local mill = makeProducer(w, State, "mill", 1500, 1000, 2)
+	local text = lastInfo(w, mill.unitID)
+	truthy(text and text:find("workers 2/2"), tostring(text))
+	for oid in pairs(mill.workers) do truthy(text:find(State.Get(oid).name, 1, true), "lists " .. State.Get(oid).name) end
+	local oid = next(mill.workers)
+	mill:UnassignWorker(oid)
+	truthy(lastInfo(w, mill.unitID):find("workers 1/2"), "updates when someone leaves")
+end)
+
+test("a home lists its residents with hunger in brackets, and where they work", function()
+	local w, State, yard = started({ capacity = 1 })
+	local home = makeHome(w, 1500, 1000)
+	home.eatTicks = 10
+	local list = residents(State, home)
+	local text = lastInfo(w, home.unitID)
+	truthy(text:find("residents 2/2"), text)
+	truthy(text:find(list[1].name .. " (0) - housekeeper", 1, true), text)
+	truthy(text:find(list[2].name .. " (0) - jobless", 1, true), text)
+	w.Step(110) -- no bread: hungry
+	text = lastInfo(w, home.unitID)
+	truthy(text:find(list[2].name .. " (1) - jobless", 1, true), "hunger shown: " .. text)
+	local mill = makeProducer(w, State, "mill", 1500, 1300, 0)
+	w.Step(200)
+	truthy(lastInfo(w, home.unitID):find(list[2].name .. " (3) - mill", 1, true), "job shown: " .. lastInfo(w, home.unitID))
+end)
+
 test("a cottage built at the yard fills with residents when it is finished", function()
 	local w, State, yard = started({ capacity = 1 })
 	assert(w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.cottage.id, { 1400, 0, 1200, 0 }, {}), "yard refused the site")

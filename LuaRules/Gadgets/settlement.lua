@@ -91,6 +91,7 @@ Home.AddResident = function(self, worker)
 		self:AssignWorker(worker)
 	end
 	ApplyHunger(worker)
+	self:SendInfo()
 end
 
 -- The residents it comes with turn up just outside it: the middle of a solid building is no
@@ -131,6 +132,24 @@ Home.Eat = function(self)
 			ApplyHunger(resident)
 		end
 	end
+	self:SendInfo()
+end
+
+-- Listed when the home is selected: each resident, their hunger in brackets, and their job
+Home.InfoLines = function(self)
+	local oids = {}
+	for oid in pairs(self.residents) do oids[#oids + 1] = oid end
+	table.sort(oids)
+	local lines = { "residents " .. #oids .. "/" .. self.residentCount }
+	for _, oid in ipairs(oids) do
+		local resident = State.Get(oid)
+		if resident then
+			local job = resident.workplaceOid and State.Get(resident.workplaceOid)
+			lines[#lines + 1] = resident.name .. " (" .. resident.hunger .. ") - "
+				.. (job and (job == self and "housekeeper" or job.defName) or "jobless")
+		end
+	end
+	return lines
 end
 
 Home.Tick = function(self)

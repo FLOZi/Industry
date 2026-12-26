@@ -13,6 +13,7 @@ end
 local unitIconDist = 0
 
 local unitResources = {}
+local unitInfo = {} -- unitID -> its info lines (workers, or a home's residents), from the gadgets
 
 
 local function SetUnitResourceUI(unitID, resource, amount)
@@ -21,16 +22,29 @@ local function SetUnitResourceUI(unitID, resource, amount)
 	unitResources[unitID][resource] = amount
 end
 
+local function SetUnitInfoUI(unitID, text)
+	local lines = {}
+	for line in (text or ""):gmatch("[^\n]+") do lines[#lines + 1] = line end
+	unitInfo[unitID] = lines
+end
+
+function widget:UnitDestroyed(unitID)
+	unitResources[unitID] = nil
+	unitInfo[unitID] = nil
+end
+
 function widget:Initialize()
 	unitIconDist = Spring.GetConfigInt('UnitIconDist')
 	Spring.SendCommands("disticon 2500")
 	
 	widgetHandler:RegisterGlobal("SetUnitResourceUIEvent", SetUnitResourceUI)
+	widgetHandler:RegisterGlobal("SetUnitInfoUIEvent", SetUnitInfoUI)
 end
 
 function widget:Shutdown()
 	Spring.SetConfigInt('UnitIconDist', unitIconDist)
 	widgetHandler:DeregisterGlobal("SetUnitResourceUIEvent")
+	widgetHandler:DeregisterGlobal("SetUnitInfoUIEvent")
 end
 
 local function ResourceCounter(resourceTable, height)
@@ -45,7 +59,22 @@ local function ResourceCounter(resourceTable, height)
 	gl.PopMatrix()
 end
 
+-- The selected buildings' lists, to the right of the building, a line each, first line on top
+local function InfoLines(lines, height)
+	gl.PushMatrix()
+	gl.Billboard()
+	for i, line in ipairs(lines) do
+		gl.Text(line, 60, height + 8 - (i - 1) * 16, 14, "o")
+	end
+	gl.PopMatrix()
+end
+
 function widget:DrawWorldPreUnit()
+	for _, unitID in ipairs(Spring.GetSelectedUnits()) do
+		if unitInfo[unitID] and Spring.IsUnitVisible(unitID) then
+			gl.DrawFuncAtUnit(unitID, true, InfoLines, unitInfo[unitID], math.max(Spring.GetUnitHeight(unitID), 0))
+		end
+	end
 	for _,unitID in ipairs(Spring.GetAllUnits()) do
 		if (Spring.IsUnitVisible(unitID)) then
 			if unitResources[unitID] then

@@ -229,6 +229,14 @@ end
 Object.Tick = function(self)
 end
 
+-- What a selected building lists under its stock (see cmd_distIcon.lua): its workers, or for
+-- a home its residents. Objects that have InfoLines send it whenever it changes.
+Object.SendInfo = function(self)
+	if self.unitID and self.InfoLines then
+		SendToUnsynced("SetUnitInfoEvent", self.unitID, table.concat(self:InfoLines(), "\n"))
+	end
+end
+
 GG.Object = Object
 
 
@@ -270,6 +278,8 @@ end
 
 Worker.Assign = function(self, buildingOid)
 	self.workplaceOid = buildingOid
+	local home = State.Get(self.homeOid)
+	if home then home:SendInfo() end -- it lists where its residents work
 end
 Worker.SetIdle = function(self, idle)
 	--Spring.Echo("Worker", self.name, "is now idle")
@@ -467,6 +477,7 @@ Building.AssignWorker = function (self, worker)
 		self.workers[worker.oid] = true
 		self.workerCount = self.workerCount + 1
 		self.idleWorkers[worker.oid] = true
+		self:SendInfo()
 		--Spring.Echo("Building " .. self.defName .. " now has " .. self.workerCount .. " workers")
 	else
 		Spring.Echo("Building " .. self.oid .. "tried to AssignWorker but has maximum (" .. self.maxWorkers .. ")")
@@ -479,9 +490,22 @@ Building.UnassignWorker = function (self, workerOid)
 		--Spring.Echo("Building " .. self.oid .. " now has " .. self.workerCount .. " workers")
 		-- TODO: call Worker:SetIdle() to remove from idle queue?
 		self.idleWorkers[workerOid] = nil
+		self:SendInfo()
 	else
 		Spring.Echo("Building " .. self.oid .. " tried to UnassignWorker but already has 0")
 	end
+end
+
+Building.InfoLines = function(self)
+	local oids = {}
+	for oid in pairs(self.workers) do oids[#oids + 1] = oid end
+	table.sort(oids)
+	local lines = { "workers " .. self.workerCount .. "/" .. self.maxWorkers }
+	for _, oid in ipairs(oids) do
+		local worker = State.Get(oid)
+		if worker then lines[#lines + 1] = worker.name end
+	end
+	return lines
 end
 
 -- Building site construction methods
@@ -730,6 +754,7 @@ function gadget:UnitDestroyed(unitID)
 			local home = State.Get(object.homeOid)
 			if home and home.residents then
 				home.residents[object.oid] = nil
+				home:SendInfo()
 			end
 			task = State.Get(object.taskOid)
 		end
@@ -771,8 +796,15 @@ local function HandleSetUnitResourceEvent(cmd, unitID, resource, amount)
 	end
 end
 
+local function HandleSetUnitInfoEvent(cmd, unitID, text)
+	if Script.LuaUI("SetUnitInfoUIEvent") then
+		Script.LuaUI.SetUnitInfoUIEvent(unitID, text)
+	end
+end
+
 function gadget:Initialize()
 	gadgetHandler:AddSyncAction("SetUnitResourceEvent", HandleSetUnitResourceEvent)
+	gadgetHandler:AddSyncAction("SetUnitInfoEvent", HandleSetUnitInfoEvent)
 end
 
 end
