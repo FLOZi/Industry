@@ -16,6 +16,10 @@ local	resources = {
 			detailtex	= 'detailtex2.bmp',
 			watertex	= 'ocean.jpg',
 		},
+		-- Textures for Lua ground decals. The engine names them by position: maindecal_1, ...
+		decals = {
+			'unittextures/furrow.png', -- LuaRules/Gadgets/gfx_fields.lua relies on this being first
+		},
 		groundfx = {
 			groundflash	= 'groundflash.tga',
 			groundring	= 'groundring.tga',

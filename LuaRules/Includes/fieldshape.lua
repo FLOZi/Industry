@@ -7,9 +7,11 @@
 --   outline  Array of {x = , z = }, in order around the field (either way round), at
 --            least 3. The last point joins back to the first. May be concave, but its
 --            edges must not cross or touch (IsSimple).
---   furrow   {x1, z1, x2, z2, length, row}: a line to walk from (x1, z1) to (x2, z2).
+--   furrow   {x1, z1, x2, z2, length, row, strip}: a line to walk from (x1, z1) to (x2, z2).
 --            Alternate rows run opposite ways, so the end of one is near the start of
 --            the next. A row that crosses a dent or bad ground gives several furrows.
+--            strip is the ground it covers, for drawing: the x, z of four corners, going
+--            round. It is one row wide and reaches the outline, cut off along the edge there.
 --
 -- Nothing here changes its arguments. Results depend only on the arguments (ties are
 -- broken by index), so synced code can use all of it.
@@ -219,14 +221,32 @@ function FieldShape.Furrows(outline, options)
 	local rows = floor((vMax - vMin) / spacing + EPSILON)
 	local first = vMin + ((vMax - vMin) - (rows - 1) * spacing) / 2 -- share the slack
 
-	local function Add(u1, u2, v, row)
+	-- Where edge i meets the line at v, or the end of the edge if it stops short of that
+	local function EdgeAt(i, v)
+		local j = i % #outline + 1
+		v = math.max(math.min(vs[i], vs[j]), math.min(math.max(vs[i], vs[j]), v))
+		return us[i] + (v - vs[i]) / (vs[j] - vs[i]) * (us[j] - us[i])
+	end
+
+	-- edge1, edge2: the edges that the furrow runs up to, or nil at an end that stops at
+	-- bad ground
+	local function Add(u1, u2, v, row, edge1, edge2)
 		local length = u2 - u1
 		if length < minLength then return end
+		local va, vb = v - spacing / 2, v + spacing / 2
+		local ua1, ub1 = edge1 and EdgeAt(edge1, va) or u1, edge1 and EdgeAt(edge1, vb) or u1
+		local ua2, ub2 = edge2 and EdgeAt(edge2, va) or u2, edge2 and EdgeAt(edge2, vb) or u2
+		if ua1 > ua2 then ua1, ua2 = (ua1 + ua2) / 2, (ua1 + ua2) / 2 end -- a sharp corner
+		if ub1 > ub2 then ub1, ub2 = (ub1 + ub2) / 2, (ub1 + ub2) / 2 end
+		local strip = {
+			ua1 * dx - va * dz, ua1 * dz + va * dx, ua2 * dx - va * dz, ua2 * dz + va * dx,
+			ub2 * dx - vb * dz, ub2 * dz + vb * dx, ub1 * dx - vb * dz, ub1 * dz + vb * dx,
+		}
 		if row % 2 == 0 then u1, u2 = u2, u1 end
 		furrows[#furrows + 1] = {
 			x1 = u1 * dx - v * dz, z1 = u1 * dz + v * dx,
 			x2 = u2 * dx - v * dz, z2 = u2 * dz + v * dx,
-			length = length, row = row,
+			length = length, row = row, strip = strip,
 		}
 		total = total + length
 	end
@@ -237,16 +257,20 @@ function FieldShape.Furrows(outline, options)
 		for i = 1, #outline do
 			local j = i % #outline + 1
 			if (vs[i] > v) ~= (vs[j] > v) then
-				crossings[#crossings + 1] = us[i] + (v - vs[i]) / (vs[j] - vs[i]) * (us[j] - us[i])
+				crossings[#crossings + 1] = { u = EdgeAt(i, v), edge = i }
 			end
 		end
-		table.sort(crossings)
+		table.sort(crossings, function(p, q)
+			if p.u ~= q.u then return p.u < q.u end
+			return p.edge < q.edge
+		end)
 
 		local from = #furrows + 1
 		for k = 1, #crossings, 2 do
-			local u1, u2 = crossings[k] + margin, crossings[k + 1] - margin
+			local u1, u2 = crossings[k].u + margin, crossings[k + 1].u - margin
+			local edge1, edge2 = crossings[k].edge, crossings[k + 1].edge
 			if not usable then
-				Add(u1, u2, v, row)
+				Add(u1, u2, v, row, edge1, edge2)
 			elseif u2 > u1 then
 				local samples = math.max(1, math.ceil((u2 - u1) / step))
 				local start, last
@@ -256,11 +280,11 @@ function FieldShape.Furrows(outline, options)
 						start = start or u
 						last = u
 					elseif start then
-						Add(start, last, v, row)
+						Add(start, last, v, row, start == u1 and edge1 or nil, nil)
 						start = nil
 					end
 				end
-				if start then Add(start, last, v, row) end
+				if start then Add(start, last, v, row, start == u1 and edge1 or nil, edge2) end
 			end
 		end
 		-- a row walked backwards meets its pieces in the opposite order too

@@ -266,7 +266,49 @@ PostField.OnBuilt = function(self)
 	self:TryForm()
 end
 
+-- DRAWING: tells gfx_fields.lua what the field looks like
+-- Runtime only: shown[oid] = {furrows, state, growth}, as last sent. The furrows table is
+-- compared by identity, so a field that has been laid afresh, or loaded, is sent again.
+local shown = {}
+local GROWTH_STEP = 5 -- how often to redraw a growing field, in %
+
+-- The part of the furrow that has been worked, which end of its strip that is measured
+-- from (1 the start, 0 the end: workers can begin at either), and whether it was skipped
+local function Progress(furrow)
+	local s = furrow.strip
+	local fromStart = (furrow.x2 - furrow.x1) * (s[3] - s[1]) + (furrow.z2 - furrow.z1) * (s[4] - s[2]) >= 0
+	return math.min(furrow.done / furrow.length, 1), fromStart and 1 or 0, furrow.skipped and 1 or 0
+end
+
+PostField.Show = function(self)
+	local last = shown[self.oid]
+	local growth = math.min(math.floor(self.growth / GROWTH_STEP) * GROWTH_STEP, 100)
+	if not last or last.furrows ~= self.furrows or last.state ~= self.state then
+		local lines = {}
+		for i, furrow in ipairs(self.furrows) do
+			local s = furrow.strip
+			lines[i] = string.format("%.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.3f %d %d",
+				s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], Progress(furrow))
+		end
+		SendToUnsynced("FieldFurrows", self.oid, self.state, growth, table.concat(lines, "\n"))
+	elseif self.state == GROWING and last.growth ~= growth then
+		SendToUnsynced("FieldGrowth", self.oid, growth)
+	end
+	shown[self.oid] = { furrows = self.furrows, state = self.state, growth = growth }
+end
+
+PostField.ShowFurrow = function(self, furrow)
+	for i, f in ipairs(self.furrows) do
+		if f == furrow then
+			SendToUnsynced("FieldWorked", self.oid, i, Progress(furrow))
+			return
+		end
+	end
+end
+
 PostField.OnDestroyed = function(self)
+	shown[self.oid] = nil
+	SendToUnsynced("FieldGone", self.oid)
 	for _, oid in ipairs(self.posts) do
 		local post = State.Get(oid)
 		if post and post.fieldOids then
@@ -358,6 +400,7 @@ PostField.WorkFurrow = function(self, furrow, distance)
 		self.sheaf = self.sheaf + amount * self.yieldMult
 		self:Bank()
 	end
+	self:ShowFurrow(furrow)
 end
 
 -- Gives up on a furrow until the next sowing, and on what grew or would have grown there
@@ -365,6 +408,7 @@ PostField.SkipFurrow = function(self, furrow)
 	local lost = self.state == SOWING and furrow.done or furrow.length - furrow.done
 	self.yield = math.max(self.yield - lost / ELMOS_PER_WHEAT, 0)
 	furrow.skipped = true
+	self:ShowFurrow(furrow)
 	Spring.Echo("[fields] field " .. self.oid .. ": a worker got stuck, so a furrow has been skipped")
 end
 
@@ -395,7 +439,10 @@ PostField.SendWorkers = function(self)
 end
 
 PostField.Tick = function(self)
-	if not self.formed then return end
+	if not self.formed then
+		self:Show()
+		return
+	end
 	local crop = self:Crop()
 	if self.state == FALLOW then
 		self.fallowTicks = self.fallowTicks + 1
@@ -434,6 +481,7 @@ PostField.Tick = function(self)
 	if self:CanWork() then
 		self:SendWorkers()
 	end
+	self:Show()
 end
 
 

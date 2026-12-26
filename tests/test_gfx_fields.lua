@@ -1,0 +1,187 @@
+-- texlua tests/test_gfx_fields.lua
+-- The furrow decals: runs a field in the stub engine and passes what it sends to unsynced
+-- on to the real gfx_fields.lua, with a stand-in for the engine's ground decals.
+local H = dofile("tests/harness.lua")
+local F = dofile("LuaRules/Includes/fieldshape.lua")
+local failed = 0
+local function check(cond, msg) if not cond then failed = failed + 1; print("FAIL " .. msg) end end
+
+-- opts.noDecals: ground decals turned off
+local function Unsynced(world, opts)
+	opts = opts or {}
+	local u = { decals = {}, actions = {}, read = 0, echoes = 0 }
+	local nextID = 0
+	local function get(id) return assert(u.decals[id], "no such decal") end
+	local S = {
+		CreateGroundDecal = function()
+			if opts.noDecals then return nil end
+			nextID = nextID + 1
+			u.decals[nextID] = {}
+			return nextID
+		end,
+		DestroyGroundDecal = function(id) get(id); u.decals[id] = nil end,
+		SetGroundDecalTexture = function(id, name, main) get(id); return name == "maindecal_1" and main == true end,
+		SetGroundDecalNormal = function(id, x, y, z) get(id).up = x == 0 and y == 1 and z == 0 end,
+		SetGroundDecalQuadPosAndHeight = function(id, ...) local d = get(id); d.quad = { ... }; d.height = d.quad[9] end,
+		SetGroundDecalTextureParams = function(id, wrap, travelled) local d = get(id); d.wrap, d.travelled = wrap, travelled end,
+		SetGroundDecalTint = function(id, r, g, b, a) get(id).tint = { r, g, b, a } end,
+		SetGroundDecalAlpha = function(id, a, falloff) local d = get(id); d.alpha = a; assert(falloff == 0) end,
+		GetGroundHeight = function(...) return world.G.Spring.GetGroundHeight(...) end,
+		Echo = function() u.echoes = u.echoes + 1 end,
+	}
+	local env = setmetatable({
+		gadget = {}, Spring = S,
+		gadgetHandler = {
+			IsSyncedCode = function() return false end,
+			AddSyncAction = function(_, name, fn) u.actions[name] = fn end,
+			RemoveSyncAction = function(_, name) u.actions[name] = nil end,
+		},
+	}, { __index = _G })
+	local path = "LuaRules/Gadgets/gfx_fields.lua"
+	local chunk
+	if setfenv then chunk = setfenv(assert(loadfile(path)), env) else chunk = assert(loadfile(path, "t", env)) end
+	chunk()
+	env.gadget:Initialize()
+	u.gadget = env.gadget
+	function u.Sync() -- passes on everything sent since last time
+		while u.read < #world.unsynced do
+			u.read = u.read + 1
+			local m = world.unsynced[u.read]
+			if u.actions[m[1]] then u.actions[m[1]]((table.unpack or unpack)(m)) end
+		end
+	end
+	function u.Visible()
+		local list = {}
+		for _, d in pairs(u.decals) do if d.alpha and d.alpha > 0 then list[#list + 1] = d end end
+		return list
+	end
+	return u
+end
+
+local function QuadArea(q)
+	return F.Area({ { x = q[1], z = q[2] }, { x = q[3], z = q[4] }, { x = q[5], z = q[6] }, { x = q[7], z = q[8] } })
+end
+local function Covered(u, green)
+	local sum = 0
+	for _, d in ipairs(u.Visible()) do
+		if not green or green(d.tint) then sum = sum + QuadArea(d.quad) end
+	end
+	return sum
+end
+
+local function Field(w, points, workers)
+	local gate
+	for i, p in ipairs(points) do
+		local class = i == 1 and "postfield" or "fieldpost"
+		local obj = w.G.GG.ObjectFactory[class]:Begin(i == 1 and "field_gate" or "field_post", p[1], 0, p[2], 0, true)
+		gate = gate or obj
+	end
+	for _ = 1, workers do gate:AssignWorker(w.G.GG.State.classes.worker:Begin(points[1][1] + 20, 0, points[1][2] + 20)) end
+	return gate
+end
+
+local w = H.New({ capacity = 1 })
+w.Start()
+local u = Unsynced(w)
+local function run(pred, limit)
+	for _ = 1, limit or 40000 do
+		if pred() then return end
+		w.Step(1); u.Sync()
+	end
+	error("timed out at frame " .. w.frame)
+end
+
+local gate = Field(w, { { 1200, 1200 }, { 1520, 1200 }, { 1600, 1400 }, { 1520, 1520 }, { 1200, 1520 } }, 3)
+w.Step(20); u.Sync()
+local area = F.Area(gate.outline)
+check(gate.formed and gate.state == 0, "a fallow field")
+check(#u.Visible() == #gate.furrows, "one decal shows for each furrow when it is all one colour")
+check(math.abs(Covered(u) / area - 1) < 0.06, "they cover the field: " .. Covered(u) / area)
+for _, d in ipairs(u.Visible()) do
+	check(d.up and d.wrap == 64 and d.tint[4] == 0.5 and d.height > 0 and d.height < 40, "set up properly")
+	local q = d.quad
+	local cross = (q[3] - q[1]) * (q[8] - q[2]) - (q[4] - q[2]) * (q[7] - q[1])
+	check(cross > 0, "corners go round the way the engine needs (TL, TR, BR, BL)")
+	for i = 1, 7, 2 do check(F.DistanceTo(gate.outline, q[i], q[i + 1]) < 0.2, "no corner sticks out of the field") end
+end
+
+-- the soil follows the workers
+gate.fallowTicks = 1000
+run(function() return gate.state == 1 and gate.yield > gate:Capacity("wheat") / 2 end)
+local function soil(t) return t[1] < 0.6 end
+local sown = 0
+for _, f in ipairs(gate.furrows) do sown = sown + f.done / f.length * QuadArea(f.strip) end
+check(math.abs(Covered(u, soil) - sown) < 60, "ground sown is drawn as soil: " .. Covered(u, soil) .. " / " .. sown)
+check(math.abs(Covered(u) / area - 1) < 0.06, "and the rest still as stubble")
+for oid in pairs(gate.workers) do
+	local worker = w.G.GG.State.Get(oid)
+	local f = gate.furrows[worker.furrow or 0]
+	if f and f.done > 20 and f.done < f.length - 20 then
+		local x, z = f.x1 + (f.x2 - f.x1) * f.done / f.length / 2, f.z1 + (f.z2 - f.z1) * f.done / f.length / 2
+		local behind
+		for _, d in ipairs(u.Visible()) do
+			local q = d.quad
+			if F.Contains({ { x = q[1], z = q[2] }, { x = q[3], z = q[4] }, { x = q[5], z = q[6] }, { x = q[7], z = q[8] } }, x, z) then behind = d end
+		end
+		check(behind and soil(behind.tint), "it is the ground behind the worker that is sown, not in front")
+	end
+end
+
+run(function() return gate.state == 2 and gate.growth >= 60 end)
+check(#u.Visible() == #gate.furrows, "a growing field is all one colour again")
+for _, d in ipairs(u.Visible()) do check(d.tint[2] > d.tint[1] and d.tint[2] > d.tint[3], "green") end
+run(function() return gate.state == 3 end)
+local function ripe(t) return t[1] == 1 end
+u.Sync()
+check(Covered(u, ripe) / area > 0.9, "ripe")
+run(function() return gate.state == 0 end)
+w.Step(1); u.Sync()
+check(Covered(u, ripe) == 0 and #u.Visible() == #gate.furrows, "all stubble after the harvest")
+
+-- loaded games, lost posts, lost fields
+local count = 0
+for _ in pairs(u.decals) do count = count + 1 end
+check(count == 2 * #gate.furrows, "no decals left behind by redrawing")
+u.decals = setmetatable({}, { __index = function() return {} end })
+check(w.Command("roundtrip"):find("round trip ok"), "loads")
+w.Step(10); u.Sync()
+gate = w.G.GG.State.Get(gate.oid)
+check(#u.Visible() == #gate.furrows, "drawn again after a load")
+local posts = { gate.posts[2], gate.posts[3], gate.posts[4] }
+for i, oid in ipairs(posts) do
+	w.G.Spring.DestroyUnit(w.G.GG.State.UnitOf(oid))
+	w.Step(10); u.Sync()
+	check((#u.Visible() > 0) == gate.formed, "drawn only while it is a field, " .. i)
+end
+local other = Field(w, { { 2200, 1200 }, { 2520, 1200 }, { 2200, 1520 } }, 0)
+w.Step(10); u.Sync()
+check(#u.Visible() == #other.furrows and #other.furrows > 0, "another field")
+w.G.Spring.DestroyUnit(other.unitID); u.Sync()
+check(#u.Visible() == 0, "gone with its gate")
+
+-- hills: the box reaches the ground all the way along
+w = H.New(); w.Start()
+w.G.Spring.GetGroundHeight = function(x, z) return 60 + 50 * math.sin(x / 90) end
+u = Unsynced(w)
+Field(w, { { 1200, 1200 }, { 1840, 1200 }, { 1840, 1520 }, { 1200, 1520 } }, 0)
+w.Step(10); u.Sync()
+for _, d in ipairs(u.Visible()) do
+	local q = d.quad
+	local mid = w.G.Spring.GetGroundHeight((q[1] + q[3] + q[5] + q[7]) / 4)
+	for s = 0, 40 do
+		local x = q[1] + (q[3] - q[1]) * s / 40
+		check(math.abs(w.G.Spring.GetGroundHeight(x) - mid) <= d.height, "a decal misses the ground")
+	end
+end
+u.gadget:Shutdown()
+check(next(u.decals) == nil and next(u.actions) == nil, "nothing left after a reload")
+
+-- decals turned off: no errors, one message
+w = H.New(); w.Start()
+u = Unsynced(w, { noDecals = true })
+Field(w, { { 1200, 1200 }, { 1840, 1200 }, { 1840, 1520 } }, 0)
+w.Step(10); u.Sync()
+check(u.echoes == 1, "says why there is nothing to see")
+
+print(failed == 0 and "gfx_fields: ok" or (failed .. " failed"))
+os.exit(failed == 0 and 0 or 1)
