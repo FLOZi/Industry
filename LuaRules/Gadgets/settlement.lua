@@ -56,7 +56,7 @@ Home.maxWorkers = 1 -- the housekeeper: the one resident who fetches the bread
 Home.recruits = 0 -- residents move in when it is built, see MoveIn
 Home.residentCount = 2
 Home.mealClock = 0
-Home.eatTicks = 100
+Home.eatTicks = 250
 Home.breadEaten = 0 -- running total, for the record
 
 Home.Init = function(self)
