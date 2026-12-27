@@ -114,7 +114,7 @@ Recoil.
   `GG.Delay` calls and trip reservations, and next frame gives each worker on a task the step
   it was on again.
 - `gadget:Save(zip)` / `gadget:Load(zip)` write and read the same text as `industry.lua` in an
-  engine savegame (`/save <name>`, `/loadgame`). Unverified: the wiki calls Save unsynced, but
+  engine savegame (`/save <name>`, `/reloadgame <name>`, or start the engine on `Saves/<name>.ssf`; there is no `/load` or `/loadgame`). `/save` is confirmed to write a file; loading it is untried. The wiki calls Save unsynced, but
   the state lives in the synced half, so if `/save` says nothing the hook is not reaching it.
 - Not saved: which way a unit faces (folk), anything a gadget keeps in local tables, and a
   worker's progress through a step (it starts the step again). A worker part-way through a

@@ -1,7 +1,7 @@
 function gadget:GetInfo()
 	return {
 		name = "Save and Load",
-		desc = "Saves the game state, and puts the world back together from it: GG.SaveLoad, plus the engine's /save and /loadgame",
+		desc = "Saves the game state, and puts the world back together from it: GG.SaveLoad, plus the engine's /save and loading of .ssf files",
 		author = "Industry",
 		date = "27 December 2026",
 		license = "GNU GPL v2",
@@ -36,7 +36,7 @@ end
 --   GG.SaveLoad.Quick(slot) / GG.SaveLoad.QuickLoad(slot)   keep a save in memory, for the
 --                                  dev commands ind_save and ind_load
 --
--- The engine's /save <name> and /loadgame call gadget:Save and gadget:Load below, which write
+-- The engine's /save <name> and the loading of the .ssf (see ROADMAP) call gadget:Save and gadget:Load below, which write
 -- the same text into the save file.
 --------------------------------------------------------------------------------
 
@@ -188,7 +188,7 @@ function gadget:GameFrame(n)
 	end
 end
 
--- The engine's own /save and /loadgame ------------------------------------------------
+-- The engine's own /save and loading of a save ------------------------------------------------
 -- Not yet tried in the engine: if /save prints nothing, the callin is not reaching here.
 
 function gadget:Save(zip)
