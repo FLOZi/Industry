@@ -10,6 +10,7 @@
 			font-size: 13dp;
 			color: #e8e4d8;
 		}
+		div { display: block; } /* no default stylesheet: a div is not a block unless we say so */
 		#menu {
 			pointer-events: auto;
 			position: absolute;
