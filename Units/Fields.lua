@@ -9,6 +9,7 @@ local FieldCorner = Building:New{
 	levelGround			= false,
 	maxSlope			= 30,
 	maxDamage			= 500,
+	showNanoFrame		= false, -- until it is built it is a peg in the ground, drawn like anything else
 	collisionVolumeType	= "box",
 	collisionVolumeScales	= "16 32 16", -- roomier than the models, to be easy to click on
 }

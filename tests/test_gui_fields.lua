@@ -73,6 +73,7 @@ local function count(r, g) -- lines drawn in a colour
 	for _, l in ipairs(lines) do if l.colour[1] == r and l.colour[2] == g then n = n + 1 end end
 	return n
 end
+local function planned() return count(1, 0.95) end
 local function white() return count(1, 1) end
 local function grey() return count(0.7, 0.7) end
 local function green() return count(0.3, 1) end
@@ -145,7 +146,22 @@ for _ = 1, 150 do
 end
 check(yes > 10 and no > 10, "a fair mix: " .. yes .. " allowed, " .. no .. " refused")
 
-w.G.Spring.DestroyUnit(second.unitID); w.G.Spring.DestroyUnit(gate.unitID); step()
+-- a field still to be built is marked out, whether or not anything is being placed
+active = nil
+draw(0, 0); check(planned() == 1 and #lines == 1, "one line, from the second gate to its only post: " .. planned())
+active = POST
+draw(1840, 1700); check(planned() == 0, "not under the preview of the same field")
+active = nil
+w.G.Spring.DestroyUnit(second.unitID); step()
+draw(0, 0); check(#lines == 0, "nothing to show for a field that is all built")
+local slow = w.G.GG.ObjectFactory["fieldpost"]:Begin("field_post", 1360, 0, 1100, 0); step()
+check(slow and not slow.finished, "a site")
+draw(0, 0); check(planned() >= 2 and planned() < 6 and #lines == planned(), "only the edges that will change: " .. planned())
+slow.finished = true; gate:TryForm(); step()
+draw(0, 0); check(#lines == 0, "gone once it is built")
+active = POST
+
+w.G.Spring.DestroyUnit(gate.unitID); step()
 draw(1360, 1100); check(text and text:find("place a gate first"), "fields that have gone are forgotten")
 env.gadget:Shutdown()
 check(next(actions) == nil, "nothing left after a reload")

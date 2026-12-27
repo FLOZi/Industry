@@ -1,7 +1,7 @@
 function gadget:GetInfo()
 	return {
 		name = "Fields: post preview",
-		desc = "Shows what a field post would do to its field before it is placed",
+		desc = "Shows what a field post would do to its field before it is placed, and fields still to be built",
 		author = "FLOZi",
 		date = "26 December 2026",
 		license = "GNU GPL v2",
@@ -24,6 +24,9 @@ end
 --   red     the same, if it is not allowed, with the reason by the cursor (and the outline
 --           of another field that is in the way)
 --
+-- Fields with posts still to be built are shown all the time: a faint line wherever their
+-- fence will be and is not yet.
+--
 -- production_fields.lua keeps it up to date:
 --   FieldPlan      oid, formed, open, corners, outline   see fieldplan.lua. formed and open
 --                  are 0 or 1; the last two are text, "x z p x z p ...", with g for p at the gate
@@ -39,11 +42,12 @@ local POST_HEIGHT = 24
 local WHITE = { 1, 1, 1, 0.8 }
 local GREY  = { 0.7, 0.7, 0.7, 0.4 }
 local GREEN = { 0.3, 1, 0.3, 0.95 }
+local PLANNED = { 1, 0.95, 0.75, 0.35 }
 local RED   = { 1, 0.25, 0.2, 0.95 }
 
 local postDefID = UnitDefNames["field_post"].id
 
-local plans = {} -- in oid order
+local plans = {} -- in oid order. As fieldplan.lua has them, with planned = {{a, b}, ...}: see Planned
 
 local function Points(text)
 	local points = {}
@@ -59,10 +63,33 @@ local function Drop(oid)
 	end
 end
 
+-- The edges that a field will have once all its posts are built, but does not have now
+local function Planned(plan)
+	local function Key(a, b) -- the same whichever way round it goes
+		if b.x < a.x or (b.x == a.x and b.z < a.z) then a, b = b, a end
+		return table.concat({ a.x, a.z, b.x, b.z }, " ")
+	end
+	local standing = {}
+	for i, a in ipairs(plan.outline) do
+		standing[Key(a, plan.outline[i % #plan.outline + 1])] = true
+	end
+	local edges = {}
+	local points = FieldPlan.Shape(plan.corners) or plan.corners
+	for i, a in ipairs(points) do
+		local b = points[i % #points + 1]
+		if (#points > 2 or i < #points) and not standing[Key(a, b)] then
+			edges[#edges + 1] = { a, b }
+		end
+	end
+	return edges
+end
+
 local function OnPlan(_, oid, formed, open, corners, outline)
 	Drop(oid)
-	plans[#plans + 1] = { oid = oid, formed = formed == 1, open = open == 1,
+	local plan = { oid = oid, formed = formed == 1, open = open == 1,
 		corners = Points(corners), outline = Points(outline) }
+	plan.planned = Planned(plan)
+	plans[#plans + 1] = plan
 	table.sort(plans, function(a, b) return a.oid < b.oid end)
 end
 
@@ -129,6 +156,16 @@ end
 
 function gadget:DrawWorld()
 	local x, z, result = Aim()
+	gl.DepthTest(true) -- (hidden behind hills and buildings, unlike the preview)
+	for _, plan in ipairs(plans) do
+		if not (result and result.plan == plan) then -- the preview draws that one
+			for _, edge in ipairs(plan.planned) do
+				Edge(edge[1], edge[2], PLANNED, 2)
+			end
+		end
+	end
+	gl.LineWidth(1)
+	gl.Color(1, 1, 1, 1)
 	if not x then return end
 	local colour = result.ok and GREEN or RED
 	gl.DepthTest(false)

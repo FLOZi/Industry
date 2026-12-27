@@ -1,9 +1,9 @@
 -- The gate of a field: swings open for folk who are coming through, away from them, and
 -- shuts behind them. Pieces: base (the posts) and its child gate (what swings), whose
--- origin is on the hinge line. The front of the model (+z) is the outside of the field.
+-- origin is on the hinge line; and peg, which marks the spot until it is built. The front of the model (+z) is the outside of the field.
 include "Building.lua"
 
-local base, gate = piece("base", "gate")
+local base, gate, peg = piece("base", "gate", "peg")
 
 local OPEN_ANGLE = math.rad(85) -- it would hit its post at 97
 local OPEN_SPEED, SHUT_SPEED = math.rad(130), math.rad(70) -- per second
@@ -72,7 +72,7 @@ end
 
 local CreateBuilding = script.Create
 function script.Create()
-	AppearWhenBuilt(base, gate)
+	AppearWhenBuilt(peg, base, gate)
 	StartThread(Watch)
 	CreateBuilding()
 end

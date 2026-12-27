@@ -70,8 +70,8 @@ local function Unit(file, pieces, opts)
 	end
 	return u
 end
-local BASE, GATE = 1, 2
-local function Gate(opts) return Unit("Field_Gate.lua", { base = BASE, gate = GATE }, opts or {}) end
+local BASE, GATE, PEG = 1, 2, 3
+local function Gate(opts) return Unit("Field_Gate.lua", { base = BASE, gate = GATE, peg = PEG }, opts or {}) end
 local function open(u) return math.abs(u.angle[GATE] or 0) > 1 end
 
 -- walking through, each way
@@ -122,24 +122,24 @@ check(#u.turns == 2 and not open(u), "opened once for all of them: " .. #u.turns
 -- not until it is built, and Building.lua copes with having no numbered pieces
 u = Gate({ build = 0 })
 u.folk[2] = { x = 0, z = 60, vx = 0, vz = -1.6 }
-u.Run(1); check(u.hidden[BASE] and u.hidden[GATE], "not seen from the very first")
+u.Run(1); check(u.hidden[BASE] and u.hidden[GATE] and not u.hidden[PEG], "only a peg from the very first")
 u.Run(3000); check(#u.turns == 0, "stays shut while it is being built")
-check(u.hidden[BASE] and u.hidden[GATE], "nor seen")
+check(u.hidden[BASE] and u.hidden[GATE] and not u.hidden[PEG], "nor seen")
 for _ = 1, 10 do u.env.AddUnitBuildProgress(10.001) end
-u.Run(200); check(u.build >= 1 and next(u.hidden) == nil, "built, with nothing hidden")
+u.Run(200); check(u.build >= 1 and not u.hidden[BASE] and not u.hidden[GATE] and u.hidden[PEG], "built: all there, and the peg gone")
 u.folk[2] = { x = 0, z = 60, vx = 0, vz = -1.6 }
 u.Run(2000); check(open(u), "then it works")
 
 u = Gate({ build = 0 }); u.Run(100)
 for _ = 1, 10 do u.env.AddUnitBuildProgress(9.99999) end
-u.Run(200); check(u.build >= 1 and next(u.hidden) == nil, "finished even if the steps fall a hair short")
+u.Run(200); check(u.build >= 1 and not u.hidden[GATE], "finished even if the steps fall a hair short")
 
 -- a post is the same
-u = Unit("Field_Post.lua", { base = 1 }, { build = 0 })
-u.Run(500); check(u.hidden[1], "a post is not seen until it is built")
-u.build = 1; u.Run(200); check(not u.hidden[1], "and then it is")
-u = Unit("Field_Post.lua", { base = 1 }, { build = 1 })
-u.Run(1); check(not u.hidden[1], "one placed ready built is seen at once")
+u = Unit("Field_Post.lua", { base = 1, peg = 2 }, { build = 0 })
+u.Run(500); check(u.hidden[1] and not u.hidden[2], "a post is not seen until it is built")
+u.build = 1; u.Run(200); check(not u.hidden[1] and u.hidden[2], "and then it is")
+u = Unit("Field_Post.lua", { base = 1, peg = 2 }, { build = 1 })
+u.Run(1); check(not u.hidden[1] and u.hidden[2], "one placed ready built is seen at once")
 
 -- Building.lua: numbered pieces still appear one by one
 u = Unit("Building.lua", { base = 1, ["1"] = 2, ["2"] = 3 }, { build = 0 })

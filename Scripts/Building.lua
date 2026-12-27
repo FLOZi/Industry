@@ -35,17 +35,21 @@ function ConstructGain(resource, amountRequired)
 	pCents[resource] = 1 - amountRequired/costs[resource]
 end
 
--- For a building too small to go up in stages: hides these pieces now, if it is still to be
--- built, and shows them once it is. Call it first thing in script.Create.
-function AppearWhenBuilt(...)
+-- For a building too small to go up in stages: until it is built only the marker (a peg in the
+-- ground) is seen, and then only the pieces. Call it first thing in script.Create.
+function AppearWhenBuilt(marker, ...)
 	local pieces = {...}
 	local function IsBuilt()
 		return select(5, Spring.GetUnitHealth(unitID)) >= 1
 	end
-	if IsBuilt() then return end
+	if IsBuilt() then
+		Hide(marker)
+		return
+	end
 	for _, p in ipairs(pieces) do Hide(p) end
 	StartThread(function()
 		while not IsBuilt() do Sleep(100) end
+		Hide(marker)
 		for _, p in ipairs(pieces) do Show(p) end
 	end)
 end

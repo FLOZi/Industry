@@ -874,7 +874,8 @@ function gadget:GameFrame(n)
 	local gone = {}
 	for oid in pairs(covered) do
 		local field = State.Get(oid)
-		if not field or field.type ~= "postfield" then gone[#gone + 1] = oid end
+		-- (or it has not formed in the loaded game: it may not tick, to see to this itself)
+		if not field or field.type ~= "postfield" or (#covered[oid].outline > 0 and not field.formed) then gone[#gone + 1] = oid end
 	end
 	table.sort(gone)
 	for _, oid in ipairs(gone) do

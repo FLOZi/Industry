@@ -827,6 +827,22 @@ test("a field lost while its fence is going up leaves none behind", function()
 	eq(next(w.features), nil)
 end)
 
+test("loading a game from before the field formed takes its fence and masks away", function()
+	local w, State, yard, place, spawn = started()
+	local gate = place("field_gate", 1200, 1200)
+	place("field_post", 1520, 1200); place("field_post", 1520, 1520)
+	w.Command("save")
+	w.StepUntil(function() return gate.formed end, 20000, "the field")
+	w.Step(400); truthy(#panels(w) > 0)
+	w.Command("load"); w.Step(31)
+	gate = State.Get(gate.oid)
+	truthy(gate and not gate.formed)
+	eq(next(w.features), nil, "no fence")
+	for _, mask in pairs(w.masks) do eq(mask, 1) end
+	w.StepUntil(function() return gate.formed end, 20000, "the field, again")
+	w.Step(400); truthy(#panels(w) > 0)
+end)
+
 -- Every place a unit crosses the boundary, as how far that is from the middle of the gate
 local function crossings(w, gate, ids)
 	local F = w.G.VFS.Include("LuaRules/Includes/fieldshape.lua")
