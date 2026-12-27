@@ -195,6 +195,24 @@ test("a game saved, played on and loaded twice gives the same game each time", f
 	eq(w.G.GG.State.Serialize(), restored)
 end)
 
+test("the team never has no units while a game is loaded (the engine would end the game)", function()
+	local w, State, yard = started()
+	local text = w.G.GG.SaveLoad.Capture()
+	local Spring, destroy = w.G.Spring, w.G.Spring.DestroyUnit
+	local old = {}
+	for id in pairs(w.units) do old[id] = true end
+	local emptied = false
+	Spring.DestroyUnit = function(id, ...)
+		destroy(id, ...)
+		local survivors = 0
+		for uid in pairs(w.units) do survivors = survivors + 1 end
+		if survivors == 0 then emptied = true end
+	end
+	truthy(w.G.GG.SaveLoad.Restore(text))
+	Spring.DestroyUnit = destroy
+	eq(emptied, false, "all units gone at once")
+end)
+
 test("a bad save changes nothing", function()
 	local w, State, yard = started()
 	local before = State.Serialize()

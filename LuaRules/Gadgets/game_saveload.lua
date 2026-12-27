@@ -119,12 +119,6 @@ function SaveLoad.Restore(text)
 
 	-- the old game is gone: its delayed calls name its units and objects
 	GG.Delay.Clear()
-	-- (Deserialize has forgotten which unit was whose, so the gadgets ignore these deaths)
-	for _, unitID in ipairs(Sorted(old)) do
-		if Spring.ValidUnitID(unitID) then
-			Spring.DestroyUnit(unitID, false, true)
-		end
-	end
 
 	local failed = {}
 	local objects = Objects()
@@ -134,6 +128,15 @@ function SaveLoad.Restore(text)
 			if not Respawn(obj) then
 				failed[#failed + 1] = obj.oid
 			end
+		end
+	end
+
+	-- The old units go only now the new ones stand: the engine's game_end gadget ends the game
+	-- the moment a team has no units left. (Deserialize has forgotten which unit was whose,
+	-- so the gadgets ignore these deaths.)
+	for _, unitID in ipairs(Sorted(old)) do
+		if Spring.ValidUnitID(unitID) then
+			Spring.DestroyUnit(unitID, false, true)
 		end
 	end
 
