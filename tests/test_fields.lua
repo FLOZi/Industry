@@ -436,6 +436,18 @@ test("furrows leave room around trees and rocks, but not what doesn't block", fu
 	end
 end)
 
+test("furrows keep out of the way of the gate", function()
+	local w, State, yard, place, spawn, join = started()
+	local gate, a, b = square(spawn, 1200, 1200)
+	eq(gate.xyz[1], a.xyz[1] - 320, "in line with the posts"); eq(gate.xyz[3], a.xyz[3])
+	for _, f in ipairs(gate.furrows) do
+		for s = 0, 40 do
+			local x, z = f.x1 + (f.x2 - f.x1) * s / 40, f.z1 + (f.z2 - f.z1) * s / 40
+			truthy(math.max(math.abs(x - gate.xyz[1]), math.abs(z - gate.xyz[3])) >= 23.9, "a furrow under the gate")
+		end
+	end
+end)
+
 test("the gate faces out of the field, square to its corner", function()
 	local w, State, yard, place, spawn = started()
 	local atan2 = math.atan2 or math.atan -- (texlua)

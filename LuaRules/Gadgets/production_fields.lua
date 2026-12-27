@@ -91,7 +91,7 @@ local END_DIST = 12 -- near enough to the far end to call it done
 local MAX_STRAY = 12 -- further than this to the side of a furrow is not working it
 local STUCK_DIST, STUCK_FRAMES = 16, 300 -- not getting further than this in ten seconds
 
--- To the centre of a grid square, as the engine does for a 1x1 building
+-- To the centre of a grid square, as the engine does for a 1x1 building or a 3x3 one
 local function Snap(x)
 	return math.floor(x / GRID) * GRID + GRID / 2
 end
@@ -217,7 +217,7 @@ local function MakeUsable(outline)
 
 	-- Buildings by their footprints, not the engine's blocking map: some don't block (a yard)
 	State.ForEach(function(obj)
-		if obj.workers and obj.type ~= "postfield" and obj.type ~= "fieldpost" then
+		if obj.workers and obj.type ~= "fieldpost" then -- (gates too: they need room to swing)
 			local ud = UnitDefNames[obj.defName]
 			local halfX, halfZ = ud.xsize * 4, ud.zsize * 4
 			if (tonumber(obj.facing) or 0) % 2 == 1 then halfX, halfZ = halfZ, halfX end

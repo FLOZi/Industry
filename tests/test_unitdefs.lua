@@ -96,12 +96,12 @@ check(defs.mill.customparams.baseclass == "Building", "buildings from Production
 local gate, post = defs.field_gate, defs.field_post
 check(gate and gate.customparams.object == "postfield" and post and post.customparams.object == "fieldpost", "gate and post have their own classes")
 for name, def in pairs({ gate = gate, post = post }) do
-	check(def.footprintx == 1 and def.footprintz == 1, "a " .. name .. " is 1x1")
 	check(def.customparams.baseclass == "Building" and not def.builder, "a " .. name .. " is a Building and builds nothing")
 end
 check(gate.objectname == "building/field_gate.s3o" and gate.script == "Field_Gate.lua", "the gate has its own model, and a script to swing it")
 check(post.objectname == "building/field_post.s3o", "the post has its own")
-check(gate.yardmap == "u" and post.yardmap == "o", "a gate can be walked through, a post cannot")
+check(post.footprintx == 1 and post.footprintz == 1 and post.yardmap == "o", "a post is 1x1 and solid")
+check(gate.footprintx == 3 and gate.footprintz == 3 and gate.yardmap:gsub("%s", "") == ("u"):rep(9), "a gate is 3x3 and can be walked through")
 check(post.buildingmask == 0, "a post can go on a field")
 for name, def in pairs(defs) do
 	check(name == "field_post" or (def.buildingmask or 1) == 1, name .. " can't be built on a field")
