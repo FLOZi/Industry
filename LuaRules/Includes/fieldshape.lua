@@ -345,6 +345,17 @@ function FieldShape.Furrows(outline, options)
 		return us[i], vs[i]
 	end
 
+	-- How far along the row at v a furrow can go towards the crossing c, where the row runs into
+	-- edge c.edge. out: 1 if that is up the row, -1 if down. Where the fence is nearly in line
+	-- with the row only a sliver of it is inside by then, so it stops short of that, when one
+	-- side of the row has been cut off by LEAN more than the middle.
+	local LEAN = spacing
+	local function Limit(c, v, out)
+		local ua, ub = EdgeAt(c.edge, v - spacing / 2), EdgeAt(c.edge, v + spacing / 2)
+		local near = out * math.min(out * ua, out * ub)
+		return out * math.min(out * c.u, out * near + LEAN)
+	end
+
 	-- edge1, edge2: the edges that the furrow runs up to, or nil at an end that stops at
 	-- bad ground
 	local function Add(u1, u2, v, row, edge1, edge2)
@@ -360,6 +371,9 @@ function FieldShape.Furrows(outline, options)
 		local ua2, va2 = End(u2, edge2, va)
 		local ub1, vb1 = End(u1, edge1, vb)
 		local ub2, vb2 = End(u2, edge2, vb)
+		-- no end leans by more than LEAN each way: see Limit
+		ua1, ub1 = math.max(ua1, ub1 - 2 * LEAN), math.max(ub1, ua1 - 2 * LEAN)
+		ua2, ub2 = math.min(ua2, ub2 + 2 * LEAN), math.min(ub2, ua2 + 2 * LEAN)
 		if ua1 > ua2 then ua1, ua2 = (ua1 + ua2) / 2, (ua1 + ua2) / 2 end -- a sharp corner
 		if ub1 > ub2 then ub1, ub2 = (ub1 + ub2) / 2, (ub1 + ub2) / 2 end
 		local strip = {
@@ -391,7 +405,7 @@ function FieldShape.Furrows(outline, options)
 
 		local from = #furrows + 1
 		for k = 1, #crossings, 2 do
-			local u1, u2 = crossings[k].u + margin, crossings[k + 1].u - margin
+			local u1, u2 = Limit(crossings[k], v, -1) + margin, Limit(crossings[k + 1], v, 1) - margin
 			local edge1, edge2 = crossings[k].edge, crossings[k + 1].edge
 			if not usable then
 				Add(u1, u2, v, row, edge1, edge2)
@@ -421,6 +435,108 @@ function FieldShape.Furrows(outline, options)
 		end
 	end
 	return furrows, total
+end
+
+-- A band along the inside of the outline, for the ground by the fence that is too awkward a
+-- shape to plough. One piece for each edge, or more if there is bad ground on the way.
+--   width     how far it reaches into the field
+--   usable    (optional) function(x, z) -> boolean, as for Furrows
+--   gateAt    (optional) the edge that is the gate, which has a band gateWidth deep
+-- Returns an array of pieces, each the x, z of four corners: along the fence, then back
+-- along the inside, always the same way round.
+function FieldShape.Verge(outline, width, usable, gateAt, gateWidth)
+	local STEP = 16
+	local n = #outline
+	local turn = 0
+	for i, p in ipairs(outline) do
+		local q = outline[i % n + 1]
+		turn = turn + (p.x * q.z - q.x * p.z)
+	end
+	-- Go round so that the inside is always on the same hand
+	local points, deep = {}, {}
+	for i = 1, n do
+		if turn > 0 then
+			points[i] = outline[i]
+			deep[i] = i == gateAt
+		else
+			points[i] = outline[n + 1 - i]
+			deep[i] = gateAt ~= nil and i == (n - gateAt - 1) % n + 1
+		end
+	end
+	local dx, dz = {}, {}
+	for i, p in ipairs(points) do
+		local q = points[i % n + 1]
+		local length = Distance(p.x, p.z, q.x, q.z)
+		dx[i], dz[i] = (q.x - p.x) / length, (q.z - p.z) / length
+	end
+	-- The point `w` in from both the edges that meet at corner i (less at a sharp one)
+	local function Inner(i, w)
+		local k = (i - 2) % n + 1 -- the edge before it
+		local mx, mz = -dz[k] - dz[i], dx[k] + dx[i]
+		local length = sqrt(mx * mx + mz * mz)
+		if length < 0.01 then return points[i].x, points[i].z end
+		local reach = math.min(w * 2 / length, w * 1.8)
+		return points[i].x + mx / length * reach, points[i].z + mz / length * reach
+	end
+
+	local pieces = {}
+	for i, a in ipairs(points) do
+		local j = i % n + 1
+		local b = points[j]
+		local edgeLength = Distance(a.x, a.z, b.x, b.z)
+		local steps = math.max(math.ceil(edgeLength / STEP), 1)
+		local w = deep[i] and gateWidth or width
+		local ax, az, bx, bz
+		local spread = deep[i]
+		-- narrower, if the field is too narrow for it here
+		while w >= 2 do
+			if spread then -- the gateway: straight in, and spreading out
+				ax, az = a.x - dz[i] * w - dx[i] * w / 2, a.z + dx[i] * w - dz[i] * w / 2
+				bx, bz = b.x - dz[i] * w + dx[i] * w / 2, b.z + dx[i] * w + dz[i] * w / 2
+			else
+				ax, az = Inner(i, w)
+				bx, bz = Inner(j, w)
+			end
+			if (bx - ax) * dx[i] + (bz - az) * dz[i] < 0 then -- a short edge: it comes to a point
+				ax, az = (ax + bx) / 2, (az + bz) / 2
+				bx, bz = ax, az
+			end
+			local fits = true
+			for s = 0, steps do
+				fits = fits and FieldShape.Contains(outline, ax + (bx - ax) * s / steps, az + (bz - az) * s / steps)
+			end
+			if fits then break end
+			if spread then
+				spread = false -- no room to spread out: as at any other edge
+			else
+				spread = deep[i]
+				w = w * 0.75
+			end
+		end
+		if w >= 2 then
+			local function Add(t1, t2)
+				pieces[#pieces + 1] = {
+					a.x + (b.x - a.x) * t1, a.z + (b.z - a.z) * t1, a.x + (b.x - a.x) * t2, a.z + (b.z - a.z) * t2,
+					ax + (bx - ax) * t2, az + (bz - az) * t2, ax + (bx - ax) * t1, az + (bz - az) * t1,
+				}
+			end
+			local start
+			for s = 1, steps do
+				local t = (s - 0.5) / steps
+				local ox, oz = a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t
+				local ix, iz = ax + (bx - ax) * t, az + (bz - az) * t
+				local good = not usable or usable((ox + ix) / 2, (oz + iz) / 2)
+				if good and not start then
+					start = s - 1
+				elseif not good and start then
+					Add(start / steps, (s - 1) / steps)
+					start = nil
+				end
+			end
+			if start then Add(start / steps, 1) end
+		end
+	end
+	return pieces
 end
 
 -- Marks each furrow with furrow.patch, a number shared by all those that can be reached

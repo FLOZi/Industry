@@ -75,6 +75,7 @@ local FALLOW, SOWING, GROWING, HARVESTING = 0, 1, 2, 3 -- Field.state
 local FALLOW_TICKS = 180 -- a minute, at a tick every 10 frames. TODO: seasons should decide this
 local ELMOS_PER_WHEAT = 16 -- of furrow, so a 16x16 elmo square gives one, as in the square fields
 local FEATURE_CLEARANCE = 8 -- elmos left unworked around a tree or rock: half a row
+local VERGE, GATE_VERGE = 24, 56 -- elmos of scrubby ground inside the fence, and by the gate
 local MIN_NORMAL_Y = math.cos(math.rad(20)) -- ground steeper than this is not worked
 
 
@@ -120,6 +121,7 @@ PostField.Init = function(self)
 	self.posts = {}
 	self.outline = {} -- {x, z} all round it, once formed: the posts, and both ends of the gate
 	self.furrows = {} -- see fieldshape.lua
+	self.verge = {} -- the ground along the fence: see FieldShape.Verge
 end
 
 PostField.Begin = function(cls, defName, x, y, z, facing, noBuild)
@@ -188,13 +190,20 @@ PostField.RemovePost = function(self, postOid)
 	end
 	if self.formed then
 		self.formed = false
-		self.outline, self.furrows = {}, {}
+		self.outline, self.furrows, self.verge = {}, {}, {}
 		self.stores.wheat = nil
 	end
 	if not self:TryForm() then -- no longer a field: whatever was growing is lost
 		self.state, self.yield, self.growth = FALLOW, 0, 0
 		self:Protect()
 	end
+end
+
+-- Not under water, nor too steep
+local function IsFarmland(x, z)
+	if Spring.GetGroundHeight(x, z) < 0 then return false end
+	local _, normalY = Spring.GetGroundNormal(x, z)
+	return normalY >= MIN_NORMAL_Y
 end
 
 -- Returns function(x, z) -> can this spot, in a field with this outline, be worked?
@@ -241,9 +250,7 @@ local function MakeUsable(outline)
 	end
 
 	return function(x, z)
-		if Spring.GetGroundHeight(x, z) < 0 then return false end
-		local _, normalY = Spring.GetGroundNormal(x, z)
-		if normalY < MIN_NORMAL_Y then return false end
+		if not IsFarmland(x, z) then return false end
 		if Spring.GetGroundBlocked(x, z) == "feature" then return false end
 		for _, r in ipairs(bins[Key(math.floor(x / BIN), math.floor(z / BIN))] or {}) do
 			if math.abs(x - r.x) < r.halfX and math.abs(z - r.z) < r.halfZ then return false end
@@ -273,6 +280,9 @@ PostField.LayFurrows = function(self)
 		end
 	end
 	self.unreachable = #all - #self.furrows
+	-- only for show: it is drawn under the furrows, so it is seen where they don't reach
+	local _, gateAt = FieldPlan.Shape(self:Corners())
+	self.verge = FieldShape.Verge(self.outline, VERGE, IsFarmland, gateAt, GATE_VERGE)
 	self.stores.wheat = math.floor(length / ELMOS_PER_WHEAT)
 	return length
 end
@@ -440,7 +450,12 @@ PostField.Show = function(self)
 			lines[i] = string.format("%.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.3f %d %d",
 				s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], Progress(furrow))
 		end
-		SendToUnsynced("FieldFurrows", self.oid, self.state, growth, table.concat(lines, "\n"))
+		local verge = {}
+		for i, v in ipairs(self.verge or {}) do -- (there is none in an older save)
+			verge[i] = string.format("%.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f",
+				v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8])
+		end
+		SendToUnsynced("FieldFurrows", self.oid, self.state, growth, table.concat(lines, "\n"), table.concat(verge, "\n"))
 	elseif self.state == GROWING and last.growth ~= growth then
 		SendToUnsynced("FieldGrowth", self.oid, growth)
 	end

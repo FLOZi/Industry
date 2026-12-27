@@ -20,19 +20,25 @@ end
 -- been worked, and the rest. The boundary between them follows the worker along the row.
 --
 -- Told what to draw by production_fields.lua:
---   FieldFurrows  oid, state, growth (0-100), text   everything about the field: replaces
+-- Under the furrows, along the inside of the fence, is a band of scrubby dirt. It shows
+-- wherever they don't reach: beside a fence that is not parallel to them, and by the gate.
+-- The engine draws decals in the order they were made, so it has to be made first.
+--
+--   FieldFurrows  oid, state, growth (0-100), text, verge   all about the field: replaces
 --                 whatever was drawn before. A line per furrow, of 11 numbers: the strip's
 --                 corners (x, z of start left, end left, end right, start right), the part
 --                 worked (0-1), from its start (1) or its end (0), and skipped (1) or not (0)
+--                 verge: a line for each piece of the band, just its corners
 --   FieldWorked   oid, furrow, part, fromStart, skipped
 --   FieldGrowth   oid, growth
 --   FieldGone     oid
 --
--- The texture is unittextures/furrow.png. Decals can only use what is in the engine's decal
+-- The textures are unittextures/furrow.png and scrub.png. Decals can only use what is in the engine's decal
 -- atlas; graphics.decals in gamedata/resources.lua is what puts it there.
 --------------------------------------------------------------------------------
 
 local TEXTURE = "maindecal_1" -- the engine's name for the first entry in graphics.decals
+local SCRUB_TEXTURE = "maindecal_2"
 local WRAP = 64 -- elmos of furrow to one length of the texture
 local HEIGHT_STEP, HEIGHT_SPARE = 32, 12
 
@@ -46,7 +52,9 @@ local SHOOTS  = { 0.52, 0.72, 0.36, 0.95 } -- half grown
 local RIPE    = { 1.00, 0.95, 0.58, 0.95 } -- ready to cut
 local SHOOTS_AT = 60 -- growth (%) at which it is greenest
 
-local fields = {} -- fields[oid] = {state, growth, strips}
+local SCRUB   = { 0.50, 0.50, 0.50, 1.00 } -- by the fence, whatever the season
+
+local fields = {} -- fields[oid] = {state, growth, strips, verge}. verge: decal IDs
 
 local function Mix(a, b, t)
 	local c = {}
@@ -75,10 +83,10 @@ local function Colours(field, strip)
 	end
 end
 
-local function NewDecal()
+local function NewDecal(texture)
 	local id = Spring.CreateGroundDecal()
 	if not id then return nil end -- ground decals are turned off
-	if not Spring.SetGroundDecalTexture(id, TEXTURE, true) then
+	if not Spring.SetGroundDecalTexture(id, texture or TEXTURE, true) then
 		Spring.DestroyGroundDecal(id)
 		return nil
 	end
@@ -141,20 +149,40 @@ local function Remove(oid)
 			Spring.DestroyGroundDecal(id)
 		end
 	end
+	for _, id in ipairs(field.verge) do
+		Spring.DestroyGroundDecal(id)
+	end
 	fields[oid] = nil
 end
 
-local function FieldFurrows(_, oid, state, growth, text)
+local function Numbers(line)
+	local n = {}
+	for number in line:gmatch("%S+") do n[#n + 1] = tonumber(number) end
+	return n
+end
+
+-- The length of a strip, down the middle, from its corners
+local function Length(n)
+	return math.sqrt((n[3] + n[5] - n[1] - n[7]) ^ 2 + (n[4] + n[6] - n[2] - n[8]) ^ 2) / 2
+end
+
+local function FieldFurrows(_, oid, state, growth, text, verge)
 	Remove(oid)
-	local field = { state = state, growth = growth, strips = {} }
+	local field = { state = state, growth = growth, strips = {}, verge = {} }
+	for line in verge:gmatch("[^\n]+") do
+		local id = NewDecal(SCRUB_TEXTURE)
+		if not id then break end
+		local n = Numbers(line)
+		Place(id, { corners = n, length = Length(n), offset = #field.verge * 23 % WRAP }, 0, 1, SCRUB)
+		field.verge[#field.verge + 1] = id
+	end
 	for line in text:gmatch("[^\n]+") do
-		local n = {}
-		for number in line:gmatch("%S+") do n[#n + 1] = tonumber(number) end
+		local n = Numbers(line)
 		local index = #field.strips + 1
 		local strip = {
 			corners = n,
 			part = n[9], fromStart = n[10] == 1, skipped = n[11] == 1,
-			length = math.sqrt((n[3] + n[5] - n[1] - n[7]) ^ 2 + (n[4] + n[6] - n[2] - n[8]) ^ 2) / 2,
+			length = Length(n),
 			offset = index * 37 % WRAP, -- so that the repeats in neighbouring rows don't line up
 		}
 		local a = NewDecal()

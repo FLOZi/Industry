@@ -20,7 +20,11 @@ local function Unsynced(world, opts)
 			return nextID
 		end,
 		DestroyGroundDecal = function(id) get(id); u.decals[id] = nil end,
-		SetGroundDecalTexture = function(id, name, main) get(id); return name == "maindecal_1" and main == true end,
+		SetGroundDecalTexture = function(id, name, main)
+			get(id).texture = name
+			get(id).id = id
+			return (name == "maindecal_1" or name == "maindecal_2") and main == true
+		end,
 		SetGroundDecalNormal = function(id, x, y, z) get(id).up = x == 0 and y == 1 and z == 0 end,
 		SetGroundDecalQuadPosAndHeight = function(id, ...) local d = get(id); d.quad = { ... }; d.height = d.quad[9] end,
 		SetGroundDecalTextureParams = function(id, wrap, travelled) local d = get(id); d.wrap, d.travelled = wrap, travelled end,
@@ -50,9 +54,11 @@ local function Unsynced(world, opts)
 			if u.actions[m[1]] then u.actions[m[1]]((table.unpack or unpack)(m)) end
 		end
 	end
-	function u.Visible()
+	function u.Visible(scrub) -- the furrows, or the band under them
 		local list = {}
-		for _, d in pairs(u.decals) do if d.alpha and d.alpha > 0 then list[#list + 1] = d end end
+		for _, d in pairs(u.decals) do
+			if d.alpha and d.alpha > 0 and d.texture == (scrub and "maindecal_2" or "maindecal_1") then list[#list + 1] = d end
+		end
 		return list
 	end
 	return u
@@ -105,6 +111,15 @@ for _, d in ipairs(u.Visible()) do
 	for i = 1, 7, 2 do check(F.DistanceTo(gate.outline, q[i], q[i + 1]) < 0.2, "a corner sticks out of the field") end
 end
 
+-- the band by the fence
+check(#u.Visible(true) == #gate.verge and #gate.verge == #gate.outline, "a piece of scrub for each edge")
+local lowest = math.huge
+for _, d in ipairs(u.Visible()) do lowest = math.min(lowest, d.id) end
+for _, d in ipairs(u.Visible(true)) do
+	check(d.id < lowest, "made before any furrow, so drawn under them")
+	check(d.up and d.wrap == 64 and d.height < 40, "set up properly")
+end
+
 -- the soil follows the workers
 gate.fallowTicks = 1000
 run(function() return gate.state == 1 and gate.yield > gate:Capacity("wheat") / 2 end)
@@ -141,7 +156,7 @@ check(Covered(u, ripe) == 0 and #u.Visible() == #gate.furrows, "all stubble afte
 -- loaded games, lost posts, lost fields
 local count = 0
 for _ in pairs(u.decals) do count = count + 1 end
-check(count == 2 * #gate.furrows, "no decals left behind by redrawing")
+check(count == 2 * #gate.furrows + #gate.verge, "no decals left behind by redrawing")
 u.decals = setmetatable({}, { __index = function() return {} end })
 check(w.Command("roundtrip"):find("round trip ok"), "loads")
 w.Step(10); u.Sync()
@@ -157,7 +172,7 @@ local other = Field(w, { { 2200, 1200 }, { 2520, 1200 }, { 2200, 1520 } }, 0)
 w.Step(10); u.Sync()
 check(#u.Visible() == #other.furrows and #other.furrows > 0, "another field")
 w.G.Spring.DestroyUnit(other.unitID); u.Sync()
-check(#u.Visible() == 0, "gone with its gate")
+check(#u.Visible() == 0 and #u.Visible(true) == 0, "gone with its gate")
 
 -- hills: the box reaches the ground all the way along
 w = H.New(); w.Start()

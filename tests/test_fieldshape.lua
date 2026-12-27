@@ -154,6 +154,62 @@ for t = 1, 400 do
 	end
 end
 
+-- a fence nearly in line with the furrows cuts them off short, not into slivers
+for _, f in ipairs(F.Furrows(P(0, 0, 640, 40, 640, 400, 0, 400))) do
+	local q = f.strip
+	local ux, uz = q[3] - q[1], q[4] - q[2]
+	local length = math.sqrt(ux * ux + uz * uz)
+	ux, uz = ux / length, uz / length
+	for _, e in ipairs({ { 1, 7 }, { 3, 5 } }) do
+		local lean = math.abs((q[e[1]] - q[e[2]]) * ux + (q[e[1] + 1] - q[e[2] + 1]) * uz)
+		check(lean < 2 * 16 + 0.1, "a furrow ends in a sliver " .. lean .. " long")
+	end
+end
+
+-- the band by the fence
+local function inQuad(q, x, z)
+	return F.Contains({ { x = q[1], z = q[2] }, { x = q[3], z = q[4] }, { x = q[5], z = q[6] }, { x = q[7], z = q[8] } }, x, z)
+end
+local band = F.Verge(square, 24)
+check(#band == 4, "a piece for each edge")
+band = F.Verge(square, 24, function(x) return math.abs(x - 160) > 20 end)
+check(#band == 6, "broken where a river goes through")
+for _, way in ipairs({ square, P(0, 0, 0, 320, 320, 320, 320, 0) }) do
+	local at = way == square and 1 or 4 -- the top edge, whichever way round it goes
+	local deepest = 0
+	for _, q in ipairs(F.Verge(way, 24, nil, at, 40)) do
+		if q[2] == 0 and q[4] == 0 then deepest = q[6] end
+	end
+	check(math.abs(deepest - 40) < 0.01, "deeper by the gate, whichever way round: " .. deepest)
+end
+math.randomseed(9)
+local bare, left = 0, 0
+for n = 1, 150 do
+	local shape = {}
+	for _ = 1, 7 do shape = F.Insert(shape, math.random(0, 40) * 16 + 8, math.random(0, 40) * 16 + 8) or shape end
+	local verge, furrows = F.Verge(shape, 24), F.Furrows(shape)
+	for _, q in ipairs(verge) do
+		check((q[3] - q[1]) * (q[8] - q[2]) - (q[4] - q[2]) * (q[7] - q[1]) > -0.5, "field " .. n .. ": the band goes round the right way")
+		for s = 0, 10 do -- its sides stay in the field
+			local x, z = q[7] + (q[5] - q[7]) * s / 10, q[8] + (q[6] - q[8]) * s / 10
+			check(F.Contains(shape, x, z) or F.DistanceTo(shape, x, z) < 4, "field " .. n .. ": the band sticks out")
+		end
+	end
+	for _ = 1, 150 do
+		local x, z = math.random() * 656, math.random() * 656
+		if F.Contains(shape, x, z) then
+			local furrowed, scrub = false, false
+			for _, f in ipairs(furrows) do furrowed = furrowed or inQuad(f.strip, x, z) end
+			if not furrowed then
+				left = left + 1
+				for _, q in ipairs(verge) do scrub = scrub or inQuad(q, x, z) end
+				if not scrub then bare = bare + 1 end
+			end
+		end
+	end
+end
+check(left > 100 and bare / left < 0.05, "nearly all the ground that is not ploughed is covered: " .. bare .. " of " .. left .. " bare")
+
 -- patches, and which of them can be reached
 f = F.Furrows(square)
 check(F.MarkPatches(f) == 1, "an open field is one patch")
