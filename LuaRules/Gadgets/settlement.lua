@@ -140,7 +140,9 @@ Home.InfoLines = function(self)
 	local oids = {}
 	for oid in pairs(self.residents) do oids[#oids + 1] = oid end
 	table.sort(oids)
-	local lines = { "residents " .. #oids .. "/" .. self.residentCount }
+	-- ~bar lines are progress bars, see production.lua
+	local lines = { string.format("~bar|Next meal|%.2f", math.min(self.mealClock / self.eatTicks, 1)),
+		"residents " .. #oids .. "/" .. self.residentCount }
 	for _, oid in ipairs(oids) do
 		local resident = State.Get(oid)
 		if resident then
@@ -157,6 +159,12 @@ Home.Tick = function(self)
 	if self.mealClock >= self.eatTicks then
 		self.mealClock = 0
 		self:Eat()
+	end
+	-- the meal timer moves the bar by a twentieth at a time
+	local step = math.floor(self.mealClock / self.eatTicks * 20)
+	if step ~= self.lastInfoStep then
+		self.lastInfoStep = step
+		self:SendInfo()
 	end
 	GG.SupplyInputs(self, { [FOOD] = 1 }, false)
 end

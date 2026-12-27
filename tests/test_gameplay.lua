@@ -882,6 +882,24 @@ test("goods totals leave out what folk carry and what building sites hold", func
 	eq(totals.bricks, sum, "only finished buildings count")
 end)
 
+test("a home's info has a meal timer bar that fills up and starts again at each meal", function()
+	local w, State, yard = started({ capacity = 1 })
+	local home = makeHome(w, 1500, 1000)
+	home.eatTicks = 100
+	w.Step(10)
+	local label, fraction = lastInfo(w, home.unitID):match("^~bar|([^|]+)|([%d%.]+)")
+	eq(label, "Next meal")
+	w.Step(500)
+	local _, later = lastInfo(w, home.unitID):match("^~bar|([^|]+)|([%d%.]+)")
+	truthy(tonumber(later) >= 0 and tonumber(later) <= 1, "a fraction: " .. tostring(later))
+	w.Step(520) -- past a meal: the timer has been round again
+	local seen = {}
+	for _, m in ipairs(w.unsynced) do
+		if m[1] == "SetUnitInfoEvent" and m[2] == home.unitID then seen[m[3]:match("^~bar|[^|]+|([%d%.]+)")] = true end
+	end
+	truthy(seen["0.00"] and seen["0.95"], "the bar went from empty to nearly full")
+end)
+
 test("a cottage built at the yard fills with residents when it is finished", function()
 	local w, State, yard = started({ capacity = 1 })
 	assert(w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.cottage.id, { 1400, 0, 1200, 0 }, {}), "yard refused the site")
