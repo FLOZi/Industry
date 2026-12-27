@@ -23,25 +23,29 @@ end
 -- Under the furrows, along the fence, on both sides, is a band of scrubby dirt. It shows
 -- wherever they don't reach: beside a fence that is not parallel to them, and by the gate.
 -- In the gateway is a patch of trodden ground, over the ends of the furrows that stop there.
--- The engine draws decals in the order they were made: the band, the furrows, the gateway.
+-- Where furrows stop inside the field are round patches of scrub, over the ends of them.
+-- The engine draws decals in the order they were made: band, furrows, patches, gateway.
 --
---   FieldFurrows  oid, state, growth (0-100), text, verge, gateway   all about the field: replaces
+--   FieldFurrows  oid, state, growth (0-100), text, verge, gateway, ragged   all about the field: replaces
 --                 whatever was drawn before. A line per furrow, of 11 numbers: the strip's
 --                 corners (x, z of start left, end left, end right, start right), the part
 --                 worked (0-1), from its start (1) or its end (0), and skipped (1) or not (0)
 --                 verge: a line for each piece of the band, just its corners
 --                 gateway: the same for the patch there, or nothing
+--                 ragged: a line for each round patch, with its x and z
 --   FieldWorked   oid, furrow, part, fromStart, skipped
 --   FieldGrowth   oid, growth
 --   FieldGone     oid
 --
--- The textures are unittextures/furrow.png, scrub.png and gateway.png. Decals can only use what is in the engine's decal
+-- The textures are unittextures/furrow.png, scrub.png, gateway.png and scrub_patch.png. Decals can only use what is in the engine's decal
 -- atlas; graphics.decals in gamedata/resources.lua is what puts it there.
 --------------------------------------------------------------------------------
 
 local TEXTURE = "maindecal_1" -- the engine's name for the first entry in graphics.decals
 local SCRUB_TEXTURE = "maindecal_2"
 local GATEWAY_TEXTURE = "maindecal_3"
+local PATCH_TEXTURE = "maindecal_4"
+local PATCH_SIZE = 60 -- elmos across, with its faded edge
 local WRAP = 64 -- elmos of furrow to one length of the texture
 local HEIGHT_STEP, HEIGHT_SPARE = 32, 12
 
@@ -58,7 +62,7 @@ local SHOOTS_AT = 60 -- growth (%) at which it is greenest
 local SCRUB   = { 0.68, 0.63, 0.55, 1.00 } -- by the fence, whatever the season
 local TRODDEN = { 0.66, 0.61, 0.53, 1.00 } -- and in the gateway
 
-local fields = {} -- fields[oid] = {state, growth, strips, verge, gateway}. The last two: decal IDs
+local fields = {} -- fields[oid] = {state, growth, strips, verge, patches}. The last two: decal IDs
 
 local function Mix(a, b, t)
 	local c = {}
@@ -109,14 +113,19 @@ end
 -- length: a long strip has to be square at both ends, or it looks smeared.
 -- Returns an array of 1 to 3 pieces: {corners, length, offset, from, to}. from and to are
 -- how far along the strip it is (0-1).
+-- None of the pieces comes to a point: the engine divides by the lengths of the sides, and
+-- draws nothing at all if one is 0. A slanting end is cut off POINT elmos further in instead.
 local MIN_SLANT = 1 -- elmos
+local POINT = 2
 local function Split(c, offset)
 	local length = Length(c)
 	local dx, dz = (c[3] + c[5] - c[1] - c[7]) / 2 / length, (c[4] + c[6] - c[2] - c[8]) / 2 / length
 	local function Along(i) return c[i] * dx + c[i + 1] * dz end
 	local l1, l2, r2, r1 = Along(1), Along(3), Along(5), Along(7) -- left and right, start and end
 	local start = (l1 + r1) / 2
-	local a, b = math.max(l1, r1), math.min(l2, r2) -- square between these
+	local slant1, slant2 = math.abs(l1 - r1) > MIN_SLANT, math.abs(l2 - r2) > MIN_SLANT
+	local a = math.max(l1, r1) + (slant1 and POINT or 0) -- square between these
+	local b = math.min(l2, r2) - (slant2 and POINT or 0)
 	if length < 1 or b - a < 8 then -- too short to be worth it
 		return { { corners = c, length = length, offset = offset, from = 0, to = 1 } }
 	end
@@ -127,7 +136,6 @@ local function Split(c, offset)
 		pieces[#pieces + 1] = { corners = { x1, z1, x2, z2, x3, z3, x4, z4 }, length = to - from,
 			offset = offset + from - start, from = (from - start) / length, to = (to - start) / length }
 	end
-	local slant1, slant2 = math.abs(l1 - r1) > MIN_SLANT, math.abs(l2 - r2) > MIN_SLANT
 	local x1, z1 = c[1], c[2]
 	local x4, z4 = c[7], c[8]
 	if slant1 then
@@ -157,6 +165,12 @@ local function Place(id, strip, from, to, colour)
 	local function Along(i, j, t) return c[i] + (c[j] - c[i]) * t end
 	local lx1, lz1, lx2, lz2 = Along(1, 3, from), Along(2, 4, from), Along(1, 3, to), Along(2, 4, to)
 	local rx1, rz1, rx2, rz2 = Along(7, 5, from), Along(8, 6, from), Along(7, 5, to), Along(8, 6, to)
+
+	-- Never a triangle: see POINT
+	local dx, dz = (lx2 + rx2 - lx1 - rx1), (lz2 + rz2 - lz1 - rz1)
+	local both = math.max(math.sqrt(dx * dx + dz * dz), 0.01)
+	if math.abs(lx2 - lx1) + math.abs(lz2 - lz1) < 0.1 then lx2, lz2 = lx1 + dx / both / 2, lz1 + dz / both / 2 end
+	if math.abs(rx2 - rx1) + math.abs(rz2 - rz1) < 0.1 then rx2, rz2 = rx1 + dx / both / 2, rz1 + dz / both / 2 end
 
 	-- A decal is a box, centred on the ground at its middle. It has to reach the highest and
 	-- lowest ground under it, and no further: the taller it is, the more it costs to draw.
@@ -202,7 +216,7 @@ local function Remove(oid)
 	if not field then return end
 	for _, strip in ipairs(field.strips) do Destroy(strip.decals) end
 	Destroy(field.verge)
-	Destroy(field.gateway)
+	Destroy(field.patches)
 	fields[oid] = nil
 end
 
@@ -212,9 +226,9 @@ local function Numbers(line)
 	return n
 end
 
-local function FieldFurrows(_, oid, state, growth, text, verge, gateway)
+local function FieldFurrows(_, oid, state, growth, text, verge, gateway, ragged)
 	Remove(oid)
-	local field = { state = state, growth = growth, strips = {}, verge = {}, gateway = {} }
+	local field = { state = state, growth = growth, strips = {}, verge = {}, patches = {} }
 	local count = 0
 	for line in verge:gmatch("[^\n]+") do
 		count = count + 1
@@ -242,13 +256,22 @@ local function FieldFurrows(_, oid, state, growth, text, verge, gateway)
 		field.strips[index] = strip
 		Draw(field, strip)
 	end
-	local corners = Numbers(gateway or "")
-	local id = corners[8] and NewDecal(GATEWAY_TEXTURE)
-	if id then
+	local function Picture(texture, corners, colour) -- the whole of it, once
+		local id = NewDecal(texture)
+		if not id then return end
 		local length = Length(corners)
-		Place(id, { corners = corners, length = length, offset = 0, wrap = length }, 0, 1, TRODDEN) -- the whole picture, once
-		field.gateway[1] = id
+		Place(id, { corners = corners, length = length, offset = 0, wrap = length }, 0, 1, colour)
+		field.patches[#field.patches + 1] = id
 	end
+	for line in (ragged or ""):gmatch("[^\n]+") do
+		local n = Numbers(line)
+		local turn = #field.patches * 2.4 -- (so that they don't all look the same)
+		local c, s = math.cos(turn) * PATCH_SIZE / 2, math.sin(turn) * PATCH_SIZE / 2
+		local x, z = n[1], n[2]
+		Picture(PATCH_TEXTURE, { x - c + s, z - s - c, x + c + s, z + s - c, x + c - s, z + s + c, x - c - s, z - s + c }, SCRUB)
+	end
+	local corners = Numbers(gateway or "")
+	if corners[8] then Picture(GATEWAY_TEXTURE, corners, TRODDEN) end
 	fields[oid] = field
 	if field.strips[1] and not field.strips[1].decals then
 		Spring.Echo("[fields] can't draw furrows: ground decals are off, or furrow.png is not in the decal atlas")

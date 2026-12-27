@@ -23,10 +23,13 @@ local function Unsynced(world, opts)
 		SetGroundDecalTexture = function(id, name, main)
 			get(id).texture = name
 			get(id).id = id
-			return name:find("^maindecal_[123]$") ~= nil and main == true
+			return name:find("^maindecal_[1234]$") ~= nil and main == true
 		end,
 		SetGroundDecalNormal = function(id, x, y, z) get(id).up = x == 0 and y == 1 and z == 0 end,
-		SetGroundDecalQuadPosAndHeight = function(id, ...) local d = get(id); d.quad = { ... }; d.height = d.quad[9] end,
+		SetGroundDecalQuadPosAndHeight = function(id, ...) local d = get(id); d.quad = { ... }; d.height = d.quad[9]
+			local q = d.quad -- (the engine divides by the lengths of the sides)
+			for i = 1, 7, 2 do assert((q[i] - q[(i + 1) % 8 + 1]) ^ 2 + (q[i + 1] - q[(i + 2) % 8 + 1]) ^ 2 > 1e-8, "a decal with a side of no length would not be drawn") end
+		end,
 		SetGroundDecalTextureParams = function(id, wrap, travelled) local d = get(id); d.wrap, d.travelled = wrap, travelled end,
 		SetGroundDecalTint = function(id, r, g, b, a) get(id).tint = { r, g, b, a } end,
 		SetGroundDecalAlpha = function(id, a, falloff) local d = get(id); d.alpha = a; assert(falloff == 0) end,
@@ -97,7 +100,7 @@ local function Pieces(list)
 		local function Lean(i, j) return ((q[i] - q[j]) * ux + (q[i + 1] - q[j + 1]) * uz) / length end
 		local a, b = math.abs(Lean(1, 7)), math.abs(Lean(3, 5))
 		count = count + 1
-		if length / 2 - a / 2 - b / 2 >= 8 then count = count + (a > 1 and 1 or 0) + (b > 1 and 1 or 0) end
+		if length / 2 - a / 2 - b / 2 - (a > 1 and 2 or 0) - (b > 1 and 2 or 0) >= 8 then count = count + (a > 1 and 1 or 0) + (b > 1 and 1 or 0) end
 	end
 	return count
 end
@@ -219,6 +222,22 @@ for _, d in ipairs(u.Visible()) do
 end
 u.gadget:Shutdown()
 check(next(u.decals) == nil and next(u.actions) == nil, "nothing left after a reload")
+
+-- a steep bank in the middle: the edge of the ploughing is softened
+w = H.New(); w.Start()
+w.G.Spring.GetGroundNormal = function(x, z) return 0, (math.abs(x - 1500) < 50 and math.abs(z - 1360) < 40) and 0.5 or 1, 0 end
+u = Unsynced(w)
+local bank = Field(w, { { 1200, 1200 }, { 1840, 1200 }, { 1840, 1520 }, { 1200, 1520 } }, 0)
+w.Step(10); u.Sync()
+local patches = u.Visible(nil, "maindecal_4")
+check(#patches == #bank.ragged and #patches > 8 and #patches < 40, #patches .. " patches")
+for _, d in ipairs(patches) do
+	local x, z = (d.quad[1] + d.quad[5]) / 2, (d.quad[2] + d.quad[6]) / 2
+	check(math.abs(x - 1500) < 75 and math.abs(z - 1360) < 65 and (math.abs(x - 1500) > 25 or math.abs(z - 1360) > 20), "round the edge of the bank")
+end
+for _, d in ipairs(u.Visible()) do for _, p in ipairs(patches) do check(d.id < p.id, "over the furrows") end end
+w.G.Spring.DestroyUnit(bank.unitID); u.Sync()
+check(next(u.decals) == nil, "all gone with the field")
 
 -- decals turned off: no errors, one message
 w = H.New(); w.Start()

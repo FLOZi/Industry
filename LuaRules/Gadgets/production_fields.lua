@@ -82,6 +82,9 @@ local FALLOW_TICKS = 180 -- a minute, at a tick every 10 frames. TODO: seasons s
 local ELMOS_PER_WHEAT = 16 -- of furrow, so a 16x16 elmo square gives one, as in the square fields
 local FEATURE_CLEARANCE = 8 -- elmos left unworked around a tree or rock: half a row
 local VERGE, VERGE_OUTSIDE = 24, 14 -- elmos of scrubby ground inside the fence, and outside it
+local MAX_SCRUB_DEPTH = 5 -- none in water deeper than this: it stops where the fence does
+-- Patches of it where furrows stop short inside the field: how far from the fence, and apart
+local RAGGED_AWAY, RAGGED_APART = 14, 20
 -- The trodden patch in the gateway, in elmos: along the fence, into the field, and outside it
 -- (gateway.png is drawn for these proportions)
 local GATEWAY_WIDTH, GATEWAY_DEPTH, GATEWAY_OUTSIDE = 100, 52, 10
@@ -139,6 +142,7 @@ PostField.Init = function(self)
 	self.outline = {} -- {x, z} all round it, once formed: the posts, and both ends of the gate
 	self.furrows = {} -- see fieldshape.lua
 	self.verge = {} -- the ground along the fence: see FieldShape.Verge
+	self.ragged = {} -- where furrows stop inside the field: see FieldShape.RaggedEdges
 end
 
 PostField.Begin = function(cls, defName, x, y, z, facing, noBuild)
@@ -207,7 +211,7 @@ PostField.RemovePost = function(self, postOid)
 	end
 	if self.formed then
 		self.formed = false
-		self.outline, self.furrows, self.verge = {}, {}, {}
+		self.outline, self.furrows, self.verge, self.ragged = {}, {}, {}, {}
 		self.stores.wheat = nil
 	end
 	if not self:TryForm() then -- no longer a field: whatever was growing is lost
@@ -298,7 +302,13 @@ PostField.LayFurrows = function(self)
 	end
 	self.unreachable = #all - #self.furrows
 	-- only for show: it is drawn under the furrows, so it is seen where they don't reach
-	self.verge = FieldShape.Verge(self.outline, VERGE, VERGE_OUTSIDE, IsFarmland)
+	self.verge = FieldShape.Verge(self.outline, VERGE, VERGE_OUTSIDE, function(x, z)
+		return Spring.GetGroundHeight(x, z) >= -MAX_SCRUB_DEPTH
+	end)
+	self.ragged = FieldShape.RaggedEdges(self.outline, self.furrows, RAGGED_AWAY, RAGGED_APART, function(x, z)
+		return (x - self.xyz[1]) ^ 2 + (z - self.xyz[3]) ^ 2 < GATEWAY_DEPTH ^ 2 -- the gateway has its own
+			or Spring.GetGroundHeight(x, z) < -MAX_SCRUB_DEPTH
+	end)
 	self.stores.wheat = math.floor(length / ELMOS_PER_WHEAT)
 	return length
 end
@@ -484,13 +494,15 @@ PostField.Show = function(self)
 		end
 		local verge = {}
 		for i, v in ipairs(self.verge or {}) do verge[i] = Corners8(v) end -- (there is none in an older save)
+		local ragged = {}
+		for i, p in ipairs(self.ragged or {}) do ragged[i] = string.format("%.1f %.1f", p.x, p.z) end
 		local gateway = ""
 		if self.formed and self.heading then
 			gateway = Corners8(FieldShape.Gateway(self.outline, self.xyz[1], self.xyz[3],
 				math.sin(self.heading), math.cos(self.heading), GATEWAY_WIDTH, GATEWAY_DEPTH, GATEWAY_OUTSIDE))
 		end
 		SendToUnsynced("FieldFurrows", self.oid, self.state, growth, table.concat(lines, "\n"),
-			table.concat(verge, "\n"), gateway)
+			table.concat(verge, "\n"), gateway, table.concat(ragged, "\n"))
 	elseif self.state == GROWING and last.growth ~= growth then
 		SendToUnsynced("FieldGrowth", self.oid, growth)
 	end

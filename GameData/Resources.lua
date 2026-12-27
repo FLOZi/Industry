@@ -20,7 +20,8 @@ local	resources = {
 		decals = {
 			'unittextures/furrow.png', -- LuaRules/Gadgets/gfx_fields.lua relies on this being first
 			'unittextures/scrub.png', -- on this being second
-			'unittextures/gateway.png', -- and on this being third
+			'unittextures/gateway.png', -- on this being third
+			'unittextures/scrub_patch.png', -- and on this being fourth
 		},
 		groundfx = {
 			groundflash	= 'groundflash.tga',

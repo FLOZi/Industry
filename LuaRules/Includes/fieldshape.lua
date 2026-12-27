@@ -530,6 +530,62 @@ function FieldShape.Verge(outline, width, outside, usable)
 	return pieces
 end
 
+-- Where the furrows stop inside the field, rather than at the fence: at a steep bank, a river, a
+-- tree. For patches of scrub over the edge of the ploughing, which would else be a hard one.
+--   away     nothing this near to the fence, which has the band
+--   apart    how far apart they are, at least
+--   skip     (optional) function(x, z) -> true to have none there
+-- Returns an array of {x, z}.
+function FieldShape.RaggedEdges(outline, furrows, away, apart, skip)
+	local SPACING = 16
+	local dx, dz = FieldShape.Direction(outline)
+	local function Point(u, v) return u * dx - v * dz, u * dz + v * dx end
+	local byRow, all = {}, {}
+	for i, f in ipairs(furrows) do
+		local u1, u2 = f.x1 * dx + f.z1 * dz, f.x2 * dx + f.z2 * dz
+		local r = { row = f.row, from = math.min(u1, u2), to = math.max(u1, u2), v = f.z1 * dx - f.x1 * dz }
+		all[i] = r
+		byRow[f.row] = byRow[f.row] or {}
+		table.insert(byRow[f.row], r)
+	end
+	local function Ploughed(row, u)
+		for _, r in ipairs(byRow[row] or {}) do
+			if u > r.from - SPACING / 2 and u < r.to + SPACING / 2 then return true end
+		end
+		return false
+	end
+
+	local points = {}
+	-- beyondU, beyondV is on the unploughed side
+	local function Try(u, v, beyondU, beyondV)
+		local x, z = Point(u, v)
+		local bx, bz = Point(beyondU, beyondV)
+		if not FieldShape.Contains(outline, bx, bz) then return end
+		for i, a in ipairs(outline) do
+			if DistanceToEdge(bx, bz, a, outline[i % #outline + 1]) < away then return end
+		end
+		if skip and skip(x, z) then return end
+		for _, p in ipairs(points) do
+			if (p.x - x) ^ 2 + (p.z - z) ^ 2 < apart * apart then return end
+		end
+		points[#points + 1] = { x = x, z = z }
+	end
+	for _, r in ipairs(all) do -- the ends first, then along the sides
+		Try(r.from - 4, r.v, r.from - SPACING, r.v)
+		Try(r.to + 4, r.v, r.to + SPACING, r.v)
+	end
+	for _, r in ipairs(all) do
+		for side = -1, 1, 2 do
+			for u = r.from + SPACING / 2, r.to, SPACING do
+				if not Ploughed(r.row + side, u) then
+					Try(u, r.v + side * SPACING * 0.6, u, r.v + side * SPACING)
+				end
+			end
+		end
+	end
+	return points
+end
+
 -- The patch of trodden ground in the gateway: a rectangle, `outside` elmos of it outside the
 -- fence. Its edges are meant to fade out, so it may reach past a corner a little, but it is
 -- made smaller where the field is narrow. (outX, outZ) is the way out through the gate at x, z.
