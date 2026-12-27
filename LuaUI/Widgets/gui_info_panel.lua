@@ -60,7 +60,9 @@ local function OverUI(mx, my)
 	local ok, interacting = pcall(function() return context:IsMouseInteracting() end)
 	if ok and interacting then return true end
 	local ok2, element = pcall(function() return context.hover_element end)
-	if ok2 and element and element.tag_name and element.tag_name ~= "body" then return true end
+	-- the context's root and the documents' bodies are just the empty screen
+	local tag = ok2 and element and element.tag_name
+	if tag and tag ~= "" and tag ~= "body" and not tag:find("^#") then return true end
 	return false
 end
 
