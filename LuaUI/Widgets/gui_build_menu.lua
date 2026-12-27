@@ -36,32 +36,43 @@ local function Escape(text)
 	return (tostring(text):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
 end
 
--- "bricks 15, timber 10" from the unitdef's costs (a serialized table in customParams)
-local function CostText(ud)
+-- The unitdef's costs as { goods = amount } (a serialized table in customParams)
+local function Costs(ud)
 	local raw = ud.customParams and ud.customParams.costs
-	if not raw then return "" end
+	if not raw then return {} end
 	local fn = loadstring("return " .. raw)
 	local ok, costs = pcall(fn or function() return nil end)
-	if not ok or type(costs) ~= "table" then return "" end
-	local names = {}
-	for goods in pairs(costs) do names[#names + 1] = goods end
-	table.sort(names)
-	local parts = {}
-	for _, goods in ipairs(names) do parts[#parts + 1] = goods .. " " .. costs[goods] end
-	return table.concat(parts, ", ")
+	if not ok or type(costs) ~= "table" then return {} end
+	return costs
 end
 
 -- The build commands the selection offers: { {unitDefID, name, cost, pic}, ... } in name order
 local function BuildOptions()
 	local options = {}
+	-- what the builder has in store: the first selected unit's stock, as cmd_distIcon.lua has it
+	local builder = Spring.GetSelectedUnits()[1]
+	local stock = builder and WG.industry and WG.industry.resources[builder] or {}
 	for _, desc in ipairs(Spring.GetActiveCmdDescs() or {}) do
 		if type(desc) == "table" and type(desc.id) == "number" and desc.id < 0 then
 			local ud = UnitDefs[-desc.id]
 			if ud then
+				local costs = Costs(ud)
+				local names, parts, short = {}, {}, false
+				for goods in pairs(costs) do names[#names + 1] = goods end
+				table.sort(names)
+				for _, goods in ipairs(names) do
+					local text = Escape(goods .. " " .. costs[goods])
+					if (stock[goods] or 0) < costs[goods] then
+						short = true
+						text = '<span class="lack">' .. text .. '</span>' -- what is missing, in red
+					end
+					parts[#parts + 1] = text
+				end
 				options[#options + 1] = {
 					id = -desc.id,
 					name = DisplayName(ud),
-					cost = CostText(ud),
+					cost = table.concat(parts, ", "),
+					short = short,
 					pic = ud.buildpicname or (ud.name .. ".png"),
 				}
 			end
@@ -76,8 +87,9 @@ local function Markup(options)
 	for _, o in ipairs(options) do
 		-- onclick runs against the widget table, so it is widget:Build(id). The picture's path
 		-- starts with a slash so that it is not taken as relative to this document.
-		out[#out + 1] = string.format('<div class="item" onclick="widget:Build(%d)"><img src="/unitpics/%s"/><div class="name">%s</div><div class="cost">%s</div></div>',
-			o.id, Escape(o.pic), Escape(o.name), Escape(o.cost))
+		-- an option the builder cannot pay for yet is dimmed (the cost is already marked up)
+		out[#out + 1] = string.format('<div class="item%s" onclick="widget:Build(%d)"><img src="/unitpics/%s"/><div class="name">%s</div><div class="cost">%s</div></div>',
+			o.short and " short" or "", o.id, Escape(o.pic), Escape(o.name), o.cost)
 	end
 	return table.concat(out)
 end

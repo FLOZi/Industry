@@ -32,6 +32,10 @@
 			border: 1dp #5a5040;
 		}
 		.item:hover { background-color: #5a4e3a; border-color: #f2d98a; }
+		/* cannot be paid for yet: dimmed, but still clickable */
+		.item.short { background-color: #2a2622; border-color: #403a30; color: #8a8374; }
+		.item.short img { image-color: #6a6a6a; }
+		.lack { color: #e0705a; }
 		.item img { width: 64dp; height: 64dp; }
 		/* fixed heights, so a one-line cost does not make its tile shorter than the rest */
 		.name { font-size: 13dp; height: 17dp; }
