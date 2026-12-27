@@ -15,7 +15,7 @@ end
 -- Shares the "industry" RmlUi context with gui_info_panel.lua.
 
 local FONT = "fonts/FreeSansBold.otf"
-local HIDE_ENGINE_MENU = true -- the engine's order menu overlaps this one
+local HIDE_ENGINE_MENU = true -- the engine's own command and build menu overlaps this one
 local CHECK_FRAMES = 6
 
 local context, document, handle
@@ -53,7 +53,6 @@ local function BuildOptions()
 					id = -desc.id,
 					name = ud.humanName ~= "" and ud.humanName or ud.name,
 					cost = CostText(ud),
-					pic = ud.buildpicname,
 				}
 			end
 		end
@@ -65,14 +64,16 @@ end
 local function Markup(options)
 	local out = {}
 	for _, o in ipairs(options) do
-		out[#out + 1] = string.format('<div class="item" onclick="Build(%d)"><img src="unitpics/%s"/><div class="name">%s</div><div class="cost">%s</div></div>',
-			o.id, Escape(o.pic or ""), Escape(o.name), Escape(o.cost))
+		-- #<unitDefID> is the engine's name for a unit's build picture; onclick runs against the
+		-- widget table, so it is widget:Build(id)
+		out[#out + 1] = string.format('<div class="item" onclick="widget:Build(%d)"><texture src="#%d"/><div class="name">%s</div><div class="cost">%s</div></div>',
+			o.id, o.id, Escape(o.name), Escape(o.cost))
 	end
 	return table.concat(out)
 end
 
 -- Makes the unit the active command, as if its button in the engine's menu was pressed
--- (called from the document as Build(id): no self, the id comes first)
+-- (called from the document as widget:Build(id))
 function widget.Build(a, b)
 	local unitDefID = tonumber(a) or tonumber(b)
 	if not unitDefID then return end
@@ -106,7 +107,14 @@ function widget:Initialize()
 		return
 	end
 	document:Show()
-	if HIDE_ENGINE_MENU then Spring.SendCommands("ordermenu 0") end
+	if HIDE_ENGINE_MENU then
+		-- a layout handler takes over the command buttons, and this one shows none
+		local ok, err = pcall(function()
+			widgetHandler:ConfigLayoutHandler(true)
+			Spring.ForceLayoutUpdate()
+		end)
+		if not ok then Spring.Echo("[industry] build menu: could not hide the engine menu: " .. tostring(err)) end
+	end
 	Spring.Echo("[industry] build menu: ready")
 end
 
@@ -123,7 +131,12 @@ function widget:Update()
 end
 
 function widget:Shutdown()
-	if HIDE_ENGINE_MENU and handle then Spring.SendCommands("ordermenu 1") end
+	if HIDE_ENGINE_MENU and handle then
+		pcall(function()
+			widgetHandler:ConfigLayoutHandler(nil)
+			Spring.ForceLayoutUpdate()
+		end)
+	end
 	if context and handle then context:RemoveDataModel("industry_build") end
 	if document then document:Close() end
 	document, handle = nil, nil
