@@ -106,16 +106,17 @@ Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, th
   Cheaper to do now, before there is much content.
 - Check first whether Recoil's savegame callin suits this or whether we need file I/O of our own.
 
-Status: first pass written (`game_saveload.lua`), passing in the stub engine, NOT yet tried in
-Recoil.
+Status: first pass written (`game_saveload.lua`); `ind_save`/`ind_load` and the engine's
+save file both confirmed working in Recoil.
 - `/luarules ind_save [name]` and `ind_load [name]` keep the game in memory: quick save and
   load for testing. Loading destroys the units of the old game, makes the new ones from the
   objects (folk where they stood, sites with their build progress), clears pending
   `GG.Delay` calls and trip reservations, and next frame gives each worker on a task the step
   it was on again.
 - `gadget:Save(zip)` / `gadget:Load(zip)` write and read the same text as `industry.lua` in an
-  engine savegame (`/save <name>`, `/reloadgame <name>`, or start the engine on `Saves/<name>.ssf`; there is no `/load` or `/loadgame`). `/save` is confirmed to write a file; loading it is untried. The wiki calls Save unsynced, but
-  the state lives in the synced half, so if `/save` says nothing the hook is not reaching it.
+  engine savegame. Confirmed in Recoil: `/save <name>` writes `Saves/<name>.ssf` (the `Save` hook
+  does run in the synced half, though it prints nothing), and starting the engine on that file
+  loads it. There is no `/load` or `/loadgame`, and `/reloadgame` does not load a save.
 - Not saved: which way a unit faces (folk), anything a gadget keeps in local tables, and a
   worker's progress through a step (it starts the step again). A worker part-way through a
   field furrow is untested.

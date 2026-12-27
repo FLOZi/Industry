@@ -36,7 +36,7 @@ end
 --   GG.SaveLoad.Quick(slot) / GG.SaveLoad.QuickLoad(slot)   keep a save in memory, for the
 --                                  dev commands ind_save and ind_load
 --
--- The engine's /save <name> and the loading of the .ssf (see ROADMAP) call gadget:Save and gadget:Load below, which write
+-- The engine's /save <name> and starting the engine on the .ssf call gadget:Save and gadget:Load below, which write
 -- the same text into the save file.
 --------------------------------------------------------------------------------
 
