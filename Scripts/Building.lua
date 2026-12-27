@@ -20,6 +20,8 @@ local numParts = #parts
 function AddUnitBuildProgress(toAdd)
 	local curr = select(5, Spring.GetUnitHealth(unitID)) * 100
 	curr = curr + (toAdd or 1)
+	-- many small steps may not add up to quite all of it, and then it would never be finished
+	if curr > 99.9 and curr < 100 then curr = 100 end
 	--Spring.Echo("My current buildprogress", curr, curr/100, stage/numParts, stage)
 	Spring.SetUnitHealth(unitID, {build = curr/100})
 		if (curr/100) > (stage/numParts) then
@@ -31,6 +33,21 @@ end
 
 function ConstructGain(resource, amountRequired)
 	pCents[resource] = 1 - amountRequired/costs[resource]
+end
+
+-- For a building too small to go up in stages: hides these pieces now, if it is still to be
+-- built, and shows them once it is. Call it first thing in script.Create.
+function AppearWhenBuilt(...)
+	local pieces = {...}
+	local function IsBuilt()
+		return select(5, Spring.GetUnitHealth(unitID)) >= 1
+	end
+	if IsBuilt() then return end
+	for _, p in ipairs(pieces) do Hide(p) end
+	StartThread(function()
+		while not IsBuilt() do Sleep(100) end
+		for _, p in ipairs(pieces) do Show(p) end
+	end)
 end
 
 --[[local function Cheat()

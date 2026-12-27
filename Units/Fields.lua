@@ -34,6 +34,7 @@ local field_gate = FieldCorner:New{
 local field_post = FieldCorner:New{
 	description			= "Field Post",
 	objectName			= "building/field_post.s3o",
+	script				= "Field_Post.lua",
 	yardmap				= "o",
 	buildingMask		= 0, -- can go on a field, where buildings can't: see production_fields.lua
 	buildTime			= 5,

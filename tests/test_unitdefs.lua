@@ -99,7 +99,7 @@ for name, def in pairs({ gate = gate, post = post }) do
 	check(def.customparams.baseclass == "Building" and not def.builder, "a " .. name .. " is a Building and builds nothing")
 end
 check(gate.objectname == "building/field_gate.s3o" and gate.script == "Field_Gate.lua", "the gate has its own model, and a script to swing it")
-check(post.objectname == "building/field_post.s3o", "the post has its own")
+check(post.objectname == "building/field_post.s3o" and post.script == "Field_Post.lua", "the post has its own")
 check(post.footprintx == 1 and post.footprintz == 1 and post.yardmap == "o", "a post is 1x1 and solid")
 check(gate.footprintx == 3 and gate.footprintz == 3 and gate.yardmap:gsub("%s", "") == ("u"):rep(9), "a gate is 3x3 and can be walked through")
 check(post.buildingmask == 0, "a post can go on a field")

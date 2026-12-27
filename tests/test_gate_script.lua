@@ -122,11 +122,24 @@ check(#u.turns == 2 and not open(u), "opened once for all of them: " .. #u.turns
 -- not until it is built, and Building.lua copes with having no numbered pieces
 u = Gate({ build = 0 })
 u.folk[2] = { x = 0, z = 60, vx = 0, vz = -1.6 }
+u.Run(1); check(u.hidden[BASE] and u.hidden[GATE], "not seen from the very first")
 u.Run(3000); check(#u.turns == 0, "stays shut while it is being built")
+check(u.hidden[BASE] and u.hidden[GATE], "nor seen")
 for _ = 1, 10 do u.env.AddUnitBuildProgress(10.001) end
-check(u.build >= 1 and next(u.hidden) == nil, "built, with nothing hidden")
+u.Run(200); check(u.build >= 1 and next(u.hidden) == nil, "built, with nothing hidden")
 u.folk[2] = { x = 0, z = 60, vx = 0, vz = -1.6 }
 u.Run(2000); check(open(u), "then it works")
+
+u = Gate({ build = 0 }); u.Run(100)
+for _ = 1, 10 do u.env.AddUnitBuildProgress(9.99999) end
+u.Run(200); check(u.build >= 1 and next(u.hidden) == nil, "finished even if the steps fall a hair short")
+
+-- a post is the same
+u = Unit("Field_Post.lua", { base = 1 }, { build = 0 })
+u.Run(500); check(u.hidden[1], "a post is not seen until it is built")
+u.build = 1; u.Run(200); check(not u.hidden[1], "and then it is")
+u = Unit("Field_Post.lua", { base = 1 }, { build = 1 })
+u.Run(1); check(not u.hidden[1], "one placed ready built is seen at once")
 
 -- Building.lua: numbered pieces still appear one by one
 u = Unit("Building.lua", { base = 1, ["1"] = 2, ["2"] = 3 }, { build = 0 })

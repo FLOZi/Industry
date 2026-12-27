@@ -72,6 +72,7 @@ end
 
 local CreateBuilding = script.Create
 function script.Create()
+	AppearWhenBuilt(base, gate)
 	StartThread(Watch)
 	CreateBuilding()
 end

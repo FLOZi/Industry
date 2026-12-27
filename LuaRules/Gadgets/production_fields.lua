@@ -327,7 +327,7 @@ PostField.TryForm = function(self)
 		end
 	end
 	self.fallowTicks = 0 -- time to add another post, if it is fallow
-	self:Protect()
+	self:Protect(true)
 	Spring.Echo("[fields] field " .. self.oid .. ": " .. #self.posts .. " corners, " .. #self.furrows .. " furrows"
 		.. (self.unreachable > 0 and (", " .. self.unreachable .. " more out of reach") or ""))
 	return true
@@ -406,8 +406,9 @@ local function Uncover(oid)
 	end
 end
 
--- Keeps buildings off the field as it is now (or lets them back, if it has no outline)
-PostField.Protect = function(self)
+-- Keeps buildings off the field as it is now (or lets them back, if it has no outline), and
+-- fences it. justFormed: the fence goes up bit by bit; otherwise (after a load) all at once
+PostField.Protect = function(self, justFormed)
 	if covered[self.oid] and covered[self.oid].outline == self.outline then return end
 	Uncover(self.oid)
 	local cover = { outline = self.outline, xs = {}, zs = {} }
@@ -424,7 +425,7 @@ PostField.Protect = function(self)
 		end
 	end
 	covered[self.oid] = cover
-	Fence.Set(self.oid, self.outline, self:GateEdge())
+	Fence.Set(self.oid, self.outline, self:GateEdge(), justFormed)
 	self:FaceOut()
 end
 
@@ -865,6 +866,9 @@ end
 function gadget:GameFrame(n)
 	if n % 5 == 0 then
 		SendPlans()
+	end
+	if n % Fence.STEP_FRAMES == 0 then
+		Fence.Step()
 	end
 	if n % 30 ~= 0 then return end
 	local gone = {}

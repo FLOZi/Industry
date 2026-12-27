@@ -760,6 +760,11 @@ test("a fence goes round the field, up hill and down, with a gap for the gate", 
 	local gate = spawn("field_gate", 1200, 1200)
 	eq(#panels(w), 0, "not until it is a field")
 	spawn("field_post", 1520, 1200); spawn("field_post", 1600, 1480); local c = spawn("field_post", 1200, 1520)
+	eq(#panels(w), 0, "the posts first, then the fence")
+	w.Step(24); local some = #panels(w)
+	truthy(some >= 4 and some <= 8, some .. " so far")
+	for _, p in ipairs(panels(w)) do truthy((p.x - 1208) ^ 2 + (p.z - 1208) ^ 2 < 130 ^ 2, "from the gate outwards, both ways") end
+	w.Step(400)
 	local list, stakes = panels(w)
 	local total = 0
 	eq(stakes, #list - 4, "one between each pair, and none where there is a post")
@@ -775,7 +780,7 @@ test("a fence goes round the field, up hill and down, with a gap for the gate", 
 	-- a new corner: only the fence that it changes is put up afresh
 	local before = {}
 	for _, p in ipairs(list) do before[p.id] = true end
-	spawn("field_post", 1400, 1600)
+	spawn("field_post", 1400, 1600); w.Step(400)
 	local kept = 0
 	for _, p in ipairs(panels(w)) do if before[p.id] then kept = kept + 1 end end
 	truthy(kept > 20 and kept < #list, kept .. " left alone")
@@ -788,10 +793,10 @@ end)
 test("neighbours share a fence, and it outlives either of them", function()
 	local w, State, yard, place, spawn, join = started()
 	local one, b, c = square(spawn, 1200, 1200)
-	w.Step(20)
+	w.Step(400)
 	local n = #panels(w)
 	local two = spawn("field_gate", 1840, 1200)
-	join(b); join(c); w.Step(20)
+	join(b); join(c); w.Step(400)
 	truthy(two.formed)
 	local seen = {}
 	for _, p in ipairs(panels(w)) do
@@ -808,9 +813,18 @@ end)
 test("no fence across deep water", function()
 	local w, State, yard, place, spawn = started()
 	w.G.Spring.GetGroundHeight = function(x) return math.abs(x - 1360) < 40 and -30 or 10 end
-	square(spawn, 1200, 1200)
+	square(spawn, 1200, 1200); w.Step(400)
 	truthy(#panels(w) > 30)
 	for _, p in ipairs(panels(w)) do truthy(math.abs(p.x - 1360) >= 40 and math.abs(p.x2 - 1360) > 37) end
+end)
+
+test("a field lost while its fence is going up leaves none behind", function()
+	local w, State, yard, place, spawn = started()
+	local gate = square(spawn, 1200, 1200)
+	w.Step(50)
+	truthy(#panels(w) > 0)
+	w.G.Spring.DestroyUnit(gate.unitID); w.Step(400)
+	eq(next(w.features), nil)
 end)
 
 -- Every place a unit crosses the boundary, as how far that is from the middle of the gate

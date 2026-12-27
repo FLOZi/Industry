@@ -10,7 +10,7 @@
 --
 -- TODO: to make fences stop folk (or only 'osses), give the map squares under them a terrain
 -- type that can't be crossed: Spring.SetTerrainTypeData, with 0 for the kinds of unit to stop,
--- and Spring.SetMapSquareTerrainType. Raise and Drop are the places to do it.
+-- and Spring.SetMapSquareTerrainType. RaisePanel and Drop are the places to do it.
 --------------------------------------------------------------------------------
 
 local Fence = {}
@@ -20,7 +20,9 @@ local SHORTEST, LONGEST, STEP = 4, 32, 2 -- the panels there are: the same as in
 local RAILS_HEIGHT = 6 -- of the middle rail
 local MAX_DEPTH = 5 -- no fence where the water is deeper than this
 
-local edges = {} -- edges[key] = {count, features}: how many fields use it, and its panels
+-- edges[key] = {count, features, x, z, dx, dz}: how many fields use it, what has been put up
+-- of it so far, where it starts and which way it runs
+local edges = {}
 local used = {} -- used[owner] = array of keys
 
 -- The panels for a straight piece of fence, as an array of {x, y, z, length, pitch}: where
@@ -46,31 +48,45 @@ function Fence.Panels(x1, z1, x2, z2)
 	return panels
 end
 
-local function Raise(x1, z1, x2, z2)
-	local features = {}
-	local function Add(name, x, y, z, heading)
-		local id = Spring.CreateFeature(name, x, y, z, heading, -1)
-		features[#features + 1] = id
-		return id
-	end
-	local length = math.sqrt((x2 - x1) ^ 2 + (z2 - z1) ^ 2)
-	local dx, dz = (x2 - x1) / length, (z2 - z1) / length
+local function Add(edge, name, x, y, z, heading)
+	local id = Spring.CreateFeature(name, x, y, z, heading, -1)
+	edge.features[#edge.features + 1] = id
+	return id
+end
+
+-- Puts up one panel of an edge, with the stake it starts from
+local function RaisePanel(edge, p)
+	if edge.count == 0 then return end -- it was dropped before its turn came
+	local dx, dz = edge.dx, edge.dz
 	local heading = Spring.GetHeadingFromVector(dx, dz)
-	for _, p in ipairs(Fence.Panels(x1, z1, x2, z2)) do
-		if p.x ~= x1 or p.z ~= z1 then -- there is a post at the corner
-			Add("fence_stake", p.x, p.y, p.z, heading)
-		end
-		-- Tilting the rails swings them back past the stake, by this much at the height of
-		-- the middle one, so they stand that much further along.
-		local c, s = math.cos(p.pitch), math.sin(p.pitch)
-		local x, z = p.x + dx * s * RAILS_HEIGHT, p.z + dz * s * RAILS_HEIGHT
-		local id = Add(string.format("fence_rails_%02d", p.length), x, Spring.GetGroundHeight(x, z), z, heading)
-		-- (Not SetFeaturePieceMatrix: Recoil checks the matrix it is given and then ignores it.)
-		if id and Spring.SetFeatureHeadingAndUpDir then
-			Spring.SetFeatureHeadingAndUpDir(id, heading, -dx * s, c, -dz * s)
-		end
+	if p.x ~= edge.x or p.z ~= edge.z then -- there is a post at the corner
+		Add(edge, "fence_stake", p.x, p.y, p.z, heading)
 	end
-	return features
+	-- Tilting the rails swings them back past the stake, by this much at the height of
+	-- the middle one, so they stand that much further along.
+	local c, s = math.cos(p.pitch), math.sin(p.pitch)
+	local x, z = p.x + dx * s * RAILS_HEIGHT, p.z + dz * s * RAILS_HEIGHT
+	local id = Add(edge, string.format("fence_rails_%02d", p.length), x, Spring.GetGroundHeight(x, z), z, heading)
+	-- (Not SetFeaturePieceMatrix: Recoil checks the matrix it is given and then ignores it.)
+	if id and Spring.SetFeatureHeadingAndUpDir then
+		Spring.SetFeatureHeadingAndUpDir(id, heading, -dx * s, c, -dz * s)
+	end
+end
+
+-- Fences still going up: each is {first, last, [i] = {edge, panel}}, in order round the field
+-- from one side of the gate to the other. They are put up from both ends, to meet in the middle.
+local rising = {}
+
+-- Puts up the next panels of every fence that is going up. Call every Fence.STEP_FRAMES.
+Fence.STEP_FRAMES = 8
+function Fence.Step()
+	for i = #rising, 1, -1 do
+		local rise = rising[i]
+		if rise.first <= rise.last then RaisePanel(rise[rise.first].edge, rise[rise.first].panel) end
+		if rise.first < rise.last then RaisePanel(rise[rise.last].edge, rise[rise.last].panel) end
+		rise.first, rise.last = rise.first + 1, rise.last - 1
+		if rise.first > rise.last then table.remove(rising, i) end
+	end
 end
 
 local function Drop(key)
@@ -84,24 +100,42 @@ local function Drop(key)
 end
 
 -- Fences the outline ({x, z} all round) for this owner, in place of whatever it had before.
--- gateAt: the edge to leave open, as the index of the corner it starts from
-function Fence.Set(owner, outline, gateAt)
+--   gateAt     the edge to leave open, as the index of the corner it starts from
+--   gradually  put up what is new a panel at a time (see Step), not all at once
+function Fence.Set(owner, outline, gateAt, gradually)
 	local old, keys = used[owner] or {}, {}
-	for i, a in ipairs(outline) do
+	local n = #outline
+	local rise = {}
+	for k = 1, n do
+		local i = ((gateAt or 0) + k - 1) % n + 1 -- starting next to the gate
 		if i ~= gateAt then
-			local b = outline[i % #outline + 1]
+			local a, b = outline[i], outline[i % n + 1]
 			-- the same way round for either neighbour
-			if b.x < a.x or (b.x == a.x and b.z < a.z) then a, b = b, a end
+			local flipped = b.x < a.x or (b.x == a.x and b.z < a.z)
+			if flipped then a, b = b, a end
 			local key = string.format("%.2f %.2f %.2f %.2f", a.x, a.z, b.x, b.z)
-			if not edges[key] then
-				edges[key] = { count = 0, features = Raise(a.x, a.z, b.x, b.z) }
+			local edge = edges[key]
+			if not edge then
+				local length = math.sqrt((b.x - a.x) ^ 2 + (b.z - a.z) ^ 2)
+				edge = { count = 0, features = {}, x = a.x, z = a.z, dx = (b.x - a.x) / length, dz = (b.z - a.z) / length }
+				edges[key] = edge
+				local panels = Fence.Panels(a.x, a.z, b.x, b.z)
+				for j = 1, #panels do
+					rise[#rise + 1] = { edge = edge, panel = panels[flipped and #panels + 1 - j or j] }
+				end
 			end
-			edges[key].count = edges[key].count + 1
+			edge.count = edge.count + 1
 			keys[#keys + 1] = key
 		end
 	end
 	used[owner] = #keys > 0 and keys or nil
 	for _, key in ipairs(old) do Drop(key) end -- last, so that what has not changed is left alone
+	if gradually then
+		rise.first, rise.last = 1, #rise
+		if #rise > 0 then rising[#rising + 1] = rise end
+	else
+		for _, r in ipairs(rise) do RaisePanel(r.edge, r.panel) end
+	end
 end
 
 function Fence.Clear(owner)
