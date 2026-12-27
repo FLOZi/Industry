@@ -1,0 +1,45 @@
+<rml>
+<head>
+	<title>Industry build menu</title>
+	<style>
+		body {
+			width: 100%;
+			height: 100%;
+			pointer-events: none;
+			font-family: FreeSans;
+			font-size: 13dp;
+			color: #e8e4d8;
+		}
+		#menu {
+			pointer-events: auto;
+			position: absolute;
+			left: 290dp;
+			bottom: 12dp;
+			width: 560dp;
+			padding: 6dp;
+			background-color: #2a2622e0;
+			border: 1dp #7a6f5a;
+		}
+		#menutitle { font-size: 15dp; color: #f2d98a; margin: 0dp 4dp 4dp 4dp; }
+		.item {
+			display: inline-block;
+			width: 100dp;
+			margin: 3dp;
+			padding: 4dp;
+			text-align: center;
+			background-color: #3a342d;
+			border: 1dp #5a5040;
+		}
+		.item:hover { background-color: #5a4e3a; border-color: #f2d98a; }
+		.item img { width: 64dp; height: 64dp; }
+		.name { font-size: 13dp; }
+		.cost { font-size: 11dp; color: #b8b09a; }
+	</style>
+</head>
+<body data-model="industry_build">
+	<div id="menu" data-if="visible">
+		<div id="menutitle">Build</div>
+		<div data-rml="items"></div>
+	</div>
+</body>
+</rml>

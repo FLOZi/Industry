@@ -1,0 +1,130 @@
+function widget:GetInfo()
+	return {
+		name    = "Industry build menu",
+		desc    = "RmlUi build menu: what the selected builder can build, with costs; click to place",
+		author  = "FLOZi",
+		date    = "27 December 2026",
+		license = "GNU GPL, v2 or later",
+		layer   = 6,
+		enabled = true,
+	}
+end
+
+-- Phase 4: the build menu. It lists the build commands of the selected unit (the builders yard)
+-- as a grid; clicking one makes it the active command, so the next click on the map places it.
+-- Shares the "industry" RmlUi context with gui_info_panel.lua.
+
+local FONT = "fonts/FreeSansBold.otf"
+local HIDE_ENGINE_MENU = true -- the engine's order menu overlaps this one
+local CHECK_FRAMES = 6
+
+local context, document, handle
+local shown = { visible = false, items = "" }
+local lastKey = ""
+local frame = 0
+
+local function Escape(text)
+	return (tostring(text):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+end
+
+-- "bricks 15, timber 10" from the unitdef's costs (a serialized table in customParams)
+local function CostText(ud)
+	local raw = ud.customParams and ud.customParams.costs
+	if not raw then return "" end
+	local fn = loadstring("return " .. raw)
+	local ok, costs = pcall(fn or function() return nil end)
+	if not ok or type(costs) ~= "table" then return "" end
+	local names = {}
+	for goods in pairs(costs) do names[#names + 1] = goods end
+	table.sort(names)
+	local parts = {}
+	for _, goods in ipairs(names) do parts[#parts + 1] = goods .. " " .. costs[goods] end
+	return table.concat(parts, ", ")
+end
+
+-- The build commands the selection offers: { {unitDefID, name, cost, pic}, ... } in name order
+local function BuildOptions()
+	local options = {}
+	for _, desc in ipairs(Spring.GetActiveCmdDescs() or {}) do
+		if type(desc) == "table" and type(desc.id) == "number" and desc.id < 0 then
+			local ud = UnitDefs[-desc.id]
+			if ud then
+				options[#options + 1] = {
+					id = -desc.id,
+					name = ud.humanName ~= "" and ud.humanName or ud.name,
+					cost = CostText(ud),
+					pic = ud.buildpicname,
+				}
+			end
+		end
+	end
+	table.sort(options, function(a, b) return a.name < b.name end)
+	return options
+end
+
+local function Markup(options)
+	local out = {}
+	for _, o in ipairs(options) do
+		out[#out + 1] = string.format('<div class="item" onclick="Build(%d)"><img src="unitpics/%s"/><div class="name">%s</div><div class="cost">%s</div></div>',
+			o.id, Escape(o.pic or ""), Escape(o.name), Escape(o.cost))
+	end
+	return table.concat(out)
+end
+
+-- Makes the unit the active command, as if its button in the engine's menu was pressed
+-- (called from the document as Build(id): no self, the id comes first)
+function widget.Build(a, b)
+	local unitDefID = tonumber(a) or tonumber(b)
+	if not unitDefID then return end
+	for index, desc in ipairs(Spring.GetActiveCmdDescs() or {}) do
+		if type(desc) == "table" and desc.id == -unitDefID then
+			Spring.SetActiveCommand(index, 1, true, false, false, false, false, false)
+			return
+		end
+	end
+end
+
+function widget:Initialize()
+	if not RmlUi then return end
+	pcall(RmlUi.LoadFontFace, FONT, true)
+	context = RmlUi.GetContext and RmlUi.GetContext("industry") or nil
+	context = context or RmlUi.CreateContext("industry")
+	if not context then
+		Spring.Echo("[industry] build menu: could not create an RmlUi context")
+		return
+	end
+	local _, vsy = Spring.GetViewGeometry()
+	pcall(function() context.dp_ratio = math.max(vsy / 1080, 0.75) end)
+	handle = context:OpenDataModel("industry_build", shown)
+	if not handle then
+		Spring.Echo("[industry] build menu: could not open the data model")
+		return
+	end
+	document = context:LoadDocument("LuaUI/Widgets/gui_build_menu.rml", widget)
+	if not document then
+		Spring.Echo("[industry] build menu: could not load the document")
+		return
+	end
+	document:Show()
+	if HIDE_ENGINE_MENU then Spring.SendCommands("ordermenu 0") end
+	Spring.Echo("[industry] build menu: ready")
+end
+
+function widget:Update()
+	if not handle then return end
+	frame = frame + 1
+	if frame % CHECK_FRAMES ~= 0 then return end
+	local options = BuildOptions()
+	local items = Markup(options)
+	local visible = #options > 0
+	-- only assign what changed: each assignment re-renders
+	if items ~= shown.items then handle.items = items; shown.items = items end
+	if visible ~= shown.visible then handle.visible = visible; shown.visible = visible end
+end
+
+function widget:Shutdown()
+	if HIDE_ENGINE_MENU and handle then Spring.SendCommands("ordermenu 1") end
+	if context and handle then context:RemoveDataModel("industry_build") end
+	if document then document:Close() end
+	document, handle = nil, nil
+end
