@@ -65,6 +65,11 @@ local function InfoLines(lines, height)
 	gl.PushMatrix()
 	gl.Billboard()
 	for i, line in ipairs(lines) do
+		-- "~bar|Working|0.30" is a progress bar for the info panel; here it is plain text
+		local label, fraction = line:match("^~bar|(.-)|([%d%.]+)$")
+		if label then
+			line = string.format("%s %d%%", label, math.floor((tonumber(fraction) or 0) * 100 + 0.5))
+		end
 		gl.Text(line, 60, height + 8 - (i - 1) * 16, 14, "o")
 	end
 	gl.PopMatrix()
