@@ -120,30 +120,16 @@ function SaveLoad.Restore(text)
 	-- the old game is gone: its delayed calls name its units and objects
 	GG.Delay.Clear()
 
+	-- The old units go first, so both games never count against the team's unit limit.
 	-- (Deserialize has forgotten which unit was whose, so the gadgets ignore these deaths.)
-	local function DestroyOld()
-		for _, unitID in ipairs(Sorted(old)) do
-			if Spring.ValidUnitID(unitID) then
-				Spring.DestroyUnit(unitID, false, true)
-			end
+	for _, unitID in ipairs(Sorted(old)) do
+		if Spring.ValidUnitID(unitID) then
+			Spring.DestroyUnit(unitID, false, true)
 		end
-		old = {}
 	end
 
 	local failed = {}
 	local objects = Objects()
-	local needed = 0
-	for _, obj in ipairs(objects) do
-		if type(obj.defName) == "string" and obj.defName ~= "" and obj.xyz then needed = needed + 1 end
-	end
-	-- Normally the old units go only after the new ones stand, so the team is never without
-	-- units (a game end rule that counts them would fire). But both sets at once may not fit
-	-- under the team's unit limit, and then the engine would refuse some of the new ones.
-	if Spring.GetTeamUnitCount(0) + needed > Spring.GetTeamMaxUnits(0) then
-		Spring.Echo("[industry] load: too many units to have both games at once, clearing the old one first")
-		DestroyOld()
-	end
-
 	for _, obj in ipairs(objects) do
 		obj.incoming, obj.outgoing = nil, nil -- see the notes at the top
 		if type(obj.defName) == "string" and obj.defName ~= "" and obj.xyz then
@@ -152,8 +138,6 @@ function SaveLoad.Restore(text)
 			end
 		end
 	end
-
-	DestroyOld()
 
 	-- with every unit back: what each object shows, and what it must set on its unit
 	for _, obj in ipairs(objects) do
