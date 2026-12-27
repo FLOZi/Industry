@@ -640,4 +640,66 @@ function FieldShape.ReachablePatches(furrows, x, z, walkable, margin)
 	return reached
 end
 
+-- Does the straight line from x1, z1 to x2, z2 cross the boundary?
+local function Crosses(outline, x1, z1, x2, z2)
+	local function Side(ax, az, bx, bz, px, pz) return (bx - ax) * (pz - az) - (bz - az) * (px - ax) end
+	for i, a in ipairs(outline) do
+		local b = outline[i % #outline + 1]
+		local s1, s2 = Side(a.x, a.z, b.x, b.z, x1, z1), Side(a.x, a.z, b.x, b.z, x2, z2)
+		if (s1 >= 0) ~= (s2 >= 0) then
+			local t1, t2 = Side(x1, z1, x2, z2, a.x, a.z), Side(x1, z1, x2, z2, b.x, b.z)
+			if (t1 >= 0) ~= (t2 >= 0) then return true end
+		end
+	end
+	return false
+end
+
+-- Where to go next on the shortest way from x, z to tx, tz (both outside) that keeps out of
+-- the outline: a point `clearance` beyond one of its corners. Returns nil if there is nothing
+-- in the way, or no way round. walkable: optional function(x, z) -> can that point be used?
+function FieldShape.WayRound(outline, x, z, tx, tz, clearance, walkable)
+	if not Crosses(outline, x, z, tx, tz) then return nil end
+	local n = #outline
+	local spots = { { x = tx, z = tz, far = 0 } } -- far: how far it is from there to the end; next: the spot after it
+	for i, c in ipairs(outline) do
+		local a, b = outline[(i - 2) % n + 1], outline[i % n + 1]
+		local la, lb = Distance(a.x, a.z, c.x, c.z), Distance(b.x, b.z, c.x, c.z)
+		local dx = (c.x - a.x) / la + (c.x - b.x) / lb
+		local dz = (c.z - a.z) / la + (c.z - b.z) / lb
+		local length = sqrt(dx * dx + dz * dz)
+		if length > 0.01 then -- (nobody need turn at a corner that is hardly a bend)
+			local sx, sz = c.x + dx / length * clearance, c.z + dz / length * clearance
+			if not FieldShape.Contains(outline, sx, sz) and (not walkable or walkable(sx, sz)) then
+				spots[#spots + 1] = { x = sx, z = sz, far = math.huge }
+			end
+		end
+	end
+	-- Work back from the end, nearest first, until reaching a spot that can be walked straight to
+	-- from the start by the shortest way
+	local best, bestLength = nil, math.huge
+	while true do
+		local at
+		for _, s in ipairs(spots) do
+			if not s.done and s.far < math.huge and (not at or s.far < at.far) then at = s end
+		end
+		if not at or at.far >= bestLength then break end
+		at.done = true
+		local length = at.far + Distance(x, z, at.x, at.z)
+		if length < bestLength and not Crosses(outline, x, z, at.x, at.z) then
+			best, bestLength = at, length
+		end
+		for _, s in ipairs(spots) do
+			if not s.done then
+				local far = at.far + Distance(at.x, at.z, s.x, s.z)
+				if far < s.far and not Crosses(outline, at.x, at.z, s.x, s.z) then s.far, s.next = far, at end
+			end
+		end
+	end
+	if not best then return nil end
+	-- One that they have as good as reached: on to the next, even if the corner still hides it.
+	-- (Leaving it out instead can send them back and forth between two ways round.)
+	if best.next and Distance(x, z, best.x, best.z) < clearance / 2 then best = best.next end
+	return best.x, best.z
+end
+
 return FieldShape

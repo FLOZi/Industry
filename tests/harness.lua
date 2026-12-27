@@ -156,6 +156,33 @@ function H.New(opts)
 	-- world.features[id] = {x, z, blocking, def}; put them there yourself
 	world.features = {}
 	G.FeatureDefs = { { name = "tree", xsize = 2, zsize = 2 }, { name = "rock", xsize = 6, zsize = 4 } }
+	G.FeatureDefNames = {}
+	for name, fd in pairs(dofile("Features/Fences.lua")) do
+		local id = #G.FeatureDefs + 1
+		G.FeatureDefs[id] = { name = name, xsize = 2, zsize = 2, customParams = { fence = tostring(fd.customParams.fence) } }
+		G.FeatureDefNames[name] = { id = id }
+	end
+	local nextFeature = 10000
+	S.CreateFeature = function(name, x, y, z, heading, team)
+		assert(G.FeatureDefNames[name], "no such feature def " .. tostring(name))
+		assert(heading >= -32768 and heading <= 32767 and team == -1)
+		nextFeature = nextFeature + 1
+		world.features[nextFeature] = { x = x, y = y, z = z, heading = heading, blocking = false, def = G.FeatureDefNames[name].id }
+		return nextFeature
+	end
+	S.DestroyFeature = function(id) assert(world.features[id]); world.features[id] = nil end
+	S.ValidFeatureID = function(id) return world.features[id] ~= nil end
+	S.SetFeatureHeadingAndUpDir = function(id, heading, x, y, z)
+		assert(math.abs(x * x + y * y + z * z - 1) < 0.001)
+		world.features[id].heading, world.features[id].up = heading, { x, y, z }
+	end
+	S.GetAllFeatures = function()
+		local ids = {}
+		for id in pairs(world.features) do ids[#ids + 1] = id end
+		table.sort(ids)
+		return ids
+	end
+	S.GetHeadingFromVector = function(x, z) return math.floor((math.atan2 or math.atan)(x, z) * 32767 / math.pi) end
 	S.GetFeaturesInRectangle = function(x1, z1, x2, z2)
 		local ids = {}
 		for id, f in pairs(world.features) do

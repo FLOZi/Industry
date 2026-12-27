@@ -53,6 +53,10 @@ if (gadgetHandler:IsSyncedCode()) then
 -- that: each map square a field covers is given a building mask that ordinary buildings
 -- (buildingMask 1, the default) don't match, so they show as blocked there.
 --
+-- Round a formed field is a fence (LuaRules/Includes/fence.lua). It is only for show, but
+-- folk with business in the field go in and out by the gate, and round the outside to get to
+-- it: see THE GATE. Anyone else who happens to be passing walks straight through.
+--
 -- Fields that hold oids:
 --   postfield  posts[i]      the corners in order round the field, itself included
 --              furrows[i].workerOid
@@ -64,6 +68,8 @@ local Building = State.classes.building
 local Field = State.classes.field
 local FieldShape = VFS.Include("LuaRules/Includes/fieldshape.lua", nil, VFS.ZIP)
 local FieldPlan = VFS.Include("LuaRules/Includes/fieldplan.lua", nil, VFS.ZIP)
+
+local Fence = VFS.Include("LuaRules/Includes/fence.lua", nil, VFS.ZIP)
 
 local Task = GG.Task
 
@@ -91,6 +97,14 @@ local NEARLY_DIST, NEARLY_FRAMES = 16, 45 -- or this near for this long (someone
 local END_DIST = 12 -- near enough to the far end to call it done
 local MAX_STRAY = 12 -- further than this to the side of a furrow is not working it
 local STUCK_DIST, STUCK_FRAMES = 16, 300 -- not getting further than this in ten seconds
+
+-- Going through the gate, in elmos
+local GATE_AWAY = 20 -- they go to this far in front of the middle of it, then this far behind
+local GATE_CLEAR = 12 -- past it by this much is through it
+local GATE_LANE = 10 -- within this of its middle, to the side, is lined up to go through
+local GATE_AHEAD = 44 -- and if no further than this from it, need not stop in front first
+local ROUND_CORNERS = 20 -- how far from the corners of a field to go round it
+local GATE_STUCK_FRAMES = 150 -- if they get nowhere for this long, they stop trying to use it
 
 -- To the centre of a grid square, as the engine does for a 1x1 building or a 3x3 one
 local function Snap(x)
@@ -410,7 +424,19 @@ PostField.Protect = function(self)
 		end
 	end
 	covered[self.oid] = cover
+	Fence.Set(self.oid, self.outline, self:GateEdge())
 	self:FaceOut()
+end
+
+-- Which edge of the outline is the gate: the index of the corner it starts from
+PostField.GateEdge = function(self)
+	for i, a in ipairs(self.outline) do
+		local b = self.outline[i % #self.outline + 1]
+		if math.abs((a.x + b.x) / 2 - self.xyz[1]) < 0.1 and math.abs((a.z + b.z) / 2 - self.xyz[3]) < 0.1 then
+			return i
+		end
+	end
+	return nil
 end
 
 -- Turns the gate to lie along its piece of the boundary, facing out of the field. (Only how
@@ -473,6 +499,7 @@ end
 
 PostField.OnDestroyed = function(self)
 	Uncover(self.oid)
+	Fence.Clear(self.oid)
 	shown[self.oid] = nil
 	SendToUnsynced("FieldGone", self.oid)
 	for _, oid in ipairs(self.posts) do
@@ -686,9 +713,77 @@ PostField.Tick = function(self)
 end
 
 
+-- THE GATE
+-- Folk with business in a field go round the outside of it and in or out by the gate. What
+-- follows is asked at every check on the way and works from where they are by then. `trip` is
+-- a table that lasts as long as the trip does: here it gets
+--   wayX, wayZ, wayFrame  where they were when they last got anywhere
+--   direct                they got nowhere for too long, so go straight there from now on
+
+local function GivenUp(trip, x, z)
+	local frame = Spring.GetGameFrame()
+	if not trip.wayFrame or (x - trip.wayX) ^ 2 + (z - trip.wayZ) ^ 2 > STUCK_DIST ^ 2 then
+		trip.wayX, trip.wayZ, trip.wayFrame = x, z, frame
+	elseif frame - trip.wayFrame > GATE_STUCK_FRAMES then
+		trip.direct = true
+	end
+	return trip.direct
+end
+
+-- From x, z to tx, tz, both outside the field: where to go next to keep out of it, or nil if
+-- it is not in the way
+local function RoundField(field, x, z, tx, tz)
+	return FieldShape.WayRound(field.outline, x, z, tx, tz, ROUND_CORNERS, Walkable)
+end
+
+-- Someone at x, z has to go in (or out) by the field's gate. Returns where to go next, or nil
+-- if they are through, or there is no way to use it.
+local function ThroughGate(field, x, z, goingOut)
+	local outX, outZ = math.sin(field.heading), math.cos(field.heading)
+	local side = goingOut and 1 or -1 -- which side of it they want to be
+	local gx, gz = field.xyz[1], field.xyz[3]
+	local past = ((x - gx) * outX + (z - gz) * outZ) * side
+	local lane = math.abs((x - gx) * outZ - (z - gz) * outX) < GATE_LANE
+	if FieldShape.Contains(field.outline, x, z) ~= goingOut and not (lane and math.abs(past) < GATE_CLEAR) then
+		return nil
+	end
+	local function Spot(distance)
+		return gx + outX * side * distance, gz + outZ * side * distance
+	end
+	local nearX, nearZ = Spot(-GATE_AWAY)
+	local farX, farZ = Spot(GATE_AWAY)
+	if not (Walkable(nearX, nearZ) and Walkable(farX, farZ)) then return nil end
+	if lane and past > -GATE_AHEAD then return farX, farZ end
+	if not goingOut then
+		local rx, rz = RoundField(field, x, z, nearX, nearZ)
+		if rx then return rx, rz end
+	end
+	return nearX, nearZ
+end
+
+-- For cmd_deliver.lua: someone at x, z is on their way to tx, tz, and works in this field or is
+-- fetching from it or bringing something to it. Returns where to go next, or nil if they can
+-- go straight there.
+GG.WayByGate = function(field, trip, x, z, tx, tz)
+	if field.type ~= "postfield" or not (field.formed and field.heading) then return nil end
+	if trip.direct or GivenUp(trip, x, z) then return nil end
+	local inside = FieldShape.Contains(field.outline, x, z)
+	if tx == field.xyz[1] and tz == field.xyz[3] then -- to the gate, which can be reached from either side
+		if inside then return nil end
+		return RoundField(field, x, z, tx + math.sin(field.heading) * 4, tz + math.cos(field.heading) * 4)
+	elseif FieldShape.Contains(field.outline, tx, tz) then
+		return nil
+	end
+	local gx, gz = ThroughGate(field, x, z, true)
+	if gx then return gx, gz end
+	if inside then return nil end -- there is no way out by the gate
+	return RoundField(field, x, z, tx, tz)
+end
+
+
 -- CMD_WORK, given to a worker with its field's gate as the target
--- Runtime only: walking[unitID] = {furrow, started, nearly, x, z, frame}. started: it has
--- reached the furrow. nearly: the frame it got within NEARLY_DIST of the start. x, z, frame: where it was when it last got anywhere.
+-- Runtime only: walking[unitID] = {furrow, entered, started, nearly, x, z, frame}. entered:
+-- it is in the field, and stays so for the whole job. started: it has reached the furrow. nearly: the frame it got within NEARLY_DIST of the start. x, z, frame: where it was when it last got anywhere.
 local walking = {}
 
 local function AllowWork(unitID, gateID)
@@ -708,8 +803,20 @@ local function WorkStep(unitID, gateID)
 	if not furrow then return true end
 	local walk = walking[unitID]
 	if not walk or walk.furrow ~= furrow then
-		walk = { furrow = furrow, started = false, x = x, z = z, frame = frame }
+		walk = { furrow = furrow, entered = walk and walk.entered, started = false, x = x, z = z, frame = frame }
 		walking[unitID] = walk
+	end
+	if not walk.entered then
+		local gx, gz
+		if field.heading and not GivenUp(walk, x, z) then
+			gx, gz = ThroughGate(field, x, z, false)
+		end
+		if gx then
+			walk.x, walk.z, walk.frame = x, z, frame -- (it is not the furrow that it might be stuck on)
+			Spring.SetUnitMoveGoal(unitID, gx, Spring.GetGroundHeight(gx, gz), gz, GOAL_RADIUS)
+			return false
+		end
+		walk.entered = true
 	end
 
 	-- where it is along the furrow, and how far to the side
@@ -738,7 +845,7 @@ local function WorkStep(unitID, gateID)
 	if IsDone(furrow) then
 		furrow = field:Claim(worker, x, z, furrow.patch)
 		if not furrow then return true end
-		walk = { furrow = furrow, started = false, x = x, z = z, frame = frame }
+		walk = { furrow = furrow, entered = true, started = false, x = x, z = z, frame = frame }
 		walking[unitID] = walk
 	end
 
@@ -768,6 +875,7 @@ function gadget:GameFrame(n)
 	table.sort(gone)
 	for _, oid in ipairs(gone) do
 		Uncover(oid)
+		Fence.Clear(oid)
 		shown[oid] = nil
 		SendToUnsynced("FieldGone", oid)
 	end
@@ -777,7 +885,10 @@ end
 function gadget:Shutdown()
 	local oids = {}
 	for oid in pairs(covered) do oids[#oids + 1] = oid end
-	for _, oid in ipairs(oids) do Uncover(oid) end
+	for _, oid in ipairs(oids) do
+		Uncover(oid)
+		Fence.Clear(oid)
+	end
 end
 
 function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
@@ -868,6 +979,7 @@ function gadget:UnitCreated(unitID, unitDefID)
 end
 
 function gadget:Initialize()
+	Fence.RemoveStrays()
 	Spring.SetCustomCommandDrawData(CMD_WORK, "Working", {1,0.5,0,.8}, false)
 	for _, unitID in ipairs(Spring.GetAllUnits()) do
 		gadget:UnitCreated(unitID, Spring.GetUnitDefID(unitID))

@@ -730,5 +730,167 @@ test("the food chain runs from a gate field: wheat to the mill to the bakery", f
 	truthy(seen, "ind_dump shows the gate field's crop and store")
 end)
 
+-- the fence standing: its rails, and where the middle one begins and ends, less its height; and
+-- how many stakes there are
+local function panels(w)
+	local list, stakes = {}, 0
+	for id, f in pairs(w.features) do
+		local name = w.G.FeatureDefs[f.def].name
+		if name == "fence_stake" then
+			stakes = stakes + 1
+			truthy(f.up == nil, "stakes stand upright")
+		elseif name:find("^fence_rails") then
+			local length = tonumber(name:match("%d+$"))
+			local a, up = f.heading * math.pi / 32767, f.up
+			local s = -(up[1] * math.sin(a) + up[3] * math.cos(a)) -- sin of the climb; up[2] is the cos
+			local x, z = f.x - math.sin(a) * 6 * s, f.z - math.cos(a) * 6 * s
+			local y = f.y + 6 * up[2] - 6
+			list[#list + 1] = { id = id, x = x, y = y, z = z, length = length,
+				x2 = x + math.sin(a) * length * up[2], z2 = z + math.cos(a) * length * up[2], y2 = y + length * s }
+		end
+	end
+	table.sort(list, function(a, b) return a.id < b.id end)
+	return list, stakes
+end
+
+test("a fence goes round the field, up hill and down, with a gap for the gate", function()
+	local w, State, yard, place, spawn = started()
+	local F = w.G.VFS.Include("LuaRules/Includes/fieldshape.lua")
+	w.G.Spring.GetGroundHeight = function(x, z) return 100 + 12 * math.sin(x / 40) + 9 * math.cos(z / 50) end
+	local gate = spawn("field_gate", 1200, 1200)
+	eq(#panels(w), 0, "not until it is a field")
+	spawn("field_post", 1520, 1200); spawn("field_post", 1600, 1480); local c = spawn("field_post", 1200, 1520)
+	local list, stakes = panels(w)
+	local total = 0
+	eq(stakes, #list - 4, "one between each pair, and none where there is a post")
+	for _, p in ipairs(list) do
+		total = total + math.sqrt((p.x2 - p.x) ^ 2 + (p.z2 - p.z) ^ 2)
+		truthy(F.DistanceTo(gate.outline, p.x, p.z) < 0.1 and F.DistanceTo(gate.outline, p.x2, p.z2) < 2.1, "along the boundary")
+		truthy(math.abs(p.y2 - w.G.Spring.GetGroundHeight(p.x2, p.z2)) < 1.5, "the rails end where the next begin")
+		truthy(math.abs(p.y - w.G.Spring.GetGroundHeight(p.x, p.z)) < 1.5, "and start at the right height")
+		truthy((p.x - gate.xyz[1]) ^ 2 + (p.z - gate.xyz[3]) ^ 2 > 13.5 ^ 2, "not across the gate")
+	end
+	local round = F.Perimeter(gate.outline) - 28.4
+	truthy(total > round - 1 and total < round + 2 * #list, "all the way round: " .. total .. " of " .. round)
+	-- a new corner: only the fence that it changes is put up afresh
+	local before = {}
+	for _, p in ipairs(list) do before[p.id] = true end
+	spawn("field_post", 1400, 1600)
+	local kept = 0
+	for _, p in ipairs(panels(w)) do if before[p.id] then kept = kept + 1 end end
+	truthy(kept > 20 and kept < #list, kept .. " left alone")
+	w.Command("roundtrip"); w.Step(20)
+	local n = #panels(w)
+	w.G.Spring.DestroyUnit(State.Get(gate.oid).unitID)
+	truthy(n > 0); eq(#panels(w), 0, "gone with the field")
+end)
+
+test("neighbours share a fence, and it outlives either of them", function()
+	local w, State, yard, place, spawn, join = started()
+	local one, b, c = square(spawn, 1200, 1200)
+	w.Step(20)
+	local n = #panels(w)
+	local two = spawn("field_gate", 1840, 1200)
+	join(b); join(c); w.Step(20)
+	truthy(two.formed)
+	local seen = {}
+	for _, p in ipairs(panels(w)) do
+		local key = p.x .. "," .. p.z .. "," .. math.floor(p.x2) .. "," .. math.floor(p.z2)
+		truthy(not seen[key], "two in one place"); seen[key] = true
+	end
+	w.G.Spring.DestroyUnit(two.unitID)
+	eq(#panels(w), n, "the first still has all of its fence")
+	eq(select(2, panels(w)), n - 4)
+	for _, g in ipairs(w.gadgets) do if g.path:find("production_fields") then g.gadget:Shutdown() end end
+	eq(next(w.features), nil, "cleared when the gadgets are reloaded")
+end)
+
+test("no fence across deep water", function()
+	local w, State, yard, place, spawn = started()
+	w.G.Spring.GetGroundHeight = function(x) return math.abs(x - 1360) < 40 and -30 or 10 end
+	square(spawn, 1200, 1200)
+	truthy(#panels(w) > 30)
+	for _, p in ipairs(panels(w)) do truthy(math.abs(p.x - 1360) >= 40 and math.abs(p.x2 - 1360) > 37) end
+end)
+
+-- Every place a unit crosses the boundary, as how far that is from the middle of the gate
+local function crossings(w, gate, ids)
+	local F = w.G.VFS.Include("LuaRules/Includes/fieldshape.lua")
+	local was, far, count = {}, 0, 0
+	return function()
+		for _, id in ipairs(ids) do
+			local x, _, z = w.G.Spring.GetUnitPosition(id)
+			if x then
+				local now = F.Contains(gate.outline, x, z)
+				if was[id] ~= nil and was[id] ~= now then
+					count = count + 1
+					far = math.max(far, math.sqrt((x - gate.xyz[1]) ^ 2 + (z - gate.xyz[3]) ^ 2))
+				end
+				was[id] = now
+			end
+		end
+		return far, count
+	end
+end
+
+test("field workers come and go by the gate", function()
+	local w, State, yard, place, spawn = started()
+	-- the gate half way along the top, so that the way to most rows is not through it
+	local gate = spawn("field_gate", 1360, 1200)
+	spawn("field_post", 1520, 1200); spawn("field_post", 1520, 1520); spawn("field_post", 1200, 1520); spawn("field_post", 1200, 1200)
+	local store = w.G.GG.ObjectFactory["warehouse"]:Begin("warehouse", 1000, 0, 1360, 0, true)
+	local ids = {}
+	for i = 1, 4 do
+		local worker = State.classes.worker:Begin(1100 + i * 100, 0, 1100)
+		gate:AssignWorker(worker); ids[i] = worker.unitID
+	end
+	gate.fallowTicks = 1000
+	local look = crossings(w, gate, ids)
+	w.StepUntil(function() look() return gate.state == 2 end, 40000, "sown")
+	local far, count = look()
+	truthy(count >= 4 and far < 20, count .. " crossings, up to " .. far .. " from the middle of the gate")
+	truthy(math.abs(gate.yield - gate:Capacity("wheat")) < 1, "and none of the furrows were given up on")
+	-- and out again, with wheat for the warehouse, and home round the corner of the field
+	gate.growth = 99
+	w.StepUntil(function()
+		look()
+		return store:Stock("wheat") > 5
+	end, 60000, "wheat in the warehouse")
+	far, count = look()
+	truthy(count > 6 and far < 20, count .. " crossings, up to " .. far)
+end)
+
+test("folk who fetch from a field go round it to the gate, and round it again to leave", function()
+	local w, State, yard, place, spawn = started()
+	local gate = spawn("field_gate", 1360, 1200)
+	spawn("field_post", 1520, 1200); spawn("field_post", 1520, 1520); spawn("field_post", 1200, 1520); spawn("field_post", 1200, 1200)
+	local mill = w.G.GG.ObjectFactory["producer"]:Begin("mill", 1360, 0, 1700, 0, true) -- behind it
+	local ids = {}
+	for i = 1, 2 do
+		local worker = State.classes.worker:Begin(1300 + i * 40, 0, 1760)
+		mill:AssignWorker(worker); ids[i] = worker.unitID
+	end
+	gate:ReceiveResource("wheat", 20)
+	local look = crossings(w, gate, ids)
+	w.StepUntil(function() look() return mill:Stock("flour") > 1 end, 20000, "flour")
+	local far, count = look()
+	truthy(count == 0 or far < 30, count .. " crossings, up to " .. far)
+end)
+
+test("a gate that can't be got through does not hold anyone up", function()
+	local w, State, yard, place, spawn = started()
+	local gate = spawn("field_gate", 1360, 1200)
+	spawn("field_post", 1520, 1200); spawn("field_post", 1520, 1520); spawn("field_post", 1200, 1520); spawn("field_post", 1200, 1200)
+	for i = 1, 2 do gate:AssignWorker(State.classes.worker:Begin(1300, 0, 1000)) end
+	local move = w.G.Spring.SetUnitMoveGoal
+	w.G.Spring.SetUnitMoveGoal = function(id, x, y, z, r)
+		if z < 1200 then x, _, z = w.G.Spring.GetUnitPosition(id) end -- there is no getting to the front of it
+		return move(id, x, y, z, r)
+	end
+	gate.fallowTicks = 1000
+	w.StepUntil(function() return gate.state == 2 end, 40000, "sown")
+	for _, f in ipairs(gate.furrows) do truthy(not f.skipped) end
+end)
+
 print(("fields: %d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

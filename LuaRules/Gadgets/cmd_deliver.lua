@@ -86,11 +86,33 @@ end
 -- Sending a unit somewhere makes the engine plan a path, so the order is repeated only now
 -- and then (in case it has been lost), not every time we are asked
 local REISSUE_FRAMES = 60
+
+-- Anyone who works in a fenced field, or is fetching from it or bringing something to it,
+-- uses its gate: returns where to go next to do so, or nil to go straight there.
+local function WayByGate(unitID, rec)
+	if not GG.WayByGate then return nil end -- (production_fields.lua is not loaded)
+	local worker = GG.State.GetByUnit(unitID)
+	local x, _, z = GetUnitPosition(unitID)
+	for _, oid in ipairs({ worker and worker.workplaceOid or 0, rec.sourceOid or 0, rec.targetOid or 0 }) do
+		local field = GG.State.Get(oid)
+		if field then
+			local gx, gz = GG.WayByGate(field, rec, x, z, rec.x, rec.z)
+			if gx then return gx, gz end
+		end
+	end
+	return nil
+end
+
 local function GoTo(unitID, rec)
 	local frame = Spring.GetGameFrame()
-	if rec.goalFrame and frame - rec.goalFrame < REISSUE_FRAMES then return end
-	rec.goalFrame = frame
-	SetUnitMoveGoal(unitID, rec.x, 0, rec.z, rec.half + STOP_DIST)
+	local radius = STOP_DIST
+	local x, z = WayByGate(unitID, rec)
+	if not x then
+		x, z, radius = rec.x, rec.z, rec.half + STOP_DIST
+	end
+	if rec.goalX == x and rec.goalZ == z and frame - rec.goalFrame < REISSUE_FRAMES then return end
+	rec.goalX, rec.goalZ, rec.goalFrame = x, z, frame
+	SetUnitMoveGoal(unitID, x, 0, z, radius)
 end
 
 -- A trip that takes suspiciously long says where everyone is, once in a while, so that a
@@ -185,7 +207,7 @@ local function AllowFetch(unitID, worker, cp, targetID, sourceID, goods)
 	local tx, _, tz = GetUnitPosition(targetID)
 	deliverys[unitID] = {
 		stage = "toSource",
-		sourceOid = source.oid, src = { x = sx, z = sz, half = HalfSize(sourceID) },
+		sourceOid = source.oid, src = { x = sx, z = sz, half = HalfSize(sourceID), targetOid = source.oid },
 		targetOid = target.oid, x = tx, z = tz, half = HalfSize(targetID),
 		resource = goods, amount = amount,
 		outReserved = true, inReserved = true, -- which reservations are still held

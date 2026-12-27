@@ -210,6 +210,34 @@ for n = 1, 150 do
 end
 check(left > 100 and bare / left < 0.05, "nearly all the ground that is not ploughed is covered: " .. bare .. " of " .. left .. " bare")
 
+-- the way round the outside
+check(F.WayRound(square, -50, -50, 400, -50, 20) == nil, "nothing in the way")
+local wx, wz = F.WayRound(square, -50, 100, 160, -30, 20)
+check(math.abs(wx + 14.14) < 0.1 and math.abs(wz + 14.14) < 0.1, "round the nearest corner")
+check(F.WayRound(square, -50, 100, 160, -30, 20, function(x, z) return x > 0 or z > 0 end) ~= nil, "or another, if that one can't be used")
+check(F.WayRound(square, -50, 100, 160, -30, 20, function() return false end) == nil, "or there is no way")
+math.randomseed(4)
+for n = 1, 1000 do
+	local shape = {}
+	for _ = 1, 9 do shape = F.Insert(shape, math.random(0, 40) * 16 + 8, math.random(0, 40) * 16 + 8) or shape end
+	local x, z, tx, tz
+	repeat x, z = math.random(-100, 750), math.random(-100, 750) until not F.Contains(shape, x, z)
+	repeat tx, tz = math.random(-100, 750), math.random(-100, 750) until not F.Contains(shape, tx, tz)
+	-- walk it, as folk do: a step at a time, asking again on the way
+	local steps, crossed = 0, 0
+	while (x - tx) ^ 2 + (z - tz) ^ 2 > 64 and steps < 1000 do
+		steps = steps + 1
+		local gx, gz = F.WayRound(shape, x, z, tx, tz, 20)
+		gx, gz = gx or tx, gz or tz
+		local d = math.sqrt((gx - x) ^ 2 + (gz - z) ^ 2)
+		local s = math.min(12 / math.max(d, 0.01), 1)
+		x, z = x + (gx - x) * s, z + (gz - z) * s
+		if F.Contains(shape, x, z) then crossed = crossed + 1 end
+	end
+	check(steps < 1000, "walk " .. n .. " gets there")
+	check(crossed == 0, "walk " .. n .. " keeps out of the field")
+end
+
 -- patches, and which of them can be reached
 f = F.Furrows(square)
 check(F.MarkPatches(f) == 1, "an open field is one patch")

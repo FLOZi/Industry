@@ -120,5 +120,19 @@ for _, name in ipairs({ "cottage", "terrace" }) do
 	check(f ~= nil, name .. "'s model file exists")
 	if f then f:close() end
 end
+-- fence panels: a model for each, of the length it says
+local fences = 0
+for name, def in pairs(dofile("Features/Fences.lua")) do
+	fences = fences + 1
+	check(def.blocking == false and def.reclaimable == false and def.upright, name .. " is only for show")
+	local f = io.open("Objects3d/Building/" .. def.object:match("[^/]+$"), "rb")
+	check(f ~= nil, name .. "'s model file exists")
+	if f then
+		local data = f:read("*a")
+		f:close()
+		check(data:find("field_gate.png", 1, true), name .. " has its texture")
+	end
+end
+check(fences == 16, "a stake, and rails of every length from 4 to 32")
 print(failed == 0 and "unitdefs: ok" or (failed .. " failed"))
 os.exit(failed == 0 and 0 or 1)
