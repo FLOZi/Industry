@@ -20,6 +20,14 @@ local context, document, handle
 local HINT_TITLE, HINT_BODY = "Industry", "Select a building"
 local shown = { title = HINT_TITLE, body = HINT_BODY, tip = "", tipX = "0px", tipY = "0px" } -- always visible, so a missing panel means a render problem, not no data
 
+-- What a unit is called on screen: its description ("Windmill"), else its human name, else the
+-- unit's own name ("mill")
+local function DisplayName(ud)
+	if ud.tooltip and ud.tooltip ~= "" then return ud.tooltip end
+	if ud.humanName and ud.humanName ~= "" then return ud.humanName end
+	return ud.name
+end
+
 local function Escape(text)
 	return (tostring(text):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
 end
@@ -31,7 +39,7 @@ local function Describe()
 	local unitID = Spring.GetSelectedUnits()[1]
 	if not unitID then return nil end
 	local ud = UnitDefs[Spring.GetUnitDefID(unitID)]
-	local title = ud and (ud.humanName ~= "" and ud.humanName or ud.name) or "?"
+	local title = ud and DisplayName(ud) or "?"
 	if ud and ud.name:find("^folk") then
 		title = Spring.GetUnitTooltip(unitID) or title -- a person's own name
 	end
@@ -74,11 +82,10 @@ local function TipLines(kind, id)
 		local ud = UnitDefs[Spring.GetUnitDefID(id)]
 		if not ud then return lines end
 		if ud.name:find("^folk") then
-			lines[1] = Spring.GetUnitTooltip(id) or ud.humanName -- a person's own name
+			lines[1] = Spring.GetUnitTooltip(id) or DisplayName(ud) -- a person's own name
 		else
-			lines[1] = ud.humanName ~= "" and ud.humanName or ud.name
+			lines[1] = DisplayName(ud)
 		end
-		if ud.tooltip and ud.tooltip ~= "" and ud.tooltip ~= lines[1] then lines[#lines + 1] = ud.tooltip end
 		local health, maxHealth = Spring.GetUnitHealth(id)
 		if health and maxHealth and maxHealth > 0 then
 			lines[#lines + 1] = string.format("Health %d / %d", health, maxHealth)

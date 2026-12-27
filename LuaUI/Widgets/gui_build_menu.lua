@@ -24,6 +24,14 @@ local shown = { visible = false, items = "" }
 local lastKey = ""
 local frame = 0
 
+-- What a unit is called on screen: its description ("Windmill"), else its human name, else the
+-- unit's own name ("mill")
+local function DisplayName(ud)
+	if ud.tooltip and ud.tooltip ~= "" then return ud.tooltip end
+	if ud.humanName and ud.humanName ~= "" then return ud.humanName end
+	return ud.name
+end
+
 local function Escape(text)
 	return (tostring(text):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
 end
@@ -52,7 +60,7 @@ local function BuildOptions()
 			if ud then
 				options[#options + 1] = {
 					id = -desc.id,
-					name = ud.humanName ~= "" and ud.humanName or ud.name,
+					name = DisplayName(ud),
 					cost = CostText(ud),
 					pic = ud.buildpicname or (ud.name .. ".png"),
 				}
