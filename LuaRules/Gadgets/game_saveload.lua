@@ -131,8 +131,8 @@ function SaveLoad.Restore(text)
 		end
 	end
 
-	-- The old units go only now the new ones stand: the engine's game_end gadget ends the game
-	-- the moment a team has no units left. (Deserialize has forgotten which unit was whose,
+	-- The old units go only now the new ones stand, so the team is never without units (a game
+	-- end rule that counts them would fire). (Deserialize has forgotten which unit was whose,
 	-- so the gadgets ignore these deaths.)
 	for _, unitID in ipairs(Sorted(old)) do
 		if Spring.ValidUnitID(unitID) then
