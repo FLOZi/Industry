@@ -7,6 +7,7 @@ function widget:GetInfo()
 		license = "GNU GPL, v2 or later",
 		layer   = 6,
 		enabled = true,
+		handler = true, -- full access to the widget handler, which installing a layout handler needs
 	}
 end
 
@@ -123,7 +124,7 @@ function widget:Initialize()
 			widgetHandler:ConfigLayoutHandler(EmptyLayout)
 			Spring.ForceLayoutUpdate()
 		end)
-		if not ok then Spring.Echo("[industry] build menu: could not hide the engine menu: " .. tostring(err)) end
+		Spring.Echo(ok and "[industry] build menu: engine menu hidden" or ("[industry] build menu: could not hide the engine menu: " .. tostring(err)))
 	end
 	Spring.Echo("[industry] build menu: ready")
 end
