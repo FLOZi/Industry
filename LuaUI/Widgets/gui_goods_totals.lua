@@ -25,20 +25,22 @@ local function Name(goods)
 	return (goods:gsub("^%l", string.upper))
 end
 
+-- "Name 20" for one goods; the amount in a bold colour (see the .g rule in the document)
+local function Entry(goods)
+	return string.format('<span class="g">%s <b>%d</b></span>', Name(goods), totals[goods] or 0)
+end
+
+-- The summary row is the construction goods. The drop-down is a line of all the other goods
+-- (not these again).
 local function Markup()
 	local summary, all = {}, {}
-	for _, goods in ipairs(CONSTRUCTION) do
-		summary[#summary + 1] = string.format('<span class="g">%s <b>%d</b></span>', Name(goods), totals[goods] or 0)
-	end
 	local isConstruction = {}
-	for _, goods in ipairs(CONSTRUCTION) do isConstruction[goods] = true end
 	for _, goods in ipairs(CONSTRUCTION) do
-		all[#all + 1] = string.format('<div class="line">%s: <b>%d</b></div>', Name(goods), totals[goods] or 0)
+		isConstruction[goods] = true
+		summary[#summary + 1] = Entry(goods)
 	end
 	for _, goods in ipairs(order) do
-		if not isConstruction[goods] then
-			all[#all + 1] = string.format('<div class="line">%s: <b>%d</b></div>', Name(goods), totals[goods] or 0)
-		end
+		if not isConstruction[goods] then all[#all + 1] = Entry(goods) end
 	end
 	return table.concat(summary), table.concat(all)
 end

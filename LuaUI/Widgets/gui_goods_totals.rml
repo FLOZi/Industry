@@ -10,6 +10,7 @@
 			font-size: 14dp;
 			color: #e8e4d8;
 		}
+		div { display: block; } /* no default stylesheet: a div is not a block unless we say so */
 		#goods {
 			pointer-events: auto;
 			position: absolute;
@@ -23,12 +24,10 @@
 		}
 		#row { cursor: pointer; }
 		#row:hover { color: #f2d98a; }
-		.g { margin-right: 14dp; }
+		.g { margin-right: 22dp; }
 		.g b { color: #f2d98a; }
 		#more { margin-left: 6dp; color: #b8b09a; }
-		#all { margin-top: 6dp; padding-top: 4dp; border-top: 1dp #5a5040; }
-		.line { margin: 1dp 0dp; }
-		.line b { color: #f2d98a; }
+		#all { margin-top: 6dp; padding-top: 5dp; border-top: 1dp #5a5040; }
 	</style>
 </head>
 <body data-model="industry_goods">
