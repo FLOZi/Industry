@@ -81,7 +81,7 @@ local FALLOW, SOWING, GROWING, HARVESTING = 0, 1, 2, 3 -- Field.state
 local FALLOW_TICKS = 180 -- a minute, at a tick every 10 frames. TODO: seasons should decide this
 local ELMOS_PER_WHEAT = 16 -- of furrow, so a 16x16 elmo square gives one, as in the square fields
 local FEATURE_CLEARANCE = 8 -- elmos left unworked around a tree or rock: half a row
-local VERGE = 24 -- elmos of scrubby ground inside the fence
+local VERGE, VERGE_OUTSIDE = 24, 14 -- elmos of scrubby ground inside the fence, and outside it
 -- The trodden patch in the gateway, in elmos: along the fence, into the field, and outside it
 -- (gateway.png is drawn for these proportions)
 local GATEWAY_WIDTH, GATEWAY_DEPTH, GATEWAY_OUTSIDE = 100, 52, 10
@@ -298,7 +298,7 @@ PostField.LayFurrows = function(self)
 	end
 	self.unreachable = #all - #self.furrows
 	-- only for show: it is drawn under the furrows, so it is seen where they don't reach
-	self.verge = FieldShape.Verge(self.outline, VERGE, IsFarmland)
+	self.verge = FieldShape.Verge(self.outline, VERGE, VERGE_OUTSIDE, IsFarmland)
 	self.stores.wheat = math.floor(length / ELMOS_PER_WHEAT)
 	return length
 end

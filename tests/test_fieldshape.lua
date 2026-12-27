@@ -170,9 +170,13 @@ end
 local function inQuad(q, x, z)
 	return F.Contains({ { x = q[1], z = q[2] }, { x = q[3], z = q[4] }, { x = q[5], z = q[6] }, { x = q[7], z = q[8] } }, x, z)
 end
-local band = F.Verge(square, 24)
+local band = F.Verge(square, 24, 10)
 check(#band == 4, "a piece for each edge")
-band = F.Verge(square, 24, function(x) return math.abs(x - 160) > 20 end)
+for _, q in ipairs(band) do
+	check(math.abs(F.DistanceTo(square, q[1], q[2]) - 10 * math.sqrt(2)) < 0.01 and not F.Contains(square, q[1], q[2]), "it goes round the outside too")
+	check(F.Contains(square, q[5], q[6]), "and the inside")
+end
+band = F.Verge(square, 24, 10, function(x) return math.abs(x - 160) > 20 end)
 check(#band == 6, "broken where a river goes through")
 -- the patch in the gateway
 local g = F.Gateway(square, 160, 0, 0, -1, 100, 52, 10) -- the top edge, so out is up
@@ -188,7 +192,7 @@ local bare, left = 0, 0
 for n = 1, 150 do
 	local shape = {}
 	for _ = 1, 7 do shape = F.Insert(shape, math.random(0, 40) * 16 + 8, math.random(0, 40) * 16 + 8) or shape end
-	local verge, furrows = F.Verge(shape, 24), F.Furrows(shape)
+	local verge, furrows = F.Verge(shape, 24, 14), F.Furrows(shape)
 	for _, q in ipairs(verge) do
 		check((q[3] - q[1]) * (q[8] - q[2]) - (q[4] - q[2]) * (q[7] - q[1]) > -0.5, "field " .. n .. ": the band goes round the right way")
 		for s = 0, 10 do -- its sides stay in the field

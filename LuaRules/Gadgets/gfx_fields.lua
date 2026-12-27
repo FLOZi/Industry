@@ -20,7 +20,7 @@ end
 -- been worked, and the rest. The boundary between them follows the worker along the row.
 --
 -- Told what to draw by production_fields.lua:
--- Under the furrows, along the inside of the fence, is a band of scrubby dirt. It shows
+-- Under the furrows, along the fence, on both sides, is a band of scrubby dirt. It shows
 -- wherever they don't reach: beside a fence that is not parallel to them, and by the gate.
 -- In the gateway is a patch of trodden ground, over the ends of the furrows that stop there.
 -- The engine draws decals in the order they were made: the band, the furrows, the gateway.

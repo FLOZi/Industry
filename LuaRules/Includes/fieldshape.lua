@@ -437,13 +437,14 @@ function FieldShape.Furrows(outline, options)
 	return furrows, total
 end
 
--- A band along the inside of the outline, for the ground by the fence that is too awkward a
+-- A band along the outline, for the ground by the fence that is too awkward a
 -- shape to plough. One piece for each edge, or more if there is bad ground on the way.
 --   width     how far it reaches into the field
+--   outside   and how far out of it
 --   usable    (optional) function(x, z) -> boolean, as for Furrows
 -- Returns an array of pieces, each the x, z of four corners: along the fence, then back
 -- along the inside, always the same way round.
-function FieldShape.Verge(outline, width, usable)
+function FieldShape.Verge(outline, width, outside, usable)
 	local STEP = 16
 	local n = #outline
 	local turn = 0
@@ -462,13 +463,14 @@ function FieldShape.Verge(outline, width, usable)
 		local length = Distance(p.x, p.z, q.x, q.z)
 		dx[i], dz[i] = (q.x - p.x) / length, (q.z - p.z) / length
 	end
-	-- The point `w` in from both the edges that meet at corner i (less at a sharp one)
+	-- The point `w` in from both the edges that meet at corner i (less at a sharp one), or out
+	-- from them if it is negative
 	local function Inner(i, w)
 		local k = (i - 2) % n + 1 -- the edge before it
 		local mx, mz = -dz[k] - dz[i], dx[k] + dx[i]
 		local length = sqrt(mx * mx + mz * mz)
 		if length < 0.01 then return points[i].x, points[i].z end
-		local reach = math.min(w * 2 / length, w * 1.8)
+		local reach = w * math.min(2 / length, 1.8)
 		return points[i].x + mx / length * reach, points[i].z + mz / length * reach
 	end
 
@@ -480,6 +482,8 @@ function FieldShape.Verge(outline, width, usable)
 		local steps = math.max(math.ceil(edgeLength / STEP), 1)
 		local w = width
 		local ax, az, bx, bz
+		local oax, oaz = Inner(i, -outside)
+		local obx, obz = Inner(j, -outside)
 		-- narrower, if the field is too narrow for it here
 		while w >= 2 do
 			ax, az = Inner(i, w)
@@ -496,9 +500,14 @@ function FieldShape.Verge(outline, width, usable)
 			w = w * 0.75
 		end
 		if w >= 2 then
+			-- Beside a sharp corner a short edge can fold over: that one stays inside the fence
+			local ox, oz = obx - oax, obz - oaz
+			if ox * dx[i] + oz * dz[i] < 0 or ox * (az - oaz) - oz * (ax - oax) < 0 or ox * (bz - obz) - oz * (bx - obx) < 0 then
+				oax, oaz, obx, obz = a.x, a.z, b.x, b.z
+			end
 			local function Add(t1, t2)
 				pieces[#pieces + 1] = {
-					a.x + (b.x - a.x) * t1, a.z + (b.z - a.z) * t1, a.x + (b.x - a.x) * t2, a.z + (b.z - a.z) * t2,
+					oax + (obx - oax) * t1, oaz + (obz - oaz) * t1, oax + (obx - oax) * t2, oaz + (obz - oaz) * t2,
 					ax + (bx - ax) * t2, az + (bz - az) * t2, ax + (bx - ax) * t1, az + (bz - az) * t1,
 				}
 			end
