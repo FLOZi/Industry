@@ -118,7 +118,7 @@ PostField.unreachable = 0 -- how many furrows were left out as there is no way t
 PostField.sheaf = 0 -- cut, but not yet a whole unit of wheat (or no room for it)
 PostField.Init = function(self)
 	self.posts = {}
-	self.outline = {} -- {x, z} of each corner, once formed
+	self.outline = {} -- {x, z} all round it, once formed: the posts, and both ends of the gate
 	self.furrows = {} -- see fieldshape.lua
 end
 
@@ -136,7 +136,7 @@ PostField.Corners = function(self)
 	local corners = {}
 	for i, oid in ipairs(self.posts) do
 		local xyz = State.Get(oid).xyz
-		corners[i] = { x = xyz[1], z = xyz[3] }
+		corners[i] = { x = xyz[1], z = xyz[3], gate = oid == self.oid or nil }
 	end
 	return corners
 end
@@ -155,7 +155,7 @@ end
 
 -- Where in self.posts a corner at x, z would go, or nil if it does not fit
 PostField.IndexFor = function(self, x, z)
-	local _, index = FieldShape.Insert(self:Corners(), x, z)
+	local _, index = FieldPlan.Insert(self:Corners(), x, z)
 	return index
 end
 
@@ -173,7 +173,7 @@ PostField.RemovePost = function(self, postOid)
 	Remove(self.posts, postOid)
 	-- Leaving out a corner can make edges cross. If so, go round again from the gate; a
 	-- post that no longer fits anywhere is left standing on its own.
-	if #self.posts >= 3 and not FieldShape.IsSimple(self:Corners()) then
+	if #self.posts >= 3 and not FieldPlan.Shape(self:Corners()) then
 		local old = self.posts
 		self.posts = {}
 		for _, oid in ipairs(old) do
@@ -279,9 +279,16 @@ end
 
 PostField.TryForm = function(self)
 	if #self.posts < 3 or not self:AllBuilt() then return false end
-	local outline = self:Corners()
-	if not FieldShape.IsSimple(outline) then return false end
+	local outline, gateAt = FieldPlan.Shape(self:Corners())
+	if not outline then return false end
 	self.outline = outline
+	-- which way is out through the gate, as an angle from +z towards +x
+	local a, b = outline[gateAt], outline[gateAt + 1]
+	local outX, outZ = (a.z - b.z) / 32, (b.x - a.x) / 32
+	if FieldShape.Contains(outline, self.xyz[1] + outX, self.xyz[3] + outZ) then
+		outX, outZ = -outX, -outZ
+	end
+	self.heading = math.atan2(outX, outZ)
 	local length = self:LayFurrows()
 	self.formed = true
 	if self.state ~= FALLOW then
@@ -297,7 +304,7 @@ PostField.TryForm = function(self)
 	end
 	self.fallowTicks = 0 -- time to add another post, if it is fallow
 	self:Protect()
-	Spring.Echo("[fields] field " .. self.oid .. ": " .. #outline .. " corners, " .. #self.furrows .. " furrows"
+	Spring.Echo("[fields] field " .. self.oid .. ": " .. #self.posts .. " corners, " .. #self.furrows .. " furrows"
 		.. (self.unreachable > 0 and (", " .. self.unreachable .. " more out of reach") or ""))
 	return true
 end
@@ -320,7 +327,7 @@ local sentPlans = {}
 local function SendPlans()
 	local function Text(points)
 		local t = {}
-		for i, p in ipairs(points) do t[i] = p.x .. " " .. p.z end
+		for i, p in ipairs(points) do t[i] = p.x .. " " .. p.z .. (p.gate and " g" or " p") end
 		return table.concat(t, " ")
 	end
 	local present = {}
@@ -396,28 +403,12 @@ PostField.Protect = function(self)
 	self:FaceOut()
 end
 
--- Turns the gate square to the corner it stands on, facing out of the field. (Only how it
--- looks: see Scripts/Field_Gate.lua.) Called whenever the outline changes, and after a load.
+-- Turns the gate to lie along its piece of the boundary, facing out of the field. (Only how
+-- it looks: see Scripts/Field_Gate.lua.) Called when the outline changes, and after a load.
 PostField.FaceOut = function(self)
-	local n = #self.outline
-	for i, c in ipairs(self.outline) do
-		if c.x == self.xyz[1] and c.z == self.xyz[3] then
-			local a, b = self.outline[(i - 2) % n + 1], self.outline[i % n + 1]
-			local lengthA = math.sqrt((a.x - c.x) ^ 2 + (a.z - c.z) ^ 2)
-			local lengthB = math.sqrt((b.x - c.x) ^ 2 + (b.z - c.z) ^ 2)
-			-- along the gate, from one fence to the other; then a right angle from that
-			local alongX = (b.x - c.x) / lengthB - (a.x - c.x) / lengthA
-			local alongZ = (b.z - c.z) / lengthB - (a.z - c.z) / lengthA
-			local outX, outZ = -alongZ, alongX
-			if FieldShape.Contains(self.outline, c.x + outX, c.z + outZ) then
-				outX, outZ = -outX, -outZ
-			end
-			local env = Spring.UnitScript.GetScriptEnv(self.unitID)
-			if env and env.FaceOut then
-				Spring.UnitScript.CallAsUnit(self.unitID, env.FaceOut, math.atan2(outX, outZ))
-			end
-			return
-		end
+	local env = Spring.UnitScript.GetScriptEnv(self.unitID)
+	if self.formed and self.heading and env and env.FaceOut then
+		Spring.UnitScript.CallAsUnit(self.unitID, env.FaceOut, self.heading)
 	end
 end
 

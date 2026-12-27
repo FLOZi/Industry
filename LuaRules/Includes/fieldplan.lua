@@ -6,8 +6,10 @@
 -- two always agree. Pure Lua, no Spring dependency.
 --
 --   plan   {oid, formed, open, corners, outline}: what there is to know about a field
---            corners   {x, z} of every post placed so far, built or not, gate included
---            outline   {x, z} of its corners as it stands, if it has formed
+--            corners   {x, z} of every post placed so far, built or not, gate included:
+--                      the middle of it, with gate = true
+--            outline   {x, z} all round the field as it stands, if it has formed. The gate
+--                      is two points here, its two posts: see Shape
 --            open      can posts be added to it now?
 --   plans  Array of them, in oid order
 --------------------------------------------------------------------------------
@@ -15,6 +17,47 @@
 local FieldShape = VFS.Include("LuaRules/Includes/fieldshape.lua", nil, VFS.ZIP)
 
 local FieldPlan = {}
+
+-- From the middle of the gate to the middle of either of its posts, in the model
+local GATE_HALF = 14.2
+
+-- The outline that a field with these corners has. The gate counts as one corner until now;
+-- here it becomes a piece of the boundary, set square across the corner it stands on, with
+-- the fence joining its two posts.
+-- Returns the outline, and the index in it of the first of the gate's posts (the second is
+-- next); or nil if there are too few corners, or the edges would cross.
+function FieldPlan.Shape(corners)
+	local n = #corners
+	if n < 3 then return nil end
+	local outline, gateAt = {}, nil
+	for i, c in ipairs(corners) do
+		if c.gate then
+			local a, b = corners[(i - 2) % n + 1], corners[i % n + 1]
+			local lengthA = math.sqrt((a.x - c.x) ^ 2 + (a.z - c.z) ^ 2)
+			local lengthB = math.sqrt((b.x - c.x) ^ 2 + (b.z - c.z) ^ 2)
+			local dx = (b.x - c.x) / lengthB - (a.x - c.x) / lengthA
+			local dz = (b.z - c.z) / lengthB - (a.z - c.z) / lengthA
+			local length = math.sqrt(dx * dx + dz * dz)
+			if length < 0.001 then return nil end -- the fence doubles back on itself
+			-- to the nearest 1/16, so that it is the same number however it is passed about
+			dx = math.floor(dx / length * GATE_HALF * 16 + 0.5) / 16
+			dz = math.floor(dz / length * GATE_HALF * 16 + 0.5) / 16
+			gateAt = #outline + 1
+			outline[gateAt] = { x = c.x - dx, z = c.z - dz }
+			outline[gateAt + 1] = { x = c.x + dx, z = c.z + dz }
+		else
+			outline[#outline + 1] = { x = c.x, z = c.z }
+		end
+	end
+	if not FieldShape.IsSimple(outline) then return nil end
+	return outline, gateAt
+end
+
+-- Adds a post to a field's corners, where there is room for it with the gate as wide as it
+-- is. Returns the new corners and the index of the post, or nil if it does not fit.
+function FieldPlan.Insert(corners, x, z)
+	return FieldShape.Insert(corners, x, z, function(new) return FieldPlan.Shape(new) ~= nil end)
+end
 
 local function HasCorner(plan, x, z)
 	for _, c in ipairs(plan.corners) do
@@ -46,8 +89,9 @@ end
 --   ok       may it be placed?
 --   reason   if not, why not
 --   plan     the field it would join, if there is one
---   corners  that field's corners with the post among them, if it fits
---   index    which of them is the post
+--   shape    the outline the field would have: see Shape. With fewer than three corners
+--            it is just the corners, and not closed
+--   index    which point of it is the post
 --   other    the shape of the field that is in the way, if that is the reason
 function FieldPlan.Try(plans, x, z, joining)
 	local plan = FieldPlan.Choose(plans, x, z, joining)
@@ -55,24 +99,29 @@ function FieldPlan.Try(plans, x, z, joining)
 		return { ok = false, reason = joining and "there is no other field to join it to"
 			or "place a gate first (posts can only be added to a fallow field)" }
 	end
-	local corners, index = FieldShape.Insert(plan.corners, x, z)
+	local corners, index = FieldPlan.Insert(plan.corners, x, z)
 	if not corners then
 		return { ok = false, reason = "the field's edges would cross", plan = plan }
+	end
+	local shape, gateAt = corners, nil
+	if #corners >= 3 then
+		shape, gateAt = FieldPlan.Shape(corners)
+		if gateAt and gateAt < index then index = index + 1 end -- (the gate is two points)
 	end
 	if #corners >= 3 then
 		for _, other in ipairs(plans) do
 			if other ~= plan then
 				-- as it is now, and as it will be when the posts it is waiting for are up
-				for _, shape in ipairs({ other.outline, other.corners }) do
-					if #shape >= 3 and FieldShape.Overlap(corners, shape) then
+				for _, otherShape in ipairs({ other.outline, FieldPlan.Shape(other.corners) or {} }) do
+					if #otherShape >= 3 and FieldShape.Overlap(shape, otherShape) then
 						return { ok = false, reason = "it would overlap another field", plan = plan,
-							corners = corners, index = index, other = shape }
+							shape = shape, index = index, other = otherShape }
 					end
 				end
 			end
 		end
 	end
-	return { ok = true, plan = plan, corners = corners, index = index }
+	return { ok = true, plan = plan, shape = shape, index = index }
 end
 
 return FieldPlan

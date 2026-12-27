@@ -102,7 +102,7 @@ for _, d in ipairs(u.Visible()) do
 	local q = d.quad
 	local cross = (q[3] - q[1]) * (q[8] - q[2]) - (q[4] - q[2]) * (q[7] - q[1])
 	check(cross > 0, "corners go round the way the engine needs (TL, TR, BR, BL)")
-	for i = 1, 7, 2 do check(F.DistanceTo(gate.outline, q[i], q[i + 1]) < 0.2, "no corner sticks out of the field") end
+	for i = 1, 7, 2 do check(F.DistanceTo(gate.outline, q[i], q[i + 1]) < 0.2, "a corner sticks out of the field") end
 end
 
 -- the soil follows the workers

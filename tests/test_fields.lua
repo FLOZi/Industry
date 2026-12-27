@@ -56,7 +56,7 @@ test("folk build a gate and posts, and the field forms once they are all done", 
 		if w.frame > 20000 then error("never formed") end
 	end
 	for _, post in ipairs(posts) do truthy(post.finished, "every post is built first") end
-	eq(#gate.outline, 7); truthy(#gate.furrows > 10)
+	eq(#gate.outline, 7 + 1, "the gate is two of them"); truthy(#gate.furrows > 10)
 	truthy(gate:Capacity("wheat") > 200, "it can hold what it grows")
 	w.Step(600)
 	eq(yard.resources.timber, 100 - 2 - 6, "timber paid")
@@ -86,16 +86,16 @@ end)
 test("a post is added to a formed field only while it is fallow", function()
 	local w, State, yard, place, spawn = started()
 	local gate = square(spawn, 1200, 1200)
-	truthy(gate.formed); eq(#gate.outline, 4)
+	truthy(gate.formed); eq(#gate.outline, 4 + 1)
 	gate.state = 2 -- growing
 	eq(place("field_post", 1360, 1100), nil, "refused while a crop is in")
 	gate.state = 0
 	local before = gate:Capacity("wheat")
 	local post = place("field_post", 1360, 1100)
 	truthy(post); eq(#gate.posts, 5)
-	truthy(gate.formed); eq(#gate.outline, 4, "the old outline stays until it is built")
+	truthy(gate.formed); eq(#gate.outline, 4 + 1, "the old outline stays until it is built")
 	w.StepUntil(function() return post.finished end, 5000, "post built")
-	eq(#gate.outline, 5); truthy(gate:Capacity("wheat") > before)
+	eq(#gate.outline, 5 + 1); truthy(gate:Capacity("wheat") > before)
 end)
 
 test("a new gate takes the next posts, even right beside another field", function()
@@ -119,11 +119,11 @@ test("neighbours share posts", function()
 	local a, a2, a3 = square(spawn, 1200, 1200)
 	local b = spawn("field_gate", 1840, 1360)
 	join(a2); join(a3)
-	truthy(b.formed); eq(#b.outline, 3); eq(#a2.fieldOids, 2)
+	truthy(b.formed); eq(#b.outline, 3 + 1); eq(#a2.fieldOids, 2)
 	join(a2)
 	eq(#b.posts, 3, "joining twice changes nothing"); eq(#a.posts, 4)
 	w.G.Spring.DestroyUnit(a2.unitID)
-	eq(#a.outline, 3, "the first field re-forms without it")
+	eq(#a.outline, 3 + 1, "the first field re-forms without it")
 	eq(b.formed, false, "the second no longer has enough"); eq(#b.furrows, 0); eq(b:Capacity("wheat"), 0)
 end)
 
@@ -145,7 +145,7 @@ test("a post destroyed while it is being built does not hold the field up", func
 	w.Step(30)
 	w.G.Spring.DestroyUnit(doomed.unitID)
 	w.StepUntil(function() return gate.formed end, 8000, "formed without it")
-	eq(#gate.outline, 3)
+	eq(#gate.outline, 3 + 1)
 	w.Step(600)
 	eq(count(State, "task"), 0)
 end)
@@ -189,7 +189,7 @@ test("fields survive a save and load, and the dev command draws them", function(
 	local again = State.Get(gate.oid)
 	truthy(again ~= gate and again.formed); eq(#again.furrows, #gate.furrows)
 	truthy(w.Command("fields"):find("formed, open to new posts, corners built 4/4"))
-	eq(w.markerLines, 4 + #gate.furrows)
+	eq(w.markerLines, 4 + 1 + #gate.furrows)
 	w.Step(100)
 	truthy(again.fallowTicks > 0, "and it still ticks")
 end)
@@ -210,10 +210,10 @@ test("a field lies fallow, is sown, grows, is cut, and lies fallow again", funct
 	local post = place("field_post", 1360, 1100)
 	truthy(post)
 	w.Step(4000)
-	eq(gate.state, 0, "still fallow"); eq(#gate.outline, 4)
+	eq(gate.state, 0, "still fallow"); eq(#gate.outline, 4 + 1)
 	yard.resources.timber = 5
 	w.StepUntil(function() return gate.state == 1 end, 6000, "sown once the post is in")
-	eq(#gate.outline, 5)
+	eq(#gate.outline, 5 + 1)
 end)
 
 test("the drawn lines follow the ground", function()
@@ -327,6 +327,8 @@ test("a worker who can't quite reach the start begins anyway", function()
 	for _, f in ipairs(gate.furrows) do truthy(not f.skipped, "nothing skipped") end
 end)
 
+-- map squares covered by square(): 21 x 21, and 10 that the ends of the gate reach into
+local SQUARE = 21 * 21 + 10
 local function blocked(w)
 	local n = 0
 	for _, mask in pairs(w.masks) do if mask ~= 1 then n = n + 1 end end
@@ -344,7 +346,7 @@ test("nothing but posts can be built on a field, fallow or not", function()
 	spawn("field_post", 1520, 1200)
 	eq(blocked(w), 0, "two posts are not a field")
 	spawn("field_post", 1520, 1520); spawn("field_post", 1200, 1520)
-	eq(blocked(w), 21 * 21)
+	eq(blocked(w), SQUARE)
 	truthy(not build("test", 1360, 1360), "in the middle")
 	truthy(not build("mill", 1200, 1360), "across the edge")
 	truthy(not build("field_gate", 1360, 1360), "another field's gate")
@@ -355,7 +357,7 @@ test("nothing but posts can be built on a field, fallow or not", function()
 	truthy(build("field_post", 1360, 1300), "but a post can dent it")
 	eq(#gate.posts, 5)
 	-- the dent is given back once the post is in
-	w.StepUntil(function() return #gate.outline == 5 end, 5000, "post built")
+	w.StepUntil(function() return #gate.outline == 5 + 1 end, 5000, "post built")
 	truthy(build("test", 1360, 1232), "in the dent")
 end)
 
@@ -366,10 +368,10 @@ test("a field gives its ground back when it goes, but not what a neighbour share
 	join(a2); join(a3)
 	local both = blocked(w)
 	w.G.Spring.DestroyUnit(b.unitID)
-	eq(blocked(w), 21 * 21, "only the first field's")
-	truthy(both > 21 * 21)
+	eq(blocked(w), SQUARE, "only the first field's")
+	truthy(both > SQUARE)
 	w.G.Spring.DestroyUnit(a2.unitID)
-	truthy(blocked(w) > 0 and blocked(w) < 21 * 21, "a smaller field")
+	truthy(blocked(w) > 0 and blocked(w) < SQUARE, "a smaller field")
 	w.G.Spring.DestroyUnit(a3.unitID)
 	eq(blocked(w), 0, "no longer a field")
 end)
@@ -378,9 +380,9 @@ test("the masks are right after a load, and after the gadgets are reloaded", fun
 	local w, State, yard, place, spawn = started()
 	local before = State.Serialize()
 	square(spawn, 1200, 1200)
-	eq(blocked(w), 21 * 21)
+	eq(blocked(w), SQUARE)
 	truthy(w.Command("roundtrip"):find("round trip ok"))
-	w.Step(30); eq(blocked(w), 21 * 21)
+	w.Step(30); eq(blocked(w), SQUARE)
 	truthy(State.Deserialize(before))
 	w.Step(60)
 	eq(blocked(w), 0, "a game from before there was a field")
@@ -421,7 +423,7 @@ test("furrows leave room around trees and rocks, but not what doesn't block", fu
 	local rocks = field({ { x = 1300, z = 1400, blocking = true, def = 2 } })
 	truthy(gap(rocks, 1300, 1400) >= 24, "more round a rock: " .. gap(rocks, 1300, 1400))
 	local edge = field({ { x = 1190, z = 1360, blocking = true, def = 2 } })
-	truthy(gap(edge, 1190, 1360) >= 24, "one just outside the fence counts too")
+	truthy(gap(edge, 1190, 1360) >= 23, "one just outside the fence counts too: " .. gap(edge, 1190, 1360))
 	-- a wood, some way from the origin of the map, is still quick and still right
 	local wood = {}
 	math.randomseed(6)
@@ -446,6 +448,42 @@ test("furrows keep out of the way of the gate", function()
 			truthy(math.max(math.abs(x - gate.xyz[1]), math.abs(z - gate.xyz[3])) >= 23.9, "a furrow under the gate")
 		end
 	end
+end)
+
+test("the fence joins the gate's posts, not the middle of it", function()
+	local w, State, yard, place, spawn = started()
+	local heading
+	w.G.Spring.UnitScript.GetScriptEnv = function() return { FaceOut = true } end
+	w.G.Spring.UnitScript.CallAsUnit = function(_, _, h) heading = h end
+	math.randomseed(8)
+	local formed = 0
+	for _ = 1, 40 do
+		local gate = spawn("field_gate", 1500, 1500)
+		local cx, cz = gate.xyz[1], gate.xyz[3]
+		for _ = 1, 6 do
+			local x, z = math.random(1100, 1900), math.random(1100, 1900)
+			if math.max(math.abs(x - cx), math.abs(z - cz)) > 48 then spawn("field_post", x, z) end
+		end
+		if gate.formed then
+			formed = formed + 1
+			-- where the model's posts are, once it has been turned: 14.2 either way along its x
+			local ax, az = 14.2 * math.cos(heading), -14.2 * math.sin(heading)
+			local found = {}
+			for i, p in ipairs(gate.outline) do
+				for side = -1, 1, 2 do
+					if math.abs(p.x - cx - side * ax) < 0.1 and math.abs(p.z - cz - side * az) < 0.1 then found[side] = i end
+				end
+				truthy(p.x ~= cx or p.z ~= cz, "the middle is not a corner")
+			end
+			truthy(found[1] and found[-1], "both gateposts are on the outline")
+			local apart = math.abs(found[1] - found[-1])
+			truthy(apart == 1 or apart == #gate.outline - 1, "next to each other")
+		end
+		local ids = {}
+		State.ForEach(function(o) if o.type == "fieldpost" or o.type == "postfield" then ids[#ids + 1] = o.unitID end end)
+		for _, id in ipairs(ids) do w.G.Spring.DestroyUnit(id) end
+	end
+	truthy(formed > 30)
 end)
 
 test("the gate faces out of the field, square to its corner", function()

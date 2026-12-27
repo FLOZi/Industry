@@ -184,6 +184,12 @@ for n = 1, 500 do
 	check(F.IsSimple(shape), "random field " .. n .. " is simple")
 	local fs, length = F.Furrows(shape, { margin = 0, minLength = 0, spacing = 4 })
 	check(near(length * 4 / F.Area(shape), 1, 0.05), "random field " .. n .. ": furrows cover the area")
+	for _, f in ipairs(F.Furrows(shape)) do
+		for c = 1, 7, 2 do
+			check(F.DistanceTo(shape, f.strip[c], f.strip[c + 1]) < 0.1, "random field " .. n .. ": a strip sticks out by "
+				.. F.DistanceTo(shape, f.strip[c], f.strip[c + 1]))
+		end
+	end
 	for _, a in ipairs(fs) do
 		if not F.Contains(shape, (a.x1 + a.x2) / 2, (a.z1 + a.z2) / 2) and a.length > 0.1 then
 			check(false, "random field " .. n .. ": a furrow is outside")

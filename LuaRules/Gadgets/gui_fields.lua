@@ -26,7 +26,7 @@ end
 --
 -- production_fields.lua keeps it up to date:
 --   FieldPlan      oid, formed, open, corners, outline   see fieldplan.lua. formed and open
---                  are 0 or 1; the last two are text, "x z x z ..."
+--                  are 0 or 1; the last two are text, "x z p x z p ...", with g for p at the gate
 --   FieldPlanGone  oid
 --------------------------------------------------------------------------------
 
@@ -47,8 +47,8 @@ local plans = {} -- in oid order
 
 local function Points(text)
 	local points = {}
-	for x, z in text:gmatch("(%S+) (%S+)") do
-		points[#points + 1] = { x = tonumber(x), z = tonumber(z) }
+	for x, z, kind in text:gmatch("(%S+) (%S+) (%S+)") do
+		points[#points + 1] = { x = tonumber(x), z = tonumber(z), gate = kind == "g" or nil }
 	end
 	return points
 end
@@ -135,8 +135,8 @@ function gadget:DrawWorld()
 	if result.other then
 		Outline(result.other, RED, 2)
 	end
-	if result.corners then
-		local corners, n, at = result.corners, #result.corners, result.index
+	if result.shape then
+		local corners, n, at = result.shape, #result.shape, result.index
 		local before, after = corners[(at - 2) % n + 1], corners[at % n + 1]
 		for i, a in ipairs(corners) do
 			local j = i % n + 1
@@ -144,7 +144,7 @@ function gadget:DrawWorld()
 				Edge(a, corners[j], WHITE, 2)
 			end
 		end
-		if n > 3 then -- (with three, the old edge is still there)
+		if #result.plan.corners > 2 then -- (it was closed already, so an edge has been split)
 			Edge(before, after, GREY, 1)
 		end
 		Edge(before, corners[at], colour, 3)
@@ -152,7 +152,7 @@ function gadget:DrawWorld()
 			Edge(corners[at], after, colour, 3)
 		end
 	elseif result.plan then -- it does not fit anywhere
-		Outline(result.plan.corners, WHITE, 2)
+		Outline(FieldPlan.Shape(result.plan.corners) or result.plan.corners, WHITE, 2)
 	end
 	gl.Color(colour[1], colour[2], colour[3], colour[4])
 	gl.LineWidth(3)

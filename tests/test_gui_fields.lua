@@ -91,11 +91,11 @@ draw(1200, 1200); check(text and text:find("place a gate first"), "no gate yet")
 local gate = spawn("field_gate", 1200, 1200); step()
 draw(1520, 1200); check(green() == 1 and #lines == 1 and not text, "one line from the gate")
 spawn("field_post", 1520, 1200); step()
-draw(1520, 1520); check(green() == 2 and white() == 1 and grey() == 0, "the third corner closes it")
+draw(1520, 1520); check(green() == 2 and white() == 1 + 1 and grey() == 0, "the third corner closes it")
 draw(1680, 1200); check(text and text:find("cross"), "three in a line")
 spawn("field_post", 1520, 1520); spawn("field_post", 1200, 1520); step()
 draw(1360, 1100)
-check(green() == 2 and white() == 3 and grey() == 1 and not text, "a fourth edge is split")
+check(green() == 2 and white() == 3 + 1 and grey() == 1 and not text, "a fourth edge is split")
 for _, l in ipairs(lines) do
 	for i, p in ipairs(l.points) do
 		check(math.abs(p[2] - p[1] / 100 - 3) < 0.01, "the lines follow the ground")
@@ -119,7 +119,7 @@ draw(0, 0); check(#lines == 0, "not on open ground")
 active = POST
 spawn("field_post", 1840, 1520); step()
 draw(1360, 1360)
-check(red() == 2 + 4 and green() == 0 and text and text:find("overlap"), "red, with the field that is in the way")
+check(red() == 2 + 5 and green() == 0 and text and text:find("overlap"), "red, with the field that is in the way")
 
 -- what it shows is what happens, wherever you click
 math.randomseed(5)

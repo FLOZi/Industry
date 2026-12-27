@@ -230,7 +230,11 @@ end
 -- A post outside the field pushes the boundary out, one inside dents it in.
 -- Returns the new outline and the index of the new post, or nil if no edge can take it.
 -- With fewer than 3 posts there is no field yet, so the post just goes on the end.
-function FieldShape.Insert(outline, x, z)
+--   accept   (optional) function(new outline) -> boolean: anything else it has to satisfy
+function FieldShape.Insert(outline, x, z, accept)
+	local function Fits(new)
+		return FieldShape.IsSimple(new) and (not accept or accept(new))
+	end
 	local n = #outline
 	local post = { x = x, z = z }
 	local function With(index)
@@ -245,7 +249,7 @@ function FieldShape.Insert(outline, x, z)
 		return With(n + 1), n + 1
 	elseif n == 2 then
 		local new = With(3)
-		if FieldShape.IsSimple(new) then return new, 3 end
+		if Fits(new) then return new, 3 end
 		return nil
 	end
 
@@ -266,7 +270,7 @@ function FieldShape.Insert(outline, x, z)
 	end)
 	for _, edge in ipairs(edges) do
 		local new = With(edge.index + 1)
-		if FieldShape.IsSimple(new) then
+		if Fits(new) then
 			return new, edge.index + 1
 		end
 	end
@@ -319,11 +323,26 @@ function FieldShape.Furrows(outline, options)
 	local rows = floor((vMax - vMin) / spacing + EPSILON)
 	local first = vMin + ((vMax - vMin) - (rows - 1) * spacing) / 2 -- share the slack
 
-	-- Where edge i meets the line at v, or the end of the edge if it stops short of that
+	-- Where the boundary meets the line at v, starting from edge i and following it round any
+	-- bends. If it turns back before it gets there, returns the point where it does. (u, v)
+	local n = #outline
 	local function EdgeAt(i, v)
-		local j = i % #outline + 1
-		v = math.max(math.min(vs[i], vs[j]), math.min(math.max(vs[i], vs[j]), v))
-		return us[i] + (v - vs[i]) / (vs[j] - vs[i]) * (us[j] - us[i])
+		for _ = 1, n do
+			local j = i % n + 1
+			local lo, hi = math.min(vs[i], vs[j]), math.max(vs[i], vs[j])
+			if v >= lo and v <= hi and lo < hi then
+				return us[i] + (v - vs[i]) / (vs[j] - vs[i]) * (us[j] - us[i]), v
+			end
+			local up = v > hi
+			local forward = (vs[j] > vs[i]) == up -- is it the end of the edge that is nearer to v?
+			local corner = forward and j or i
+			local beyond = forward and j % n + 1 or (i - 2) % n + 1
+			if vs[beyond] == vs[corner] or (vs[beyond] > vs[corner]) ~= up then
+				return us[corner], vs[corner]
+			end
+			i = forward and j or beyond -- (edge i is the one from corner i to the next)
+		end
+		return us[i], vs[i]
 	end
 
 	-- edge1, edge2: the edges that the furrow runs up to, or nil at an end that stops at
@@ -332,13 +351,20 @@ function FieldShape.Furrows(outline, options)
 		local length = u2 - u1
 		if length < minLength then return end
 		local va, vb = v - spacing / 2, v + spacing / 2
-		local ua1, ub1 = edge1 and EdgeAt(edge1, va) or u1, edge1 and EdgeAt(edge1, vb) or u1
-		local ua2, ub2 = edge2 and EdgeAt(edge2, va) or u2, edge2 and EdgeAt(edge2, vb) or u2
+		-- the ends of the strip's two sides, (ua, va) and (ub, vb), at the start (1) and end (2)
+		local function End(u, edge, side)
+			if edge then return EdgeAt(edge, side) end
+			return u, side
+		end
+		local ua1, va1 = End(u1, edge1, va)
+		local ua2, va2 = End(u2, edge2, va)
+		local ub1, vb1 = End(u1, edge1, vb)
+		local ub2, vb2 = End(u2, edge2, vb)
 		if ua1 > ua2 then ua1, ua2 = (ua1 + ua2) / 2, (ua1 + ua2) / 2 end -- a sharp corner
 		if ub1 > ub2 then ub1, ub2 = (ub1 + ub2) / 2, (ub1 + ub2) / 2 end
 		local strip = {
-			ua1 * dx - va * dz, ua1 * dz + va * dx, ua2 * dx - va * dz, ua2 * dz + va * dx,
-			ub2 * dx - vb * dz, ub2 * dz + vb * dx, ub1 * dx - vb * dz, ub1 * dz + vb * dx,
+			ua1 * dx - va1 * dz, ua1 * dz + va1 * dx, ua2 * dx - va2 * dz, ua2 * dz + va2 * dx,
+			ub2 * dx - vb2 * dz, ub2 * dz + vb2 * dx, ub1 * dx - vb1 * dz, ub1 * dz + vb1 * dx,
 		}
 		if row % 2 == 0 then u1, u2 = u2, u1 end
 		furrows[#furrows + 1] = {
@@ -355,7 +381,7 @@ function FieldShape.Furrows(outline, options)
 		for i = 1, #outline do
 			local j = i % #outline + 1
 			if (vs[i] > v) ~= (vs[j] > v) then
-				crossings[#crossings + 1] = { u = EdgeAt(i, v), edge = i }
+				crossings[#crossings + 1] = { u = (EdgeAt(i, v)), edge = i }
 			end
 		end
 		table.sort(crossings, function(p, q)
