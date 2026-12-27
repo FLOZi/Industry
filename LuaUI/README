@@ -1,4 +1,8 @@
 LuaUI/
 
-* Contains files to load the default widget handlers, typically left alone
+* Only our own widgets live here (Widgets/). There is no main.lua on purpose: the engine's
+  default LuaUI (the classic widget handler, with RmlUi set up, the F11 widget selector and
+  ConfigLayoutHandler) is used. We used to override it with jK's older LuaHandler entry point,
+  which has no ConfigLayoutHandler, so a widget could not hide the engine's command menu.
+* To go back to the old handler: `git revert` the commit that removed LuaUI/main.lua.
 * https://springrts.com/wiki/Lua:Environments#LuaUI
