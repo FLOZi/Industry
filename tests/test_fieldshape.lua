@@ -174,14 +174,15 @@ local band = F.Verge(square, 24)
 check(#band == 4, "a piece for each edge")
 band = F.Verge(square, 24, function(x) return math.abs(x - 160) > 20 end)
 check(#band == 6, "broken where a river goes through")
-for _, way in ipairs({ square, P(0, 0, 0, 320, 320, 320, 320, 0) }) do
-	local at = way == square and 1 or 4 -- the top edge, whichever way round it goes
-	local deepest = 0
-	for _, q in ipairs(F.Verge(way, 24, nil, at, 40)) do
-		if q[2] == 0 and q[4] == 0 then deepest = q[6] end
-	end
-	check(math.abs(deepest - 40) < 0.01, "deeper by the gate, whichever way round: " .. deepest)
-end
+-- the patch in the gateway
+local g = F.Gateway(square, 160, 0, 0, -1, 100, 52, 10) -- the top edge, so out is up
+check(g[1] == 110 and g[2] == -10 and g[3] == 210 and g[4] == -10 and g[6] == 52 and g[8] == 52, "in front of the gate and behind it")
+check((g[3] - g[1]) * (g[8] - g[2]) - (g[4] - g[2]) * (g[7] - g[1]) > 0, "the same way round as the rest")
+g = F.Gateway(square, 0, 160, -1, 0, 100, 52, 10)
+check((g[3] - g[1]) * (g[8] - g[2]) - (g[4] - g[2]) * (g[7] - g[1]) > 0 and g[5] == 52 and g[7] == 52, "whichever side it is on")
+g = F.Gateway(P(0, 0, 400, 0, 400, 40, 0, 40), 200, 0, 0, -1, 100, 52, 10)
+check(g[6] < 48 and g[3] - g[1] < 95, "smaller in a narrow field, but for its faded edge")
+
 math.randomseed(9)
 local bare, left = 0, 0
 for n = 1, 150 do

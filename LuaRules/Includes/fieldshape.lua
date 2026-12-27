@@ -441,10 +441,9 @@ end
 -- shape to plough. One piece for each edge, or more if there is bad ground on the way.
 --   width     how far it reaches into the field
 --   usable    (optional) function(x, z) -> boolean, as for Furrows
---   gateAt    (optional) the edge that is the gate, which has a band gateWidth deep
 -- Returns an array of pieces, each the x, z of four corners: along the fence, then back
 -- along the inside, always the same way round.
-function FieldShape.Verge(outline, width, usable, gateAt, gateWidth)
+function FieldShape.Verge(outline, width, usable)
 	local STEP = 16
 	local n = #outline
 	local turn = 0
@@ -453,15 +452,9 @@ function FieldShape.Verge(outline, width, usable, gateAt, gateWidth)
 		turn = turn + (p.x * q.z - q.x * p.z)
 	end
 	-- Go round so that the inside is always on the same hand
-	local points, deep = {}, {}
+	local points = {}
 	for i = 1, n do
-		if turn > 0 then
-			points[i] = outline[i]
-			deep[i] = i == gateAt
-		else
-			points[i] = outline[n + 1 - i]
-			deep[i] = gateAt ~= nil and i == (n - gateAt - 1) % n + 1
-		end
+		points[i] = turn > 0 and outline[i] or outline[n + 1 - i]
 	end
 	local dx, dz = {}, {}
 	for i, p in ipairs(points) do
@@ -485,18 +478,12 @@ function FieldShape.Verge(outline, width, usable, gateAt, gateWidth)
 		local b = points[j]
 		local edgeLength = Distance(a.x, a.z, b.x, b.z)
 		local steps = math.max(math.ceil(edgeLength / STEP), 1)
-		local w = deep[i] and gateWidth or width
+		local w = width
 		local ax, az, bx, bz
-		local spread = deep[i]
 		-- narrower, if the field is too narrow for it here
 		while w >= 2 do
-			if spread then -- the gateway: straight in, and spreading out
-				ax, az = a.x - dz[i] * w - dx[i] * w / 2, a.z + dx[i] * w - dz[i] * w / 2
-				bx, bz = b.x - dz[i] * w + dx[i] * w / 2, b.z + dx[i] * w + dz[i] * w / 2
-			else
-				ax, az = Inner(i, w)
-				bx, bz = Inner(j, w)
-			end
+			ax, az = Inner(i, w)
+			bx, bz = Inner(j, w)
 			if (bx - ax) * dx[i] + (bz - az) * dz[i] < 0 then -- a short edge: it comes to a point
 				ax, az = (ax + bx) / 2, (az + bz) / 2
 				bx, bz = ax, az
@@ -506,12 +493,7 @@ function FieldShape.Verge(outline, width, usable, gateAt, gateWidth)
 				fits = fits and FieldShape.Contains(outline, ax + (bx - ax) * s / steps, az + (bz - az) * s / steps)
 			end
 			if fits then break end
-			if spread then
-				spread = false -- no room to spread out: as at any other edge
-			else
-				spread = deep[i]
-				w = w * 0.75
-			end
+			w = w * 0.75
 		end
 		if w >= 2 then
 			local function Add(t1, t2)
@@ -537,6 +519,28 @@ function FieldShape.Verge(outline, width, usable, gateAt, gateWidth)
 		end
 	end
 	return pieces
+end
+
+-- The patch of trodden ground in the gateway: a rectangle, `outside` elmos of it outside the
+-- fence. Its edges are meant to fade out, so it may reach past a corner a little, but it is
+-- made smaller where the field is narrow. (outX, outZ) is the way out through the gate at x, z.
+-- Returns its corners as Verge does: along the outside, then back along the inside.
+function FieldShape.Gateway(outline, x, z, outX, outZ, width, depth, outside)
+	local ax, az = -outZ, outX -- along the fence, with the inside on the same hand as in Verge
+	local scale = 1
+	local function Inside(across, inwards)
+		return FieldShape.Contains(outline, x + (ax * across * width / 2 - outX * inwards * depth) * scale,
+			z + (az * across * width / 2 - outZ * inwards * depth) * scale)
+	end
+	while scale > 0.45 and not (Inside(0.55, 0.15) and Inside(-0.55, 0.15)
+		and Inside(0.55, 0.6) and Inside(-0.55, 0.6) and Inside(0, 0.85)) do
+		scale = scale - 0.1
+	end
+	local half, inwards, out = width / 2 * scale, depth * scale, outside * scale
+	return {
+		x - ax * half + outX * out, z - az * half + outZ * out, x + ax * half + outX * out, z + az * half + outZ * out,
+		x + ax * half - outX * inwards, z + az * half - outZ * inwards, x - ax * half - outX * inwards, z - az * half - outZ * inwards,
+	}
 end
 
 -- Marks each furrow with furrow.patch, a number shared by all those that can be reached

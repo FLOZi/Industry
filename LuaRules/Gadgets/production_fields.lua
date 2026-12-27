@@ -81,7 +81,10 @@ local FALLOW, SOWING, GROWING, HARVESTING = 0, 1, 2, 3 -- Field.state
 local FALLOW_TICKS = 180 -- a minute, at a tick every 10 frames. TODO: seasons should decide this
 local ELMOS_PER_WHEAT = 16 -- of furrow, so a 16x16 elmo square gives one, as in the square fields
 local FEATURE_CLEARANCE = 8 -- elmos left unworked around a tree or rock: half a row
-local VERGE, GATE_VERGE = 24, 56 -- elmos of scrubby ground inside the fence, and by the gate
+local VERGE = 24 -- elmos of scrubby ground inside the fence
+-- The trodden patch in the gateway, in elmos: along the fence, into the field, and outside it
+-- (gateway.png is drawn for these proportions)
+local GATEWAY_WIDTH, GATEWAY_DEPTH, GATEWAY_OUTSIDE = 100, 52, 10
 local MIN_NORMAL_Y = math.cos(math.rad(20)) -- ground steeper than this is not worked
 
 
@@ -295,8 +298,7 @@ PostField.LayFurrows = function(self)
 	end
 	self.unreachable = #all - #self.furrows
 	-- only for show: it is drawn under the furrows, so it is seen where they don't reach
-	local _, gateAt = FieldPlan.Shape(self:Corners())
-	self.verge = FieldShape.Verge(self.outline, VERGE, IsFarmland, gateAt, GATE_VERGE)
+	self.verge = FieldShape.Verge(self.outline, VERGE, IsFarmland)
 	self.stores.wheat = math.floor(length / ELMOS_PER_WHEAT)
 	return length
 end
@@ -457,6 +459,9 @@ end
 -- Runtime only: shown[oid] = {furrows, state, growth}, as last sent. The furrows table is
 -- compared by identity, so a field that has been laid afresh, or loaded, is sent again.
 local shown = {}
+local function Corners8(c)
+	return string.format("%.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f", c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])
+end
 local GROWTH_STEP = 5 -- how often to redraw a growing field, in %
 
 -- The part of the furrow that has been worked, which end of its strip that is measured
@@ -478,11 +483,14 @@ PostField.Show = function(self)
 				s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], Progress(furrow))
 		end
 		local verge = {}
-		for i, v in ipairs(self.verge or {}) do -- (there is none in an older save)
-			verge[i] = string.format("%.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f",
-				v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8])
+		for i, v in ipairs(self.verge or {}) do verge[i] = Corners8(v) end -- (there is none in an older save)
+		local gateway = ""
+		if self.formed and self.heading then
+			gateway = Corners8(FieldShape.Gateway(self.outline, self.xyz[1], self.xyz[3],
+				math.sin(self.heading), math.cos(self.heading), GATEWAY_WIDTH, GATEWAY_DEPTH, GATEWAY_OUTSIDE))
 		end
-		SendToUnsynced("FieldFurrows", self.oid, self.state, growth, table.concat(lines, "\n"), table.concat(verge, "\n"))
+		SendToUnsynced("FieldFurrows", self.oid, self.state, growth, table.concat(lines, "\n"),
+			table.concat(verge, "\n"), gateway)
 	elseif self.state == GROWING and last.growth ~= growth then
 		SendToUnsynced("FieldGrowth", self.oid, growth)
 	end

@@ -23,7 +23,7 @@ local function Unsynced(world, opts)
 		SetGroundDecalTexture = function(id, name, main)
 			get(id).texture = name
 			get(id).id = id
-			return (name == "maindecal_1" or name == "maindecal_2") and main == true
+			return name:find("^maindecal_[123]$") ~= nil and main == true
 		end,
 		SetGroundDecalNormal = function(id, x, y, z) get(id).up = x == 0 and y == 1 and z == 0 end,
 		SetGroundDecalQuadPosAndHeight = function(id, ...) local d = get(id); d.quad = { ... }; d.height = d.quad[9] end,
@@ -54,10 +54,11 @@ local function Unsynced(world, opts)
 			if u.actions[m[1]] then u.actions[m[1]]((table.unpack or unpack)(m)) end
 		end
 	end
-	function u.Visible(scrub) -- the furrows, or the band under them
+	function u.Visible(scrub, texture) -- the furrows, or the band under them
+		texture = texture or scrub and "maindecal_2" or "maindecal_1"
 		local list = {}
 		for _, d in pairs(u.decals) do
-			if d.alpha and d.alpha > 0 and d.texture == (scrub and "maindecal_2" or "maindecal_1") then list[#list + 1] = d end
+			if d.alpha and d.alpha > 0 and d.texture == texture then list[#list + 1] = d end
 		end
 		return list
 	end
@@ -86,6 +87,21 @@ local function Field(w, points, workers)
 	return gate
 end
 
+-- How many decals it takes to draw these strips: slanting ends are cut off
+local function Pieces(list)
+	local count = 0
+	for _, f in ipairs(list) do
+		local q = f.strip or f
+		local ux, uz = q[3] + q[5] - q[1] - q[7], q[4] + q[6] - q[2] - q[8]
+		local length = math.sqrt(ux * ux + uz * uz)
+		local function Lean(i, j) return ((q[i] - q[j]) * ux + (q[i + 1] - q[j + 1]) * uz) / length end
+		local a, b = math.abs(Lean(1, 7)), math.abs(Lean(3, 5))
+		count = count + 1
+		if length / 2 - a / 2 - b / 2 >= 8 then count = count + (a > 1 and 1 or 0) + (b > 1 and 1 or 0) end
+	end
+	return count
+end
+
 local w = H.New({ capacity = 1 })
 w.Start()
 local u = Unsynced(w)
@@ -101,18 +117,31 @@ local gate = Field(w, { { 1200, 1200 }, { 1520, 1200 }, { 1600, 1400 }, { 1520, 
 w.Step(20); u.Sync()
 local area = F.Area(gate.outline)
 check(gate.formed and gate.state == 0, "a fallow field")
-check(#u.Visible() == #gate.furrows, "one decal shows for each furrow when it is all one colour")
+check(#u.Visible() == Pieces(gate.furrows) and Pieces(gate.furrows) > #gate.furrows, "only as many decals as it takes, when it is all one colour")
+for _, scrub in ipairs({ true, false }) do
+	for _, d in ipairs(u.Visible(scrub)) do
+		local q = d.quad
+		local ux, uz = q[3] + q[5] - q[1] - q[7], q[4] + q[6] - q[2] - q[8]
+		local length = math.sqrt(ux * ux + uz * uz)
+		local lean = math.max(math.abs((q[1] - q[7]) * ux + (q[2] - q[8]) * uz), math.abs((q[3] - q[5]) * ux + (q[4] - q[6]) * uz)) / length
+		check(lean < 1.1 or length / 2 < 40, "a long decal with a slanting end would look smeared: " .. lean .. " in " .. length / 2)
+	end
+end
 check(math.abs(Covered(u) / area - 1) < 0.06, "they cover the field: " .. Covered(u) / area)
 for _, d in ipairs(u.Visible()) do
 	check(d.up and d.wrap == 64 and d.tint[4] == 0.5 and d.height > 0 and d.height < 40, "set up properly")
 	local q = d.quad
-	local cross = (q[3] - q[1]) * (q[8] - q[2]) - (q[4] - q[2]) * (q[7] - q[1])
+	local cross = (q[5] - q[1]) * (q[8] - q[4]) - (q[6] - q[2]) * (q[7] - q[3]) -- of the diagonals: an end piece may be a triangle
 	check(cross > 0, "corners go round the way the engine needs (TL, TR, BR, BL)")
 	for i = 1, 7, 2 do check(F.DistanceTo(gate.outline, q[i], q[i + 1]) < 0.2, "a corner sticks out of the field") end
 end
 
 -- the band by the fence
-check(#u.Visible(true) == #gate.verge and #gate.verge == #gate.outline, "a piece of scrub for each edge")
+check(#u.Visible(true) == Pieces(gate.verge) and #gate.verge == #gate.outline, "scrub along each edge")
+local patch = u.Visible(nil, "maindecal_3")
+check(#patch == 1 and math.abs(patch[1].wrap - math.sqrt((patch[1].quad[3] - patch[1].quad[1]) ^ 2 + (patch[1].quad[4] - patch[1].quad[2]) ^ 2)) < 0.1,
+	"one patch in the gateway, with the whole picture once")
+for _, d in ipairs(u.Visible()) do check(d.id < patch[1].id, "over the furrows") end
 local lowest = math.huge
 for _, d in ipairs(u.Visible()) do lowest = math.min(lowest, d.id) end
 for _, d in ipairs(u.Visible(true)) do
@@ -143,7 +172,7 @@ for oid in pairs(gate.workers) do
 end
 
 run(function() return gate.state == 2 and gate.growth >= 60 end)
-check(#u.Visible() == #gate.furrows, "a growing field is all one colour again")
+check(#u.Visible() == Pieces(gate.furrows), "a growing field is all one colour again")
 for _, d in ipairs(u.Visible()) do check(d.tint[2] > d.tint[1] and d.tint[2] > d.tint[3], "green") end
 run(function() return gate.state == 3 end)
 local function ripe(t) return t[1] == 1 end
@@ -151,17 +180,17 @@ u.Sync()
 check(Covered(u, ripe) / area > 0.9, "ripe")
 run(function() return gate.state == 0 end)
 w.Step(1); u.Sync()
-check(Covered(u, ripe) == 0 and #u.Visible() == #gate.furrows, "all stubble after the harvest")
+check(Covered(u, ripe) == 0 and #u.Visible() == Pieces(gate.furrows), "all stubble after the harvest")
 
 -- loaded games, lost posts, lost fields
 local count = 0
 for _ in pairs(u.decals) do count = count + 1 end
-check(count == 2 * #gate.furrows + #gate.verge, "no decals left behind by redrawing")
+check(count == 2 * Pieces(gate.furrows) + Pieces(gate.verge) + 1, "no decals left behind by redrawing")
 u.decals = setmetatable({}, { __index = function() return {} end })
 check(w.Command("roundtrip"):find("round trip ok"), "loads")
 w.Step(10); u.Sync()
 gate = w.G.GG.State.Get(gate.oid)
-check(#u.Visible() == #gate.furrows, "drawn again after a load")
+check(#u.Visible() == Pieces(gate.furrows), "drawn again after a load")
 local posts = { gate.posts[2], gate.posts[3], gate.posts[4] }
 for i, oid in ipairs(posts) do
 	w.G.Spring.DestroyUnit(w.G.GG.State.UnitOf(oid))
@@ -170,9 +199,9 @@ for i, oid in ipairs(posts) do
 end
 local other = Field(w, { { 2200, 1200 }, { 2520, 1200 }, { 2200, 1520 } }, 0)
 w.Step(10); u.Sync()
-check(#u.Visible() == #other.furrows and #other.furrows > 0, "another field")
+check(#u.Visible() == Pieces(other.furrows) and #other.furrows > 0, "another field")
 w.G.Spring.DestroyUnit(other.unitID); u.Sync()
-check(#u.Visible() == 0 and #u.Visible(true) == 0, "gone with its gate")
+check(#u.Visible() == 0 and #u.Visible(true) == 0 and #u.Visible(nil, "maindecal_3") == 0, "gone with its gate")
 
 -- hills: the box reaches the ground all the way along
 w = H.New(); w.Start()

@@ -22,23 +22,26 @@ end
 -- Told what to draw by production_fields.lua:
 -- Under the furrows, along the inside of the fence, is a band of scrubby dirt. It shows
 -- wherever they don't reach: beside a fence that is not parallel to them, and by the gate.
--- The engine draws decals in the order they were made, so it has to be made first.
+-- In the gateway is a patch of trodden ground, over the ends of the furrows that stop there.
+-- The engine draws decals in the order they were made: the band, the furrows, the gateway.
 --
---   FieldFurrows  oid, state, growth (0-100), text, verge   all about the field: replaces
+--   FieldFurrows  oid, state, growth (0-100), text, verge, gateway   all about the field: replaces
 --                 whatever was drawn before. A line per furrow, of 11 numbers: the strip's
 --                 corners (x, z of start left, end left, end right, start right), the part
 --                 worked (0-1), from its start (1) or its end (0), and skipped (1) or not (0)
 --                 verge: a line for each piece of the band, just its corners
+--                 gateway: the same for the patch there, or nothing
 --   FieldWorked   oid, furrow, part, fromStart, skipped
 --   FieldGrowth   oid, growth
 --   FieldGone     oid
 --
--- The textures are unittextures/furrow.png and scrub.png. Decals can only use what is in the engine's decal
+-- The textures are unittextures/furrow.png, scrub.png and gateway.png. Decals can only use what is in the engine's decal
 -- atlas; graphics.decals in gamedata/resources.lua is what puts it there.
 --------------------------------------------------------------------------------
 
 local TEXTURE = "maindecal_1" -- the engine's name for the first entry in graphics.decals
 local SCRUB_TEXTURE = "maindecal_2"
+local GATEWAY_TEXTURE = "maindecal_3"
 local WRAP = 64 -- elmos of furrow to one length of the texture
 local HEIGHT_STEP, HEIGHT_SPARE = 32, 12
 
@@ -52,9 +55,10 @@ local SHOOTS  = { 0.52, 0.72, 0.36, 0.95 } -- half grown
 local RIPE    = { 1.00, 0.95, 0.58, 0.95 } -- ready to cut
 local SHOOTS_AT = 60 -- growth (%) at which it is greenest
 
-local SCRUB   = { 0.50, 0.50, 0.50, 1.00 } -- by the fence, whatever the season
+local SCRUB   = { 0.68, 0.63, 0.55, 1.00 } -- by the fence, whatever the season
+local TRODDEN = { 0.66, 0.61, 0.53, 1.00 } -- and in the gateway
 
-local fields = {} -- fields[oid] = {state, growth, strips, verge}. verge: decal IDs
+local fields = {} -- fields[oid] = {state, growth, strips, verge, gateway}. The last two: decal IDs
 
 local function Mix(a, b, t)
 	local c = {}
@@ -95,7 +99,55 @@ local function NewDecal(texture)
 	return id
 end
 
--- Puts a decal over the part of the strip from `from` to `to` (0-1)
+-- The length of a strip, down the middle, from its corners
+local function Length(n)
+	return math.sqrt((n[3] + n[5] - n[1] - n[7]) ^ 2 + (n[4] + n[6] - n[2] - n[8]) ^ 2) / 2
+end
+
+-- Cuts any slanting ends off a strip. The engine draws a decal as two triangles, and skews the
+-- texture to suit the slant of an end over the whole of a triangle, which is most of the
+-- length: a long strip has to be square at both ends, or it looks smeared.
+-- Returns an array of 1 to 3 pieces: {corners, length, offset, from, to}. from and to are
+-- how far along the strip it is (0-1).
+local MIN_SLANT = 1 -- elmos
+local function Split(c, offset)
+	local length = Length(c)
+	local dx, dz = (c[3] + c[5] - c[1] - c[7]) / 2 / length, (c[4] + c[6] - c[2] - c[8]) / 2 / length
+	local function Along(i) return c[i] * dx + c[i + 1] * dz end
+	local l1, l2, r2, r1 = Along(1), Along(3), Along(5), Along(7) -- left and right, start and end
+	local start = (l1 + r1) / 2
+	local a, b = math.max(l1, r1), math.min(l2, r2) -- square between these
+	if length < 1 or b - a < 8 then -- too short to be worth it
+		return { { corners = c, length = length, offset = offset, from = 0, to = 1 } }
+	end
+	local function Left(at) local t = (at - l1) / (l2 - l1); return c[1] + (c[3] - c[1]) * t, c[2] + (c[4] - c[2]) * t end
+	local function Right(at) local t = (at - r1) / (r2 - r1); return c[7] + (c[5] - c[7]) * t, c[8] + (c[6] - c[8]) * t end
+	local pieces = {}
+	local function Add(from, to, x1, z1, x2, z2, x3, z3, x4, z4)
+		pieces[#pieces + 1] = { corners = { x1, z1, x2, z2, x3, z3, x4, z4 }, length = to - from,
+			offset = offset + from - start, from = (from - start) / length, to = (to - start) / length }
+	end
+	local slant1, slant2 = math.abs(l1 - r1) > MIN_SLANT, math.abs(l2 - r2) > MIN_SLANT
+	local x1, z1 = c[1], c[2]
+	local x4, z4 = c[7], c[8]
+	if slant1 then
+		x1, z1 = Left(a)
+		x4, z4 = Right(a)
+		Add(start, a, c[1], c[2], x1, z1, x4, z4, c[7], c[8])
+	end
+	local x2, z2 = c[3], c[4]
+	local x3, z3 = c[5], c[6]
+	if slant2 then
+		x2, z2 = Left(b)
+		x3, z3 = Right(b)
+	end
+	local finish = start + length
+	Add(slant1 and a or start, slant2 and b or finish, x1, z1, x2, z2, x3, z3, x4, z4)
+	if slant2 then Add(b, finish, x2, z2, c[3], c[4], c[5], c[6], x3, z3) end
+	return pieces
+end
+
+-- Puts a decal over the part of a piece from `from` to `to` (0-1)
 local function Place(id, strip, from, to, colour)
 	if to - from < 0.001 then
 		Spring.SetGroundDecalAlpha(id, 0, 0)
@@ -120,7 +172,7 @@ local function Place(id, strip, from, to, colour)
 
 	Spring.SetGroundDecalQuadPosAndHeight(id, lx1, lz1, lx2, lz2, rx2, rz2, rx1, rz1, reach + HEIGHT_SPARE)
 	-- the texture carries on from one part of the strip to the other
-	Spring.SetGroundDecalTextureParams(id, WRAP, strip.offset + strip.length * from)
+	Spring.SetGroundDecalTextureParams(id, strip.wrap or WRAP, strip.offset + strip.length * from)
 	Spring.SetGroundDecalTint(id, colour[1], colour[2], colour[3], 0.5)
 	Spring.SetGroundDecalAlpha(id, colour[4], 0)
 end
@@ -128,30 +180,29 @@ end
 local function Draw(field, strip)
 	if not strip.decals then return end
 	local worked, rest = Colours(field, strip)
-	local a, b = strip.decals[1], strip.decals[2]
-	if worked == rest then -- all one colour: no need for both
-		Place(a, strip, 0, 1, worked)
-		Place(b, strip, 0, 0, rest)
-	elseif strip.fromStart then
-		Place(a, strip, 0, strip.part, worked)
-		Place(b, strip, strip.part, 1, rest)
-	else
-		Place(a, strip, 1 - strip.part, 1, worked)
-		Place(b, strip, 0, 1 - strip.part, rest)
+	-- how far along the strip the colour changes, and what it is before and after
+	local change, before, after = strip.part, worked, rest
+	if not strip.fromStart then
+		change, before, after = 1 - strip.part, rest, worked
 	end
+	if worked == rest then change = 1 end -- all one colour: no need for both
+	for i, piece in ipairs(strip.pieces) do
+		local at = math.min(math.max((change - piece.from) / (piece.to - piece.from), 0), 1)
+		Place(strip.decals[2 * i - 1], piece, 0, at, before)
+		Place(strip.decals[2 * i], piece, at, 1, after)
+	end
+end
+
+local function Destroy(ids)
+	for _, id in ipairs(ids or {}) do Spring.DestroyGroundDecal(id) end
 end
 
 local function Remove(oid)
 	local field = fields[oid]
 	if not field then return end
-	for _, strip in ipairs(field.strips) do
-		for _, id in ipairs(strip.decals or {}) do
-			Spring.DestroyGroundDecal(id)
-		end
-	end
-	for _, id in ipairs(field.verge) do
-		Spring.DestroyGroundDecal(id)
-	end
+	for _, strip in ipairs(field.strips) do Destroy(strip.decals) end
+	Destroy(field.verge)
+	Destroy(field.gateway)
 	fields[oid] = nil
 end
 
@@ -161,35 +212,42 @@ local function Numbers(line)
 	return n
 end
 
--- The length of a strip, down the middle, from its corners
-local function Length(n)
-	return math.sqrt((n[3] + n[5] - n[1] - n[7]) ^ 2 + (n[4] + n[6] - n[2] - n[8]) ^ 2) / 2
-end
-
-local function FieldFurrows(_, oid, state, growth, text, verge)
+local function FieldFurrows(_, oid, state, growth, text, verge, gateway)
 	Remove(oid)
-	local field = { state = state, growth = growth, strips = {}, verge = {} }
+	local field = { state = state, growth = growth, strips = {}, verge = {}, gateway = {} }
+	local count = 0
 	for line in verge:gmatch("[^\n]+") do
-		local id = NewDecal(SCRUB_TEXTURE)
-		if not id then break end
-		local n = Numbers(line)
-		Place(id, { corners = n, length = Length(n), offset = #field.verge * 23 % WRAP }, 0, 1, SCRUB)
-		field.verge[#field.verge + 1] = id
+		count = count + 1
+		for _, piece in ipairs(Split(Numbers(line), count * 23 % WRAP)) do
+			local id = NewDecal(SCRUB_TEXTURE)
+			if not id then break end
+			Place(id, piece, 0, 1, SCRUB)
+			field.verge[#field.verge + 1] = id
+		end
 	end
 	for line in text:gmatch("[^\n]+") do
 		local n = Numbers(line)
 		local index = #field.strips + 1
 		local strip = {
-			corners = n,
+			pieces = Split(n, index * 37 % WRAP), -- (so that the repeats in neighbouring rows don't line up)
 			part = n[9], fromStart = n[10] == 1, skipped = n[11] == 1,
-			length = Length(n),
-			offset = index * 37 % WRAP, -- so that the repeats in neighbouring rows don't line up
 		}
-		local a = NewDecal()
-		local b = a and NewDecal()
-		if b then strip.decals = { a, b } end
+		local decals = {}
+		for i = 1, 2 * #strip.pieces do decals[i] = NewDecal() end
+		if #decals == 2 * #strip.pieces then
+			strip.decals = decals
+		else
+			Destroy(decals)
+		end
 		field.strips[index] = strip
 		Draw(field, strip)
+	end
+	local corners = Numbers(gateway or "")
+	local id = corners[8] and NewDecal(GATEWAY_TEXTURE)
+	if id then
+		local length = Length(corners)
+		Place(id, { corners = corners, length = length, offset = 0, wrap = length }, 0, 1, TRODDEN) -- the whole picture, once
+		field.gateway[1] = id
 	end
 	fields[oid] = field
 	if field.strips[1] and not field.strips[1].decals then

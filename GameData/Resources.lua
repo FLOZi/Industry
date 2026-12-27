@@ -19,7 +19,8 @@ local	resources = {
 		-- Textures for Lua ground decals. The engine names them by position: maindecal_1, ...
 		decals = {
 			'unittextures/furrow.png', -- LuaRules/Gadgets/gfx_fields.lua relies on this being first
-			'unittextures/scrub.png', -- and on this being second
+			'unittextures/scrub.png', -- on this being second
+			'unittextures/gateway.png', -- and on this being third
 		},
 		groundfx = {
 			groundflash	= 'groundflash.tga',
