@@ -604,6 +604,34 @@ PostField.SendWorkers = function(self)
 	end
 end
 
+-- How far along a furrow job is: the share of the furrows' length that has been walked
+local function FurrowsDone(self)
+	local done, total = 0, 0
+	for _, furrow in ipairs(self.furrows) do
+		if not furrow.skipped then
+			done = done + math.min(furrow.done, furrow.length)
+			total = total + furrow.length
+		end
+	end
+	return total > 0 and done / total or 0
+end
+
+-- The crop stage for the info panel, as a "~bar|label|fraction" line (see production.lua)
+local STAGE_LABEL = { [FALLOW] = "Fallow", [SOWING] = "Sowing", [GROWING] = "Growing", [HARVESTING] = "Harvesting" }
+PostField.Progress = function(self)
+	if self.state == FALLOW then return math.min(self.fallowTicks / FALLOW_TICKS, 1) end
+	if self.state == GROWING then return math.min(self.growth / 100, 1) end
+	return FurrowsDone(self)
+end
+
+PostField.InfoLines = function(self)
+	local lines = Building.InfoLines(self)
+	if self.formed then
+		table.insert(lines, 1, string.format("~bar|%s|%.2f", STAGE_LABEL[self.state] or "?", self:Progress()))
+	end
+	return lines
+end
+
 PostField.Tick = function(self)
 	self:Protect() -- does nothing unless the game has just been loaded
 	if not self.formed then
@@ -647,6 +675,12 @@ PostField.Tick = function(self)
 	end
 	if self:CanWork() then
 		self:SendWorkers()
+	end
+	-- the panel's crop bar, redrawn when the stage changes or it moves by a twentieth
+	local key = self.state * 100 + math.floor(self:Progress() * 20)
+	if key ~= self.infoKey then
+		self.infoKey = key
+		self:SendInfo()
 	end
 	self:Show()
 end

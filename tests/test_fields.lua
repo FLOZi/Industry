@@ -244,6 +244,38 @@ test("a crop is lost only if the field is", function()
 end)
 
 -- A formed field with n workers, about to be sown
+local function lastBar(w, gate)
+	local text
+	for _, m in ipairs(w.unsynced) do
+		if m[1] == "SetUnitInfoEvent" and m[2] == gate.unitID then text = m[3] end
+	end
+	if not text then return nil end
+	local label, fraction = text:match("^~bar|([^|]+)|([%d%.]+)")
+	return label, tonumber(fraction)
+end
+
+test("a gate field's info shows its crop stage and how far along it is", function()
+	local w, State, yard, place, spawn = started()
+	local gate = square(spawn, 1200, 1200)
+	w.Command("workers 5")
+	w.Step(900)
+	local label, fraction = lastBar(w, gate)
+	eq(label, "Fallow"); truthy(fraction > 0.2 and fraction < 1, "fallow part way: " .. tostring(fraction))
+	w.StepUntil(function() return gate.state == 1 end, 1500, "sowing")
+	w.Step(10)
+	eq(lastBar(w, gate), "Sowing")
+	w.StepUntil(function() return gate.state == 2 end, 6000, "growing")
+	w.Step(10)
+	local grow, f1 = lastBar(w, gate)
+	eq(grow, "Growing")
+	w.Step(300)
+	local _, f2 = lastBar(w, gate)
+	truthy(f2 > f1, "growing bar moves: " .. f1 .. " then " .. f2)
+	w.StepUntil(function() return gate.state == 3 end, 6000, "harvest")
+	w.Step(10)
+	eq(lastBar(w, gate), "Harvesting")
+end)
+
 local function staffed(spawn, w, State, x, z, n)
 	local gate = square(spawn, x, z)
 	for _ = 1, n do gate:AssignWorker(State.classes.worker:Begin(x + 20, 0, z + 20)) end
