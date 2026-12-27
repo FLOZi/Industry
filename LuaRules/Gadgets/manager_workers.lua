@@ -401,7 +401,7 @@ Task.NextCommand = function(self, workerOid)
 		nextIndex = 1 -- commands can repeat without the task being finished
 	end
 	local nextCmd = self.cmdQ[nextIndex]
-	Spring.Echo(workerOid, "NextCommand", nextCmd.cmd)
+	--Spring.Echo(workerOid, "NextCommand", nextCmd.cmd)
 	local worker = State.Get(workerOid)
 	worker.step = worker.step + 1
 	GG.Delay.DelayCall(IssueStep, {workerOid, self.oid, worker.step, nextCmd.cmd, nextCmd.targetOid, nextCmd.sourceOid, nextCmd.goods}, 10)
