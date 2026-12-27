@@ -13,9 +13,10 @@
 		#goods {
 			pointer-events: auto;
 			position: absolute;
-			left: 12dp;
+			left: 50%;
+			margin-left: -130dp;
 			top: 12dp;
-			min-width: 220dp;
+			width: 260dp;
 			padding: 6dp 10dp;
 			background-color: #2a2622e0;
 			border: 1dp #7a6f5a;

@@ -62,10 +62,11 @@ end
 -- (called from the document as widget:Toggle())
 function widget.Toggle()
 	if not handle then return end
-	shown.expanded = not shown.expanded
-	handle.expanded = shown.expanded
-	shown.arrow = shown.expanded and "[all ^]" or "[all v]"
-	handle.arrow = shown.arrow
+	-- the handle first: it only sees a change if our own copy of the value is still the old one
+	local expanded = not shown.expanded
+	local arrow = expanded and "[all ^]" or "[all v]"
+	handle.expanded = expanded; shown.expanded = expanded
+	handle.arrow = arrow; shown.arrow = arrow
 end
 
 function widget:Initialize()
