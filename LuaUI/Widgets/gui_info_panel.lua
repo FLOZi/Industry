@@ -17,6 +17,7 @@ end
 local FONT = "fonts/FreeSansBold.otf" -- ships with the engine
 
 local context, document, handle
+local TIP_WIDTH = 300 -- the tooltip's max-width in the .rml, in pixels
 local HINT_TITLE, HINT_BODY = "Industry", "Select a building"
 local shown = { title = HINT_TITLE, body = HINT_BODY, tip = "", tipX = "0px", tipY = "0px" } -- always visible, so a missing panel means a render problem, not no data
 
