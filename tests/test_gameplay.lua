@@ -827,6 +827,44 @@ test("a home lists its residents with hunger in brackets, and where they work", 
 	truthy(lastInfo(w, home.unitID):find(list[2].name .. " (3) - mill", 1, true), "job shown: " .. lastInfo(w, home.unitID))
 end)
 
+local function lastTotals(w)
+	local text
+	for _, m in ipairs(w.unsynced) do
+		if m[1] == "SetGoodsTotalsEvent" then text = m[2] end
+	end
+	local totals = {}
+	for goods, amount in (text or ""):gmatch("(%a+)=(%d+)") do totals[goods] = tonumber(amount) end
+	return totals, text
+end
+
+test("goods totals add up the stock of finished buildings, and say so for every goods", function()
+	local w, State, yard = started({ capacity = 1 })
+	local bakery = makeProducer(w, State, "bakery", 1800, 1400, 0) -- nobody to carry it off
+	bakery.resources.bread = 6
+	local warehouse = w.G.GG.ObjectFactory["warehouse"]:Begin("warehouse", 2200, 0, 1400, 0, true)
+	warehouse.resources.bread = 4
+	warehouse.resources.timber = 7
+	w.Step(35)
+	local totals, text = lastTotals(w)
+	eq(totals.bread, 10, "bread in two buildings: " .. tostring(text))
+	eq(totals.timber, 7 + (yard.resources.timber or 0))
+	eq(totals.flour, 0, "goods with none are listed too")
+	for _, goods in ipairs(w.G.GG.Goods.List()) do truthy(totals[goods] ~= nil, goods .. " listed") end
+end)
+
+test("goods totals leave out what folk carry and what building sites hold", function()
+	local w, State, yard = started({ capacity = 1 })
+	local site = placeSite(w, State, yard, "test", 1400, 1200)
+	local before = lastTotals(w).bricks
+	w.Step(60)
+	local totals = lastTotals(w)
+	local sum = 0
+	State.ForEach(function(o)
+		if o.type ~= "worker" and o.finished and o.resources then sum = sum + (o.resources.bricks or 0) end
+	end)
+	eq(totals.bricks, sum, "only finished buildings count")
+end)
+
 test("a cottage built at the yard fills with residents when it is finished", function()
 	local w, State, yard = started({ capacity = 1 })
 	assert(w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.cottage.id, { 1400, 0, 1200, 0 }, {}), "yard refused the site")

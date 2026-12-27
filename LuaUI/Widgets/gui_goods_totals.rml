@@ -1,0 +1,39 @@
+<rml>
+<head>
+	<title>Industry goods</title>
+	<style>
+		body {
+			width: 100%;
+			height: 100%;
+			pointer-events: none;
+			font-family: FreeSans;
+			font-size: 14dp;
+			color: #e8e4d8;
+		}
+		#goods {
+			pointer-events: auto;
+			position: absolute;
+			left: 12dp;
+			top: 12dp;
+			min-width: 220dp;
+			padding: 6dp 10dp;
+			background-color: #2a2622e0;
+			border: 1dp #7a6f5a;
+		}
+		#row { cursor: pointer; }
+		#row:hover { color: #f2d98a; }
+		.g { margin-right: 14dp; }
+		.g b { color: #f2d98a; }
+		#more { margin-left: 6dp; color: #b8b09a; }
+		#all { margin-top: 6dp; padding-top: 4dp; border-top: 1dp #5a5040; }
+		.line { margin: 1dp 0dp; }
+		.line b { color: #f2d98a; }
+	</style>
+</head>
+<body data-model="industry_goods">
+	<div id="goods">
+		<div id="row" onclick="widget:Toggle()"><span data-rml="summary"></span><span id="more">{{arrow}}</span></div>
+		<div id="all" data-if="expanded" data-rml="all"></div>
+	</div>
+</body>
+</rml>

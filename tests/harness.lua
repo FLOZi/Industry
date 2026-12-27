@@ -21,6 +21,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/manager_workers.lua",
 	"LuaRules/Gadgets/production.lua",
 	"LuaRules/Gadgets/settlement.lua",
+	"LuaRules/Gadgets/ui_goods_totals.lua",
 	"LuaRules/Gadgets/production_fields.lua",
 }
 
