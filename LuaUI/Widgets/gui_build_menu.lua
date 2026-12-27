@@ -53,6 +53,7 @@ local function BuildOptions()
 					id = -desc.id,
 					name = ud.humanName ~= "" and ud.humanName or ud.name,
 					cost = CostText(ud),
+					pic = ud.buildpicname or (ud.name .. ".png"),
 				}
 			end
 		end
@@ -64,10 +65,10 @@ end
 local function Markup(options)
 	local out = {}
 	for _, o in ipairs(options) do
-		-- #<unitDefID> is the engine's name for a unit's build picture; onclick runs against the
-		-- widget table, so it is widget:Build(id)
-		out[#out + 1] = string.format('<div class="item" onclick="widget:Build(%d)"><texture src="#%d"/><div class="name">%s</div><div class="cost">%s</div></div>',
-			o.id, o.id, Escape(o.name), Escape(o.cost))
+		-- onclick runs against the widget table, so it is widget:Build(id). The picture's path
+		-- starts with a slash so that it is not taken as relative to this document.
+		out[#out + 1] = string.format('<div class="item" onclick="widget:Build(%d)"><img src="/unitpics/%s"/><div class="name">%s</div><div class="cost">%s</div></div>',
+			o.id, Escape(o.pic), Escape(o.name), Escape(o.cost))
 	end
 	return table.concat(out)
 end
@@ -83,6 +84,15 @@ function widget.Build(a, b)
 			return
 		end
 	end
+end
+
+-- A layout handler that lays out no buttons at all, so the engine draws no command menu. It
+-- still passes the command list to the widget handler, so widgets keep seeing the commands.
+local function EmptyLayout(xIcons, yIcons, cmdCount, commands)
+	widgetHandler.commands = commands
+	widgetHandler.commands.n = cmdCount
+	widgetHandler:CommandsChanged()
+	return "", xIcons, yIcons, {}, {}, {}, {}, {}, {}, {}, { [1337] = 9001 }
 end
 
 function widget:Initialize()
@@ -110,7 +120,7 @@ function widget:Initialize()
 	if HIDE_ENGINE_MENU then
 		-- a layout handler takes over the command buttons, and this one shows none
 		local ok, err = pcall(function()
-			widgetHandler:ConfigLayoutHandler(true)
+			widgetHandler:ConfigLayoutHandler(EmptyLayout)
 			Spring.ForceLayoutUpdate()
 		end)
 		if not ok then Spring.Echo("[industry] build menu: could not hide the engine menu: " .. tostring(err)) end
