@@ -21,9 +21,19 @@
 			border: 1dp #7a6f5a;
 		}
 		#title { font-size: 17dp; color: #f2d98a; margin-bottom: 4dp; }
+		#tip {
+			position: absolute;
+			max-width: 300px;
+			padding: 4dp 8dp;
+			pointer-events: none;
+			font-size: 13dp;
+			background-color: #1e1b18f0;
+			border: 1dp #7a6f5a;
+		}
 	</style>
 </head>
 <body data-model="industry_info">
+	<div id="tip" data-if="tip != ''" data-style-left="tipX" data-style-top="tipY" data-rml="tip"></div>
 	<div id="panel">
 		<div id="title">{{title}}</div>
 		<div data-rml="body"></div>

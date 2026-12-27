@@ -18,7 +18,7 @@ local FONT = "fonts/FreeSansBold.otf" -- ships with the engine
 
 local context, document, handle
 local HINT_TITLE, HINT_BODY = "Industry", "Select a building"
-local shown = { title = HINT_TITLE, body = HINT_BODY } -- always visible, so a missing panel means a render problem, not no data
+local shown = { title = HINT_TITLE, body = HINT_BODY, tip = "", tipX = "0px", tipY = "0px" } -- always visible, so a missing panel means a render problem, not no data
 
 local function Escape(text)
 	return (tostring(text):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
@@ -48,6 +48,22 @@ local function Describe()
 	for _, line in ipairs(lines or {}) do parts[#parts + 1] = Escape(line) end
 	if #parts == 0 then parts[1] = "(nothing stored)" end
 	return Escape(title), table.concat(parts, "<br/>")
+end
+
+-- The engine's tooltip for whatever is under the mouse (we hide its own display), as markup,
+-- and where to put it: just below and right of the pointer, or left of it near the edge
+local TIP_WIDTH = 320
+local function Hover()
+	local tip = Spring.GetCurrentTooltip and Spring.GetCurrentTooltip() or ""
+	tip = tip:gsub("\255...", ""):gsub("[%c]", function(c) return c == "\n" and "\n" or "" end)
+	if tip:match("^%s*$") then return "", 0, 0 end
+	local lines = {}
+	for line in tip:gmatch("[^\n]+") do lines[#lines + 1] = Escape(line) end
+	local mx, my = Spring.GetMouseState()
+	local vsx, vsy = Spring.GetViewGeometry()
+	local x = mx + 16
+	if x + TIP_WIDTH > vsx then x = mx - 16 - TIP_WIDTH end
+	return table.concat(lines, "<br/>"), x, vsy - my + 20
 end
 
 function widget:Initialize()
@@ -86,6 +102,13 @@ function widget:Update()
 	title, body = title or HINT_TITLE, body or HINT_BODY
 	if title ~= shown.title then handle.title = title; shown.title = title end
 	if body ~= shown.body then handle.body = body; shown.body = body end
+	local tip, x, y = Hover()
+	if tip ~= shown.tip then handle.tip = tip; shown.tip = tip end
+	if tip ~= "" then
+		local px, py = string.format("%dpx", x), string.format("%dpx", y)
+		if px ~= shown.tipX then handle.tipX = px; shown.tipX = px end
+		if py ~= shown.tipY then handle.tipY = py; shown.tipY = py end
+	end
 end
 
 function widget:Shutdown()
