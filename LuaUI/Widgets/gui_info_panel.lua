@@ -19,7 +19,8 @@ local UPDATE_SECONDS = 0.25
 
 local context, document, handle
 local sinceUpdate = 0
-local shown = { visible = false, title = "", body = "" }
+local HINT_TITLE, HINT_BODY = "Industry", "Select a building"
+local shown = { title = HINT_TITLE, body = HINT_BODY } -- always visible, so a missing panel means a render problem, not no data
 
 local function Escape(text)
 	return (tostring(text):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
@@ -75,20 +76,19 @@ function widget:Initialize()
 		return
 	end
 	document:Show()
-	Spring.Echo("[industry] info panel: ready")
+	Spring.Echo("[industry] info panel: ready" .. (WG.industry and "" or " (but cmd_distIcon is not running, so there is no data)"))
 end
 
 function widget:Update(dt)
 	if not handle then return end
-	sinceUpdate = sinceUpdate + dt
+	sinceUpdate = sinceUpdate + (dt or Spring.GetLastUpdateSeconds() or 0)
 	if sinceUpdate < UPDATE_SECONDS then return end
 	sinceUpdate = 0
 	local title, body = Describe()
-	local visible = title ~= nil
+	title, body = title or HINT_TITLE, body or HINT_BODY
 	-- only assign what changed: each assignment re-renders
-	if visible ~= shown.visible then handle.visible = visible; shown.visible = visible end
-	if visible and title ~= shown.title then handle.title = title; shown.title = title end
-	if visible and body ~= shown.body then handle.body = body; shown.body = body end
+	if title ~= shown.title then handle.title = title; shown.title = title end
+	if body ~= shown.body then handle.body = body; shown.body = body end
 end
 
 function widget:Shutdown()
