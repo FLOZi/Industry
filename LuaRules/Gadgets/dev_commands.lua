@@ -1,7 +1,7 @@
 function gadget:GetInfo()
 	return {
 		name = "Dev Commands",
-		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_sites, ind_roundtrip, ind_fields",
+		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_sites, ind_roundtrip, ind_fields, ind_save, ind_load",
 		author = "Industry",
 		date = "24 December 2026",
 		license = "GNU GPL v2",
@@ -26,6 +26,11 @@ end
 --   /luarules ind_roundtrip                 save the state and load it straight back: catches
 --                                  anything that cannot be saved, using the real game state
 --
+--   /luarules ind_save [name]              keep the game in memory under a name (default "quick")
+--   /luarules ind_load [name]               put the game back as it was then: units, folk, tasks.
+--                                  Lost when the game is closed; the engine's /save and /loadgame
+--                                  keep a file (see game_saveload.lua)
+--
 --   /luarules ind_fields                    list the fields made with posts, and draw their outlines
 --                                  and furrows as map marks (/clearmapmarks removes them)
 --
@@ -36,7 +41,7 @@ end
 
 local PREFIX = "industry "
 -- Every command, for the unsynced half to register. Each needs a commands.<name> below.
-local COMMANDS = {"give", "spawn", "workers", "eat", "dump", "sites", "roundtrip", "fields"}
+local COMMANDS = {"give", "spawn", "workers", "eat", "dump", "sites", "roundtrip", "fields", "save", "load"}
 
 if gadgetHandler:IsSyncedCode() then
 --SYNCED
@@ -301,6 +306,25 @@ commands.roundtrip = function(playerID)
 		end
 	end)
 	Reply(playerID, "round trip ok: " .. #text .. " bytes, " .. objects .. " objects")
+end
+
+commands.save = function(playerID, words)
+	local name = words[1] or "quick"
+	local ok, size = pcall(GG.SaveLoad.Quick, name)
+	if not ok then
+		return Reply(playerID, "cannot be saved: " .. tostring(size))
+	end
+	Reply(playerID, "saved '" .. name .. "': " .. size .. " bytes at frame " .. Spring.GetGameFrame())
+end
+
+commands.load = function(playerID, words)
+	local name = words[1] or "quick"
+	local ok, result = GG.SaveLoad.QuickLoad(name)
+	if not ok then
+		return Reply(playerID, "cannot load: " .. tostring(result))
+	end
+	Reply(playerID, "loaded '" .. name .. "' (saved at frame " .. tostring(result.frame) .. "): "
+		.. result.objects .. " objects" .. (#result.failed > 0 and (", " .. #result.failed .. " units not made") or ""))
 end
 
 -- A command that is not in the list can't be typed, and the other way round

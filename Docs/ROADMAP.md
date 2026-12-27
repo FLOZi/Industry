@@ -106,6 +106,20 @@ Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, th
   Cheaper to do now, before there is much content.
 - Check first whether Recoil's savegame callin suits this or whether we need file I/O of our own.
 
+Status: first pass written (`game_saveload.lua`), passing in the stub engine, NOT yet tried in
+Recoil.
+- `/luarules ind_save [name]` and `ind_load [name]` keep the game in memory: quick save and
+  load for testing. Loading destroys the units of the old game, makes the new ones from the
+  objects (folk where they stood, sites with their build progress), clears pending
+  `GG.Delay` calls and trip reservations, and next frame gives each worker on a task the step
+  it was on again.
+- `gadget:Save(zip)` / `gadget:Load(zip)` write and read the same text as `industry.lua` in an
+  engine savegame (`/save <name>`, `/loadgame`). Unverified: the wiki calls Save unsynced, but
+  the state lives in the synced half, so if `/save` says nothing the hook is not reaching it.
+- Not saved: which way a unit faces (folk), anything a gadget keeps in local tables, and a
+  worker's progress through a step (it starts the step again). A worker part-way through a
+  field furrow is untested.
+
 ## Phase 6: transport
 
 - Roads first. Spike how a road changes folk speed before committing to a design.

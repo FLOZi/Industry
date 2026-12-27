@@ -281,6 +281,10 @@ Worker.Assign = function(self, buildingOid)
 	local home = State.Get(self.homeOid)
 	if home then home:SendInfo() end -- it lists where its residents work
 end
+-- Called when a loaded game has made this worker's unit again
+Worker.OnLoad = function(self)
+	Spring.SetUnitTooltip(self.unitID, self.name)
+end
 Worker.SetIdle = function(self, idle)
 	--Spring.Echo("Worker", self.name, "is now idle")
 	self.idle = idle
@@ -401,6 +405,30 @@ Task.NextCommand = function(self, workerOid)
 	worker.step = worker.step + 1
 	GG.Delay.DelayCall(IssueStep, {workerOid, self.oid, worker.step, nextCmd.cmd, nextCmd.targetOid, nextCmd.sourceOid, nextCmd.goods}, 10)
 	self.workerIndex[workerOid] = nextIndex
+end
+
+-- After a game is loaded the workers stand still with no orders: give each the step it was
+-- on again. Whatever it had begun (a walk, a pick-up) starts over, which is what a retry does
+-- anyway.
+Task.Resume = function(self)
+	if self.finished then return end
+	local oids = {}
+	for workerOid in pairs(self.workerIndex) do oids[#oids + 1] = workerOid end
+	table.sort(oids)
+	for _, workerOid in ipairs(oids) do
+		local worker = State.Get(workerOid)
+		local index = self.workerIndex[workerOid]
+		if not worker then
+			self:ReleaseWorker(workerOid)
+		elseif index < 1 or not self.cmdQ[index] then
+			self.workerIndex[workerOid] = 0
+			self:NextCommand(workerOid)
+		else
+			local cmd = self.cmdQ[index]
+			worker.step = worker.step + 1
+			GG.Delay.DelayCall(IssueStep, {workerOid, self.oid, worker.step, cmd.cmd, cmd.targetOid, cmd.sourceOid, cmd.goods}, 10)
+		end
+	end
 end
 
 Task.AllocateWorker = function(self, workerOid)
@@ -705,6 +733,9 @@ function gadget:Initialize()
 end
 
 function gadget:GameStart()
+	if GG.SaveLoad and GG.SaveLoad.loaded then
+		return -- a loaded game brings its own yard and folk
+	end
 	-- TODO: Move all this to game setup gadget
 	local x, y, z = Spring.GetTeamStartPosition(0)
 	local yard1 = Yard:Begin("log_buildersyard", x,y,z, 0, true)

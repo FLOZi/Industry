@@ -21,6 +21,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/manager_workers.lua",
 	"LuaRules/Gadgets/production.lua",
 	"LuaRules/Gadgets/settlement.lua",
+	"LuaRules/Gadgets/game_saveload.lua",
 	"LuaRules/Gadgets/ui_goods_totals.lua",
 	"LuaRules/Gadgets/production_fields.lua",
 }
@@ -148,6 +149,7 @@ function H.New(opts)
 		return ids
 	end
 	S.SetUnitTooltip = function(id, text) units[id].tooltip = text end
+	S.SetUnitHealth = function(id, t) units[id].health = t end
 	-- opts.stopShort: units end their move that far outside the radius asked for, as the engine can
 	S.SetUnitMoveGoal = function(id, x, y, z, radius) world.moveGoals = (world.moveGoals or 0) + 1; units[id].goal = { x = x, z = z, radius = radius + (opts.stopShort or 0) } end
 	S.GetGroundHeight = function() return 0 end

@@ -61,6 +61,13 @@ function gadget:GameFrame(n)
 	end
 end
 
+-- Forgets every call that has not run yet. Used when a game is loaded: they refer to units
+-- and objects of the game that was replaced.
+local function Clear()
+	calls = {}
+end
+
 GG.Delay = {
 	DelayCall = DelayCall,
+	Clear = Clear,
 }
