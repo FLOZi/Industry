@@ -159,10 +159,34 @@ Producer.CanWork = function(self)
 	return self:Capacity(r.output) - self:Stock(r.output) >= r.amount
 end
 
+-- The info panel draws a line starting "~bar|label|fraction" as a progress bar. Resent when
+-- the bar would move by a twentieth, not on every tick.
+local function Fraction(self)
+	return self.recipe and math.min(self.progress / self.recipe.work, 1) or 0
+end
+
+Producer.InfoLines = function(self)
+	local lines = Building.InfoLines(self)
+	if self.recipe then
+		local label = self:CanWork() and "Working" or "Waiting"
+		table.insert(lines, 1, string.format("~bar|%s|%.2f", label, Fraction(self)))
+	end
+	return lines
+end
+
 Producer.Work = function(self)
 	local r = self.recipe
-	if not self:CanWork() then return end
+	local could = self:CanWork()
+	if not could then
+		if self.lastInfoState ~= false then self.lastInfoState = false; self:SendInfo() end
+		return
+	end
 	self.progress = self.progress + Count(self.idleWorkers)
+	local step = math.floor(Fraction(self) * 20)
+	if step ~= self.lastInfoStep or self.lastInfoState ~= true then
+		self.lastInfoStep, self.lastInfoState = step, true
+		self:SendInfo()
+	end
 	if self.progress >= r.work then
 		self.progress = self.progress - r.work
 		for goods, amount in pairs(r.inputs) do

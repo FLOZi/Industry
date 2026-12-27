@@ -810,6 +810,23 @@ test("a building tells the UI who works there", function()
 	truthy(lastInfo(w, mill.unitID):find("workers 1/2"), "updates when someone leaves")
 end)
 
+test("a producer's info carries a progress bar that moves as it works", function()
+	local w, State, yard = started({ capacity = 1 })
+	local mill = makeProducer(w, State, "mill", 1500, 1000, 2)
+	mill.resources.wheat = 10
+	w.Step(10)
+	local text = lastInfo(w, mill.unitID)
+	local label, fraction = text:match("^~bar|(%a+)|([%d%.]+)")
+	eq(label, "Working", text)
+	local first = tonumber(fraction)
+	w.Step(10) -- one more tick of work (the test mill needs three)
+	local _, later = lastInfo(w, mill.unitID):match("^~bar|(%a+)|([%d%.]+)")
+	truthy(tonumber(later) ~= first, "the bar moved: " .. first .. " then " .. tostring(later))
+	mill.resources.wheat = 0
+	w.Step(300) -- nothing to grind
+	eq(lastInfo(w, mill.unitID):match("^~bar|(%a+)|"), "Waiting")
+end)
+
 test("a home lists its residents with hunger in brackets, and where they work", function()
 	local w, State, yard = started({ capacity = 1 })
 	local home = makeHome(w, 1500, 1000)
