@@ -32,8 +32,16 @@ local function Escape(text)
 	return (tostring(text):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
 end
 
+-- A progress bar: a label with the percentage, and a bar under it
+local function Bar(label, fraction)
+	local pct = math.floor(math.max(0, math.min(fraction, 1)) * 100 + 0.5)
+	return string.format('<div class="barlabel">%s %d%%</div><div class="bar"><div class="fill" style="width: %d%%;"></div></div>',
+		Escape(label), pct, pct)
+end
+
 -- What to show for the first selected unit: its name, then whatever the gadgets have told us
--- about it (stock, workers or residents). Returns nil when nothing is selected.
+-- about it (stock, workers or residents). Returns nil when nothing is selected. The body is a
+-- block per line, so that bars can sit between them.
 local function Describe()
 	local data = WG.industry
 	local unitID = Spring.GetSelectedUnits()[1]
@@ -45,22 +53,33 @@ local function Describe()
 	end
 	local resources, lines = data and data.resources[unitID], data and data.info[unitID]
 	local parts, goods = {}, {}
+	-- a building site: how far it has got
+	local _, _, _, _, buildProgress = Spring.GetUnitHealth(unitID)
+	if buildProgress and buildProgress < 1 then
+		parts[#parts + 1] = Bar("Under construction", buildProgress)
+	end
 	for name, amount in pairs(resources or {}) do
 		if amount > 0 then goods[#goods + 1] = name end
 	end
 	table.sort(goods)
 	for _, name in ipairs(goods) do
-		parts[#parts + 1] = Escape(name) .. ": " .. resources[name]
+		parts[#parts + 1] = "<div>" .. Escape(name) .. ": " .. resources[name] .. "</div>"
 	end
-	if #goods > 0 and lines and #lines > 0 then parts[#parts + 1] = "" end
-	for _, line in ipairs(lines or {}) do parts[#parts + 1] = Escape(line) end
-	if #parts == 0 then parts[1] = "(nothing stored)" end
-	return Escape(title), table.concat(parts, "<br/>")
+	local first = true
+	for _, line in ipairs(lines or {}) do
+		local label, fraction = line:match("^~bar|([^|]*)|([%d%.]+)$")
+		if label then
+			parts[#parts + 1] = Bar(label, tonumber(fraction) or 0)
+		else
+			if first and #goods > 0 then parts[#parts + 1] = '<div class="gap"></div>' end
+			first = false
+			parts[#parts + 1] = "<div>" .. Escape(line) .. "</div>"
+		end
+	end
+	if #parts == 0 then parts[1] = "<div>(nothing stored)</div>" end
+	return Escape(title), table.concat(parts)
 end
 
--- The engine's tooltip for whatever is under the mouse (we hide its own display), as markup,
--- and where to put it: just below and right of the pointer, or left of it near the edge
-local TIP_WIDTH = 320
 -- Is the pointer over some piece of UI (ours, or the engine's minimap)? Then there is no tooltip.
 local function OverUI(mx, my)
 	if Spring.IsAboveMiniMap and Spring.IsAboveMiniMap(mx, my) then return true end

@@ -22,6 +22,10 @@
 			border: 1dp #7a6f5a;
 		}
 		#title { font-size: 17dp; color: #f2d98a; margin-bottom: 4dp; }
+		.gap { height: 8dp; }
+		.barlabel { font-size: 12dp; color: #b8b09a; margin-top: 4dp; }
+		.bar { width: 100%; height: 8dp; margin: 2dp 0dp 4dp 0dp; background-color: #1a1714; border: 1dp #5a5040; }
+		.fill { height: 8dp; background-color: #c9a64b; }
 		#tip {
 			position: absolute;
 			max-width: 300px;
