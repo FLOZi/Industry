@@ -10,7 +10,7 @@ local FieldCorner = Building:New{
 	maxSlope			= 30,
 	maxDamage			= 500,
 	collisionVolumeType	= "box",
-	collisionVolumeScales	= "16 32 16", -- the models are empty: this is what can be clicked on
+	collisionVolumeScales	= "16 32 16", -- roomier than the models, to be easy to click on
 }
 
 local field_gate = FieldCorner:New{
@@ -28,7 +28,7 @@ local field_gate = FieldCorner:New{
 
 local field_post = FieldCorner:New{
 	description			= "Field Post",
-	objectName			= "building/empty.s3o", -- TODO: needs a field post model
+	objectName			= "building/field_post.s3o",
 	yardmap				= "o",
 	buildingMask		= 0, -- can go on a field, where buildings can't: see production_fields.lua
 	buildTime			= 5,
