@@ -24,6 +24,7 @@ local test = Yard:New{
 	footprintX = 2,
 	footprintZ = 2,
 	customParams = {
+		nobuild = true,
 		costs = {
 			bricks = 10,
 			--timber = 5,
@@ -36,6 +37,9 @@ local test2 = test:New{
 	footprintX = 20,
 	footprintZ = 10,
 	yardmap = [[yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy]],
+	customParams = {
+		nobuild = true,
+	},
 }
 
 local aqueduct = Yard:New{
@@ -43,6 +47,9 @@ local aqueduct = Yard:New{
 	footprintX = 3,
 	footprintZ = 10,
 	flattenGround = false,
+	customParams = {
+		nobuild = true,
+	}
 }
 
 local returnable = {

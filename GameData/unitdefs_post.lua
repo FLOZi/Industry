@@ -36,7 +36,7 @@ for name, ud in pairs(UnitDefs) do
 	local cp = ud.customparams
 	-- convert all customparams subtables back into strings for Spring
 	if cp then
-		if cp.baseclass == "Building" then
+		if cp.baseclass == "Building" and not cp.nobuild then
 			table.insert(OPTIONS, name)
 		end
 		for k, v in pairs (cp) do
