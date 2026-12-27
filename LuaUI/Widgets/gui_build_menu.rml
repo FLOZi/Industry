@@ -33,8 +33,9 @@
 		}
 		.item:hover { background-color: #5a4e3a; border-color: #f2d98a; }
 		.item img { width: 64dp; height: 64dp; }
-		.name { font-size: 13dp; }
-		.cost { font-size: 11dp; color: #b8b09a; }
+		/* fixed heights, so a one-line cost does not make its tile shorter than the rest */
+		.name { font-size: 13dp; height: 17dp; }
+		.cost { font-size: 11dp; height: 30dp; color: #b8b09a; }
 	</style>
 </head>
 <body data-model="industry_build">
