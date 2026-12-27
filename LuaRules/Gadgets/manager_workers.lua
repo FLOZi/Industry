@@ -176,6 +176,7 @@ Object.ReceiveResource = function(self, resource, amount)
 	--Spring.Echo(self.oid .. "(" .. self.defName .. ") received " .. amount .. " " .. resource)
 	if self.costs and self.costs[resource] then -- if for construction deduct from costs
 		self.costs[resource] = math.max(self.costs[resource] - amount, 0)
+		self:SendInfo() -- the delivered/required lines
 		local remain = 0
 		for _, cost in pairs(self.costs) do
 			remain = remain + cost
@@ -528,7 +529,19 @@ Building.InfoLines = function(self)
 	local oids = {}
 	for oid in pairs(self.workers) do oids[#oids + 1] = oid end
 	table.sort(oids)
-	local lines = { "workers " .. self.workerCount .. "/" .. self.maxWorkers }
+	local lines = {}
+	-- a site: how much of what it needs has arrived
+	if not self.finished and self.costs then
+		local required = table.unserialize(UnitDefNames[self.defName].customParams.costs)
+		local names = {}
+		for goods in pairs(required) do names[#names + 1] = goods end
+		table.sort(names)
+		for _, goods in ipairs(names) do
+			local delivered = required[goods] - (self.costs[goods] or 0)
+			lines[#lines + 1] = GG.Goods.Name(goods) .. " delivered " .. delivered .. "/" .. required[goods]
+		end
+	end
+	lines[#lines + 1] = "workers " .. self.workerCount .. "/" .. self.maxWorkers
 	for _, oid in ipairs(oids) do
 		local worker = State.Get(oid)
 		if worker then lines[#lines + 1] = worker.name end
@@ -551,6 +564,7 @@ Building.BuildStep = function(self, amount)
 		self.finished = true
 		State.AddTicker(self.oid)
 		self:OnBuilt()
+		self:SendInfo() -- no longer a site
 		local buildTask = State.Get(self.buildTaskOid)
 		if buildTask then
 			buildTask:Finish()
@@ -596,6 +610,7 @@ Yard.AddSite = function(self, siteOid)
 	local priority = PriorityFunction(Spring.GetUnitSeparation(self.unitID, site.unitID), (costs.bricks or 0) + (costs.timber or 0))
 	Spring.Echo("Adding site " .. siteOid .. " to yard " .. self.oid .. " priority " .. priority)
 	site.yardOid = self.oid
+	site:SendInfo() -- what it needs, from the start
 	pqueue.insert(self.sites, siteOid, priority)
 
 	local costsTask = Task:Create({

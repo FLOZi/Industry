@@ -148,6 +148,9 @@ end
 
 -- Listed when the home is selected: each resident, their hunger in brackets, and their job
 Home.InfoLines = function(self)
+	if not self.finished then
+		return Building.InfoLines(self) -- a site: what has been delivered
+	end
 	local oids = {}
 	for oid in pairs(self.residents) do oids[#oids + 1] = oid end
 	table.sort(oids)

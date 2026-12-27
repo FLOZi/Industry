@@ -167,7 +167,7 @@ end
 
 Producer.InfoLines = function(self)
 	local lines = Building.InfoLines(self)
-	if self.recipe then
+	if self.recipe and self.finished then
 		local label = self:CanWork() and "Working" or "Waiting"
 		table.insert(lines, 1, string.format("~bar|%s|%.2f", label, Fraction(self)))
 	end
