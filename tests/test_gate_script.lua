@@ -1,0 +1,139 @@
+-- texlua tests/test_gate_script.lua
+-- Runs the real unit scripts (Field_Gate.lua and Building.lua) with folk walking by
+local failed = 0
+local function check(cond, msg) if not cond then failed = failed + 1; print("FAIL " .. msg) end end
+
+-- A script for a unit with these pieces, standing at 0, 0. u.Run(ms, each) lets time pass
+local function Unit(file, pieces, opts)
+	local u = { angle = {}, turns = {}, hidden = {}, folk = {}, build = opts.build or 1, time = 0 }
+	local threads = {}
+	local env
+	local function Load(name)
+		local path = "Scripts/" .. name
+		if setfenv then return setfenv(assert(loadfile(path)), env)() end
+		return assert(loadfile(path, "t", env))()
+	end
+	env = setmetatable({
+		script = {}, unitID = 1, unitDefID = 1, unitDef = { name = "field_gate", customParams = { costs = "{timber=2}" } },
+		y_axis = 2, include = Load,
+		piece = function(...)
+			local list = {}
+			for i, name in ipairs({ ... }) do list[i] = pieces[name] end
+			return (table.unpack or unpack)(list)
+		end,
+		Show = function(p) assert(p, "no such piece"); u.hidden[p] = nil end,
+		Hide = function(p) assert(p, "no such piece"); u.hidden[p] = true end,
+		Turn = function(p, axis, angle, speed)
+			assert(p and axis == 2)
+			u.angle[p] = angle
+			u.turns[#u.turns + 1] = { piece = p, angle = angle, speed = speed, time = u.time }
+		end,
+		Sleep = function(ms) coroutine.yield(ms) end,
+		StartThread = function(fn, ...) threads[#threads + 1] = { co = coroutine.create(fn), at = u.time } end,
+		Spring = {
+			GetUnitHealth = function() return 1, 1, 0, 0, u.build end,
+			SetUnitHealth = function(_, t) u.build = t.build end,
+			GetUnitBuildFacing = function() return opts.facing or 0 end,
+			SetUnitBlocking = function() end,
+			GetUnitPosition = function(id) if id == 1 then return 0, 0, 0 end local f = u.folk[id]; return f.x, 0, f.z end,
+			GetUnitVelocity = function(id)
+				if id == 1 then return 0, 0, 0, 0 end
+				local f = u.folk[id]
+				return f.vx, 0, f.vz, math.sqrt(f.vx ^ 2 + f.vz ^ 2)
+			end,
+			GetUnitsInCylinder = function(_, _, r)
+				local ids = { 1 }
+				for id, f in pairs(u.folk) do if f.x ^ 2 + f.z ^ 2 < r * r then ids[#ids + 1] = id end end
+				return ids
+			end,
+		},
+	}, { __index = _G })
+	table.unserialize = table.unserialize or function() return { timber = 2 } end
+	Load(file)
+	u.env = env
+	env.StartThread(env.script.Create)
+	function u.Run(ms, each)
+		local stop = u.time + ms
+		while u.time < stop do
+			for i = 1, #threads do
+				local t = threads[i]
+				while t.co and t.at <= u.time do
+					local ok, wait = coroutine.resume(t.co)
+					assert(ok, wait)
+					if coroutine.status(t.co) == "dead" then t.co = nil else t.at = t.at + wait end
+				end
+			end
+			if each then each() end
+			u.time = u.time + 1000 / 30
+			for _, f in pairs(u.folk) do f.x, f.z = f.x + f.vx, f.z + f.vz end
+		end
+	end
+	return u
+end
+local BASE, GATE = 1, 2
+local function Gate(opts) return Unit("Field_Gate.lua", { base = BASE, gate = GATE }, opts or {}) end
+local function open(u) return math.abs(u.angle[GATE] or 0) > 1 end
+
+-- walking through, each way
+for _, way in ipairs({ 1, -1 }) do
+	local u = Gate()
+	u.folk[2] = { x = 3, z = 90 * way, vx = 0, vz = -1.6 * way }
+	local through, opened
+	u.Run(6000, function()
+		local z = u.folk[2].z * way
+		if z > 50 then check(not open(u), "still shut at a distance") end
+		if z > 0 and z < 6 then
+			through = true
+			check(open(u) and u.angle[GATE] * way > 0, "open, and away from whoever is coming")
+			opened = u.time - u.turns[1].time
+			check(opened > 600, "with time to get out of the way: " .. opened)
+		end
+		if z < 0 and z > -24 then check(open(u), "not shut on them") end
+	end)
+	check(through, "they came through")
+	check(not open(u) and #u.turns == 2, "opened once and shut once")
+end
+
+-- facing another way: placed facing east, and turned by the field
+local u = Gate({ facing = 1 })
+u.env.FaceOut(math.pi / 2 + 0.5)
+check(math.abs(u.angle[BASE] - 0.5) < 1e-6, "turned from the way it was placed")
+local h = math.pi / 2 + 0.5
+u.folk[2] = { x = 60 * math.sin(h), z = 60 * math.cos(h), vx = -1.6 * math.sin(h), vz = -1.6 * math.cos(h) }
+u.Run(1000)
+check(open(u) and u.angle[GATE] > 0, "opens inwards for someone from outside")
+
+-- who it takes no notice of
+u = Gate(); u.folk[2] = { x = 0, z = 10, vx = 0, vz = 0 }; u.Run(3000)
+check(#u.turns == 0, "someone standing about")
+u = Gate(); u.folk[2] = { x = -60, z = 12, vx = 1.6, vz = 0 }; u.Run(3000)
+check(#u.turns == 0, "someone walking past")
+u = Gate(); u.folk[2] = { x = 22, z = 60, vx = 0, vz = -1.6 }; u.Run(3000)
+check(#u.turns == 0, "someone going round the end")
+u = Gate(); u.folk[2] = { x = 0, z = 5, vx = 0, vz = 1.6 }; u.Run(3000)
+check(#u.turns == 0, "someone walking away")
+
+-- a stream of folk: held open, not flapping
+u = Gate()
+for i = 1, 8 do u.folk[i + 1] = { x = 0, z = 40 + i * 30, vx = 0, vz = -1.6 } end
+u.Run(12000)
+check(#u.turns == 2 and not open(u), "opened once for all of them: " .. #u.turns)
+
+-- not until it is built, and Building.lua copes with having no numbered pieces
+u = Gate({ build = 0 })
+u.folk[2] = { x = 0, z = 60, vx = 0, vz = -1.6 }
+u.Run(3000); check(#u.turns == 0, "stays shut while it is being built")
+for _ = 1, 10 do u.env.AddUnitBuildProgress(10.001) end
+check(u.build >= 1 and next(u.hidden) == nil, "built, with nothing hidden")
+u.folk[2] = { x = 0, z = 60, vx = 0, vz = -1.6 }
+u.Run(2000); check(open(u), "then it works")
+
+-- Building.lua: numbered pieces still appear one by one
+u = Unit("Building.lua", { base = 1, ["1"] = 2, ["2"] = 3 }, { build = 0 })
+u.Run(100)
+check(u.hidden[2] and u.hidden[3] and not u.hidden[1], "numbered pieces are hidden to begin with")
+for _ = 1, 6 do u.env.AddUnitBuildProgress(10) end
+check(not u.hidden[2] and u.hidden[3], "the first half shows after half the work")
+
+print(failed == 0 and "gate_script: ok" or (failed .. " failed"))
+os.exit(failed == 0 and 0 or 1)

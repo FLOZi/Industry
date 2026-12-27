@@ -15,7 +15,8 @@ local FieldCorner = Building:New{
 
 local field_gate = FieldCorner:New{
 	description			= "Field Gate",
-	objectName			= "building/empty.s3o", -- TODO: needs a field gate model
+	objectName			= "building/field_gate.s3o",
+	script				= "Field_Gate.lua",
 	yardmap				= "u", -- folk can walk through, nothing can be built on it
 	buildTime			= 10,
 	customParams = {

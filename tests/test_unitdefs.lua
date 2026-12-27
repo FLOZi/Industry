@@ -97,9 +97,9 @@ local gate, post = defs.field_gate, defs.field_post
 check(gate and gate.customparams.object == "postfield" and post and post.customparams.object == "fieldpost", "gate and post have their own classes")
 for name, def in pairs({ gate = gate, post = post }) do
 	check(def.footprintx == 1 and def.footprintz == 1, "a " .. name .. " is 1x1")
-	check(def.script == "Building.lua" and def.customparams.baseclass == "Building" and not def.builder, "a " .. name .. " is a Building and builds nothing")
+	check(def.customparams.baseclass == "Building" and not def.builder, "a " .. name .. " is a Building and builds nothing")
 end
-check(gate.objectname == "building/empty.s3o", "the gate still has the placeholder model")
+check(gate.objectname == "building/field_gate.s3o" and gate.script == "Field_Gate.lua", "the gate has its own model, and a script to swing it")
 check(post.objectname == "building/field_post.s3o", "the post has its own")
 check(gate.yardmap == "u" and post.yardmap == "o", "a gate can be walked through, a post cannot")
 check(post.buildingmask == 0, "a post can go on a field")

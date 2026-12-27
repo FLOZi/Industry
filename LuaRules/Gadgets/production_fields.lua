@@ -393,6 +393,32 @@ PostField.Protect = function(self)
 		end
 	end
 	covered[self.oid] = cover
+	self:FaceOut()
+end
+
+-- Turns the gate square to the corner it stands on, facing out of the field. (Only how it
+-- looks: see Scripts/Field_Gate.lua.) Called whenever the outline changes, and after a load.
+PostField.FaceOut = function(self)
+	local n = #self.outline
+	for i, c in ipairs(self.outline) do
+		if c.x == self.xyz[1] and c.z == self.xyz[3] then
+			local a, b = self.outline[(i - 2) % n + 1], self.outline[i % n + 1]
+			local lengthA = math.sqrt((a.x - c.x) ^ 2 + (a.z - c.z) ^ 2)
+			local lengthB = math.sqrt((b.x - c.x) ^ 2 + (b.z - c.z) ^ 2)
+			-- along the gate, from one fence to the other; then a right angle from that
+			local alongX = (b.x - c.x) / lengthB - (a.x - c.x) / lengthA
+			local alongZ = (b.z - c.z) / lengthB - (a.z - c.z) / lengthA
+			local outX, outZ = -alongZ, alongX
+			if FieldShape.Contains(self.outline, c.x + outX, c.z + outZ) then
+				outX, outZ = -outX, -outZ
+			end
+			local env = Spring.UnitScript.GetScriptEnv(self.unitID)
+			if env and env.FaceOut then
+				Spring.UnitScript.CallAsUnit(self.unitID, env.FaceOut, math.atan2(outX, outZ))
+			end
+			return
+		end
+	end
 end
 
 PostField.OnBuilt = function(self)

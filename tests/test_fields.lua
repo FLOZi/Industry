@@ -436,6 +436,33 @@ test("furrows leave room around trees and rocks, but not what doesn't block", fu
 	end
 end)
 
+test("the gate faces out of the field, square to its corner", function()
+	local w, State, yard, place, spawn = started()
+	local atan2 = math.atan2 or math.atan -- (texlua)
+	local heading
+	w.G.Spring.UnitScript.GetScriptEnv = function() return { FaceOut = true } end
+	w.G.Spring.UnitScript.CallAsUnit = function(_, _, h) heading = h end
+	local function facing(points)
+		local gate
+		for i, p in ipairs(points) do
+			gate = spawn(i == 1 and "field_gate" or "field_post", p[1], p[2]) and gate or State.Get(State.Town().nextOid - 1)
+		end
+		return math.sin(heading), math.cos(heading), gate
+	end
+	local function is(x, z, points, msg)
+		heading = nil
+		local hx, hz, gate = facing(points)
+		local length = math.sqrt(x * x + z * z)
+		truthy(math.abs(hx - x / length) < 0.03 and math.abs(hz - z / length) < 0.03, msg .. ": " .. hx .. "," .. hz)
+		State.ForEach(function(o) if o.type == "postfield" then w.G.Spring.DestroyUnit(o.unitID) end end)
+	end
+	is(-1, -1, { { 1200, 1200 }, { 1520, 1200 }, { 1520, 1520 }, { 1200, 1520 } }, "top left corner")
+	is(-1, -1, { { 1200, 1200 }, { 1200, 1520 }, { 1520, 1520 }, { 1520, 1200 } }, "the other way round")
+	is(1, 1, { { 1520, 1520 }, { 1200, 1520 }, { 1200, 1200 }, { 1520, 1200 } }, "bottom right")
+	is(0, -1, { { 1360, 1200 }, { 1520, 1216 }, { 1360, 1520 }, { 1200, 1216 } }, "nearly straight fence")
+	is(0, -1, { { 1360, 1232 }, { 1200, 1200 }, { 1200, 1680 }, { 1520, 1680 }, { 1520, 1200 } }, "at the bottom of a dent")
+end)
+
 test("a field can't be laid out over another", function()
 	local w, State, yard, place, spawn, join = started()
 	local a, a2, a3 = square(spawn, 1200, 1200)

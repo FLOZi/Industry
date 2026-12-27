@@ -8,12 +8,14 @@ local pCents = {}
 pCents.bricks = 0
 pCents.timber = 0
 local stage = 1
-local numParts = #(Spring.GetUnitPieceList(unitID)) - 1-- TODO: read & cache in lushelper
 
+-- The pieces named 1, 2, 3... appear in turn as it is built. Any others are always there.
+-- TODO: read & cache in lushelper
 local parts = {}
-for i = 1, numParts do
-	parts[i] = piece(tostring(i))
+while piece(tostring(#parts + 1)) do
+	parts[#parts + 1] = piece(tostring(#parts + 1))
 end
+local numParts = #parts
 
 function AddUnitBuildProgress(toAdd)
 	local curr = select(5, Spring.GetUnitHealth(unitID)) * 100
