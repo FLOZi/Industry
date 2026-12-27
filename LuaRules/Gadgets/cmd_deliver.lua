@@ -375,7 +375,15 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 				Spring.Echo("Can't build " .. ud.name .. " there: the ground is blocked")
 				return false
 			end
-			local site = GG.ObjectFactory[cp.object]:Begin(-cmdID,unpack(cmdParams))
+			-- Refused, not an error: after an error here the engine lets the order through, and the
+			-- yard builds it (and whatever is queued after it) by itself, with no object to go with it
+			local class = GG.ObjectFactory[cp.object]
+			if not class then
+				Spring.Echo("Can't build " .. ud.name .. ": there is no class '" .. tostring(cp.object)
+					.. "'. The gadget that makes it did not load: look for \"Failed to load\" near the top of infolog.txt")
+				return false
+			end
+			local site = class:Begin(-cmdID,unpack(cmdParams))
 			if not site then
 				return false -- it can't go there
 			end
