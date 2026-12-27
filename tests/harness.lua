@@ -118,6 +118,11 @@ function H.New(opts)
 	S.CreateUnit = function(defName, x, y, z, facing, team, build)
 		local d = G.UnitDefNames[defName]
 		assert(d, "no such unit def " .. tostring(defName))
+		if opts.maxUnits then -- the engine refuses units over the team's limit
+			local n = 0
+			for _ in pairs(units) do n = n + 1 end
+			if n >= opts.maxUnits then return nil end
+		end
 		local id = newUnitID()
 		units[id] = { id = id, defID = d.id, def = d, team = team or 0, x = x, y = y or 0, z = z, building = build }
 		callAll("UnitCreated", id, d.id, team or 0)
@@ -149,6 +154,12 @@ function H.New(opts)
 		return ids
 	end
 	S.SetUnitTooltip = function(id, text) units[id].tooltip = text end
+	S.GetTeamMaxUnits = function() return opts.maxUnits or 32000 end
+	S.GetTeamUnitCount = function()
+		local n = 0
+		for _ in pairs(units) do n = n + 1 end
+		return n
+	end
 	S.SetUnitHealth = function(id, t) units[id].health = t end
 	-- opts.stopShort: units end their move that far outside the radius asked for, as the engine can
 	S.SetUnitMoveGoal = function(id, x, y, z, radius) world.moveGoals = (world.moveGoals or 0) + 1; units[id].goal = { x = x, z = z, radius = radius + (opts.stopShort or 0) } end

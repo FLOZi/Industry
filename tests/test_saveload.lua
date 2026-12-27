@@ -213,6 +213,17 @@ test("the team never has no units while a game is loaded (the engine would end t
 	eq(emptied, false, "all units gone at once")
 end)
 
+test("a save too big to have both games at once still loads, clearing the old units first", function()
+	local w, State, yard = started({ maxUnits = 15 })
+	local text = w.G.GG.SaveLoad.Capture()
+	local n = liveUnits(w)
+	truthy(n * 2 > 15 and n <= 15, "set up: the game fits the limit, two of it do not")
+	local ok, report = w.G.GG.SaveLoad.Restore(text)
+	truthy(ok, report)
+	eq(#report.failed, 0)
+	eq(liveUnits(w), n)
+end)
+
 test("a bad save changes nothing", function()
 	local w, State, yard = started()
 	local before = State.Serialize()
