@@ -40,6 +40,18 @@ local function Bar(label, fraction)
 		Escape(label), pct, pct)
 end
 
+-- Build progress (0..1) while the unit is still a building site, nil once it is finished:
+-- the bar is only for sites. beingBuilt comes from GetUnitIsBeingBuilt where the engine has it.
+local function ConstructionProgress(unitID)
+	local _, _, _, _, progress = Spring.GetUnitHealth(unitID)
+	if not progress or progress >= 1 then return nil end
+	if Spring.GetUnitIsBeingBuilt then
+		local beingBuilt = Spring.GetUnitIsBeingBuilt(unitID)
+		if not beingBuilt then return nil end
+	end
+	return progress
+end
+
 -- What to show for the first selected unit: its name, then whatever the gadgets have told us
 -- about it (stock, workers or residents). Returns nil when nothing is selected. The body is a
 -- block per line, so that bars can sit between them.
@@ -55,8 +67,8 @@ local function Describe()
 	local resources, lines = data and data.resources[unitID], data and data.info[unitID]
 	local parts, goods = {}, {}
 	-- a building site: how far it has got
-	local _, _, _, _, buildProgress = Spring.GetUnitHealth(unitID)
-	if buildProgress and buildProgress < 1 then
+	local buildProgress = ConstructionProgress(unitID)
+	if buildProgress then
 		parts[#parts + 1] = Bar("Under construction", buildProgress)
 	end
 	for name, amount in pairs(resources or {}) do
