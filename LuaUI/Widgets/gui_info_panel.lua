@@ -53,13 +53,28 @@ end
 -- The engine's tooltip for whatever is under the mouse (we hide its own display), as markup,
 -- and where to put it: just below and right of the pointer, or left of it near the edge
 local TIP_WIDTH = 320
+-- Is the pointer over some piece of UI (ours, or the engine's minimap)? Then there is no tooltip.
+local function OverUI(mx, my)
+	if Spring.IsAboveMiniMap and Spring.IsAboveMiniMap(mx, my) then return true end
+	if not context then return false end
+	local ok, interacting = pcall(function() return context:IsMouseInteracting() end)
+	if ok and interacting then return true end
+	local ok2, element = pcall(function() return context.hover_element end)
+	if ok2 and element and element.tag_name and element.tag_name ~= "body" then return true end
+	return false
+end
+
 local function Hover()
+	local mx, my = Spring.GetMouseState()
+	if OverUI(mx, my) then return "", 0, 0 end
+	-- only for a unit or a feature under the pointer, not the ground or the sky
+	local kind = Spring.TraceScreenRay(mx, my)
+	if kind ~= "unit" and kind ~= "feature" then return "", 0, 0 end
 	local tip = Spring.GetCurrentTooltip and Spring.GetCurrentTooltip() or ""
 	tip = tip:gsub("\255...", ""):gsub("[%c]", function(c) return c == "\n" and "\n" or "" end)
 	if tip:match("^%s*$") then return "", 0, 0 end
 	local lines = {}
 	for line in tip:gmatch("[^\n]+") do lines[#lines + 1] = Escape(line) end
-	local mx, my = Spring.GetMouseState()
 	local vsx, vsy = Spring.GetViewGeometry()
 	local x = mx + 16
 	if x + TIP_WIDTH > vsx then x = mx - 16 - TIP_WIDTH end
