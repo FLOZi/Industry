@@ -64,17 +64,53 @@ local function OverUI(mx, my)
 	return false
 end
 
+-- The text for a unit or feature under the pointer, built here: the engine's own tooltip is
+-- switched off (gui_hide_engine_ui.lua) and may then give nothing at all
+local function TipLines(kind, id)
+	local lines = {}
+	if kind == "unit" then
+		local ud = UnitDefs[Spring.GetUnitDefID(id)]
+		if not ud then return lines end
+		if ud.name:find("^folk") then
+			lines[1] = Spring.GetUnitTooltip(id) or ud.humanName -- a person's own name
+		else
+			lines[1] = ud.humanName ~= "" and ud.humanName or ud.name
+		end
+		if ud.tooltip and ud.tooltip ~= "" and ud.tooltip ~= lines[1] then lines[#lines + 1] = ud.tooltip end
+		local health, maxHealth = Spring.GetUnitHealth(id)
+		if health and maxHealth and maxHealth > 0 then
+			lines[#lines + 1] = string.format("Health %d / %d", health, maxHealth)
+		end
+	else
+		local fd = FeatureDefs[Spring.GetFeatureDefID(id)]
+		if fd then
+			lines[1] = (fd.tooltip and fd.tooltip ~= "") and fd.tooltip or fd.name
+		end
+	end
+	return lines
+end
+
+local tipDebug = 0 -- how many times we have said why a tooltip was hidden (a few is enough)
+
 local function Hover()
 	local mx, my = Spring.GetMouseState()
-	if OverUI(mx, my) then return "", 0, 0 end
 	-- only for a unit or a feature under the pointer, not the ground or the sky
-	local kind = Spring.TraceScreenRay(mx, my)
-	if kind ~= "unit" and kind ~= "feature" then return "", 0, 0 end
-	local tip = Spring.GetCurrentTooltip and Spring.GetCurrentTooltip() or ""
-	tip = tip:gsub("\255...", ""):gsub("[%c]", function(c) return c == "\n" and "\n" or "" end)
-	if tip:match("^%s*$") then return "", 0, 0 end
-	local lines = {}
-	for line in tip:gmatch("[^\n]+") do lines[#lines + 1] = Escape(line) end
+	local kind, id = Spring.TraceScreenRay(mx, my)
+	if (kind ~= "unit" and kind ~= "feature") or not id then return "", 0, 0 end
+	if OverUI(mx, my) then
+		if tipDebug < 5 then
+			tipDebug = tipDebug + 1
+			local ok, interacting = pcall(function() return context:IsMouseInteracting() end)
+			local ok2, element = pcall(function() return context.hover_element end)
+			Spring.Echo(string.format("[industry] tooltip hidden: pointer is over UI (minimap %s, interacting %s, hover element %s)",
+				tostring(Spring.IsAboveMiniMap and Spring.IsAboveMiniMap(mx, my)), tostring(ok and interacting),
+				tostring(ok2 and element and (element.tag_name .. "#" .. tostring(element.id)))))
+		end
+		return "", 0, 0
+	end
+	local lines = TipLines(kind, id)
+	if #lines == 0 then return "", 0, 0 end
+	for i, line in ipairs(lines) do lines[i] = Escape(line) end
 	local vsx, vsy = Spring.GetViewGeometry()
 	local x = mx + 16
 	if x + TIP_WIDTH > vsx then x = mx - 16 - TIP_WIDTH end
