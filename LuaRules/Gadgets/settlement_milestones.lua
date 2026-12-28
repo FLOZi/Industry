@@ -198,6 +198,19 @@ GG.Milestones = {
 		return place
 	end,
 	TownName = TownName,
+	-- Renames our town on every marker (and what is drawn on them). Does not check the name.
+	SetPlace = function(name)
+		State.ForEach(function(o)
+			if o.type == "milestone" and o.place then
+				o.place = name
+				if o.unitID then o:Show() end
+			end
+		end)
+	end,
+	-- A new name for our town, one no marker has on it yet: returns it, not yet put on the markers
+	NewPlace = function()
+		return TownName((Known()))
+	end,
 }
 
 else

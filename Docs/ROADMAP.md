@@ -224,3 +224,7 @@ Status: done in the stub tests, not yet tried in the engine.
 - Done: our town and four others have generated names, much as folk do: the first and last parts of
   real West Yorkshire names, mixed (wake-, oul-, castle- with -field, -ton, -ford, and so on). They
   are saved with the marker (`settlement_milestones.lua`), with how far off each town is.
+- The town's name is shown left of the goods bar, and a new game opens a box asking for it: the
+  made-up name filled in, to keep, type over, or replace with another made-up one
+  (`gui_town_name.lua`, `ui_town_name.lua`). The choice is kept in the town record and written on
+  the markers; a loaded game is not asked.

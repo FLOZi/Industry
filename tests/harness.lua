@@ -27,6 +27,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/game_saveload.lua",
 	"LuaRules/Gadgets/ui_goods_totals.lua",
 	"LuaRules/Gadgets/ui_town_census.lua",
+	"LuaRules/Gadgets/ui_town_name.lua",
 	"LuaRules/Gadgets/production_fields.lua",
 }
 
