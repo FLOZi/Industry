@@ -10,19 +10,21 @@ function widget:GetInfo()
 	}
 end
 
--- Named saves, kept as Saves/<name>.isave (plain text: see game_saveload.lua for what is in
--- it). Save asks the game for its state (a "indsave <name>" message) and writes the text it
--- sends back; Load reads the file and sends it to the game in chunks, which puts the game back
--- as it was, with no restart of the engine. (The engine's own /save and .ssf files still work,
--- but loading those needs the engine to be started on the file.)
+-- Named saves of two kinds, both written by the Save button under the same name:
+--   * Saves/<name>.isave: our own plain text (see game_saveload.lua). Save asks the game for its
+--     state ("indsave <name>") and writes what it sends back; Load sends the file to the game in
+--     chunks and the game puts itself back as it was. Instant, but only inside a game that is
+--     already running the same map and game version: for testing.
+--   * Saves/<name>.ssf: the engine's own /save. It carries the map and setup, so it loads from
+--     anywhere, but loading means starting the engine on it (Spring.Restart), which is slower.
 -- Not yet tried in the engine. Shares the "industry" RmlUi context with the other panels.
 
 local FONT = "fonts/FreeSansBold.otf"
-local DIR, EXT = "Saves/", ".isave"
+local DIR, EXT, ENGINE_EXT = "Saves/", ".isave", ".ssf"
 local CHUNK = 6000 -- hex digits to a message
 
 local context, document, handle
-local shown = { saves = "", open = false, message = "", name = "quicksave" }
+local shown = { saves = "", engineSaves = "", open = false, message = "", name = "quicksave" }
 
 local function Say(text)
 	if not handle then return end
@@ -33,17 +35,17 @@ local function ValidName(name)
 	return type(name) == "string" and name:match("^[%w_%-]+$") ~= nil
 end
 
--- The names of the saves in the Saves folder, newest first
-local function ListSaves()
+-- The names of the saves of one kind (extension, with the dot) in the Saves folder, newest first
+local function ListSaves(ext)
 	local files = {}
-	local ok, list = pcall(VFS.DirList, DIR, "*" .. EXT, VFS.RAW)
+	local ok, list = pcall(VFS.DirList, DIR, "*" .. ext, VFS.RAW)
 	if not ok or not list then return files end
 	for _, path in ipairs(list) do
-		local name = path:match("([^/\\]+)%" .. EXT .. "$")
+		local name = path:match("([^/\\]+)%" .. ext .. "$")
 		if ValidName(name) then files[#files + 1] = name end
 	end
 	local function Time(name)
-		return (VFS.GetFileModTime and VFS.GetFileModTime(DIR .. name .. EXT, VFS.RAW)) or 0
+		return (VFS.GetFileModTime and VFS.GetFileModTime(DIR .. name .. ext, VFS.RAW)) or 0
 	end
 	table.sort(files, function(a, b)
 		local ta, tb = Time(a), Time(b)
@@ -53,14 +55,20 @@ local function ListSaves()
 	return files
 end
 
+local function Rows(names, method)
+	local rows = {}
+	for _, name in ipairs(names) do
+		rows[#rows + 1] = string.format('<div class="save" onclick="widget:%s(\'%s\')">%s</div>', method, name, name)
+	end
+	return #rows > 0 and table.concat(rows) or '<div class="none">None yet</div>'
+end
+
 local function Refresh()
 	if not handle then return end
-	local rows = {}
-	for _, name in ipairs(ListSaves()) do
-		rows[#rows + 1] = string.format('<div class="save" onclick="widget:LoadSave(\'%s\')">%s</div>', name, name)
-	end
-	local markup = #rows > 0 and table.concat(rows) or '<div class="none">No saves yet</div>'
-	if markup ~= shown.saves then handle.saves = markup; shown.saves = markup end
+	local quick = Rows(ListSaves(EXT), "LoadSave")
+	local engine = Rows(ListSaves(ENGINE_EXT), "LoadEngineSave")
+	if quick ~= shown.saves then handle.saves = quick; shown.saves = quick end
+	if engine ~= shown.engineSaves then handle.engineSaves = engine; shown.engineSaves = engine end
 end
 
 -- From the game (via game_saveload.lua), the text of the save asked for
@@ -89,7 +97,8 @@ function widget.Save()
 		Say("Names can use letters, digits, - and _")
 		return
 	end
-	Spring.SendLuaRulesMsg("indsave " .. name)
+	Spring.SendLuaRulesMsg("indsave " .. name) -- the in-game save: the text arrives in IndustrySaveFile
+	Spring.SendCommands("save -y " .. name) -- the engine's, loadable from any session
 end
 
 -- (called from the document as widget:ToggleList())
@@ -119,6 +128,24 @@ function widget.LoadSave(a, b)
 	Say("Loading '" .. name .. "'...")
 	handle.name = name; shown.name = name
 	handle.open = false; shown.open = false
+end
+
+-- (called from the document as widget:LoadEngineSave('name')): restarts the engine on the file
+function widget.LoadEngineSave(a, b)
+	local name = type(a) == "string" and a or b
+	if not ValidName(name) then return end
+	local path = DIR .. name .. ENGINE_EXT
+	-- the new engine may not start in the folder this one did, so give it the whole path if we can
+	if VFS.GetFileAbsolutePath then
+		local ok, absolute = pcall(VFS.GetFileAbsolutePath, path, VFS.RAW)
+		if ok and type(absolute) == "string" and absolute ~= "" then path = absolute end
+	end
+	Spring.Echo("[industry] restarting the engine on " .. path)
+	Say("Restarting on '" .. name .. "'...")
+	local ok, err = pcall(Spring.Restart, path, "")
+	if not ok then
+		Say("Could not restart: " .. tostring(err))
+	end
 end
 
 function widget:Initialize()

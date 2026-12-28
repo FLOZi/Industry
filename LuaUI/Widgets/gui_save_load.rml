@@ -28,6 +28,7 @@
 		#list { margin-top: 6dp; padding-top: 5dp; border-top: 1dp #5a5040; }
 		.save { cursor: pointer; padding: 2dp 0dp; }
 		.save:hover { color: #f2d98a; }
+		.head { color: #b8b09a; font-size: 12dp; margin: 4dp 0dp 2dp 0dp; }
 		.none { color: #b8b09a; }
 		#message { margin-top: 4dp; color: #b8b09a; }
 	</style>
@@ -39,7 +40,12 @@
 			<span class="button" onclick="widget:Save()">Save</span>
 			<span class="button" onclick="widget:ToggleList()">Load</span>
 		</div>
-		<div id="list" data-if="open" data-rml="saves"></div>
+		<div id="list" data-if="open">
+			<div class="head">This game (instant)</div>
+			<div data-rml="saves"></div>
+			<div class="head">Engine saves (restarts)</div>
+			<div data-rml="engineSaves"></div>
+		</div>
 		<div id="message" data-if="message != ''">{{message}}</div>
 	</div>
 </body>
