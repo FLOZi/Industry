@@ -1,7 +1,7 @@
 function gadget:GetInfo()
 	return {
 		name = "Dev Commands",
-		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_sites, ind_roundtrip, ind_fields, ind_save, ind_load",
+		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_sites, ind_roundtrip, ind_fields, ind_save, ind_load, ind_census, ind_arrive",
 		author = "Industry",
 		date = "24 December 2026",
 		license = "GNU GPL v2",
@@ -31,6 +31,10 @@ end
 --                                  Lost when the game is closed; the engine's /save (load by starting the engine on the .ssf)
 --                                  keep a file (see game_saveload.lua)
 --
+--   /luarules ind_census                    what draws newcomers: free beds and jobs, the folk waiting
+--                                  for them, how fast they are coming and where they come in
+--   /luarules ind_arrive [n]                bring n newcomers in now (default 1), whatever the census says
+--
 --   /luarules ind_fields                    list the fields made with posts, and draw their outlines
 --                                  and furrows as map marks (/clearmapmarks removes them)
 --
@@ -41,7 +45,7 @@ end
 
 local PREFIX = "industry "
 -- Every command, for the unsynced half to register. Each needs a commands.<name> below.
-local COMMANDS = {"give", "spawn", "workers", "eat", "dump", "sites", "roundtrip", "fields", "save", "load"}
+local COMMANDS = {"give", "spawn", "workers", "eat", "dump", "sites", "roundtrip", "fields", "save", "load", "census", "arrive"}
 
 if gadgetHandler:IsSyncedCode() then
 --SYNCED
@@ -103,7 +107,7 @@ commands.spawn = function(playerID, words)
 		if not obj then
 			return Reply(playerID, "could not create " .. defName)
 		end
-		-- spawned finished, so the "building finished" recruiting never ran: staff it
+		-- spawned finished, so nobody has been through its door: staff it, to save waiting for newcomers
 		if obj.MoveIn then
 			obj:MoveIn()
 		elseif obj.AssignWorker and obj.type ~= "worker" then
@@ -116,6 +120,24 @@ commands.spawn = function(playerID, words)
 		local unitID = Spring.CreateUnit(defName, x, y, z, 0, 0)
 		Reply(playerID, defName .. " created as unit " .. tostring(unitID) .. " (no object class)")
 	end
+end
+
+commands.census = function(playerID)
+	local c = GG.Arrivals.Census()
+	local x, z = GG.Arrivals.Point()
+	Reply(playerID, string.format("beds %d free of %d, jobs %d open; waiting: %d homeless, %d jobless",
+		c.freeBeds, c.beds, c.freeJobs, c.homeless, c.jobless))
+	Reply(playerID, string.format("%.1f newcomers a minute (desirability %.1f), %d so far; they come in at %d, %d",
+		GG.Arrivals.Rate(c), GG.Desirability.Value(), GG.Arrivals.Find().total, x, z))
+end
+
+commands.arrive = function(playerID, words)
+	local made = 0
+	for _ = 1, math.floor(tonumber(words[1]) or 1) do
+		if GG.Arrivals.Arrive() then made = made + 1 end
+	end
+	GG.Arrivals.Find().total = GG.Arrivals.Find().total + made
+	Reply(playerID, made .. " newcomers on their way in")
 end
 
 commands.workers = function(playerID, words)

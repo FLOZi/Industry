@@ -7,7 +7,8 @@ the stable-ID / state-table refactor; reorder freely.
 
 Playable: the builder's yard, fields (gate and posts), a windmill, bakery, warehouse, cottage
 and terrace, and folk who fetch, build, produce, eat and get hungry. A HUD (info panel, build
-menu, goods totals) and save/load work in the engine. Phases 0-5 are done.
+menu, goods totals) and save/load work in the engine. Phases 0-5 are done; Phase 6 (starting
+town, newcomers) is written but not yet seen in the engine.
 
 Placeholder art: the bakery and warehouse share `test.s3o`; the terrace has an
 untextured model; build pictures are name-text images. See `Docs/ART.md`.
@@ -84,9 +85,9 @@ Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, th
   other residents start jobless and the labour pool (`Employ`, in `settlement.lua`) puts them
   into vacancies at finished buildings, nearest first. The player will later be able to
   weight or enforce allocations.
-- Folk recruited by other buildings (`recruits`, a hack) have no home yet, so they do not
-  eat. Planned: newcomers arrive homeless and jobless, faster when jobs are open, and move
-  into free housing; new towns start with pre-spawned houses.
+- Buildings bring no folk with them (the old `recruits` hack is gone). Newcomers arrive
+  homeless and jobless at the map edge, drawn by free beds and open jobs, and move into free
+  housing (`settlement_arrivals.lua`, Phase 6).
 - Carrying is by weight: each goods has a weight (`goods.lua`) and each folk a `carryweight`
   (5), so a trip takes 1 brick or plank, 2 wheat or flour, or 5 loaves. One goods type per
   trip; mixed loads are possible later but complicate delivery.
@@ -164,13 +165,27 @@ Status: done apart from loading an engine save from inside the game (`game_savel
   vacancies. Open positions raise the rate at which they arrive.
 - Everyone belongs to a home, so everyone eats. Allocation stays automatic (the labour pool).
 
-Status: the starting town is written (`game_setup.lua`, mod option `start`; not yet tried in
-the engine). Three cottages of four residents each (12 folk), a rectangular field (a gate and
-three posts, 320 x 240), a mill and the builder's yard, all laid out around the team's start
-position. Each cottage's first resident is its housekeeper; the other nine are assigned at the
-start: two to the mill, four to the field, three to the yard. `start = yard` gives the old
-bare yard with ten homeless folk, which the tests use. Still to do: newcomers, and removing
-the `recruits` hack.
+Status: done in the stub tests, not yet tried in the engine.
+- The starting town is written (`game_setup.lua`, mod option `start`). Three cottages of four
+  residents each (12 folk), a rectangular field (a gate and three posts, 320 x 240), a mill and
+  the builder's yard, laid out around the team's start position. Each cottage's first resident is
+  its housekeeper; the other nine are assigned at the start: two to the mill, four to the
+  field, three to the yard. `start = yard` gives the old bare yard with ten homeless folk,
+  which most tests use.
+- Newcomers (`settlement_arrivals.lua`). Free beds (places in finished homes, less the
+  homeless already here) and open jobs (vacancies in finished workplaces other than the yard,
+  less the jobless already here) each draw people; the larger of the two sets the rate, half a
+  newcomer a minute per free place, up to four a minute. An excess of either is for the player to
+  put right: houses with no work, or work with no houses, both fill the town with folk waiting.
+  Folk with no home do not work (the labour pool needs a home) and eat nothing. The rate is
+  scaled by `GG.Desirability.Value()`, 1 for now: shops, pubs, doctors, baths, libraries and gas
+  lighting will register their factors with `GG.Desirability.Register(name, fn)`. They come in
+  at the map's arrival point (`LuaRules/Configs/arrival_points.lua`, per map; a map not listed
+  gets the nearest edge point), walk to the yard, take the nearest free bed, and the labour pool
+  does the rest (the yard last, so that the field and mill fill first). `/luarules ind_census`
+  and `ind_arrive [n]` are the dev commands. The town's `arrivals` object is saved with the game.
+- Open question: the town starts with one open job (the field has five places and four
+  workers), so one newcomer turns up soon, homeless, until a home is built.
 - Not in this phase: starvation, disease, folk leaving, and the player weighting or
   enforcing who works where.
 

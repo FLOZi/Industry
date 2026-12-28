@@ -948,7 +948,6 @@ local FieldPost = State.NewClass("fieldpost", Building)
 FieldPost.luaPlaced = true
 FieldPost.maxWorkers = 0
 FieldPost.maxBuilders = 1
-FieldPost.recruits = 0
 FieldPost.Init = function(self)
 	self.fieldOids = {}
 end

@@ -21,6 +21,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/manager_workers.lua",
 	"LuaRules/Gadgets/production.lua",
 	"LuaRules/Gadgets/settlement.lua",
+	"LuaRules/Gadgets/settlement_arrivals.lua",
 	"LuaRules/Gadgets/game_setup.lua",
 	"LuaRules/Gadgets/game_saveload.lua",
 	"LuaRules/Gadgets/ui_goods_totals.lua",
@@ -241,7 +242,8 @@ function H.New(opts)
 		return 2
 	end
 	S.TestMoveOrder = function() return true end
-	G.Game = { mapSizeX = 8192, mapSizeZ = 8192 }
+	G.Game = { mapSizeX = 8192, mapSizeZ = 8192, mapName = opts.mapName or "Test Map" }
+	G.CMD = G.CMD or { MOVE = 10 }
 	S.InsertUnitCmdDesc = function() end
 	S.FindUnitCmdDesc = function() return nil end
 	world.markers = {}

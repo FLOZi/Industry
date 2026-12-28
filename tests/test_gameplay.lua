@@ -72,9 +72,9 @@ test("a site is built from placement to completion", function()
 		end
 	end)
 
-	-- the engine reports the site finished: it recruits its own two workers
+	-- the engine reports the site finished: no folk come with it, newcomers fill its vacancies
 	w.callAll("UnitFinished", site.unitID, site.defName and w.def[site.defName].id, 0)
-	eq(site.workerCount, 2)
+	eq(site.workerCount, 0)
 end)
 
 test("a site that needs more than one material gets all of them", function()
@@ -1096,7 +1096,7 @@ test("dev commands: dump and eat cope with tasks under way", function()
 	truthy(w.Command("eat bread 5"):find("ate 0 bread"))
 end)
 
-test("a new building's folk turn up outside it, and the engine is not asked to build a solid one", function()
+test("a new building brings no folk, and the engine is not asked to build a solid one", function()
 	local w, State, yard = started()
 	local ordered = w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.mill.id, { 1200, 0, 1200, 0 }, {})
 	eq(ordered, false, "the build order stops at Lua:")
@@ -1105,11 +1105,7 @@ test("a new building's folk turn up outside it, and the engine is not asked to b
 	truthy(mill and mill.yardOid == yard.oid, "but the site is placed")
 	w.callAll("UnitFinished", mill.unitID, w.def.mill.id, 0)
 	truthy(mill.recipe, "with its recipe")
-	eq(mill.workerCount, 2)
-	for oid in pairs(mill.workers) do
-		local x, _, z = w.G.Spring.GetUnitPosition(State.UnitOf(oid))
-		truthy(math.max(math.abs(x - 1200), math.abs(z - 1200)) > 16, "outside")
-	end
+	eq(mill.workerCount, 0, "it has vacancies, for newcomers to fill")
 end)
 
 test("workers the engine stops short of a site still deliver and build", function()

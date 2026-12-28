@@ -488,7 +488,6 @@ Building.workerCount = 0
 Building.buildTime = 0
 Building.buildLeft = 0
 Building.buildSite = true
-Building.recruits = 2 -- how many folk turn up when it is finished. TODO: remove hack!
 Building.luaPlaced = false -- true: its site is wholly ours, so the engine never sees the build order
 Building.readyToBuild = false
 Building.inProgress = false
@@ -755,18 +754,6 @@ end
 function gadget:GameFrame(n)
 	if n % 10 == 0 then
 		State.ForEachTicker(TickObject)
-	end
-end
-
-function gadget:UnitFinished(unitID)
-	local object = State.GetByUnit(unitID)
-	if object and object.type ~= "worker" then
-		-- they turn up just outside it: the middle of a solid building is no place to start
-		local ud = UnitDefNames[object.defName]
-		local x, z = object.xyz[1], object.xyz[3] + math.max(ud.xsize, ud.zsize) * 4 + 8
-		for i = 1, object.recruits do -- TODO: remove hack!
-			object:AssignWorker(Worker:Begin(x, Spring.GetGroundHeight(x, z), z))
-		end
 	end
 end
 

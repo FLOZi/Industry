@@ -6,6 +6,7 @@ Plain Lua, no dependencies. Run from the repository root with any Lua 5.1+ inter
     texlua tests/test_state.lua      # the state module on its own (LuaRules/Includes/state.lua)
     texlua tests/test_gameplay.lua   # the real gadgets, against a stub engine
     texlua tests/test_start.lua      # the starting town: homes, folk, jobs, the field
+    texlua tests/test_arrivals.lua   # newcomers: what draws them, where they come in, settling
     texlua tests/test_saveload.lua   # saving, and making the world again from a save
     texlua tests/test_utilities.lua  # the shared helpers (include must be idempotent)
     texlua tests/test_fields.lua     # gates, posts and field forming, against the stub engine

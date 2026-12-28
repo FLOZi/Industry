@@ -53,7 +53,6 @@ end
 
 local Home = State.NewClass("home", Building)
 Home.maxWorkers = 1 -- the housekeeper: the one resident who fetches the bread
-Home.recruits = 0 -- residents move in when it is built, see MoveIn
 Home.residentCount = 2
 Home.mealClock = 0
 Home.eatTicks = 250
@@ -203,7 +202,12 @@ local function Employ()
 			vacancies[#vacancies + 1] = o
 		end
 	end)
-	table.sort(vacancies, function(a, b) return a.oid < b.oid end)
+	-- the yard last: it has room for ten, so that work would fill it before anywhere else got a hand
+	table.sort(vacancies, function(a, b)
+		local ay, by = a.type == "yard", b.type == "yard"
+		if ay ~= by then return by end
+		return a.oid < b.oid
+	end)
 	for _, building in ipairs(vacancies) do
 		local bx, _, bz = Spring.GetUnitPosition(building.unitID)
 		while building.workerCount < building.maxWorkers and #jobless > 0 do

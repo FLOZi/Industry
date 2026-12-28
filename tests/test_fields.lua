@@ -63,14 +63,14 @@ test("folk build a gate and posts, and the field forms once they are all done", 
 	eq(count(State, "task"), 0); eq(#yard.sites, 0)
 end)
 
-test("posts bring no folk with them, a gate does", function()
+test("neither posts nor a gate bring folk with them", function()
 	local w, State, _, place = started()
 	local gate = place("field_gate", 1200, 1200)
 	local post = place("field_post", 1500, 1200)
 	w.callAll("UnitFinished", post.unitID, w.def.field_post.id, 0)
 	eq(count(State, "worker"), 10)
 	w.callAll("UnitFinished", gate.unitID, w.def.field_gate.id, 0)
-	eq(count(State, "worker"), 12)
+	eq(count(State, "worker"), 10, "the field's workers are newcomers")
 end)
 
 test("no gate, no posts; and a post that does not fit is refused", function()
