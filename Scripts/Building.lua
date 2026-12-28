@@ -17,6 +17,13 @@ while piece(tostring(#parts + 1)) do
 end
 local numParts = #parts
 
+local function ShowStages(built) -- 0 to 1
+	while parts[stage] and built >= stage/numParts do
+		Show(parts[stage])
+		stage = stage + 1
+	end
+end
+
 function AddUnitBuildProgress(toAdd)
 	local curr = select(5, Spring.GetUnitHealth(unitID)) * 100
 	curr = curr + (toAdd or 1)
@@ -24,10 +31,7 @@ function AddUnitBuildProgress(toAdd)
 	if curr > 99.9 and curr < 100 then curr = 100 end
 	--Spring.Echo("My current buildprogress", curr, curr/100, stage/numParts, stage)
 	Spring.SetUnitHealth(unitID, {build = curr/100})
-		if (curr/100) > (stage/numParts) then
-			Show(parts[stage])
-			stage = stage + 1
-		end
+	ShowStages(curr/100)
 end
 
 
@@ -85,18 +89,20 @@ function script.Create()
 	Sleep(32)
 	local buildProgress = select(5, Spring.GetUnitHealth(unitID))
 	--Spring.Echo("BP", buildProgress)
-	if select(5, Spring.GetUnitHealth(unitID)) == 0 then
+	local isSite = buildProgress < 1
+	if isSite then
 		for i = 1, numParts do
 			local j = piece(tostring(i))
 			Hide(j)
 		end
+		ShowStages(buildProgress) -- a loaded game may have it half built already
 	end
 	--StartThread(BuildUp)
 	if unitDef.name == "log_buildersyard" then
 		Spring.SetUnitBlocking(unitID, false, false)
 	end
 	if not unitDef.name:find("field") then
-		Spring.SetUnitHealth(unitID, {build = 1/100}) -- prevent decay
+		Spring.SetUnitHealth(unitID, {build = isSite and math.max(buildProgress, 1/100) or 1/100}) -- prevent decay
 	end
 	--StartThread(Cheat)
 end

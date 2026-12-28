@@ -14,7 +14,7 @@ local function Unit(file, pieces, opts)
 		return assert(loadfile(path, "t", env))()
 	end
 	env = setmetatable({
-		script = {}, unitID = 1, unitDefID = 1, unitDef = { name = "field_gate", customParams = { costs = "{timber=2}" } },
+		script = {}, unitID = 1, unitDefID = 1, unitDef = { name = opts.name or "field_gate", customParams = { costs = "{timber=2}" } },
 		y_axis = 2, include = Load,
 		piece = function(...)
 			local list = {}
@@ -147,6 +147,21 @@ u.Run(100)
 check(u.hidden[2] and u.hidden[3] and not u.hidden[1], "numbered pieces are hidden to begin with")
 for _ = 1, 6 do u.env.AddUnitBuildProgress(10) end
 check(not u.hidden[2] and u.hidden[3], "the first half shows after half the work")
+
+for _ = 1, 4 do u.env.AddUnitBuildProgress(10) end
+check(not u.hidden[3], "and the last when it is finished")
+
+-- one loaded half built carries on from there
+local four = { base = 1, ["1"] = 2, ["2"] = 3, ["3"] = 4, ["4"] = 5 }
+u = Unit("Building.lua", four, { build = 0.6, name = "cottage" })
+u.Run(100)
+check(math.abs(u.build - 0.6) < 1e-9, "keeps its progress: " .. u.build)
+check(not u.hidden[2] and not u.hidden[3] and u.hidden[4] and u.hidden[5], "two stages of four are up")
+for _ = 1, 4 do u.env.AddUnitBuildProgress(10) end
+check(u.build >= 1 and not u.hidden[4] and not u.hidden[5], "and it is finished off")
+u = Unit("Building.lua", four, { build = 0, name = "cottage" }); u.Run(100)
+u.env.AddUnitBuildProgress(60)
+check(not u.hidden[2] and not u.hidden[3] and u.hidden[4], "a big step can put up two stages")
 
 print(failed == 0 and "gate_script: ok" or (failed .. " failed"))
 os.exit(failed == 0 and 0 or 1)
