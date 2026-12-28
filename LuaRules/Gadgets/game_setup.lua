@@ -1,0 +1,104 @@
+function gadget:GetInfo()
+	return {
+		name = "Game setup",
+		desc = "Lays out the starting town (mod option 'start'): town, or yard only for testing",
+		author = "Industry",
+		date = "28 December 2026",
+		license = "GNU GPL v2",
+		layer = 0,
+		enabled = true
+	}
+end
+
+if not gadgetHandler:IsSyncedCode() then return end
+
+local State = GG.State
+
+--------------------------------------------------------------------------------
+-- THE TOWN
+--
+-- Placed relative to the team's start position (the yard stands on it), in elmos; x is east
+-- and z is south. A town starts finished and working: three cottages with four folk each (12
+-- in all), every cottage's first resident keeping house, and the other nine given work:
+-- two at the mill, four on the field, three at the yard. Nobody is recruited: every folk has a
+-- home, so every folk eats.
+--------------------------------------------------------------------------------
+local TOWN = {
+	cottages = { { -190, -90 }, { -190, 0 }, { -190, 90 } },
+	mill = { 60, -150 },
+	-- a field is a gate and three posts, a rectangle with the gate at one corner
+	field = { gate = { 140, 30 }, width = 320, depth = 240 },
+	-- how many of the cottages' other residents work where, in this order
+	jobs = { { "mill", 2 }, { "field", 4 }, { "yard", 3 } },
+}
+
+local function Spawn(defName, x, z)
+	local ud = UnitDefNames[defName]
+	local class = State.classes[ud.customParams.object or ""]
+	return class:Begin(defName, x, Spring.GetGroundHeight(x, z), z, 0, true)
+end
+
+local function Yard(x, y, z)
+	local yard = State.classes.yard:Begin("log_buildersyard", x, y, z, 0, true)
+	yard:ReceiveResource("bricks", 100)
+	yard:ReceiveResource("timber", 100)
+	return yard
+end
+
+local function LayOutTown(x0, y0, z0)
+	local yard = Yard(x0, y0, z0)
+
+	local residents = {}
+	for _, offset in ipairs(TOWN.cottages) do
+		local home = Spawn("cottage", x0 + offset[1], z0 + offset[2])
+		home:MoveIn() -- the first to arrive keeps house; the rest have no work yet
+		local oids = {}
+		for oid in pairs(home.residents) do oids[#oids + 1] = oid end
+		table.sort(oids)
+		for _, oid in ipairs(oids) do
+			local worker = State.Get(oid)
+			if not worker.workplaceOid then residents[#residents + 1] = worker end
+		end
+	end
+
+	local mill = Spawn("mill", x0 + TOWN.mill[1], z0 + TOWN.mill[2])
+	local gx, gz = x0 + TOWN.field.gate[1], z0 + TOWN.field.gate[2]
+	local w, d = TOWN.field.width, TOWN.field.depth
+	local field = Spawn("field_gate", gx, gz)
+	Spawn("field_post", gx + w, gz)
+	Spawn("field_post", gx + w, gz + d)
+	Spawn("field_post", gx, gz + d)
+
+	local workplaces = { mill = mill, field = field, yard = yard }
+	local next = 1
+	for _, job in ipairs(TOWN.jobs) do
+		for _ = 1, job[2] do
+			local worker = residents[next]
+			if not worker then return end
+			next = next + 1
+			workplaces[job[1]]:AssignWorker(worker)
+		end
+	end
+end
+
+-- Just the yard and ten folk with no homes: the old start, which most tests and quick
+-- experiments want
+local function LayOutYardOnly(x, y, z)
+	local yard = Yard(x, y, z)
+	for _ = 1, 10 do
+		yard:AssignWorker(State.classes.worker:Begin())
+	end
+end
+
+function gadget:GameStart()
+	if GG.SaveLoad and GG.SaveLoad.loaded then
+		return -- a loaded game brings its own town
+	end
+	local x, y, z = Spring.GetTeamStartPosition(0)
+	local layout = (Spring.GetModOptions() or {}).start
+	if layout == "yard" then
+		LayOutYardOnly(x, y, z)
+	else
+		LayOutTown(x, y, z)
+	end
+end

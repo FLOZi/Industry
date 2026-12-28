@@ -89,6 +89,7 @@ for name, def in pairs(defs) do
 	end
 end
 check(defs.cottage and defs.terrace, "cottage and terrace are defined")
+check(tonumber(defs.cottage.customparams.residents) == 4, "a cottage houses four, so the starting town of three has twelve folk")
 check(defs.mill and defs.bakery, "mill and bakery are defined")
 check(defs.mill.customparams.baseclass == "Building", "buildings from Production.lua are build options")
 

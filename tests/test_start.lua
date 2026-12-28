@@ -1,0 +1,113 @@
+-- The starting town: three cottages, a field, a mill and the yard, everyone housed and working.
+-- From the repo root:  texlua tests/test_start.lua
+local H = dofile("tests/harness.lua")
+
+local passed, failed = 0, 0
+local function test(name, fn)
+	local ok, err = pcall(fn)
+	if ok then passed = passed + 1 else failed = failed + 1; print("FAIL " .. name .. "\n     " .. tostring(err)) end
+end
+local function eq(a, b, msg) if a ~= b then error((msg or "") .. " expected " .. tostring(b) .. " got " .. tostring(a), 2) end end
+local function truthy(v, msg) if not v then error(msg or "expected truthy", 2) end end
+
+local function town(opts)
+	opts = opts or {}
+	opts.start = "town"; opts.residents = 4
+	local w = H.New(opts)
+	w.Start()
+	return w, w.G.GG.State
+end
+local function all(State, pred)
+	local list = {}
+	State.ForEach(function(o) if pred(o) then list[#list + 1] = o end end)
+	table.sort(list, function(a, b) return a.oid < b.oid end)
+	return list
+end
+local function ofType(State, t) return all(State, function(o) return o.type == t end) end
+local function named(State, defName) return all(State, function(o) return o.defName == defName end)[1] end
+
+test("the town: three cottages, a mill, a field and the yard", function()
+	local w, State = town()
+	eq(#ofType(State, "home"), 3)
+	for _, home in ipairs(ofType(State, "home")) do
+		truthy(home.finished); eq(home.defName, "cottage"); eq(home.residentCount, 4)
+	end
+	eq(#ofType(State, "yard"), 1); eq(#all(State, function(o) return o.defName == "mill" end), 1)
+	eq(#ofType(State, "postfield"), 1); eq(#ofType(State, "fieldpost"), 3)
+	eq(#all(State, function(o) return o.defName == "terrace" end), 0, "no terraces")
+end)
+
+test("twelve folk, all housed: every home full, one housekeeper each", function()
+	local w, State = town()
+	local folk = ofType(State, "worker")
+	eq(#folk, 12)
+	for _, f in ipairs(folk) do truthy(f.homeOid and State.Get(f.homeOid), "folk " .. f.oid .. " has a home") end
+	for _, home in ipairs(ofType(State, "home")) do
+		eq(home:ResidentCount(), 4)
+		eq(home.workerCount, 1, "its housekeeper")
+		local keeper = State.Get(next(home.workers))
+		eq(keeper.homeOid, home.oid, "who lives there")
+	end
+end)
+
+test("the other nine are at work: two at the mill, four on the field, three at the yard", function()
+	local w, State = town()
+	eq(named(State, "mill").workerCount, 2)
+	eq(ofType(State, "postfield")[1].workerCount, 4)
+	eq(ofType(State, "yard")[1].workerCount, 3)
+	local jobless = all(State, function(o) return o.type == "worker" and not o.workplaceOid end)
+	eq(#jobless, 0, "nobody is left without a job")
+	for _, f in ipairs(ofType(State, "worker")) do
+		local place = State.Get(f.workplaceOid)
+		truthy(place and place.workers[f.oid], "folk " .. f.oid .. " is on its workplace's list")
+	end
+end)
+
+test("the field is formed (a rectangle, not a square), and nothing is owed to any building", function()
+	local w, State = town()
+	local gate = ofType(State, "postfield")[1]
+	truthy(gate.formed, "formed"); eq(#gate.outline, 4 + 1, "gate and three posts")
+	-- the first two points are the two ends of the gate; the rest are the posts
+	local xs, zs = { [gate.xyz[1]] = true }, { [gate.xyz[3]] = true }
+	for i = 3, #gate.outline do
+		local p = gate.outline[i]
+		xs[p.x or p[1]] = true; zs[p.z or p[2]] = true
+	end
+	local nx, nz = 0, 0
+	for _ in pairs(xs) do nx = nx + 1 end
+	for _ in pairs(zs) do nz = nz + 1 end
+	eq(nx, 2, "two columns"); eq(nz, 2, "two rows")
+	local width = math.abs(gate.outline[3].x or gate.outline[3][1]) - gate.xyz[1]
+	truthy(math.abs(width) > 100, "a real field")
+	State.ForEach(function(o) if o.unitID then eq(o.costs, nil, o.defName .. " is not a site") end end)
+	eq(ofType(State, "yard")[1].resources.bricks, 100); eq(ofType(State, "yard")[1].resources.timber, 100)
+end)
+
+test("the town runs: nobody is reassigned, no errors, everyone gets somewhere", function()
+	local w, State = town({ capacity = 2 })
+	local before = {}
+	for _, f in ipairs(ofType(State, "worker")) do before[f.oid] = f.workplaceOid end
+	w.Step(2000)
+	for _, f in ipairs(ofType(State, "worker")) do eq(f.workplaceOid, before[f.oid], "folk " .. f.oid .. " keeps its job") end
+	eq(w.Log("tried to AssignWorker"), 0)
+	truthy(ofType(State, "postfield")[1].state ~= nil)
+end)
+
+test("a town can be saved and loaded", function()
+	local w, State = town()
+	w.Step(300)
+	local text = w.G.GG.SaveLoad.Capture()
+	truthy(w.G.GG.SaveLoad.Restore(text))
+	eq(#ofType(State, "worker"), 12); eq(#ofType(State, "home"), 3)
+	eq(named(State, "mill").workerCount, 2)
+	w.Step(300)
+end)
+
+test("the bare yard start is still there for tests", function()
+	local w = H.New({}); w.Start()
+	local State = w.G.GG.State
+	eq(#ofType(State, "worker"), 10); eq(#ofType(State, "home"), 0)
+end)
+
+print(("%d passed, %d failed"):format(passed, failed))
+os.exit(failed == 0 and 0 or 1)

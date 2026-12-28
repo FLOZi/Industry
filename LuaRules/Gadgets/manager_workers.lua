@@ -98,6 +98,7 @@ Object.Begin = function(cls, defName, x, y, z, facing, noBuild)
 	end
 	obj.stores = table.unserialize(cp.stores)
 	if noBuild then -- placed finished (not through a site): it works from the start
+		obj.costs, obj.needs = nil, nil -- nothing is owed to it
 		obj.finished = true
 		State.AddTicker(obj.oid)
 	end
@@ -745,22 +746,6 @@ function gadget:Initialize()
 	-- A fresh game state. (api_state has already made one; this keeps a gadget reload
 	-- from leaving objects behind that this gadget's classes no longer match.)
 	State.Reset()
-end
-
-function gadget:GameStart()
-	if GG.SaveLoad and GG.SaveLoad.loaded then
-		return -- a loaded game brings its own yard and folk
-	end
-	-- TODO: Move all this to game setup gadget
-	local x, y, z = Spring.GetTeamStartPosition(0)
-	local yard1 = Yard:Begin("log_buildersyard", x,y,z, 0, true)
-	yard1.costs = nil
-	yard1:ReceiveResource("bricks", 100)
-	yard1:ReceiveResource("timber", 100)
-	State.AddTicker(yard1.oid)
-	for i = 1, 10 do
-		yard1:AssignWorker(Worker:Begin())
-	end
 end
 
 local function TickObject(object)

@@ -21,6 +21,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/manager_workers.lua",
 	"LuaRules/Gadgets/production.lua",
 	"LuaRules/Gadgets/settlement.lua",
+	"LuaRules/Gadgets/game_setup.lua",
 	"LuaRules/Gadgets/game_saveload.lua",
 	"LuaRules/Gadgets/ui_goods_totals.lua",
 	"LuaRules/Gadgets/production_fields.lua",
@@ -74,7 +75,7 @@ function H.New(opts)
 		{ name = "field_gate", xsize = 6, zsize = 6, walkable = true, buildTime = opts.buildTime or 5, customParams = { object = "postfield", costs = "{timber=2}" } },
 		{ name = "field_post", xsize = 2, zsize = 2, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "fieldpost", costs = "{timber=1}" } },
 		{ name = "cottage", xsize = 12, zsize = 6, buildTime = opts.buildTime or 5, customParams = { object = "home", costs = "{bricks=4}",
-			residents = "2", stores = "{bread=6}" } },
+			residents = tostring(opts.residents or 2), stores = "{bread=6}" } },
 		{ name = "bigtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=25}" } },
 	}
 	G.UnitDefs, G.UnitDefNames = {}, {}
@@ -111,6 +112,7 @@ function H.New(opts)
 		world.log[#world.log + 1] = table.concat(parts, " ")
 		if opts.verbose then print(world.log[#world.log]) end
 	end
+	S.GetModOptions = function() return { start = opts.start or "yard" } end -- tests default to the bare yard
 	S.GetTeamStartPosition = function() return 1000, 0, 1000 end
 	S.GetUnitsInCylinder = function() return {} end
 	S.GetUnitVelocity = function() return 0, 0, 0, 0 end

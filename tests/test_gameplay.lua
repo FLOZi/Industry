@@ -192,7 +192,7 @@ test("a site destroyed mid-delivery (its unit ID then reused) is cleaned up, not
 	-- the engine hands the same unit ID to something unrelated
 	local imposterUnit = S.CreateUnit("bigtest", 1400, 0, 1400, 0, 0, true)
 	eq(imposterUnit, deadUnit, "test setup: unit ID was reused")
-	local imposter = w.G.GG.ObjectFactory["building"]:Begin("bigtest", 1400, 0, 1400, 0, true)
+	local imposter = w.G.GG.ObjectFactory["building"]:Begin("bigtest", 1400, 0, 1400, 0) -- a site, so it is owed its costs
 	truthy(imposter)
 	local costsBefore = imposter.costs.bricks
 

@@ -163,6 +163,14 @@ Status: done apart from loading an engine save from inside the game (`game_savel
 - Newcomers arrive in the town homeless and jobless, and move into free housing and fill
   vacancies. Open positions raise the rate at which they arrive.
 - Everyone belongs to a home, so everyone eats. Allocation stays automatic (the labour pool).
+
+Status: the starting town is written (`game_setup.lua`, mod option `start`; not yet tried in
+the engine). Three cottages of four residents each (12 folk), a rectangular field (a gate and
+three posts, 320 x 240), a mill and the builder's yard, all laid out around the team's start
+position. Each cottage's first resident is its housekeeper; the other nine are assigned at the
+start: two to the mill, four to the field, three to the yard. `start = yard` gives the old
+bare yard with ten homeless folk, which the tests use. Still to do: newcomers, and removing
+the `recruits` hack.
 - Not in this phase: starvation, disease, folk leaving, and the player weighting or
   enforcing who works where.
 

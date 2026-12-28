@@ -24,6 +24,17 @@
 --------------------------------------------------------------------------------
 --------------------------------------------------------------------------------
 local options = {
+	{
+		key  = "start",
+		name = "Starting layout",
+		desc = "town: three cottages, a field, a mill and the builder's yard, with every folk housed; yard: just the yard and ten folk (for testing)",
+		type = "list",
+		def  = "town",
+		items = {
+			{ key = "town", name = "Town", desc = "Cottages, a field, a mill and the yard" },
+			{ key = "yard", name = "Yard only", desc = "The builder's yard and ten folk" },
+		},
+	},
 }
 
 return options
