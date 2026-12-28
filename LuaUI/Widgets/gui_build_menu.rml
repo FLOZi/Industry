@@ -24,8 +24,12 @@
 		#menutitle { font-size: 15dp; color: #f2d98a; margin: 0dp 4dp 4dp 4dp; }
 		.item {
 			display: inline-block;
-			width: 100dp;
-			margin: 3dp;
+			vertical-align: top;
+			/* 4 columns: (116 + 2*4 padding + 2 border + 2*4 margin) = 134dp, 4 x 134 = 536 <= 546dp inner width of #menu */
+			width: 116dp;
+			height: 111dp; /* 64 picture + 17 name + 30 cost, always */
+			overflow: hidden;
+			margin: 4dp;
 			padding: 4dp;
 			text-align: center;
 			background-color: #3a342d;
@@ -36,10 +40,10 @@
 		.item.short { background-color: #2a2622; border-color: #403a30; color: #8a8374; }
 		.item.short img { image-color: #6a6a6a; }
 		.lack { color: #e0705a; }
-		.item img { width: 64dp; height: 64dp; }
+		.item img { display: block; width: 64dp; height: 64dp; margin: 0dp auto; }
 		/* fixed heights, so a one-line cost does not make its tile shorter than the rest */
-		.name { font-size: 13dp; height: 17dp; }
-		.cost { font-size: 11dp; height: 30dp; color: #b8b09a; }
+		.name { font-size: 13dp; height: 17dp; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+		.cost { font-size: 11dp; height: 30dp; overflow: hidden; color: #b8b09a; } /* max 2 lines, rest clipped */
 	</style>
 </head>
 <body data-model="industry_build">
