@@ -46,7 +46,7 @@ The food chain: wheat field, mill, bakery, plus warehouses.
   offer what they make, warehouses everything; direct producers are preferred to
   warehouses). The one push is overflow: a nearly full output store has a worker haul the
   excess to the nearest warehouse. Stock and space are reserved for each trip.
-- **Fields:** sow, grow and harvest on timers (no seasons until Phase 8), staffed by the
+- **Fields:** sow, grow and harvest on timers (no seasons until Phase 9), staffed by the
   idle workers present. A full store pauses the harvest.
 - **Producers:** a recipe from the unitdef; work advances with the number of idle workers,
   so staffing sets the pace. A worker on a supply errand is not working.
@@ -95,10 +95,35 @@ Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, th
   other needs (fuel).
 - `ind_dump` lists each home's residents with hunger, job and max speed.
 
-## Phase 4: RmlUi HUD
+## Phase 4: RmlUi HUD (done, confirmed in the engine)
 
-- A goods panel, a build menu and a building info panel.
-- New art: build pics for each unit in `UnitPics`, plus icons.
+- A goods panel, a build menu and a building info panel, all RmlUi widgets in `LuaUI/Widgets/`
+  sharing one context (`"industry"`). The engine's own build menu, resource bars and tooltip
+  are hidden (`gui_hide_engine_ui.lua`, and a layout handler in `gui_build_menu.lua`).
+- **Info panel** (`gui_info_panel.lua/.rml`, bottom left): the selected unit's name, stock,
+  and the lines the gadgets send (`Object.SendInfo`: workers, a home's residents and hunger).
+  Lines starting `~bar|label|fraction` are progress bars: construction (hidden once built),
+  a producer's working/waiting, a home's next meal, a gate field's crop stage. A site also
+  lists what has been delivered out of what it needs. A hover tooltip names the unit or
+  feature under the pointer, but not when the pointer is over any UI.
+- **Build menu** (`gui_build_menu.lua/.rml`): the selected builder's build commands in a
+  fixed-size four-column grid, each with its build pic, name and cost. Options the town
+  cannot afford are dimmed (still clickable). Pics are placeholder name-text images in
+  `UnitPics/`.
+- **Goods totals** (`gui_goods_totals.lua`, with the gadget `ui_goods_totals.lua`): bricks and
+  timber always on show at top centre, a drop-down for every other goods.
+- **Save panel** (`gui_save_load.lua`): see Phase 5.
+- Map text (`cmd_distIcon.lua`) still draws stock and info lines over units; `~bar` lines show
+  there as `Label N%`.
+- Lessons about RmlUi in Recoil, learned the hard way: there is no default stylesheet, so
+  every document needs `div { display: block; }`; build pics load with a leading slash
+  (`/unitpics/name.png`); set the data-model handle before the local copy or a change is not
+  seen; `onclick="widget:Method(arg)"` runs against the widget table; an RmlUi `<input>` let
+  keys through to the engine's hotkeys, so the save panel draws and edits its own text field.
+- The widget handler in `LuaUI/` (`main.lua`, `widgets.lua`) is copied from MC:Legacy. Recoil's
+  own default handler also works; the jK one this game began with lacks `ConfigLayoutHandler`.
+- Not done: more bars (warehouses), hunger shown over folk, and blocking placement of
+  unaffordable buildings (they are only dimmed).
 
 ## Phase 5: save/load completion
 
@@ -106,8 +131,8 @@ Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, th
   Cheaper to do now, before there is much content.
 - Check first whether Recoil's savegame callin suits this or whether we need file I/O of our own.
 
-Status: first pass written (`game_saveload.lua`); `ind_save`/`ind_load` and the engine's
-save file both confirmed working in Recoil.
+Status: done apart from loading an engine save from inside the game (`game_saveload.lua`;
+`ind_save`/`ind_load`, the engine's save file and the in-game load are confirmed working).
 - `/luarules ind_save [name]` and `ind_load [name]` keep the game in memory: quick save and
   load for testing. Loading destroys the units of the old game, makes the new ones from the
   objects (folk where they stood, sites with their build progress), clears pending
@@ -117,11 +142,38 @@ save file both confirmed working in Recoil.
   engine savegame. Confirmed in Recoil: `/save <name>` writes `Saves/<name>.ssf` (the `Save` hook
   does run in the synced half, though it prints nothing), and starting the engine on that file
   loads it. There is no `/load` or `/loadgame`, and `/reloadgame` does not load a save.
+- Save panel (`gui_save_load.lua`): a name field and Save and Load. Save writes both
+  `Saves/<name>.isave` (our own text, loaded back into the running game with no restart:
+  same map and game only) and the engine's `Saves/<name>.ssf` (loads from any session), and asks
+  before overwriting. Load lists both. Loading an engine save from the panel uses
+  `Spring.Restart`, which drops to the engine's menu instead of loading; unsolved, and the
+  save has to be loaded by starting the engine on the file.
 - Not saved: which way a unit faces (folk), anything a gadget keeps in local tables, and a
   worker's progress through a step (it starts the step again). A worker part-way through a
   field furrow is untested.
 
-## Phase 6: transport
+## Phase 6: starting town and newcomers
+
+- A new town starts with pre-spawned houses with folk in them, some with jobs at the existing
+  buildings and some not, instead of the ten folk the yard spawns now (and the `recruits`
+  hack, which gives buildings workers who have no home and so never eat).
+- Newcomers arrive in the town homeless and jobless, and move into free housing and fill
+  vacancies. Open positions raise the rate at which they arrive.
+- Everyone belongs to a home, so everyone eats. Allocation stays automatic (the labour pool).
+- Not in this phase: starvation, disease, folk leaving, and the player weighting or
+  enforcing who works where.
+
+## Phase 7: composite sites and worker allocation
+
+- Placement rules for multi-part industrial sites. Decide first between `buildingMask` and
+  Lua-side placement validation. (Fields now use the mask to keep buildings off, see
+  `production_fields.lua`: it is per map square, and Lua can set but not read it.)
+- New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a
+  chimney) so the placement rules can be tested.
+- Worker allocation: the player can weight which buildings the labour pool fills first, or
+  fix who works where. The automatic allocation of Phase 3 stays the default.
+
+## Phase 8: transport
 
 - Roads first. Spike how a road changes folk speed before committing to a design.
 - Then canals and boats, then rail.
@@ -129,20 +181,12 @@ save file both confirmed working in Recoil.
   (straight, curve, points), a locomotive and wagons, and a wharf or station. Boats and the
   aqueduct already exist.
 
-## Phase 7: composite sites
-
-- Placement rules for multi-part industrial sites. Decide first between `buildingMask` and
-  Lua-side placement validation. (Fields now use the mask to keep buildings off, see
-  `production_fields.lua`: it is per map square, and Lua can set but not read it.)
-- New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a
-  chimney) so the placement rules can be tested.
-
-## Phase 8: time and money
+## Phase 9: time and money
 
 - Calendar and seasons (fields need them), a treasury, and the external-trade stub (the
   ledger).
 
-## Phase 9: multiple towns
+## Phase 10: multiple towns
 
 - Spring restarts between towns, with trade routes linking them.
 - The only phase that needs a second map.
