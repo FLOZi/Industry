@@ -551,6 +551,24 @@ test("producer: fetches its input from a field, turns it into output, and stops 
 	eq(farm:Outgoing("wheat"), 0)
 end)
 
+test("a building that is only partly solid is entered at that part, whichever way it faces", function()
+	for facing, at in pairs({ [0] = { 0, 40 }, { 40, 0 }, { 0, -40 }, { -40, 0 } }) do
+		local w, State, yard = started({ capacity = 2 })
+		local farm = makeFarm(w, 16)
+		local mill = w.G.GG.ObjectFactory["producer"]:Begin("tailmill", 1500, 0, 1000, facing, true)
+		mill:AssignWorker(w.G.GG.ObjectFactory["worker"]:Begin(1700, 0, 1200))
+		local worker = State.Get(next(mill.workers))
+		local seen
+		w.StepUntil(function()
+			local goal = w.units[worker.unitID].goal
+			if goal and goal.x == 1500 + at[1] and goal.z == 1000 + at[2] then seen = goal end
+			return mill:Stock("flour") >= 1
+		end, 6000, "flour")
+		truthy(seen, "goes to the solid part, facing " .. facing)
+		eq(seen.radius, 32 + 5)
+	end
+end)
+
 test("producer: more workers make it faster, none make it stop", function()
 	local function flourAfter(workers, frames)
 		local w, State = started({ capacity = 2 })

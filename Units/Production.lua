@@ -11,10 +11,15 @@
 -- Docs/ART.md says what a model needs to work in the engine.
 
 -- A yardmap with every square blocked, for a footprint of x by z squares
--- ("o" is solid; "y" would let folk walk through and other buildings go on top)
+-- ("o" is solid; "u" can be walked on but not built on; "y" would let folk walk through and
+-- other buildings go on top)
 local function SolidYardmap(x, z)
 	return string.rep("o", x * z)
 end
+
+-- The windmill's, 8 by 9 squares, from the back: five rows for the tail to sweep over, then the
+-- roundhouse (4 x 4) with room on both sides for the sails and the end of the tail's arc
+local MILL_YARDMAP = string.rep("uuuuuuuu", 5) .. string.rep("uuoooouu", 4)
 
 local mill = Building:New{
 	description			= "Windmill",
@@ -24,17 +29,25 @@ local mill = Building:New{
 	-- most energy it makes a second: next to nothing, and nothing in the game uses energy
 	windGenerator		= 0.001,
 	buildTime			= 60,
-	footprintX			= 4,
-	footprintZ			= 4,
-	yardmap				= SolidYardmap(4, 4),
+	-- The body turns up to 35 degrees each way (Post_Mill.lua), and the footprint has room for the
+	-- tail. The post is 40 elmos forward of the middle of it.
+	footprintX			= 8,
+	footprintZ			= 9,
+	yardmap				= MILL_YARDMAP,
+	-- the roundhouse and the body, for clicking on
+	collisionVolumeType		= "cylY",
+	collisionVolumeScales	= "60 93 60",
+	collisionVolumeOffsets	= "0 0 40",
 	-- worn ground: the cart apron at the door (+x), the way to the steps, and the arc behind it
 	-- where the tailpole is walked round
 	useBuildingGroundDecal		= true,
 	buildingGroundDecalType		= "post_mill_plate.png",
-	buildingGroundDecalSizeX	= 9, -- in footprint squares. It is centred on the mill, so to reach
-	buildingGroundDecalSizeY	= 15, -- the end of the tailpole behind it is as long in front (and empty)
+	buildingGroundDecalSizeX	= 9, -- in footprint squares, centred on the footprint
+	buildingGroundDecalSizeY	= 14,
 	customParams = {
 		object = "producer",
+		-- the roundhouse, in elmos from the middle of the footprint: where folk go to be at the mill
+		solid = { x = 0, z = 40, size = 64 },
 		normaltex = "unittextures/post_mill_normal.png",
 		costs = {
 			bricks = 30,

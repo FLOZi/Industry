@@ -44,12 +44,29 @@ end
 local STOP_DIST = 5
 local MIN_DIST2 = 20^2
 
--- Arriving is measured from the edge of the target's footprint, not from its centre:
--- the centre of a building is inside it, where nothing can walk, so a worker sent there
--- stops at the wall and never counts as arrived.
-local function HalfSize(unitID)
-	local ud = UnitDefs[Spring.GetUnitDefID(unitID)]
-	return ud and math.max(ud.xsize or 0, ud.zsize or 0) * 4 or 0 -- xsize is in 8-elmo squares
+-- Where to go to be at a building: x, z and half-width. Arriving is measured from the edge, not
+-- from the centre: the centre of a building is inside it, where nothing can walk, so a worker
+-- sent there stops at the wall and never counts as arrived.
+-- It is the whole footprint, unless customParams.solid says which part of it is built on (the
+-- windmill, whose footprint is mostly the ground its tail sweeps).
+local solidParts = {} -- by unitDefID; false: all of it
+local function Place(unitID)
+	local x, _, z = GetUnitPosition(unitID)
+	local defID = GetUnitDefID(unitID)
+	local ud = UnitDefs[defID]
+	if not ud then return x, z, 0 end
+	local solid = solidParts[defID]
+	if solid == nil then
+		solid = ud.customParams and ud.customParams.solid and table.unserialize(ud.customParams.solid) or false
+		solidParts[defID] = solid
+	end
+	if not solid then
+		return x, z, math.max(ud.xsize or 0, ud.zsize or 0) * 4 -- xsize is in 8-elmo squares
+	end
+	-- its place is given for a building that faces south (0); 1 is east, 2 north, 3 west
+	local dx, dz = solid.x, solid.z
+	for _ = 1, Spring.GetUnitBuildFacing(unitID) do dx, dz = dz, -dx end
+	return x + dx, z + dz, solid.size / 2
 end
 
 -- rec = {x, z, half}: the target's centre and half-width
@@ -203,12 +220,12 @@ local function AllowFetch(unitID, worker, cp, targetID, sourceID, goods)
 		source:ReleaseOutgoing(goods, amount)
 		return false
 	end
-	local sx, _, sz = GetUnitPosition(sourceID)
-	local tx, _, tz = GetUnitPosition(targetID)
+	local sx, sz, sourceHalf = Place(sourceID)
+	local tx, tz, targetHalf = Place(targetID)
 	deliverys[unitID] = {
 		stage = "toSource",
-		sourceOid = source.oid, src = { x = sx, z = sz, half = HalfSize(sourceID), targetOid = source.oid },
-		targetOid = target.oid, x = tx, z = tz, half = HalfSize(targetID),
+		sourceOid = source.oid, src = { x = sx, z = sz, half = sourceHalf, targetOid = source.oid },
+		targetOid = target.oid, x = tx, z = tz, half = targetHalf,
 		resource = goods, amount = amount,
 		outReserved = true, inReserved = true, -- which reservations are still held
 	}
@@ -304,13 +321,13 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 			if not worker:CanReceive(resource, amount) then
 				return false -- already carrying, or cannot carry that much
 			end
-			local x,y,z = GetUnitPosition(targetID)
+			local x, z, half = Place(targetID)
 			local delivery = {}
 			delivery.targetOid = target.oid
 			delivery.baseOid = worker.workplaceOid --GG.Workers.GetWorkerBase(unitID)
 			delivery.x = x
 			delivery.z = z
-			delivery.half = HalfSize(targetID)
+			delivery.half = half
 			delivery.resource = resource
 			delivery.amount = amount
 			deliverys[unitID] = delivery
@@ -337,12 +354,12 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 		if not base then
 			return false -- nowhere to go home to
 		end
-		local x,y,z = GetUnitPosition(base)
+		local x, z, half = Place(base)
 		local params = {}
 		params.targetOid = worker.workplaceOid
 		params.x = x
 		params.z = z
-		params.half = HalfSize(base)
+		params.half = half
 		returning[unitID] = params
 		deliverys[unitID] = nil
 		worker.idle = false
@@ -355,12 +372,12 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 		if not target then
 			return false -- not something that can be built
 		end
-		local x,y,z = GetUnitPosition(targetID)
+		local x, z, half = Place(targetID)
 		local buildsite = {}
 		buildsite.targetOid = target.oid
 		buildsite.x = x
 		buildsite.z = z
-		buildsite.half = HalfSize(targetID)
+		buildsite.half = half
 		buildsites[unitID] = buildsite
 		worker.idle = false
 		return true

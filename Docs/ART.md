@@ -20,7 +20,7 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   `footprintX`/`Z` into 8-elmo map squares), and 8 elmos is a metre, which makes folk 1.7 m tall.
   The unitdef says how many squares
   the building occupies (`footprintX`, `footprintZ`) and which are blocked (`yardmap`), so
-  model to that outline. The mill is 4 x 4, the bakery 3 x 3, the warehouse 5 x 4,
+  model to that outline. The mill is 8 x 9, the bakery 3 x 3, the warehouse 5 x 4,
   a cottage 6 x 3 and a terrace 4 x 6. (The terrace's placeholder model fills only half its
   footprint each way, and `test.s3o` is 16 elmos across.)
   Walls must sit on the edge of the footprint: workers deliver to the edge, not the middle.
@@ -57,17 +57,19 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
 - Pieces: `base` > `1`, `2` and `buck` (empty) > `3`, `4` and `shaft` (empty) > `5`, the sails.
   They are upright in the model, so that they spin about z, and `Scripts/Post_Mill.lua` leans the
   shaft back. Turning `buck` turns the body with its steps, tailpole and sails.
-- The body turns slowly into the wind once it is built (`script.WindChanged`). The engine calls that
-  only for units with a `windGenerator` in their unitdef. The steps sweep the ground up to 65 elmos
-  from the post, and the end of the tailpole passes 109 from it, 7 above the ground. The ground plate
-  does not turn: its track is drawn for the tail straight behind.
+- The body turns slowly towards the wind once it is built (`script.WindChanged`), up to 35 degrees
+  each way. The engine calls that only for units with a `windGenerator` in their unitdef.
+- The footprint, 8 x 9, has room for the tail to swing: its end is 109 elmos from the post. So the
+  post is not in the middle of the footprint but 40 elmos forward of it (the offsets of `1`, `2`
+  and `buck`). Only the 4 x 4 under the roundhouse is solid. Folk can walk on the rest, and nothing
+  can be built there. `customParams.solid` tells `cmd_deliver.lua` where the solid part is, so that
+  folk go to the door and not to the edge of the footprint.
+- The ground plate's middle is the middle of the footprint too, and has the track of the tail.
 - The sails turn while it is grinding: `production.lua` calls `SetWorking(true or false)` in the
   script of any producer that has one.
 - The lattice is a flat panel whose holes are where the second texture's alpha is below half. The
   holes are not quite 0 there, so that the panel does not vanish in the distance. A panel to be
   seen from both sides needs both modelled.
-- It fills its 4 x 4 footprint, but the steps reach 4 m and the tailpole 9.5 m behind that, and
-  the sails 6 m to each side at their height. None of that blocks anything.
 - The build pictures in `UnitPics/` are still placeholders (128 x 128, `<NAME>.png`).
 
 ## The mile marker

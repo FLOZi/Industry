@@ -28,7 +28,7 @@ local State = GG.State
 local TOWN = {
 	-- { x, z, facing }: 0 and 2 have the cottage's long side east-west, 1 and 3 north-south
 	cottages = { { -120, -140, 0 }, { 290, 20, 3 }, { -60, 300, 2 } },
-	mill = { -330, 20 },
+	mill = { -314, -20 }, -- (the middle of its footprint: the roundhouse is 40 south of that)
 	-- a field is a gate and three posts, a rectangle with the gate at one corner. The gate is on
 	-- the east side, towards the mill, and the field lies west and south of it.
 	field = { gate = { -440, 0 }, width = 320, depth = 240 },

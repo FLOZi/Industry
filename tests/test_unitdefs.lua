@@ -76,7 +76,7 @@ for name, def in pairs(defs) do
 		check(def.footprintx and def.footprintz and def.yardmap and #def.yardmap == def.footprintx * def.footprintz, name .. " yardmap matches footprint")
 	end
 	if cp.object == "producer" or cp.object == "warehouse" then
-		check(def.yardmap and not def.yardmap:find("[^o]"), name .. " is solid")
+		check(def.yardmap and (cp.solid or not def.yardmap:find("[^o]")), name .. " is solid, or says which part is")
 	end
 end
 for name, def in pairs(defs) do
@@ -150,6 +150,17 @@ do
 		local t = io.open("UnitTextures/" .. texture, "rb")
 		check(t ~= nil, texture .. " exists")
 		if t then t:close() end
+	end
+	-- its solid part is where the roundhouse is, and its yardmap says the same
+	local x, z, map = defs.mill.footprintx, defs.mill.footprintz, defs.mill.yardmap
+	check(#map == x * z, "the mill's yardmap fits its footprint")
+	local solid = table.unserialize(serialize(defs.mill.customparams).solid)
+	for row = 1, z do
+		for col = 1, x do
+			local dx, dz = (col - 0.5 - x / 2) * 16 - solid.x, (row - 0.5 - z / 2) * 16 - solid.z
+			local inside = math.max(math.abs(dx), math.abs(dz)) < solid.size / 2
+			check(map:sub((row - 1) * x + col, (row - 1) * x + col) == (inside and "o" or "u"), "the mill's yardmap at " .. col .. ", " .. row)
+		end
 	end
 	for _, name in ipairs({ "base", "buck", "shaft", "1", "2", "3", "4", "5" }) do
 		check(data:find(name .. "\0", 1, true), "the mill has a piece " .. name)

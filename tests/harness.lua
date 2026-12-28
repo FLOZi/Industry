@@ -71,6 +71,9 @@ function H.New(opts)
 		{ name = "mixedtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=6,timber=5}" } },
 		{ name = "mill", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "producer", costs = "{bricks=4}",
 			stores = "{wheat=6,flour=6}", recipe = "{inputs={wheat=2},output='flour',amount=1,work=6}" } },
+		-- only part of its footprint is solid, as the real windmill's
+		{ name = "tailmill", xsize = 16, zsize = 18, buildTime = opts.buildTime or 5, customParams = { object = "producer", costs = "{bricks=4}",
+			stores = "{wheat=6,flour=6}", recipe = "{inputs={wheat=2},output='flour',amount=1,work=6}", solid = "{x=0,z=40,size=64}" } },
 		{ name = "bakery", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "producer", costs = "{bricks=4}",
 			stores = "{flour=6,bread=6}", recipe = "{inputs={flour=1},output='bread',amount=2,work=6}" } },
 		{ name = "field_4", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "field", costs = "{bricks=4}", stores = "{wheat=16}" } },
@@ -132,7 +135,7 @@ function H.New(opts)
 			if n >= opts.maxUnits then return nil end
 		end
 		local id = newUnitID()
-		units[id] = { id = id, defID = d.id, def = d, team = team or 0, x = x, y = y or 0, z = z, building = build }
+		units[id] = { id = id, defID = d.id, def = d, team = team or 0, x = x, y = y or 0, z = z, facing = facing or 0, building = build }
 		callAll("UnitCreated", id, d.id, team or 0)
 		if not build then callAll("UnitFinished", id, d.id, team or 0) end
 		return id
@@ -146,6 +149,7 @@ function H.New(opts)
 	end
 	S.ValidUnitID = function(id) return units[id] ~= nil end
 	S.GetUnitIsDead = function(id) return units[id] == nil end
+	S.GetUnitBuildFacing = function(id) return units[id] and units[id].facing end
 	S.GetUnitDefID = function(id) return units[id] and units[id].defID end
 	S.GetUnitPosition = function(id)
 		local u = units[id]
