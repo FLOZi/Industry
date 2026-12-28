@@ -24,7 +24,12 @@ local DIR, EXT, ENGINE_EXT = "Saves/", ".isave", ".ssf"
 local CHUNK = 6000 -- hex digits to a message
 
 local context, document, handle
-local shown = { saves = "", engineSaves = "", open = false, message = "", name = "quicksave" }
+-- The name is typed into a field we draw and edit ourselves (an RmlUi <input> let the keys through
+-- to the engine's hotkeys): while "editing", this widget takes every key, and the characters
+-- arrive in widget:TextInput.
+local MAX_NAME = 32
+local name = "quicksave"
+local shown = { saves = "", engineSaves = "", open = false, message = "", display = "", editing = false }
 
 local function Say(text)
 	if not handle then return end
@@ -88,11 +93,62 @@ local function IndustryLoadResult(ok, message)
 	Say(message or (ok and "Loaded" or "Could not load"))
 end
 
+local function ShowName()
+	if not handle then return end
+	local text = name .. (shown.editing and "|" or "")
+	if text ~= shown.display then handle.display = text; shown.display = text end
+end
+
+local function SetName(text)
+	name = text
+	ShowName()
+end
+
+local function SetEditing(on)
+	if not handle or shown.editing == on then return end
+	handle.editing = on; shown.editing = on
+	if Spring.SDLStartTextInput then pcall(on and Spring.SDLStartTextInput or Spring.SDLStopTextInput) end
+	ShowName()
+end
+
+-- (called from the document as widget:Edit(): the name field was clicked)
+function widget.Edit() SetEditing(true) end
+function widget.StopEditing() SetEditing(false) end
+
+-- While editing, every key is ours, so none reaches the engine's hotkeys
+function widget:KeyPress(key)
+	if not shown.editing then return false end
+	if key == 8 then -- backspace
+		SetName(name:sub(1, -2))
+	elseif key == 13 or key == 271 or key == 27 then -- return, keypad enter, escape
+		SetEditing(false)
+	end
+	return true
+end
+
+function widget:KeyRelease()
+	return shown.editing
+end
+
+function widget:TextInput(utf8)
+	if not shown.editing then return false end
+	for char in tostring(utf8):gmatch(".") do
+		if char:match("[%w_%-]") and #name < MAX_NAME then name = name .. char end
+	end
+	ShowName()
+	return true
+end
+
+-- A click anywhere but the field ends editing (the panel's own buttons and field are handled
+-- by the document, which runs first; this catches the rest of the screen)
+function widget:MousePress()
+	if shown.editing and not (context and context:IsMouseInteracting()) then SetEditing(false) end
+	return false
+end
+
 -- (called from the document as widget:Save())
 function widget.Save()
-	local name = shown.name
-	if handle and handle.name then name = handle.name end -- what is in the text box now
-	name = type(name) == "string" and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
+	widget.StopEditing()
 	if not ValidName(name) then
 		Say("Names can use letters, digits, - and _")
 		return
@@ -104,6 +160,7 @@ end
 -- (called from the document as widget:ToggleList())
 function widget.ToggleList()
 	if not handle then return end
+	widget.StopEditing()
 	local open = not shown.open
 	if open then Refresh() end
 	handle.open = open; shown.open = open
@@ -126,7 +183,7 @@ function widget.LoadSave(a, b)
 		Spring.SendLuaRulesMsg(string.format("indload %s %d %d %s", name, i, n, hex:sub((i - 1) * CHUNK + 1, i * CHUNK)))
 	end
 	Say("Loading '" .. name .. "'...")
-	handle.name = name; shown.name = name
+	SetName(name)
 	handle.open = false; shown.open = false
 end
 
@@ -170,6 +227,7 @@ function widget:Initialize()
 		return
 	end
 	document:Show()
+	ShowName()
 	widgetHandler:RegisterGlobal("IndustrySaveFileUI", IndustrySaveFile)
 	widgetHandler:RegisterGlobal("IndustryLoadResultUI", IndustryLoadResult)
 	Refresh()
