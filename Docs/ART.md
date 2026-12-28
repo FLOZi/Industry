@@ -26,6 +26,15 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   Walls must sit on the edge of the footprint: workers deliver to the edge, not the middle.
 - **Building stages.** Pieces named `1`, `2`, `3`... appear in turn as it is built (the cottage:
   walls, gables, roof, then doors and windows). Any other pieces are always there.
+- **Textures.** Units are drawn by the GL4 custom unit shaders (`LuaRules/Gadgets/cus_gl4.lua`),
+  which read them like this:
+  - texture 1: colour; its alpha is team colour, so 0 unless you want some.
+  - texture 2: red glows, green is metalness, blue is roughness (0 is polished: stone and wood
+    want about 225 of 255), and alpha below half is a hole.
+  - normal map (optional): name it in the unitdef's customParams, for example
+    `normaltex = "unittextures/res_cottage_normal.png"`. Green is up in the picture (the OpenGL
+    way), and it is best not to mirror the texture on the model: the shader ignores that, and lights the bumps
+    from the wrong side.
 - **Ground plate** (optional): `buildingGroundDecalType` is a picture in `UnitTextures/` with
   alpha, drawn on the ground under the building and turned with it. The bottom of the picture is
   the front (+z). `buildingGroundDecalSizeX`/`Y` are in footprint squares; make it a little larger

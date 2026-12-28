@@ -29,6 +29,7 @@ local cottage = Building:New{
 	buildingGroundDecalSizeY	= 6,
 	customParams = {
 		object = "home",
+		normaltex = "unittextures/res_cottage_normal.png",
 		residents = 4,
 		costs = {
 			bricks = 15,

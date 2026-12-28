@@ -13,7 +13,9 @@ local OPTION_TREEWIND			= 2048	-- Makes trees sway gently in the breeze
 local OPTION_PBROVERRIDE		= 4096	-- Forces Recoil default tex2 (non PBR) behaviour
 
 local defaultBitShaderOptions = OPTION_SHADOWMAPPING + OPTION_NORMALMAPPING + OPTION_MODELSFOG
-local defaultUnitBitShaderOptions = defaultBitShaderOptions + OPTION_VERTEX_AO + OPTION_HEALTH_TEXTURING + OPTION_HEALTH_DISPLACE
+-- Not OPTION_HEALTH_TEXTURING or OPTION_HEALTH_DISPLACE: a building starts as a site with next to
+-- no health and does not gain any as it goes up, so it would look wrecked when it is finished
+local defaultUnitBitShaderOptions = defaultBitShaderOptions + OPTION_VERTEX_AO
 
 local uniformBins = {
 	-- Special overriding uniformBins go here, i.e. so that you can set different uniforms:

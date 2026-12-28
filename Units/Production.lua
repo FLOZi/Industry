@@ -26,6 +26,7 @@ local mill = Building:New{
 	yardmap				= SolidYardmap(4, 4),
 	customParams = {
 		object = "producer",
+		normaltex = "unittextures/post_mill_normal.png",
 		costs = {
 			bricks = 30,
 			timber = 20,

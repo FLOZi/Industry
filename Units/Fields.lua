@@ -26,6 +26,7 @@ local field_gate = FieldCorner:New{
 	buildTime			= 10,
 	customParams = {
 		object = "postfield",
+		normaltex = "unittextures/field_gate_normal.png",
 		costs = {
 			timber = 2,
 		},
@@ -41,6 +42,7 @@ local field_post = FieldCorner:New{
 	buildTime			= 5,
 	customParams = {
 		object = "fieldpost",
+		normaltex = "unittextures/field_post_normal.png",
 		costs = {
 			timber = 1,
 		},

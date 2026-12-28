@@ -501,23 +501,28 @@ local function initMaterials()
 	end
 
 
+	-- (Industry: HASALPHASHADOWS is not in the original, for units. Without it texture 2's alpha does not cut holes)
 	unitsNormalMapTemplate = appendShaderDefinitionsToTemplate(defaultMaterialTemplate, {
 		shaderDefinitions = {
+			"#define HASALPHASHADOWS",
 			"#define ENABLE_OPTION_HEALTH_TEXTURING 1",
 			"#define ENABLE_OPTION_TREADS 1",
 			"#define ENABLE_OPTION_HEALTH_DISPLACE 1",
 			itsXmas and "#define XMAS 1" or "#define XMAS 0",
 		},
 		deferredDefinitions = {
+			"#define HASALPHASHADOWS",
 			"#define ENABLE_OPTION_HEALTH_TEXTURING 1",
 			"#define ENABLE_OPTION_TREADS 1",
 			"#define ENABLE_OPTION_HEALTH_DISPLACE 1",
 			itsXmas and "#define XMAS 1" or "#define XMAS 0",
 		},
 		shadowDefinitions = {
+			"#define HASALPHASHADOWS",
 			itsXmas and "#define XMAS 1" or "",
 		},
 		reflectionDefinitions = {
+			"#define HASALPHASHADOWS",
 			"#define ENABLE_OPTION_HEALTH_TEXTURING 1",
 			"#define ENABLE_OPTION_TREADS 1",
 			"#define ENABLE_OPTION_HEALTH_DISPLACE 1",
@@ -1191,6 +1196,8 @@ local function AddObject(objectID, drawFlag, reason)
 		cusUnitIDtoDrawFlag[objectID] = drawFlag
 		local health, maxHealth, paralyzeDamage, capture, build = spGetUnitHealth(objectID)
 		if health then 
+			-- (Industry: not in the original. No construction grid over what the unitdef says is drawn without one)
+			if not UnitDefs[objectDefID].showNanoFrame then build = 1 end
 			uniformCache[1] = ((build < 1) and build) or -1
 			gl.SetUnitBufferUniforms(objectID, uniformCache, 0) -- buildprogress (0.x)
 			if build < 1 then buildProgresses[objectID] = build end

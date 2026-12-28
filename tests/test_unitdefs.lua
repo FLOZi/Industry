@@ -170,6 +170,16 @@ do
 		check(data:find("brick" .. i .. "\0", 1, true) and data:find("timber" .. i .. "\0", 1, true), "the yard has pile " .. i .. " of each")
 	end
 end
+-- normal maps, for the unit shaders (LuaRules/Gadgets/cus_gl4.lua)
+local function CheckNormal(name, path)
+	local f = path and io.open((path:gsub("^unittextures/", "UnitTextures/")), "rb")
+	check(f ~= nil, name .. "'s normal map exists: " .. tostring(path))
+	if f then f:close() end
+end
+for _, name in ipairs({ "cottage", "mill", "log_buildersyard", "field_gate", "field_post" }) do
+	CheckNormal(name, defs[name].customparams.normaltex)
+end
+for name, def in pairs(dofile("Features/Fences.lua")) do CheckNormal(name, def.customParams.normaltex) end
 -- ground plates: the picture is there, and covers the footprint
 for name, def in pairs(defs) do
 	if def.usebuildinggrounddecal and def.buildinggrounddecaltype:find("_plate") then

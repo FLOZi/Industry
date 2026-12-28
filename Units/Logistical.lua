@@ -5,6 +5,7 @@ local log_buildersyard = Yard:New{
 	builddistance		= 9999999999999,
 	buildTime			= 100,
 	customParams = {
+		normaltex = "unittextures/log_buildersyard_normal.png",
 		costs = {
 			bricks = 100,
 			timber = 100,
