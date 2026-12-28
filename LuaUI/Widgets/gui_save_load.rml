@@ -21,6 +21,8 @@
 			background-color: #2a2622e0;
 			border: 1dp #7a6f5a;
 		}
+		#name { display: block; width: 100%; box-sizing: border-box; padding: 3dp 5dp; margin-bottom: 5dp;
+			background-color: #1a1714; border: 1dp #5a5040; color: #f2d98a; }
 		.button { display: inline-block; cursor: pointer; margin-right: 18dp; }
 		.button:hover { color: #f2d98a; }
 		#list { margin-top: 6dp; padding-top: 5dp; border-top: 1dp #5a5040; }
@@ -32,7 +34,8 @@
 </head>
 <body data-model="industry_saves">
 	<div id="saves">
-		<div>
+		<input id="name" type="text" data-value="name" maxlength="32"/>
+		<div id="buttons">
 			<span class="button" onclick="widget:Save()">Save</span>
 			<span class="button" onclick="widget:ToggleList()">Load</span>
 		</div>

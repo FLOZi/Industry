@@ -266,5 +266,68 @@ test("dev commands: save, change, load", function()
 	eq(count(State, "producer"), 0)
 end)
 
+-- The save panel: the widget keeps the file, the gadget makes and reads the text
+local function lastUnsynced(w, name)
+	local found
+	for _, m in ipairs(w.unsynced) do if m[1] == name then found = m end end
+	return found
+end
+local function send(w, msg)
+	for _, g in ipairs(w.gadgets) do
+		if g.gadget.RecvLuaMsg and g.gadget:RecvLuaMsg(msg, 0) then return true end
+	end
+	return false
+end
+local function chunks(name, text, size)
+	local hex = text:gsub(".", function(c) return string.format("%02x", c:byte()) end)
+	local out, n = {}, math.ceil(#hex / size)
+	for i = 1, n do out[i] = string.format("indload %s %d %d %s", name, i, n, hex:sub((i - 1) * size + 1, i * size)) end
+	return out
+end
+
+test("panel save: 'indsave name' hands the widget the text to write", function()
+	local w, State, yard = started()
+	w.Command("spawn mill 1500 1000")
+	truthy(send(w, "indsave my-town_1"))
+	local m = lastUnsynced(w, "IndustrySaveFile")
+	eq(m[2], "my-town_1"); truthy(#m[3] > 100)
+	local before = #w.unsynced
+	send(w, "indsave ../evil") -- not a plain name: nothing is made
+	eq(#w.unsynced, before)
+end)
+
+test("panel load: the file arrives in chunks and the game is restored, no restart", function()
+	local w, State, yard = started()
+	w.Command("spawn mill 1500 1000")
+	send(w, "indsave slot")
+	local text = lastUnsynced(w, "IndustrySaveFile")[3]
+	w.Command("spawn warehouse 1800 1800")
+	local parts = chunks("slot", text, 600)
+	truthy(#parts > 3, "several chunks")
+	for i = 1, #parts - 1 do
+		truthy(send(w, parts[i]))
+		eq(count(State, "warehouse"), 1, "nothing is replaced until the last chunk")
+	end
+	send(w, parts[#parts])
+	local r = lastUnsynced(w, "IndustryLoadResult")
+	eq(r[2], true, r[3]); truthy(r[3]:find("Loaded 'slot'", 1, true))
+	eq(count(State, "warehouse"), 0); eq(count(State, "producer"), 1)
+end)
+
+test("panel load: a chunk out of order, or garbage, is refused and changes nothing", function()
+	local w, State, yard = started()
+	send(w, "indsave slot")
+	local parts = chunks("slot", lastUnsynced(w, "IndustrySaveFile")[3], 600)
+	local before = State.Serialize()
+	send(w, parts[1]); send(w, parts[3]) -- skipped the second
+	eq(lastUnsynced(w, "IndustryLoadResult")[2], false)
+	send(w, "indload slot 1 1 " .. ("00"):rep(10)) -- not a save
+	local r = lastUnsynced(w, "IndustryLoadResult")
+	eq(r[2], false); truthy(r[3]:find("Could not load"), r[3])
+	send(w, "indload bad/name 1 1 00")
+	eq(lastUnsynced(w, "IndustryLoadResult")[3], "bad load message")
+	eq(State.Serialize(), before)
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

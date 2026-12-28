@@ -40,7 +40,24 @@ end
 -- the same text into the save file.
 --------------------------------------------------------------------------------
 
-if not gadgetHandler:IsSyncedCode() then return end
+if not gadgetHandler:IsSyncedCode() then
+	-- UNSYNCED: pass the synced side's results on to the save panel widget (gui_save_load.lua)
+	local function HandleSaveFile(_, name, text)
+		if Script.LuaUI("IndustrySaveFileUI") then
+			Script.LuaUI.IndustrySaveFileUI(name, text)
+		end
+	end
+	local function HandleLoadResult(_, ok, message)
+		if Script.LuaUI("IndustryLoadResultUI") then
+			Script.LuaUI.IndustryLoadResultUI(ok, message)
+		end
+	end
+	function gadget:Initialize()
+		gadgetHandler:AddSyncAction("IndustrySaveFile", HandleSaveFile)
+		gadgetHandler:AddSyncAction("IndustryLoadResult", HandleLoadResult)
+	end
+	return
+end
 
 local State = GG.State
 local FORMAT = 1
@@ -186,6 +203,62 @@ function gadget:GameFrame(n)
 	for _, task in ipairs(tasks) do
 		task:Resume()
 	end
+end
+
+-- The save panel's saves, kept as files by the widget -----------------------------------
+-- Save:  the widget sends  "indsave <name>";  we answer with the text for it to write.
+-- Load:  the widget sends the file as  "indload <name> <i> <n> <hex>"  chunks (a chat message
+--        can't be that long, and hex keeps any byte safe in one); when the last arrives we
+--        Restore it. Loading this way needs no restart of the engine.
+
+local PREFIX_SAVE, PREFIX_LOAD = "indsave ", "indload "
+local incoming = nil -- { name, n, got, parts } while a load is arriving
+
+local function ValidName(name)
+	return type(name) == "string" and name:match("^[%w_%-]+$") ~= nil
+end
+
+local function Unhex(hex)
+	return (hex:gsub("%x%x", function(h) return string.char(tonumber(h, 16)) end))
+end
+
+function gadget:RecvLuaMsg(msg, playerID)
+	if msg:sub(1, #PREFIX_SAVE) == PREFIX_SAVE then
+		local name = msg:sub(#PREFIX_SAVE + 1)
+		if not ValidName(name) then return true end
+		local text = SaveLoad.Capture()
+		SendToUnsynced("IndustrySaveFile", name, text)
+		return true
+	elseif msg:sub(1, #PREFIX_LOAD) == PREFIX_LOAD then
+		local name, i, n, hex = msg:sub(#PREFIX_LOAD + 1):match("^([%w_%-]+) (%d+) (%d+) (%x*)$")
+		i, n = tonumber(i), tonumber(n)
+		if not (name and i and n and n >= 1 and i >= 1 and i <= n) then
+			SendToUnsynced("IndustryLoadResult", false, "bad load message")
+			return true
+		end
+		if i == 1 then
+			incoming = { name = name, n = n, got = 0, parts = {} }
+		end
+		if not incoming or incoming.name ~= name or incoming.n ~= n or incoming.got + 1 ~= i then
+			incoming = nil
+			SendToUnsynced("IndustryLoadResult", false, "the save arrived out of order")
+			return true
+		end
+		incoming.got = i
+		incoming.parts[i] = hex
+		if i == n then
+			local text = Unhex(table.concat(incoming.parts))
+			incoming = nil
+			local ok, result = SaveLoad.Restore(text)
+			if ok then
+				SendToUnsynced("IndustryLoadResult", true, "Loaded '" .. name .. "'")
+			else
+				SendToUnsynced("IndustryLoadResult", false, "Could not load '" .. name .. "': " .. tostring(result))
+			end
+		end
+		return true
+	end
+	return false
 end
 
 -- The engine's own /save and loading of a save ------------------------------------------------

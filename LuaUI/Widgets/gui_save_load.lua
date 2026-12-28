@@ -10,35 +10,43 @@ function widget:GetInfo()
 	}
 end
 
--- Save writes Saves/<name>.ssf with the engine's own /save (see game_saveload.lua for what is
--- in it). Loading is done by starting the engine on that file, which is what works, so Load
--- calls Spring.Restart with the file as the command line. Not yet tried in the engine.
--- Shares the "industry" RmlUi context with the other panels.
+-- Named saves, kept as Saves/<name>.isave (plain text: see game_saveload.lua for what is in
+-- it). Save asks the game for its state (a "indsave <name>" message) and writes the text it
+-- sends back; Load reads the file and sends it to the game in chunks, which puts the game back
+-- as it was, with no restart of the engine. (The engine's own /save and .ssf files still work,
+-- but loading those needs the engine to be started on the file.)
+-- Not yet tried in the engine. Shares the "industry" RmlUi context with the other panels.
 
 local FONT = "fonts/FreeSansBold.otf"
-local QUICK = "quicksave" -- the one the Save button overwrites
+local DIR, EXT = "Saves/", ".isave"
+local CHUNK = 6000 -- hex digits to a message
 
 local context, document, handle
-local shown = { saves = "", open = false, message = "" }
+local shown = { saves = "", open = false, message = "", name = "quicksave" }
 
 local function Say(text)
 	if not handle then return end
 	handle.message = text; shown.message = text
 end
 
+local function ValidName(name)
+	return type(name) == "string" and name:match("^[%w_%-]+$") ~= nil
+end
+
 -- The names of the saves in the Saves folder, newest first
 local function ListSaves()
 	local files = {}
-	local ok, list = pcall(VFS.DirList, "Saves/", "*.ssf", VFS.RAW)
+	local ok, list = pcall(VFS.DirList, DIR, "*" .. EXT, VFS.RAW)
 	if not ok or not list then return files end
 	for _, path in ipairs(list) do
-		local name = path:match("([^/\\]+)%.ssf$")
-		-- only plain names can go safely into the document's onclick
-		if name and name:match("^[%w_%-]+$") then files[#files + 1] = name end
+		local name = path:match("([^/\\]+)%" .. EXT .. "$")
+		if ValidName(name) then files[#files + 1] = name end
+	end
+	local function Time(name)
+		return (VFS.GetFileModTime and VFS.GetFileModTime(DIR .. name .. EXT, VFS.RAW)) or 0
 	end
 	table.sort(files, function(a, b)
-		local ta = (VFS.GetFileModTime and VFS.GetFileModTime("Saves/" .. a .. ".ssf", VFS.RAW)) or 0
-		local tb = (VFS.GetFileModTime and VFS.GetFileModTime("Saves/" .. b .. ".ssf", VFS.RAW)) or 0
+		local ta, tb = Time(a), Time(b)
 		if ta ~= tb then return ta > tb end
 		return a < b
 	end)
@@ -55,11 +63,33 @@ local function Refresh()
 	if markup ~= shown.saves then handle.saves = markup; shown.saves = markup end
 end
 
+-- From the game (via game_saveload.lua), the text of the save asked for
+local function IndustrySaveFile(name, text)
+	local file, err = io.open(DIR .. name .. EXT, "wb")
+	if not file then
+		Say("Could not write '" .. name .. "': " .. tostring(err))
+		return
+	end
+	file:write(text)
+	file:close()
+	Say("Saved '" .. name .. "'")
+	Refresh()
+end
+
+local function IndustryLoadResult(ok, message)
+	Say(message or (ok and "Loaded" or "Could not load"))
+end
+
 -- (called from the document as widget:Save())
 function widget.Save()
-	Spring.SendCommands("save -y " .. QUICK)
-	Say("Saved '" .. QUICK .. "'")
-	Refresh()
+	local name = shown.name
+	if handle and handle.name then name = handle.name end -- what is in the text box now
+	name = type(name) == "string" and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
+	if not ValidName(name) then
+		Say("Names can use letters, digits, - and _")
+		return
+	end
+	Spring.SendLuaRulesMsg("indsave " .. name)
 end
 
 -- (called from the document as widget:ToggleList())
@@ -73,14 +103,22 @@ end
 -- (called from the document as widget:LoadSave('name'))
 function widget.LoadSave(a, b)
 	local name = type(a) == "string" and a or b
-	if type(name) ~= "string" or not name:match("^[%w_%-]+$") then return end
-	Say("Loading '" .. name .. "'...")
-	Spring.Echo("[industry] loading save '" .. name .. "' by restarting the engine on it")
-	local ok, err = pcall(Spring.Restart, "Saves/" .. name .. ".ssf", "")
-	if not ok then
-		Say("Could not load: " .. tostring(err))
-		Spring.Echo("[industry] Spring.Restart failed: " .. tostring(err))
+	if not ValidName(name) then return end
+	local file, err = io.open(DIR .. name .. EXT, "rb")
+	if not file then
+		Say("Could not read '" .. name .. "': " .. tostring(err))
+		return
 	end
+	local text = file:read("*all")
+	file:close()
+	local hex = text:gsub(".", function(c) return string.format("%02x", c:byte()) end)
+	local n = math.max(math.ceil(#hex / CHUNK), 1)
+	for i = 1, n do
+		Spring.SendLuaRulesMsg(string.format("indload %s %d %d %s", name, i, n, hex:sub((i - 1) * CHUNK + 1, i * CHUNK)))
+	end
+	Say("Loading '" .. name .. "'...")
+	handle.name = name; shown.name = name
+	handle.open = false; shown.open = false
 end
 
 function widget:Initialize()
@@ -105,11 +143,17 @@ function widget:Initialize()
 		return
 	end
 	document:Show()
+	widgetHandler:RegisterGlobal("IndustrySaveFileUI", IndustrySaveFile)
+	widgetHandler:RegisterGlobal("IndustryLoadResultUI", IndustryLoadResult)
 	Refresh()
 	Spring.Echo("[industry] save panel: ready")
 end
 
 function widget:Shutdown()
+	if widgetHandler.DeregisterGlobal then
+		widgetHandler:DeregisterGlobal("IndustrySaveFileUI")
+		widgetHandler:DeregisterGlobal("IndustryLoadResultUI")
+	end
 	if context and handle then context:RemoveDataModel("industry_saves") end
 	if document then document:Close() end
 	document, handle = nil, nil
