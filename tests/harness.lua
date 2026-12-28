@@ -22,6 +22,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/production.lua",
 	"LuaRules/Gadgets/settlement.lua",
 	"LuaRules/Gadgets/settlement_arrivals.lua",
+	"LuaRules/Gadgets/settlement_milestones.lua",
 	"LuaRules/Gadgets/game_setup.lua",
 	"LuaRules/Gadgets/game_saveload.lua",
 	"LuaRules/Gadgets/ui_goods_totals.lua",
@@ -75,7 +76,7 @@ function H.New(opts)
 		{ name = "warehouse", xsize = 5, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "warehouse", costs = "{bricks=4}",
 			stores = "{bricks=100,timber=100,wheat=100,flour=100,bread=100}" } },
 		{ name = "field_gate", xsize = 6, zsize = 6, walkable = true, buildTime = opts.buildTime or 5, customParams = { object = "postfield", costs = "{timber=2}" } },
-		{ name = "milestone", xsize = 2, zsize = 2, walkable = true, buildTime = 10, customParams = { object = "object" } },
+		{ name = "milestone", xsize = 2, zsize = 2, walkable = true, buildTime = 10, customParams = { object = "milestone", names = "{{'Wake','Oul','Castle','Dews','Den','Hudders'},{'field','ton','ford','den','ley','stone'}}" } },
 		{ name = "field_post", xsize = 2, zsize = 2, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "fieldpost", costs = "{timber=1}" } },
 		{ name = "cottage", xsize = 12, zsize = 6, buildTime = opts.buildTime or 5, customParams = { object = "home", costs = "{bricks=4}",
 			residents = tostring(opts.residents or 2), stores = "{bread=6}" } },
@@ -160,6 +161,10 @@ function H.New(opts)
 		return ids
 	end
 	S.SetUnitTooltip = function(id, text) units[id].tooltip = text end
+	S.SetUnitRulesParam = function(id, name, value)
+		units[id].rulesParams = units[id].rulesParams or {}
+		units[id].rulesParams[name] = value
+	end
 	S.GetTeamMaxUnits = function() return opts.maxUnits or 32000 end
 	S.GetTeamUnitCount = function()
 		local n = 0

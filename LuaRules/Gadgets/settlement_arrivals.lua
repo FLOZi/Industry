@@ -75,7 +75,7 @@ end
 
 local arrivalPoint
 local function ArrivalPoint()
-	if arrivalPoint then return arrivalPoint[1], arrivalPoint[2] end
+	if arrivalPoint then return arrivalPoint[1], arrivalPoint[2], arrivalPoint.marker end
 	local configured = VFS.Include("LuaRules/Configs/arrival_points.lua")
 	local point = type(configured) == "table" and configured[Normalise(Game.mapName)]
 	if not point then
@@ -90,7 +90,7 @@ local function ArrivalPoint()
 		point = best[2]
 	end
 	arrivalPoint = point
-	return point[1], point[2]
+	return point[1], point[2], point.marker -- (marker: where its mile marker goes, if the map's entry says)
 end
 
 -- They gather by the yard if there is one, else at the start position

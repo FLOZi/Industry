@@ -845,6 +845,7 @@ end)
 
 test("a building whose class is missing is refused, not left to the engine", function()
 	local w, State, yard = started()
+	w.Step(100) -- (the mile marker is up)
 	State.classes.fieldpost = nil
 	local units, objects = #w.G.Spring.GetAllUnits(), State.Town().nextOid
 	w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.field_post.id, { 1208, 0, 1208, 0 }, {})

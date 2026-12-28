@@ -75,8 +75,12 @@ texture's alpha, each a piece of its own:
 - `names_road`: the road round the hood, and the place the marker stands in.
 - `names_left`, `names_right`: the towns each way, with their miles.
 
-The names on them are placeholders. When towns have generated names, a script can `Hide` these
-pieces and the names can be drawn in the same places. The panels' texture has 80 pixels to an elmo.
+The names on them are placeholders. In the game `settlement_milestones.lua` hides these pieces and
+draws the marker's own names in the same places, with the letters on `milestone_letters.png`
+(`LuaRules/Configs/milestone_letters.lua` says where each is). Long names are narrowed to fit. If
+the shape of the marker changes, so must the sizes at the top of that gadget's unsynced half.
+
+`milestone_plate.png` is the ground round it, 3 x 3 squares: grass at its foot, road stone in front.
 
 ## Not yet decided
 

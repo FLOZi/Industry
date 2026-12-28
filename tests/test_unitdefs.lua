@@ -172,7 +172,7 @@ do
 end
 -- the mile marker: its lettering is on pieces that can be hidden
 check(defs.milestone.objectname == "building/milestone.s3o" and defs.milestone.customparams.nobuild == true, "the mile marker has its own model, and is not in the build menu")
-check(defs.milestone.customparams.object == "object" and not defs.milestone.customparams.costs, "the mile marker takes no workers and costs nothing")
+check(defs.milestone.customparams.object == "milestone" and not defs.milestone.customparams.costs, "the mile marker takes no workers and costs nothing")
 check(#defs.milestone.yardmap == defs.milestone.footprintx * defs.milestone.footprintz, "the mile marker's yardmap fits")
 do
 	local f = io.open("Objects3d/Building/milestone.s3o", "rb")
