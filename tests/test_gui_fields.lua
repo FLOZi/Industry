@@ -171,7 +171,24 @@ do
 	step()
 	local two = spawn("field_gate", 3840, 1200); step()
 	active, hover = POST, nil
-	local function press(x, z, button) aim = { x, z }; return env.gadget:MousePress(100, 100, button or 1) end
+	-- A click as the engine's gadget handler (gadgets.lua) passes it on. Returns true if it was
+	-- taken, so that the engine does nothing with it.
+	local owner
+	local function press(x, z, button)
+		aim = { x, z }
+		local taken = true
+		if owner then
+			env.gadget:MousePress(100, 100, button or 1)
+		else
+			taken = env.gadget:MousePress(100, 100, button or 1)
+			if taken then owner = env.gadget end
+		end
+		if env.gadget.MouseRelease then -- (the handler is not told otherwise)
+			if owner then owner:MouseRelease(100, 100, button or 1) end
+			owner = nil
+		end
+		return taken
+	end
 	draw(3528 + 6, 1208 - 5)
 	check(green() == 1 and text and text:find("^Join this post"), "offers to join it: " .. tostring(text))
 	check(not press(3700, 1300) and orders == 0 and active, "a click anywhere else is left to the engine")
@@ -181,6 +198,7 @@ do
 	step(); check(#two.posts == 2 and (two.posts[1] == a.oid or two.posts[2] == a.oid), "it is the new field's now, as well")
 	draw(3528, 1208); check(text and text:find("already", 1, true), "not twice: " .. tostring(text))
 	check(press(3528, 1208) and orders == 1, "nothing is ordered then")
+	draw(3840, 1700); check(green() > 0 and not press(3840, 1700), "and the next post can be placed: the click goes to the engine")
 	shift = false
 	hover = b.unitID -- pointing at the post itself, with the ground behind it somewhere else
 	draw(3600, 1400); check(text and text:find("^Join this post"), "the post counts as well as the ground at its foot")

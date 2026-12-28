@@ -252,6 +252,12 @@ function gadget:MousePress(mx, my, button)
 	return true
 end
 
+-- Does nothing, but has to be here. After a press that a gadget takes, the gadget handler gives
+-- it every click until the button is released, and it is only told of that if some gadget has
+-- this call-in. Without it no click after the first ever reaches the game again.
+function gadget:MouseRelease(mx, my, button)
+end
+
 function gadget:Initialize()
 	gadgetHandler:AddSyncAction("FieldPlan", OnPlan)
 	gadgetHandler:AddSyncAction("FieldPlanGone", OnPlanGone)
