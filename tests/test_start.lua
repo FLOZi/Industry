@@ -63,6 +63,26 @@ test("the other nine are at work: two at the mill, four on the field, three at t
 	end
 end)
 
+test("laid out: the field to the west, the mill by it, the cottages around the yard, turned different ways", function()
+	local w, State = town()
+	local yard = ofType(State, "yard")[1]
+	local gate = ofType(State, "postfield")[1]
+	for _, p in ipairs(ofType(State, "fieldpost")) do truthy(p.xyz[1] < yard.xyz[1], "every post is west of the yard") end
+	truthy(gate.xyz[1] < yard.xyz[1], "and so is the gate")
+	local mill = named(State, "mill")
+	eq(mill.xyz[1] - yard.xyz[1], -190); eq(mill.xyz[3] - yard.xyz[3], 0)
+	truthy(mill.xyz[1] > gate.xyz[1] + 320, "the mill is clear of the field")
+	local facings, spots = {}, {}
+	for _, home in ipairs(ofType(State, "home")) do
+		facings[home.facing] = true
+		spots[#spots + 1] = home.xyz
+		truthy(math.abs(home.xyz[1] - mill.xyz[1]) > 30 or math.abs(home.xyz[3] - mill.xyz[3]) > 30, "not on the mill")
+	end
+	local n = 0
+	for _ in pairs(facings) do n = n + 1 end
+	truthy(n >= 2, "the cottages do not all face one way")
+end)
+
 test("the field is formed (a rectangle, not a square), and nothing is owed to any building", function()
 	local w, State = town()
 	local gate = ofType(State, "postfield")[1]

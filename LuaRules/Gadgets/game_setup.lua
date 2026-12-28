@@ -23,19 +23,22 @@ local State = GG.State
 -- two at the mill, four on the field, three at the yard. Nobody is recruited: every folk has a
 -- home, so every folk eats.
 --------------------------------------------------------------------------------
+-- (made for the Moro River map, where the river runs along the top left and the start
+-- position is south-east of it: the field is on the left just below the river)
 local TOWN = {
-	cottages = { { -190, -90 }, { -190, 0 }, { -190, 90 } },
-	mill = { 60, -150 },
+	-- { x, z, facing }: 0 and 2 have the cottage's long side east-west, 1 and 3 north-south
+	cottages = { { -60, -120, 0 }, { 170, 30, 1 }, { -40, 130, 2 } },
+	mill = { -190, 0 },
 	-- a field is a gate and three posts, a rectangle with the gate at one corner
-	field = { gate = { 140, 30 }, width = 320, depth = 240 },
+	field = { gate = { -600, 0 }, width = 320, depth = 240 },
 	-- how many of the cottages' other residents work where, in this order
 	jobs = { { "mill", 2 }, { "field", 4 }, { "yard", 3 } },
 }
 
-local function Spawn(defName, x, z)
+local function Spawn(defName, x, z, facing)
 	local ud = UnitDefNames[defName]
 	local class = State.classes[ud.customParams.object or ""]
-	return class:Begin(defName, x, Spring.GetGroundHeight(x, z), z, 0, true)
+	return class:Begin(defName, x, Spring.GetGroundHeight(x, z), z, facing or 0, true)
 end
 
 local function Yard(x, y, z)
@@ -50,7 +53,7 @@ local function LayOutTown(x0, y0, z0)
 
 	local residents = {}
 	for _, offset in ipairs(TOWN.cottages) do
-		local home = Spawn("cottage", x0 + offset[1], z0 + offset[2])
+		local home = Spawn("cottage", x0 + offset[1], z0 + offset[2], offset[3])
 		home:MoveIn() -- the first to arrive keeps house; the rest have no work yet
 		local oids = {}
 		for oid in pairs(home.residents) do oids[#oids + 1] = oid end
