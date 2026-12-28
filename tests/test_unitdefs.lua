@@ -196,6 +196,7 @@ for name, def in pairs(defs) do
 	end
 end
 check(defs.cottage.buildinggrounddecaltype == "res_cottage_plate.png", "the cottage has a ground plate")
+check(defs.mill.buildinggrounddecaltype == "post_mill_plate.png", "the mill has a ground plate")
 -- fence panels: a model for each, of the length it says
 local fences = 0
 for name, def in pairs(dofile("Features/Fences.lua")) do

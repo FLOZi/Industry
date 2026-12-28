@@ -24,6 +24,12 @@ local mill = Building:New{
 	footprintX			= 4,
 	footprintZ			= 4,
 	yardmap				= SolidYardmap(4, 4),
+	-- worn ground: the cart apron at the door (+x), the way to the steps, and the arc behind it
+	-- where the tailpole is walked round
+	useBuildingGroundDecal		= true,
+	buildingGroundDecalType		= "post_mill_plate.png",
+	buildingGroundDecalSizeX	= 9, -- in footprint squares. It is centred on the mill, so to reach
+	buildingGroundDecalSizeY	= 15, -- the end of the tailpole behind it is as long in front (and empty)
 	customParams = {
 		object = "producer",
 		normaltex = "unittextures/post_mill_normal.png",
