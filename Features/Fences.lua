@@ -21,6 +21,7 @@ local function FencePart(name)
 		damage			= 100,
 		customParams = {
 			fence = 1,
+			uniformbin = "fence", -- LuaRules/Configs/cus_defs.lua
 			normaltex = "unittextures/field_gate_normal.png", -- (they use the gate's textures)
 		},
 	}

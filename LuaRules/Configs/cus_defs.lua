@@ -15,7 +15,9 @@ local OPTION_PBROVERRIDE		= 4096	-- Forces Recoil default tex2 (non PBR) behavio
 local defaultBitShaderOptions = OPTION_SHADOWMAPPING + OPTION_NORMALMAPPING + OPTION_MODELSFOG
 -- Not OPTION_HEALTH_TEXTURING or OPTION_HEALTH_DISPLACE: a building starts as a site with next to
 -- no health and does not gain any as it goes up, so it would look wrecked when it is finished
-local defaultUnitBitShaderOptions = defaultBitShaderOptions + OPTION_VERTEX_AO
+-- Not OPTION_VERTEX_AO: it takes the shade of each vertex from the last digits of its texture
+-- coordinate, which our models do not have baked in, so it would shade them at random
+local defaultUnitBitShaderOptions = defaultBitShaderOptions
 
 local uniformBins = {
 	-- Special overriding uniformBins go here, i.e. so that you can set different uniforms:
@@ -43,6 +45,15 @@ local uniformBins = {
 	--	treadSpeedMult = 4.0,
 	--},
 	
+	-- The rails and stakes of field fences (Features/Fences.lua): drawn just as the gate and posts,
+	-- which are units, so that they match. (The `feature` bin is brighter, and glows a little.)
+	-- Keep brightnessFactor the same as defaultunit's
+	fence = {
+		bitOptions = defaultUnitBitShaderOptions,
+		baseVertexDisplacement = 0.0,
+		brightnessFactor = 1.1,
+	},
+
 	-- DEFAULT UNIFORM BINS
 	defaultunit = {
 		-- by default gadget will assign these options to every unit texture set bin

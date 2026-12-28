@@ -180,6 +180,12 @@ for _, name in ipairs({ "cottage", "mill", "log_buildersyard", "field_gate", "fi
 	CheckNormal(name, defs[name].customparams.normaltex)
 end
 for name, def in pairs(dofile("Features/Fences.lua")) do CheckNormal(name, def.customParams.normaltex) end
+-- the fence is drawn as the gate and posts are
+local bins = dofile("LuaRules/Configs/cus_defs.lua")
+for name, def in pairs(dofile("Features/Fences.lua")) do
+	check(bins[def.customParams.uniformbin] ~= nil, name .. "'s uniform bin exists")
+end
+for k, v in pairs(bins.defaultunit) do check(bins.fence[k] == v, "fences match units: " .. k) end
 -- ground plates: the picture is there, and covers the footprint
 for name, def in pairs(defs) do
 	if def.usebuildinggrounddecal and def.buildinggrounddecaltype:find("_plate") then
