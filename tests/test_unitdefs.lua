@@ -154,6 +154,22 @@ do
 		check(data:find(name .. "\0", 1, true), "the mill has a piece " .. name)
 	end
 end
+-- the builder's yard
+check(defs.log_buildersyard.script == "Builders_Yard.lua", "the yard has its own script")
+do
+	local f = io.open("Objects3d/Building/log_buildersyard.s3o", "rb")
+	local data = f and f:read("*a") or ""
+	if f then f:close() end
+	for _, texture in ipairs({ "log_buildersyard.png", "log_buildersyard2.png" }) do
+		check(data:find(texture, 1, true), "the yard uses " .. texture)
+		local t = io.open("UnitTextures/" .. texture, "rb")
+		check(t ~= nil, texture .. " exists")
+		if t then t:close() end
+	end
+	for i = 1, 5 do
+		check(data:find("brick" .. i .. "\0", 1, true) and data:find("timber" .. i .. "\0", 1, true), "the yard has pile " .. i .. " of each")
+	end
+end
 -- ground plates: the picture is there, and covers the footprint
 for name, def in pairs(defs) do
 	if def.usebuildinggrounddecal and def.buildinggrounddecaltype:find("_plate") then

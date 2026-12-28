@@ -1,6 +1,7 @@
 local log_buildersyard = Yard:New{
 	description			= "Builder's Yard",
 	objectName			= "building/log_buildersyard.s3o",
+	script				= "Builders_Yard.lua", -- shows its stock as piles of bricks and timber
 	builddistance		= 9999999999999,
 	buildTime			= 100,
 	customParams = {
