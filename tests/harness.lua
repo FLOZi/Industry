@@ -113,7 +113,8 @@ function H.New(opts)
 		if opts.verbose then print(world.log[#world.log]) end
 	end
 	S.GetModOptions = function() return { start = opts.start or "yard" } end -- tests default to the bare yard
-	S.GetTeamStartPosition = function() return 1000, 0, 1000 end
+	local startPos = opts.startPos or { 1000, 1000 }
+	S.GetTeamStartPosition = function() return startPos[1], 0, startPos[2] end
 	S.GetUnitsInCylinder = function() return {} end
 	S.GetUnitVelocity = function() return 0, 0, 0, 0 end
 	S.GetGameFrame = function() return world.frame end
@@ -166,6 +167,17 @@ function H.New(opts)
 	-- opts.stopShort: units end their move that far outside the radius asked for, as the engine can
 	S.SetUnitMoveGoal = function(id, x, y, z, radius) world.moveGoals = (world.moveGoals or 0) + 1; units[id].goal = { x = x, z = z, radius = radius + (opts.stopShort or 0) } end
 	S.GetGroundHeight = function() return 0 end
+	-- as CGameHelper::Pos2BuildPos: a 16-elmo grid, half a step over for an odd footprint
+	S.Pos2BuildPos = function(defID, x, y, z, facing)
+		local ud = G.UnitDefs[defID]
+		local xs, zs = ud.xsize, ud.zsize
+		if (facing or 0) % 2 == 1 then xs, zs = zs, xs end
+		local function snap(v, size)
+			if size % 4 >= 2 then return math.floor(v / 16) * 16 + 8 end
+			return math.floor((v + 8) / 16) * 16
+		end
+		return snap(x, xs), 0, snap(z, zs)
+	end
 	S.GetGroundNormal = function() return 0, 1, 0, 0 end
 	S.GetGroundBlocked = function() return false end
 	-- world.features[id] = {x, z, blocking, def}; put them there yourself

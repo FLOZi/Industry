@@ -129,6 +129,28 @@ test("a town can be saved and loaded", function()
 	w.Step(300)
 end)
 
+test("wherever the start position is, every building is on the build grid", function()
+	for _, start in ipairs({ { 1000, 1000 }, { 1003.7, 1012.2 }, { 1015.9, 991.1 } }) do
+		local w, State = town({ startPos = start })
+		local n = 0
+		State.ForEach(function(o)
+			if o.type == "worker" or not o.unitID then return end
+			n = n + 1
+			local ud = w.G.UnitDefNames[o.defName]
+			local x, _, z = w.G.Spring.Pos2BuildPos(ud.id, o.xyz[1], 0, o.xyz[3], o.facing)
+			eq(o.xyz[1], x, o.defName .. " x"); eq(o.xyz[3], z, o.defName .. " z")
+		end)
+		eq(n, 9, "yard, three cottages, mill, gate and three posts")
+		-- the field is still a true rectangle
+		local gate = ofType(State, "postfield")[1]
+		local on = 0
+		for _, p in ipairs(ofType(State, "fieldpost")) do
+			if p.xyz[1] == gate.xyz[1] or p.xyz[3] == gate.xyz[3] then on = on + 1 end
+		end
+		eq(on, 2, "two posts in line with the gate"); truthy(gate.formed, "formed")
+	end
+end)
+
 test("the bare yard start is still there for tests", function()
 	local w = H.New({}); w.Start()
 	local State = w.G.GG.State

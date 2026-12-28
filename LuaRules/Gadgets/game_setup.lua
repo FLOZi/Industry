@@ -36,21 +36,26 @@ local TOWN = {
 	jobs = { { "mill", 2 }, { "field", 4 }, { "yard", 3 } },
 }
 
+-- On the build grid, as if the player had placed it. CreateUnit does not see to that, and off
+-- the grid a building does not line up with the squares it blocks or with its ground plate.
 local function Spawn(defName, x, z, facing)
 	local ud = UnitDefNames[defName]
 	local class = State.classes[ud.customParams.object or ""]
-	return class:Begin(defName, x, Spring.GetGroundHeight(x, z), z, facing or 0, true)
+	facing = facing or 0
+	local _
+	x, _, z = Spring.Pos2BuildPos(ud.id, x, 0, z, facing)
+	return class:Begin(defName, x, Spring.GetGroundHeight(x, z), z, facing, true)
 end
 
-local function Yard(x, y, z)
-	local yard = State.classes.yard:Begin("log_buildersyard", x, y, z, 0, true)
+local function Yard(x, z)
+	local yard = Spawn("log_buildersyard", x, z)
 	yard:ReceiveResource("bricks", 100)
 	yard:ReceiveResource("timber", 100)
 	return yard
 end
 
-local function LayOutTown(x0, y0, z0)
-	local yard = Yard(x0, y0, z0)
+local function LayOutTown(x0, z0)
+	local yard = Yard(x0, z0)
 
 	local residents = {}
 	for _, offset in ipairs(TOWN.cottages) do
@@ -87,8 +92,8 @@ end
 
 -- Just the yard and ten folk with no homes: the old start, which most tests and quick
 -- experiments want
-local function LayOutYardOnly(x, y, z)
-	local yard = Yard(x, y, z)
+local function LayOutYardOnly(x, z)
+	local yard = Yard(x, z)
 	for _ = 1, 10 do
 		yard:AssignWorker(State.classes.worker:Begin())
 	end
@@ -98,11 +103,11 @@ function gadget:GameStart()
 	if GG.SaveLoad and GG.SaveLoad.loaded then
 		return -- a loaded game brings its own town
 	end
-	local x, y, z = Spring.GetTeamStartPosition(0)
+	local x, _, z = Spring.GetTeamStartPosition(0)
 	local layout = (Spring.GetModOptions() or {}).start
 	if layout == "yard" then
-		LayOutYardOnly(x, y, z)
+		LayOutYardOnly(x, z)
 	else
-		LayOutTown(x, y, z)
+		LayOutTown(x, z)
 	end
 end
