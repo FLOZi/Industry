@@ -27,10 +27,11 @@ local State = GG.State
 -- position is south-east of it: the field is on the left just below the river)
 local TOWN = {
 	-- { x, z, facing }: 0 and 2 have the cottage's long side east-west, 1 and 3 north-south
-	cottages = { { -60, -120, 0 }, { 170, 30, 1 }, { -40, 130, 2 } },
-	mill = { -190, 0 },
-	-- a field is a gate and three posts, a rectangle with the gate at one corner
-	field = { gate = { -600, 0 }, width = 320, depth = 240 },
+	cottages = { { -120, -140, 0 }, { 290, 20, 3 }, { -60, 300, 2 } },
+	mill = { -330, 20 },
+	-- a field is a gate and three posts, a rectangle with the gate at one corner. The gate is on
+	-- the east side, towards the mill, and the field lies west and south of it.
+	field = { gate = { -440, 0 }, width = 320, depth = 240 },
 	-- how many of the cottages' other residents work where, in this order
 	jobs = { { "mill", 2 }, { "field", 4 }, { "yard", 3 } },
 }
@@ -68,8 +69,8 @@ local function LayOutTown(x0, y0, z0)
 	local gx, gz = x0 + TOWN.field.gate[1], z0 + TOWN.field.gate[2]
 	local w, d = TOWN.field.width, TOWN.field.depth
 	local field = Spawn("field_gate", gx, gz)
-	Spawn("field_post", gx + w, gz)
-	Spawn("field_post", gx + w, gz + d)
+	Spawn("field_post", gx - w, gz)
+	Spawn("field_post", gx - w, gz + d)
 	Spawn("field_post", gx, gz + d)
 
 	local workplaces = { mill = mill, field = field, yard = yard }

@@ -67,11 +67,17 @@ test("laid out: the field to the west, the mill by it, the cottages around the y
 	local w, State = town()
 	local yard = ofType(State, "yard")[1]
 	local gate = ofType(State, "postfield")[1]
-	for _, p in ipairs(ofType(State, "fieldpost")) do truthy(p.xyz[1] < yard.xyz[1], "every post is west of the yard") end
-	truthy(gate.xyz[1] < yard.xyz[1], "and so is the gate")
+	local west = 0
+	for _, p in ipairs(ofType(State, "fieldpost")) do
+		truthy(p.xyz[1] <= gate.xyz[1], "no post is east of the gate")
+		if p.xyz[1] < gate.xyz[1] then west = west + 1 end
+	end
+	eq(west, 2, "the field lies west of its gate")
+	truthy(gate.xyz[1] < yard.xyz[1], "the gate is west of the yard")
 	local mill = named(State, "mill")
-	eq(mill.xyz[1] - yard.xyz[1], -190); eq(mill.xyz[3] - yard.xyz[3], 0)
-	truthy(mill.xyz[1] > gate.xyz[1] + 320, "the mill is clear of the field")
+	truthy(mill.xyz[1] < yard.xyz[1], "the mill is west of the yard too")
+	truthy(mill.xyz[1] > gate.xyz[1], "the gate is on the side towards the mill")
+	truthy(mill.xyz[1] - gate.xyz[1] < 200, "and near it")
 	local facings, spots = {}, {}
 	for _, home in ipairs(ofType(State, "home")) do
 		facings[home.facing] = true
@@ -97,8 +103,8 @@ test("the field is formed (a rectangle, not a square), and nothing is owed to an
 	for _ in pairs(xs) do nx = nx + 1 end
 	for _ in pairs(zs) do nz = nz + 1 end
 	eq(nx, 2, "two columns"); eq(nz, 2, "two rows")
-	local width = math.abs(gate.outline[3].x or gate.outline[3][1]) - gate.xyz[1]
-	truthy(math.abs(width) > 100, "a real field")
+	local width = math.abs((gate.outline[3].x or gate.outline[3][1]) - gate.xyz[1])
+	truthy(width > 300, "a real field, 320 wide")
 	State.ForEach(function(o) if o.unitID then eq(o.costs, nil, o.defName .. " is not a site") end end)
 	eq(ofType(State, "yard")[1].resources.bricks, 100); eq(ofType(State, "yard")[1].resources.timber, 100)
 end)
