@@ -27,7 +27,7 @@ and post have their own textured models. The builder's yard, the aqueduct and th
 - **Ground plate** (optional): `buildingGroundDecalType` is a picture in `UnitTextures/` with
   alpha, drawn on the ground under the building and turned with it. The bottom of the picture is
   the front (+z). `buildingGroundDecalSizeX`/`Y` are in footprint squares; make it a little larger
-  than the footprint and fade it out before the edge. See `res_cottage_plate.png` (8 x 6).
+  than the footprint and fade it out before the edge. The engine fades it in as the building goes up. See `res_cottage_plate.png` (8 x 6).
 - **Origin** at the centre of the footprint, at ground level.
 - **Moving parts** (windmill sails): make them separate pieces so a script can spin them.
   They are cosmetic; nothing in the game logic needs them.

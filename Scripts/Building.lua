@@ -101,8 +101,12 @@ function script.Create()
 	if unitDef.name == "log_buildersyard" then
 		Spring.SetUnitBlocking(unitID, false, false)
 	end
-	if not unitDef.name:find("field") then
-		Spring.SetUnitHealth(unitID, {build = isSite and math.max(buildProgress, 1/100) or 1/100}) -- prevent decay
+	-- One that is created finished must stay so: the engine fades a building's ground plate by
+	-- its build progress. The yard has always been left at 1%, and still is.
+	if unitDef.name == "log_buildersyard" then
+		Spring.SetUnitHealth(unitID, {build = 1/100})
+	elseif isSite and not unitDef.name:find("field") then
+		Spring.SetUnitHealth(unitID, {build = math.max(buildProgress, 1/100)}) -- prevent decay
 	end
 	--StartThread(Cheat)
 end

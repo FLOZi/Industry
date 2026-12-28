@@ -163,5 +163,11 @@ u = Unit("Building.lua", four, { build = 0, name = "cottage" }); u.Run(100)
 u.env.AddUnitBuildProgress(60)
 check(not u.hidden[2] and not u.hidden[3] and u.hidden[4], "a big step can put up two stages")
 
+-- one created finished stays finished, or its ground plate would not be seen
+u = Unit("Building.lua", four, { build = 1, name = "cottage" }); u.Run(100)
+check(u.build == 1 and not u.hidden[2] and not u.hidden[5], "finished from the start: " .. u.build)
+u = Unit("Building.lua", four, { build = 0, name = "cottage" }); u.Run(100)
+check(u.build == 0.01, "a new site starts at 1%")
+
 print(failed == 0 and "gate_script: ok" or (failed .. " failed"))
 os.exit(failed == 0 and 0 or 1)
