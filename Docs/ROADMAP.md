@@ -9,7 +9,7 @@ Playable: the builder's yard, fields (gate and posts), a windmill, bakery, wareh
 and terrace, and folk who fetch, build, produce, eat and get hungry. A HUD (info panel, build
 menu, goods totals) and save/load work in the engine. Phases 0-5 are done.
 
-Placeholder art: the mill, bakery and warehouse share `test.s3o`; the terrace has an
+Placeholder art: the bakery and warehouse share `test.s3o`; the terrace has an
 untextured model; build pictures are name-text images. See `Docs/ART.md`.
 
 Not yet in the repo: features (trees), sounds, bitmaps and icons. Testing uses an existing
@@ -56,8 +56,8 @@ The food chain: wheat field, mill, bakery, plus warehouses.
   so staffing sets the pace. A worker on a supply errand is not working.
 - **Orders:** refusals are detected by the command gadget itself rather than the return
   value of `GiveOrderToUnit`; one-off errands give up after four refusals.
-- **Unitdefs:** `mill`, `bakery`, `warehouse` in `Units/Production.lua`, all on the placeholder
-  model. `Docs/ART.md` says what real models need.
+- **Unitdefs:** `mill`, `bakery`, `warehouse` in `Units/Production.lua`; the mill has its own
+  model with turning sails, the others the placeholder. `Docs/ART.md` says what real models need.
 - **Dev:** `/luarules ind_eat <goods> <n>` stands in for the folk eating; `ind_spawn` now staffs
   what it spawns; `ind_dump` lists every store.
 

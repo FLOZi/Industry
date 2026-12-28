@@ -174,9 +174,19 @@ Producer.InfoLines = function(self)
 	return lines
 end
 
+-- Tells the unit's script, if it wants to know (the windmill's sails turn). Told every tick:
+-- the script ignores what it knows already, and one that was just loaded finds out at once.
+local function ShowWorking(self, working)
+	local env = Spring.UnitScript.GetScriptEnv(self.unitID)
+	if env and env.SetWorking then
+		Spring.UnitScript.CallAsUnit(self.unitID, env.SetWorking, working)
+	end
+end
+
 Producer.Work = function(self)
 	local r = self.recipe
 	local could = self:CanWork()
+	ShowWorking(self, could and next(self.idleWorkers) ~= nil)
 	if not could then
 		if self.lastInfoState ~= false then self.lastInfoState = false; self:SendInfo() end
 		return

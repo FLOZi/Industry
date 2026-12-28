@@ -7,7 +7,7 @@
 --   stores = { goods = capacity }   room for the inputs and the output
 --   costs  = { goods = amount }     what the yard delivers before the building is built
 --
--- PLACEHOLDER MODELS: all of these use building/test.s3o until there is real art.
+-- PLACEHOLDER MODELS: all but the mill use building/test.s3o until there is real art.
 -- Docs/ART.md says what a model needs to work in the engine.
 
 -- A yardmap with every square blocked, for a footprint of x by z squares
@@ -18,7 +18,8 @@ end
 
 local mill = Building:New{
 	description			= "Windmill",
-	objectName			= "building/test.s3o",
+	objectName			= "building/post_mill.s3o", -- the sails face +z; the steps and tailpole reach well behind it
+	script				= "Post_Mill.lua",
 	buildTime			= 60,
 	footprintX			= 4,
 	footprintZ			= 4,

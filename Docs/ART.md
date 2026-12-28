@@ -1,9 +1,9 @@
 # Getting art into the game
 
 Models live in `Objects3d/` and are named in a unitdef's `objectName`, e.g.
-`objectName = "building/test.s3o"`. The mill, bakery and warehouse still use the placeholder
-`building/test.s3o`. The cottage (`res_cottage.s3o`, made from a Rhino model) and the field gate
-and post have their own textured models. The builder's yard, the aqueduct and the terrace
+`objectName = "building/test.s3o"`. The bakery and warehouse still use the placeholder
+`building/test.s3o`. The cottage (`res_cottage.s3o`) and the windmill (`post_mill.s3o`), both made
+from Rhino models, and the field gate and post have their own textured models. The builder's yard, the aqueduct and the terrace
 (`res_terrace.s3o`) have their own models, but those are untextured and have no usable UVs yet. The old `field_N` placeholder fields (disabled) use
 `empty.s3o`, which is invisible.
 
@@ -37,13 +37,21 @@ and post have their own textured models. The builder's yard, the aqueduct and th
   They are cosmetic; nothing in the game logic needs them.
 - **Poly budget:** keep it low. A town will have hundreds of buildings.
 
-## A windmill, specifically
+## The windmill
 
-1. Body and sails as separate pieces (`base` > `body` > `sails`).
-2. Export as `.s3o` into `Objects3d/building/mill.s3o` with its texture.
-3. Point `objectName` of `mill` in `Units/Production.lua` at it (and check the footprint).
-4. Optional: replace the placeholder build picture, `UnitPics/mill.png` (128 x 128; the
-   `buildPic` default is `<NAME>.png`, and the build menu shows it).
+`post_mill.s3o`, after Stevington Windmill, is an example of moving parts and cut-outs:
+
+- Pieces: `base` > `1`, `2` and `buck` (empty) > `3`, `4` and `shaft` (empty) > `5`, the sails.
+  They are upright in the model, so that they spin about z, and `Scripts/Post_Mill.lua` leans the
+  shaft back. Turning `buck` would turn the body with its steps, tailpole and sails.
+- The sails turn while it is grinding: `production.lua` calls `SetWorking(true or false)` in the
+  script of any producer that has one.
+- The lattice is a flat panel whose holes are where the second texture's alpha is below half. The
+  holes are not quite 0 there, so that the panel does not vanish in the distance. A panel to be
+  seen from both sides needs both modelled.
+- It fills its 4 x 4 footprint, but the steps reach 4 m and the tailpole 9.5 m behind that, and
+  the sails 6 m to each side at their height. None of that blocks anything.
+- The build pictures in `UnitPics/` are still placeholders (128 x 128, `<NAME>.png`).
 
 ## Not yet decided
 

@@ -169,5 +169,22 @@ check(u.build == 1 and not u.hidden[2] and not u.hidden[5], "finished from the s
 u = Unit("Building.lua", four, { build = 0, name = "cottage" }); u.Run(100)
 check(u.build == 0.01, "a new site starts at 1%")
 
+-- Post_Mill.lua: the sails lean back, and turn while it works
+local mill = { base = 1, ["1"] = 2, ["2"] = 3, ["3"] = 4, ["4"] = 5, ["5"] = 6, buck = 7, shaft = 8 }
+u = Unit("Post_Mill.lua", mill, { build = 1, name = "mill" })
+u.env.x_axis, u.env.z_axis = 1, 3
+u.env.Turn = function(p, axis, angle) u.lean = { p, axis, angle } end
+u.env.Spin = function(p, axis, speed) assert(p == 6 and axis == 3); u.spin = speed end
+u.env.StopSpin = function(p, axis) assert(p == 6 and axis == 3); u.spin = 0 end
+u.Run(100)
+check(u.lean and u.lean[1] == 8 and u.lean[2] == 1 and u.lean[3] < 0, "the shaft is tilted up at the front")
+check(not u.spin, "still, to begin with")
+u.env.SetWorking(false); u.Run(5000); check(not u.spin, "and while there is nothing to grind")
+u.env.SetWorking(true); check(u.spin and u.spin > 0, "turns when it grinds")
+u.env.SetWorking(false); u.Run(2000); check(u.spin > 0, "keeps going through a short break")
+u.env.SetWorking(true); u.Run(3000); check(u.spin > 0, "back at work before the sails slowed")
+u.env.SetWorking(false); u.Run(3000); check(u.spin > 0, "each break is counted from its own start")
+u.Run(2000); check(u.spin == 0, "stops in a long one")
+
 print(failed == 0 and "gate_script: ok" or (failed .. " failed"))
 os.exit(failed == 0 and 0 or 1)

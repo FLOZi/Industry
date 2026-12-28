@@ -137,6 +137,23 @@ for name, size in pairs({ cottage = { 6, 3 }, terrace = { 4, 6 } }) do
 		end
 	end
 end
+-- the windmill
+check(defs.mill.objectname == "building/post_mill.s3o" and defs.mill.script == "Post_Mill.lua", "the mill has its own model and script")
+do
+	local f = io.open("Objects3d/Building/post_mill.s3o", "rb")
+	check(f ~= nil, "the mill's model exists")
+	local data = f and f:read("*a") or ""
+	if f then f:close() end
+	for _, texture in ipairs({ "post_mill.png", "post_mill2.png" }) do
+		check(data:find(texture, 1, true), "the mill uses " .. texture)
+		local t = io.open("UnitTextures/" .. texture, "rb")
+		check(t ~= nil, texture .. " exists")
+		if t then t:close() end
+	end
+	for _, name in ipairs({ "base", "buck", "shaft", "1", "2", "3", "4", "5" }) do
+		check(data:find(name .. "\0", 1, true), "the mill has a piece " .. name)
+	end
+end
 -- ground plates: the picture is there, and covers the footprint
 for name, def in pairs(defs) do
 	if def.usebuildinggrounddecal and def.buildinggrounddecaltype:find("_plate") then
