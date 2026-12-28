@@ -137,6 +137,16 @@ for name, size in pairs({ cottage = { 6, 3 }, terrace = { 4, 6 } }) do
 		end
 	end
 end
+-- ground plates: the picture is there, and covers the footprint
+for name, def in pairs(defs) do
+	if def.usebuildinggrounddecal and def.buildinggrounddecaltype:find("_plate") then
+		local f = io.open("UnitTextures/" .. def.buildinggrounddecaltype, "rb")
+		check(f ~= nil, name .. "'s ground plate exists")
+		if f then f:close() end
+		check(def.buildinggrounddecalsizex >= def.footprintx and def.buildinggrounddecalsizey >= def.footprintz, name .. "'s ground plate covers its footprint")
+	end
+end
+check(defs.cottage.buildinggrounddecaltype == "res_cottage_plate.png", "the cottage has a ground plate")
 -- fence panels: a model for each, of the length it says
 local fences = 0
 for name, def in pairs(dofile("Features/Fences.lua")) do

@@ -22,6 +22,11 @@ local cottage = Building:New{
 	footprintX			= 6,
 	footprintZ			= 3,
 	yardmap				= SolidYardmap(6, 3),
+	-- worn ground, the path to the door and (seen while it is being built) the floor
+	useBuildingGroundDecal		= true,
+	buildingGroundDecalType		= "res_cottage_plate.png",
+	buildingGroundDecalSizeX	= 8, -- in footprint squares: a margin of 1 at the ends and 1.5 front and back
+	buildingGroundDecalSizeY	= 6,
 	customParams = {
 		object = "home",
 		residents = 4,
