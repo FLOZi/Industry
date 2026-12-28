@@ -7,8 +7,7 @@ the stable-ID / state-table refactor; reorder freely.
 
 Playable: the builder's yard, fields (gate and posts), a windmill, bakery, warehouse, cottage
 and terrace, and folk who fetch, build, produce, eat and get hungry. A HUD (info panel, build
-menu, goods totals) and save/load work in the engine. Phases 0-5 are done; Phase 6 (starting
-town, newcomers) is written but not yet seen in the engine.
+menu, goods totals) and save/load work in the engine. Phases 0-6 are done; Phase 7 has begun (work priorities).
 
 Placeholder art: the bakery and warehouse share `test.s3o`; the terrace has an
 untextured model; build pictures are name-text images. See `Docs/ART.md`.
@@ -165,7 +164,7 @@ Status: done apart from loading an engine save from inside the game (`game_savel
   vacancies. Open positions raise the rate at which they arrive.
 - Everyone belongs to a home, so everyone eats. Allocation stays automatic (the labour pool).
 
-Status: done in the stub tests, not yet tried in the engine.
+Status: done, confirmed in the engine.
 - The starting town is written (`game_setup.lua`, mod option `start`). Three cottages of four
   residents each (12 folk), a rectangular field (a gate and three posts, 320 x 240), a mill and
   the builder's yard, laid out around the team's start position. Each cottage's first resident is
@@ -200,6 +199,13 @@ Status: done in the stub tests, not yet tried in the engine.
   chimney) so the placement rules can be tested.
 - Worker allocation: the player can weight which buildings the labour pool fills first, or
   fix who works where. The automatic allocation of Phase 3 stays the default.
+  Done (stub tests only): each workplace has a priority, 0 to 5 and 3 to start with, set with
+  [ - ] and [ + ] in the info panel (`indprio <unitID> up|down` to `settlement.lua`). The labour
+  pool fills the highest first, the yard last among equals. 0 is "no new workers", and is not a
+  job on offer, so it draws no newcomers. "Fill now" gives a building a worker at once: a jobless
+  person, else an idle worker (not a housekeeper, not one with a job in hand) from a building of
+  lower priority. Priority is saved with the building (`Building.priority`).
+  Still to do: fixing who works where.
 
 ## Phase 8: transport
 

@@ -52,6 +52,25 @@ local function ConstructionProgress(unitID)
 	return progress
 end
 
+-- The labour controls of a building that takes workers: how soon the labour pool fills it, and
+-- a button to fill a place now. The priority is a public rules param (see Building.SendInfo).
+local function PriorityControls(unitID)
+	local priority = Spring.GetUnitRulesParam(unitID, "priority")
+	if not priority then return nil end
+	local shownPriority = priority == 0 and "off" or tostring(priority)
+	return '<div class="gap"></div><div class="labour">Labour priority '
+		.. '<span class="button" onclick="widget:Priority(\'down\')">[ - ]</span> '
+		.. '<b>' .. shownPriority .. '</b> '
+		.. '<span class="button" onclick="widget:Priority(\'up\')">[ + ]</span>'
+		.. '<span class="button fill-now" onclick="widget:Priority(\'fill\')">Fill now</span></div>'
+end
+
+-- (called from the document: the first selected unit is the building)
+function widget.Priority(action)
+	local unitID = Spring.GetSelectedUnits()[1]
+	if unitID then Spring.SendLuaRulesMsg("indprio " .. unitID .. " " .. action) end
+end
+
 -- What to show for the first selected unit: its name, then whatever the gadgets have told us
 -- about it (stock, workers or residents). Returns nil when nothing is selected. The body is a
 -- block per line, so that bars can sit between them.
@@ -89,7 +108,9 @@ local function Describe()
 			parts[#parts + 1] = "<div>" .. Escape(line) .. "</div>"
 		end
 	end
+	local controls = PriorityControls(unitID)
 	if #parts == 0 then parts[1] = "<div>(nothing stored)</div>" end
+	if controls then parts[#parts + 1] = controls end
 	return Escape(title), table.concat(parts)
 end
 

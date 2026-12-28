@@ -183,44 +183,119 @@ Home.Tick = function(self)
 end
 
 --------------------------------------------------------------------------------
--- Work for the jobless: folk with a home but no workplace take vacancies, nearest first.
--- (Later: weights and enforced allocations from the player.)
+-- Work for the jobless: folk with a home but no workplace take vacancies, the nearest first.
+--
+-- The player sets how soon a building is filled with its priority (0 to 5, 3 to start with; see
+-- Building.priority): the highest first, the yard last among equals (it has room for ten, so
+-- would take everyone before the rest had a hand), then in the order they were made. Priority 0
+-- is "no new workers", and it is not a job on offer, so it draws no newcomers either.
+-- "Fill now" takes someone for a place at once: a jobless person if there is one, else an idle
+-- worker from a building of lower priority.
 
 local EMPLOY_FRAMES = 90
 
-local function Employ()
+local function Workplaces()
+	local list = {}
+	State.ForEach(function(o)
+		if o.type ~= "worker" and o.type ~= "home" and o.AssignWorker and o.finished and o.unitID then
+			list[#list + 1] = o
+		end
+	end)
+	return list
+end
+
+local function Distance2(unitA, unitB)
+	local ax, _, az = Spring.GetUnitPosition(unitA)
+	local bx, _, bz = Spring.GetUnitPosition(unitB)
+	return (ax - bx) ^ 2 + (az - bz) ^ 2
+end
+
+local function Jobless()
 	local jobless = {}
 	State.ForEach(function(o)
 		if o.type == "worker" and o.homeOid and not o.workplaceOid and o.unitID then jobless[#jobless + 1] = o end
 	end)
-	if #jobless == 0 then return end
 	table.sort(jobless, function(a, b) return a.oid < b.oid end)
+	return jobless
+end
+
+local function Employ()
+	local jobless = Jobless()
+	if #jobless == 0 then return end
 	local vacancies = {}
-	State.ForEach(function(o)
-		if o.type ~= "worker" and o.type ~= "home" and o.AssignWorker and o.finished and o.unitID
-			and o.workerCount < o.maxWorkers then
-			vacancies[#vacancies + 1] = o
-		end
-	end)
-	-- the yard last: it has room for ten, so that work would fill it before anywhere else got a hand
+	for _, o in ipairs(Workplaces()) do
+		if o.workerCount < o.maxWorkers and o.priority ~= 0 then vacancies[#vacancies + 1] = o end
+	end
 	table.sort(vacancies, function(a, b)
+		if a.priority ~= b.priority then return a.priority > b.priority end
 		local ay, by = a.type == "yard", b.type == "yard"
 		if ay ~= by then return by end
 		return a.oid < b.oid
 	end)
 	for _, building in ipairs(vacancies) do
-		local bx, _, bz = Spring.GetUnitPosition(building.unitID)
 		while building.workerCount < building.maxWorkers and #jobless > 0 do
 			local best, bestD
 			for i, w in ipairs(jobless) do
-				local x, _, z = Spring.GetUnitPosition(w.unitID)
-				local d = (x - bx) ^ 2 + (z - bz) ^ 2
+				local d = Distance2(w.unitID, building.unitID)
 				if not bestD or d < bestD then best, bestD = i, d end
 			end
 			building:AssignWorker(table.remove(jobless, best))
 		end
 		if #jobless == 0 then return end
 	end
+end
+
+-- One place in `building`, now. Returns true, or false and why
+local function FillNow(building)
+	if not building.AssignWorker or not building:TakesWorkers() then return false, "that building takes no workers" end
+	if building.workerCount >= building.maxWorkers then return false, "it has all its workers" end
+	local best, bestD
+	for _, w in ipairs(Jobless()) do
+		local d = Distance2(w.unitID, building.unitID)
+		if not bestD or d < bestD then best, bestD = w, d end
+	end
+	if not best then
+		-- no one is out of work: an idle worker from somewhere that matters less
+		for _, other in ipairs(Workplaces()) do
+			if other ~= building and other.priority < building.priority then
+				for oid in pairs(other.idleWorkers) do
+					local w = State.Get(oid)
+					if w and w.unitID and not w.taskOid then
+						local d = Distance2(w.unitID, building.unitID)
+						if not bestD or d < bestD then best, bestD = w, d end
+					end
+				end
+			end
+		end
+		if best then
+			State.Get(best.workplaceOid):UnassignWorker(best.oid)
+			best.workplaceOid = nil
+		end
+	end
+	if not best then return false, "no one is free to take on" end
+	building:AssignWorker(best)
+	return true
+end
+
+GG.Labour = { Employ = Employ, FillNow = FillNow }
+
+-- From gui_info_panel.lua:  indprio <unitID> up | down | fill
+function gadget:RecvLuaMsg(msg, playerID)
+	local unitID, action = msg:match("^indprio (%d+) (%a+)$")
+	if not unitID then return false end
+	local _, _, spectator = Spring.GetPlayerInfo(playerID, false)
+	if spectator then return true end
+	local building = State.GetByUnit(tonumber(unitID))
+	if not (building and building.TakesWorkers and building:TakesWorkers()) then return true end
+	if action == "up" then
+		building:SetPriority(building.priority + 1)
+	elseif action == "down" then
+		building:SetPriority(building.priority - 1)
+	elseif action == "fill" then
+		local ok, why = FillNow(building)
+		if not ok and Spring.SendMessageToPlayer then Spring.SendMessageToPlayer(playerID, "Fill now: " .. why) end
+	end
+	return true
 end
 
 function gadget:GameFrame(n)

@@ -101,6 +101,7 @@ Object.Begin = function(cls, defName, x, y, z, facing, noBuild)
 		obj.costs, obj.needs = nil, nil -- nothing is owed to it
 		obj.finished = true
 		State.AddTicker(obj.oid)
+		obj:SendInfo() -- (it says what it is: a workplace's priority, for one)
 	end
 
 	return obj
@@ -492,6 +493,8 @@ Building.luaPlaced = false -- true: its site is wholly ours, so the engine never
 Building.readyToBuild = false
 Building.inProgress = false
 Building.finished = false
+Building.priority = 3 -- 0 to MAX_PRIORITY: who the labour pool fills first (settlement.lua). 0: no new workers
+Building.MAX_PRIORITY = 5
 Building.Init = function(self)
 	self.workers = {} -- [workerOid] = true
 	self.idleWorkers = {} -- [workerOid] = true
@@ -522,6 +525,25 @@ Building.UnassignWorker = function (self, workerOid)
 		self:SendInfo()
 	else
 		Spring.Echo("Building " .. self.oid .. " tried to UnassignWorker but already has 0")
+	end
+end
+
+-- Does the labour pool give this building workers, and can the player set how soon?
+Building.TakesWorkers = function(self)
+	return self.finished and self.unitID and self.maxWorkers > 0 and self.type ~= "home" and true or false
+end
+
+Building.SetPriority = function(self, priority)
+	self.priority = math.max(0, math.min(math.floor(priority), self.MAX_PRIORITY))
+	self:SendInfo()
+end
+
+-- The priority goes out as a public rules param too, for the UI's buttons to read
+local baseSendInfo = Object.SendInfo
+Building.SendInfo = function(self)
+	baseSendInfo(self)
+	if self.unitID and self:TakesWorkers() then
+		Spring.SetUnitRulesParam(self.unitID, "priority", self.priority, { public = true })
 	end
 end
 

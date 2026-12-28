@@ -1,0 +1,166 @@
+-- Work allocation: the priority of each building, and "fill now".
+-- From the repo root:  texlua tests/test_labour.lua
+local H = dofile("tests/harness.lua")
+local passed, failed = 0, 0
+local function test(name, fn)
+	local ok, err = pcall(fn)
+	if ok then passed = passed + 1 else failed = failed + 1; print("FAIL " .. name .. "\n     " .. tostring(err)) end
+end
+local function eq(a, b, msg) if a ~= b then error((msg or "") .. " expected " .. tostring(b) .. " got " .. tostring(a), 2) end end
+local function truthy(v, msg) if not v then error(msg or "expected truthy", 2) end end
+
+local function send(w, msg)
+	for _, g in ipairs(w.gadgets) do
+		if g.gadget.RecvLuaMsg and g.gadget:RecvLuaMsg(msg, 0) then return true end
+	end
+	return false
+end
+local function ofType(State, t)
+	local list = {}
+	State.ForEach(function(o) if o.type == t then list[#list + 1] = o end end)
+	table.sort(list, function(a, b) return a.oid < b.oid end)
+	return list
+end
+local function place(w, defName, x, z)
+	local State = w.G.GG.State
+	return State.classes[w.G.UnitDefNames[defName].customParams.object]:Begin(defName, x, 0, z, 0, true)
+end
+-- the town, with room for `beds` more folk who have no work yet
+local function town(beds)
+	local w = H.New({ start = "town", residents = 4 }); w.Start()
+	local State = w.G.GG.State
+	if beds then place(w, "cottage", 1800, 1800) end
+	return w, State
+end
+-- a home with `n` residents who are not its housekeeper, so have no work
+local function rehouse(w, State, n)
+	local home = ofType(State, "home")[4]
+	home:AddResident(State.classes.worker:Begin(1800, 0, 1800)) -- the housekeeper
+	local folk = {}
+	for i = 1, n do
+		folk[i] = State.classes.worker:Begin(1800, 0, 1800)
+		home:AddResident(folk[i])
+	end
+	return home, folk
+end
+local function rulesParam(w, b) return (w.units[b.unitID].rulesParams or {}).priority end
+
+test("every workplace starts at 3, and the UI can read it", function()
+	local w, State = town()
+	w.Step(30)
+	for _, o in ipairs(ofType(State, "producer")) do eq(o.priority, 3); eq(rulesParam(w, o), 3) end
+	local home = ofType(State, "home")[1]
+	eq(rulesParam(w, home), nil, "homes have no priority to set")
+	local post = ofType(State, "fieldpost")[1]
+	eq(rulesParam(w, post), nil, "nor field posts: no one works at them")
+end)
+
+test("the buttons: up and down, within 0 and 5", function()
+	local w, State = town()
+	local mill = ofType(State, "producer")[1]
+	for _ = 1, 4 do send(w, "indprio " .. mill.unitID .. " up") end
+	eq(mill.priority, 5); eq(rulesParam(w, mill), 5)
+	for _ = 1, 7 do send(w, "indprio " .. mill.unitID .. " down") end
+	eq(mill.priority, 0); eq(rulesParam(w, mill), 0)
+	truthy(send(w, "indprio 99999 up"), "a unit that is not one: ignored")
+	local home = ofType(State, "home")[1]
+	send(w, "indprio " .. home.unitID .. " up")
+	eq(home.priority, 3, "a home is not a workplace")
+end)
+
+test("newcomers go to the highest priority first", function()
+	local w, State = town(true)
+	local mill = place(w, "mill", 1500, 1000) -- a second mill: 2 vacancies, besides the field's 1
+	local field = ofType(State, "postfield")[1]
+	field:SetPriority(5)
+	mill:SetPriority(4)
+	-- one newcomer with a home and nothing to do
+	rehouse(w, State, 1)
+	w.Step(200)
+	eq(field.workerCount, 5, "the field is first")
+	eq(mill.workerCount, 0)
+end)
+
+test("the yard still comes last among equals, but not ahead of a higher priority", function()
+	local w, State = town(true)
+	local yard = ofType(State, "yard")[1]
+	local field = ofType(State, "postfield")[1]
+	field:SetPriority(2)
+	yard:SetPriority(4)
+	rehouse(w, State, 1)
+	w.Step(200)
+	eq(yard.workerCount, 4, "now the yard is wanted most")
+	eq(field.workerCount, 4)
+end)
+
+test("priority 0 takes no one, and is not a job on offer", function()
+	local w, State = town(true)
+	local field = ofType(State, "postfield")[1]
+	eq(w.G.GG.Arrivals.Census().jobs, 1)
+	field:SetPriority(0)
+	eq(w.G.GG.Arrivals.Census().jobs, 0, "the field is not hiring")
+	rehouse(w, State, 2)
+	w.Step(600)
+	eq(field.workerCount, 4)
+	eq(ofType(State, "yard")[1].workerCount, 5, "they went to the yard, which was hiring")
+end)
+
+test("fill now: a jobless person comes at once", function()
+	local w, State = town(true)
+	local field = ofType(State, "postfield")[1]
+	field:SetPriority(0) -- so that the labour pool leaves it alone
+	local _, folk = rehouse(w, State, 1)
+	truthy(send(w, "indprio " .. field.unitID .. " fill"))
+	eq(field.workerCount, 5)
+	eq(folk[1].workplaceOid, field.oid)
+end)
+
+test("fill now: with no one jobless, an idle worker from a building of lower priority", function()
+	local w, State = town()
+	local field = ofType(State, "postfield")[1]
+	local mill = ofType(State, "producer")[1]
+	-- the same priority: no one is taken, and the player is told
+	send(w, "indprio " .. field.unitID .. " fill")
+	eq(field.workerCount, 4)
+	truthy(w.replies[#w.replies]:find("no one is free"), w.replies[#w.replies])
+	field:SetPriority(5)
+	for oid in pairs(mill.workers) do State.Get(oid).taskOid = nil; State.Get(oid):SetIdle(true) end
+	local others = 0
+	for _, o in ipairs(ofType(State, "yard")) do others = others + o.workerCount end
+	others = others + mill.workerCount
+	send(w, "indprio " .. field.unitID .. " fill")
+	eq(field.workerCount, 5)
+	local after = mill.workerCount
+	for _, o in ipairs(ofType(State, "yard")) do after = after + o.workerCount end
+	eq(after, others - 1, "one came from elsewhere")
+end)
+
+test("fill now: not a worker in the middle of a job, nor a housekeeper, nor a full building", function()
+	local w, State = town()
+	local field = ofType(State, "postfield")[1]
+	field:SetPriority(5)
+	for _, o in ipairs(ofType(State, "yard")) do for oid in pairs(o.workers) do State.Get(oid).taskOid = 999 end end
+	for _, o in ipairs(ofType(State, "producer")) do for oid in pairs(o.workers) do State.Get(oid).taskOid = 999 end end
+	send(w, "indprio " .. field.unitID .. " fill")
+	eq(field.workerCount, 4, "everyone idle is a housekeeper or has work in hand")
+	local mill = ofType(State, "producer")[1]
+	local before = mill.workerCount
+	send(w, "indprio " .. mill.unitID .. " fill")
+	eq(mill.workerCount, before, "full already")
+	truthy(w.replies[#w.replies]:find("all its workers"), w.replies[#w.replies])
+end)
+
+test("a saved game keeps its priorities", function()
+	local w, State = town()
+	local mill = ofType(State, "producer")[1]
+	mill:SetPriority(5)
+	local text = w.G.GG.SaveLoad.Capture()
+	mill:SetPriority(1)
+	truthy(w.G.GG.SaveLoad.Restore(text))
+	local again = ofType(State, "producer")[1]
+	eq(again.priority, 5)
+	eq(rulesParam(w, again), 5)
+end)
+
+print(("labour: %d passed, %d failed"):format(passed, failed))
+os.exit(failed == 0 and 0 or 1)
