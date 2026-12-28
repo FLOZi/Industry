@@ -28,6 +28,10 @@ and post have their own textured models. The builder's yard, the aqueduct and th
   alpha, drawn on the ground under the building and turned with it. The bottom of the picture is
   the front (+z). `buildingGroundDecalSizeX`/`Y` are in footprint squares; make it a little larger
   than the footprint and fade it out before the edge. The engine fades it in as the building goes up. See `res_cottage_plate.png` (8 x 6).
+  The engine rounds the plate's middle down to a multiple of 8 elmos, but a building created by
+  Lua stands exactly where it was put, so the two can be up to 8 elmos apart each way: keep
+  anything meant to be indoors more than 8 elmos (say 9 or 10) inside the walls. 12 pixels an
+  elmo is plenty; the atlas does not shrink pictures, but it has only four mip levels.
 - **Origin** at the centre of the footprint, at ground level.
 - **Moving parts** (windmill sails): make them separate pieces so a script can spin them.
   They are cosmetic; nothing in the game logic needs them.
