@@ -56,7 +56,11 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
 
 - Pieces: `base` > `1`, `2` and `buck` (empty) > `3`, `4` and `shaft` (empty) > `5`, the sails.
   They are upright in the model, so that they spin about z, and `Scripts/Post_Mill.lua` leans the
-  shaft back. Turning `buck` would turn the body with its steps, tailpole and sails.
+  shaft back. Turning `buck` turns the body with its steps, tailpole and sails.
+- The body turns slowly into the wind once it is built (`script.WindChanged`). The engine calls that
+  only for units with a `windGenerator` in their unitdef. The steps sweep the ground up to 65 elmos
+  from the post, and the end of the tailpole passes 109 from it, 7 above the ground. The ground plate
+  does not turn: its track is drawn for the tail straight behind.
 - The sails turn while it is grinding: `production.lua` calls `SetWorking(true or false)` in the
   script of any producer that has one.
 - The lattice is a flat panel whose holes are where the second texture's alpha is below half. The

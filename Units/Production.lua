@@ -20,6 +20,9 @@ local mill = Building:New{
 	description			= "Windmill",
 	objectName			= "building/post_mill.s3o", -- the sails face +z; the steps and tailpole reach well behind it
 	script				= "Post_Mill.lua",
+	-- the engine tells only wind generators about the wind (script.WindChanged). The value is the
+	-- most energy it makes a second: next to nothing, and nothing in the game uses energy
+	windGenerator		= 0.001,
 	buildTime			= 60,
 	footprintX			= 4,
 	footprintZ			= 4,

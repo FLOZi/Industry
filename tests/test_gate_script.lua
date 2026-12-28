@@ -186,6 +186,64 @@ u.env.SetWorking(true); u.Run(3000); check(u.spin > 0, "back at work before the 
 u.env.SetWorking(false); u.Run(3000); check(u.spin > 0, "each break is counted from its own start")
 u.Run(2000); check(u.spin == 0, "stops in a long one")
 
+-- and its body turns into the wind
+local BUCK = 7
+local function Near(a, b) return math.abs((a - b + math.pi) % (2 * math.pi) - math.pi) < 1e-3 end
+local function Mill(facing, build)
+	local u = Unit("Post_Mill.lua", mill, { build = build, name = "mill", facing = facing })
+	u.env.x_axis, u.env.z_axis = 1, 3
+	u.env.Turn = function(p, axis, angle, speed)
+		if p ~= BUCK then return end
+		assert(axis == 2)
+		u.angle[p] = angle
+		u.turns[#u.turns + 1] = { angle = angle, speed = speed }
+	end
+	u.env.Spin = function(_, _, speed) u.spin = speed end
+	u.env.StopSpin = function() u.spin = 0 end
+	-- What the engine does (CUnit::UpdateWind) when the wind blows towards `to`, an angle from
+	-- +z (south) towards +x (east), as headings are
+	function u.Blow(to)
+		local x, z = math.sin(to), math.cos(to)
+		local heading = ({ [0] = 0, 16384, 32767, -16384 })[facing] * math.pi / 32768
+		u.env.script.WindChanged((math.atan2 or math.atan)(-x, -z) - heading, 0.001)
+	end
+	-- which way the sails look, in the world
+	function u.Looks() return facing * math.pi / 2 + (u.angle[BUCK] or 0) end
+	return u
+end
+for facing = 0, 3 do
+	for _, deg in ipairs({ 0, 40, 90, 170, 180, 200, 270, 355 }) do
+		local to = math.rad(deg)
+		-- ready built, or loaded: told of the wind before script.Create has finished
+		u = Mill(facing, 1)
+		u.Blow(to)
+		check(Near(u.Looks(), to + math.pi), "faces into the wind: facing " .. facing .. ", wind to " .. deg)
+		check(#u.turns == 1 and not u.turns[1].speed, "and does so at once")
+		u.Run(100); check(#u.turns == 1, "it is left so")
+
+		u.Blow(to + math.rad(10)); u.Blow(to - math.rad(10))
+		check(#u.turns == 1, "small shifts are let be")
+		u.Blow(to + math.rad(20))
+		check(#u.turns == 2 and Near(u.Looks(), to + math.rad(20) + math.pi), "not a bigger one")
+		check(u.turns[2].speed > 0 and u.turns[2].speed <= math.rad(5), "slowly")
+	end
+end
+-- small shifts that add up
+u = Mill(0, 1); u.Blow(0); u.Blow(math.rad(10)); u.Blow(math.rad(20))
+check(#u.turns == 2 and Near(u.Looks(), math.rad(200)), "small shifts the same way add up")
+-- a site
+u = Mill(1, 0); u.Blow(0); u.Run(100)
+for _ = 1, 9 do u.env.AddUnitBuildProgress(10); u.Blow(math.rad(u.build * 300)) end
+check(#u.turns == 0, "it does not turn while it is being built")
+u.env.AddUnitBuildProgress(10); u.Blow(math.rad(100))
+check(u.build >= 1 and #u.turns == 1 and Near(u.Looks(), math.rad(280)), "it takes up the wind when it is done")
+check(u.turns[1].speed, "and is seen to turn")
+-- the sails are not disturbed
+u.env.SetWorking(true); u.Blow(math.rad(200))
+check(#u.turns == 2 and u.spin > 0, "it turns while it grinds, and the sails go on")
+u.env.SetWorking(false); u.Run(5000); u.Blow(math.rad(300))
+check(#u.turns == 3 and u.spin == 0, "and while it does not")
+
 -- Builders_Yard.lua: piles for what is in store
 local yardPieces = { base = 1, ["1"] = 2, ["2"] = 3, ["3"] = 4 }
 for i = 1, 5 do yardPieces["brick" .. i], yardPieces["timber" .. i] = 10 + i, 20 + i end

@@ -139,6 +139,7 @@ for name, size in pairs({ cottage = { 6, 3 }, terrace = { 4, 6 } }) do
 end
 -- the windmill
 check(defs.mill.objectname == "building/post_mill.s3o" and defs.mill.script == "Post_Mill.lua", "the mill has its own model and script")
+check(defs.mill.windgenerator > 0 and defs.mill.windgenerator < 0.01, "the mill is told about the wind, and makes no energy to speak of")
 do
 	local f = io.open("Objects3d/Building/post_mill.s3o", "rb")
 	check(f ~= nil, "the mill's model exists")
