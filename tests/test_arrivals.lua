@@ -170,5 +170,17 @@ test("dev commands: census says what draws them, arrive brings some at once", fu
 	eq(Arrivals.Find().total, 3)
 end)
 
+test("the UI is told: folk, beds, jobs filled and empty, and who works where", function()
+	local w, State, Arrivals = started({ start = "town" })
+	w.Step(60)
+	local text
+	for _, m in ipairs(w.unsynced) do if m[1] == "SetTownCensusEvent" then text = m[2] end end
+	eq(text, "folk=12;beds=0;filled=12;empty=1;jobless=0;homeless=0|cottage=3;field_gate=4;log_buildersyard=3;mill=2")
+	placeBuilding(w, "cottage", 1800, 1800)
+	w.Step(60)
+	for _, m in ipairs(w.unsynced) do if m[1] == "SetTownCensusEvent" then text = m[2] end end
+	truthy(text:find("beds=4"), text)
+end)
+
 print(("arrivals: %d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

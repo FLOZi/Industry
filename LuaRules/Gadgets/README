@@ -12,6 +12,7 @@ Ours, by prefix (they load in filename order, so a file that extends another's c
 * settlement         homes, residents, hunger and the labour pool
 * settlement_arrivals  newcomers: drawn in by free beds and open jobs, they settle in homes
 * ui_goods_totals    stock totals for the goods panel
+* ui_town_census     folk, beds and jobs for the town census panel
 * game_saveload      saving and loading the state (GG.SaveLoad, engine /save)
 * gui_fields, gfx_fields  field placement preview and furrow drawing
 * dev_commands       /luarules ind_... test commands (need /cheat), see the file's header

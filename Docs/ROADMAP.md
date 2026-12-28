@@ -183,7 +183,9 @@ Status: done in the stub tests, not yet tried in the engine.
   at the map's arrival point (`LuaRules/Configs/arrival_points.lua`, per map; a map not listed
   gets the nearest edge point), walk to the yard, take the nearest free bed, and the labour pool
   does the rest (the yard last, so that the field and mill fill first). `/luarules ind_census`
-  and `ind_arrive [n]` are the dev commands. The town's `arrivals` object is saved with the game.
+  and `ind_arrive [n]` are the dev commands. The same numbers are on screen in the census panel
+  (`gui_town_census.lua`, with the gadget `ui_town_census.lua`), beside the goods panel: folk,
+  beds free, jobs filled and empty, and a drop-down of folk by workplace type. The town's `arrivals` object is saved with the game.
 - Open question: the town starts with one open job (the field has five places and four
   workers), so one newcomer turns up soon, homeless, until a home is built.
 - Not in this phase: starvation, disease, folk leaving, and the player weighting or
