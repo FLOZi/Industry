@@ -5,11 +5,15 @@ the stable-ID / state-table refactor; reorder freely.
 
 ## Where things stand
 
-Units: the builder's yard, two blockout test buildings (`test`, `test2`), an aqueduct, the
-`field_N` placeholder fields (using `empty.s3o`), `folk_male`, `folk_builder` and two boats.
+Playable: the builder's yard, fields (gate and posts), a windmill, bakery, warehouse, cottage
+and terrace, and folk who fetch, build, produce, eat and get hungry. A HUD (info panel, build
+menu, goods totals) and save/load work in the engine. Phases 0-5 are done.
 
-Not yet in the repo: features, sounds, unit pics, bitmaps and any UI. Testing uses an
-existing map picked from outside the repo.
+Placeholder art: the mill, bakery and warehouse share `test.s3o`; cottage and terrace have
+untextured models; build pictures are name-text images. See `Docs/ART.md`.
+
+Not yet in the repo: features (trees), sounds, bitmaps and icons. Testing uses an existing
+map picked from outside the repo.
 
 ## Phase 0: test bed (no new art)
 

@@ -1,7 +1,7 @@
 function widget:GetInfo()
 	return {
 		name    = "Industry save and load",
-		desc    = "RmlUi panel: save the game, and load a save by restarting the engine on it",
+		desc    = "RmlUi panel: named saves, in-game and engine, with overwrite check",
 		author  = "FLOZi",
 		date    = "27 December 2026",
 		license = "GNU GPL, v2 or later",

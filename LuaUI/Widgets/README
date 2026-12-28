@@ -1,3 +1,17 @@
 LuaUI/Widgets/
 
-* Contains .lua "widgets" - the main environment for "unsynced" UI elements and controls
+* Contains .lua "widgets" - the main environment for "unsynced" UI elements and controls.
+  Panels are RmlUi: a widget (.lua) and its document (.rml).
+
+Panels
+* gui_info_panel      selected unit: name, stock, workers or residents, progress bars, hover tooltip
+* gui_build_menu      the selected builder's build commands in a grid; hides the engine's menu
+* gui_goods_totals    bricks and timber always, a drop-down for the rest
+* gui_save_load       name field, Save and Load (in-game and engine saves)
+* gui_hide_engine_ui  hides the engine's resource bars and tooltip
+
+Others
+* cmd_distIcon        stock and info text drawn over units; exports WG.industry for the panels
+
+The gadgets send these widgets their data (SetUnitInfoEvent, SetGoodsTotalsEvent, ...); see
+manager_workers.lua, ui_goods_totals.lua and game_saveload.lua.

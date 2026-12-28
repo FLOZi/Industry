@@ -1,8 +1,12 @@
 LuaUI/
 
-* Only our own widgets live here (Widgets/). There is no main.lua on purpose: the engine's
-  default LuaUI (the classic widget handler, with RmlUi set up, the F11 widget selector and
-  ConfigLayoutHandler) is used. We used to override it with jK's older LuaHandler entry point,
-  which has no ConfigLayoutHandler, so a widget could not hide the engine's command menu.
-* To go back to the old handler: `git revert` the commit that removed LuaUI/main.lua.
+* Our widgets live in Widgets/. main.lua and widgets.lua are the classic widget handler,
+  copied from MC:Legacy (https://github.com/SpringMCLegacy/SpringMCLegacy). The jK handler this
+  game started with has no ConfigLayoutHandler, so a widget could not hide the engine's command
+  menu; the engine's own default LuaUI (which is also classic) did not work for us either, so
+  keep these two files unless you know why they can go.
+* Utilities/ holds helpers the widgets include (fonts).
+* The UI is RmlUi: each panel is a widget (.lua) with a document (.rml) beside it, all sharing
+  one RmlUi context named "industry". See the roadmap (Docs/ROADMAP.md, Phase 4) for what is
+  known about RmlUi in Recoil.
 * https://springrts.com/wiki/Lua:Environments#LuaUI

@@ -2,3 +2,16 @@ LuaRules/Gadgets/
 
 * Contains .lua "gadgets" - the main environment for "synced" game control scripts
 * unit_script.lua - https://springrts.com/wiki/Animation-LuaScripting
+
+Ours, by prefix (they load in filename order, so a file that extends another's classes sorts after it)
+* api_*              GG.State (stable object ids and the saved state), GG.Goods, GG.Delay and helpers
+* manager_workers    objects, buildings, workers and the task system
+* cmd_deliver        fetch and deliver orders, arrival and stall handling
+* production         producers (mill, bakery) and warehouses
+* production_fields  fields: gate, posts, crops
+* settlement         homes, residents, hunger and the labour pool
+* ui_goods_totals    stock totals for the goods panel
+* game_saveload      saving and loading the state (GG.SaveLoad, engine /save)
+* gui_fields, gfx_fields  field placement preview and furrow drawing
+* dev_commands       /luarules ind_... test commands (need /cheat), see the file's header
+* game_trains, game_distribution, game_spawn  older prototypes and spawning
