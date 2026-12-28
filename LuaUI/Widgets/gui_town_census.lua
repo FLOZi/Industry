@@ -20,15 +20,23 @@ local FONT = "fonts/FreeSansBold.otf"
 local context, document, handle
 local shown = { summary = "", jobs = "", expanded = false, arrow = "[who v]" }
 
+-- What a building is called on screen: its description ("Builder's Yard"), as in the info panel
+-- and the build menu, else its human name, else its own name with the underscores taken out
 local function Name(defName)
 	local ud = UnitDefNames and UnitDefNames[defName]
-	local name = ud and ud.humanName
-	if not name or name == "" then name = defName:gsub("_", " ") end
-	return name
+	if ud then
+		if ud.tooltip and ud.tooltip ~= "" then return ud.tooltip end
+		if ud.humanName and ud.humanName ~= "" then return ud.humanName end
+	end
+	return (defName:gsub("_", " "))
+end
+
+local function Escape(text)
+	return (tostring(text):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
 end
 
 local function Entry(label, amount)
-	return string.format('<span class="g">%s <b>%d</b></span>', label, amount)
+	return string.format('<span class="g">%s <b>%d</b></span>', Escape(label), amount)
 end
 
 local function Markup(text)
@@ -39,9 +47,12 @@ local function Markup(text)
 	local summary = Entry("Folk", v.folk or 0) .. Entry("Beds free", v.beds or 0)
 		.. Entry("Jobs filled", v.filled or 0) .. Entry("Jobs empty", v.empty or 0)
 	local jobs = {}
+	local places = {}
 	for defName, amount in (tail or ""):gmatch("([%w_]+)=(%d+)") do
-		jobs[#jobs + 1] = Entry(Name(defName), tonumber(amount))
+		places[#places + 1] = { Name(defName), tonumber(amount) }
 	end
+	table.sort(places, function(a, b) return a[1] < b[1] end) -- by the name shown
+	for _, place in ipairs(places) do jobs[#jobs + 1] = Entry(place[1], place[2]) end
 	-- who is waiting: only shown when someone is
 	if (v.jobless or 0) > 0 then jobs[#jobs + 1] = Entry("Jobless", v.jobless) end
 	if (v.homeless or 0) > 0 then jobs[#jobs + 1] = Entry("Homeless", v.homeless) end
