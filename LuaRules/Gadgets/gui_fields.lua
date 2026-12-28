@@ -27,6 +27,10 @@ end
 -- Fields with posts still to be built are shown all the time: a faint line wherever their
 -- fence will be and is not yet.
 --
+-- With a post to place, pointing at a post that is there already joins that one to the field
+-- instead, so that neighbours can share it. (The engine would only refuse to build on it, and
+-- gives no order at all, so the click is taken here: see MousePress.)
+--
 -- production_fields.lua keeps it up to date:
 --   FieldPlan      oid, formed, open, corners, outline   see fieldplan.lua. formed and open
 --                  are 0 or 1; the last two are text, "x z p x z p ...", with g for p at the gate
@@ -97,17 +101,42 @@ local function OnPlanGone(_, oid)
 	Drop(oid)
 end
 
+-- The post that is pointed at, if there is one: its unit ID
+local JOIN_REACH = 12 -- elmos: a little more than the square it stands on
+local function PostAt(mx, my)
+	local what, unitID = Spring.TraceScreenRay(mx, my)
+	if what == "unit" and Spring.GetUnitDefID(unitID) == postDefID then return unitID end
+	local ground, pos = Spring.TraceScreenRay(mx, my, true)
+	if ground ~= "ground" then return nil end
+	local best, bestDistance
+	for _, id in ipairs(Spring.GetUnitsInCylinder(pos[1], pos[3], JOIN_REACH)) do
+		if Spring.GetUnitDefID(id) == postDefID then
+			local x, _, z = Spring.GetUnitPosition(id)
+			local distance = (x - pos[1]) ^ 2 + (z - pos[3]) ^ 2
+			if not best or distance < bestDistance then best, bestDistance = id, distance end
+		end
+	end
+	return best
+end
+
 local function Snap(x)
 	return math.floor(x / GRID) * GRID + GRID / 2
 end
 
--- What is being placed, and what would come of it: x, z, result (from FieldPlan.Try), or
--- nil if it is nothing to do with us
+-- What is being placed, and what would come of it: x, z, result (from FieldPlan.Try), and the
+-- unit ID of the post if it is one to join; or nil if it is nothing to do with us
 local function Aim()
 	local _, cmdID = Spring.GetActiveCommand()
 	if not cmdID then return nil end
 	local mx, my = Spring.GetMouseState()
-	if cmdID == -postDefID then
+	local joinCommand = cmdID == Spring.GetGameRulesParam("CMD_JOIN_POST")
+	if cmdID ~= -postDefID and not joinCommand then return nil end
+	local unitID = PostAt(mx, my)
+	if unitID then
+		local x, _, z = Spring.GetUnitPosition(unitID)
+		x, z = Snap(x), Snap(z)
+		return x, z, FieldPlan.Try(plans, x, z, true), unitID
+	elseif not joinCommand then
 		local what, pos = Spring.TraceScreenRay(mx, my, true)
 		if what ~= "ground" then return nil end
 		local x, z = Snap(pos[1]), Snap(pos[3])
@@ -116,12 +145,6 @@ local function Aim()
 			result.ok, result.reason = false, "the ground is blocked"
 		end
 		return x, z, result
-	elseif cmdID == Spring.GetGameRulesParam("CMD_JOIN_POST") then
-		local what, unitID = Spring.TraceScreenRay(mx, my)
-		if what ~= "unit" or Spring.GetUnitDefID(unitID) ~= postDefID then return nil end
-		local x, _, z = Spring.GetUnitPosition(unitID)
-		x, z = Snap(x), Snap(z)
-		return x, z, FieldPlan.Try(plans, x, z, true)
 	end
 	return nil
 end
@@ -200,13 +223,33 @@ function gadget:DrawWorld()
 end
 
 function gadget:DrawScreen()
-	local x, _, result = Aim()
-	if x and not result.ok then
-		local mx, my = Spring.GetMouseState()
+	local x, _, result, postID = Aim()
+	if not x or (result.ok and not postID) then return end
+	local mx, my = Spring.GetMouseState()
+	if result.ok then
+		gl.Color(0.5, 1, 0.5, 1)
+		gl.Text("Join this post to the field", mx + 24, my - 24, 14, "o")
+	else
 		gl.Color(1, 0.4, 0.35, 1)
-		gl.Text("Can't place a post here: " .. result.reason, mx + 24, my - 24, 14, "o")
-		gl.Color(1, 1, 1, 1)
+		gl.Text((postID and "Can't join this post: " or "Can't place a post here: ") .. result.reason, mx + 24, my - 24, 14, "o")
 	end
+	gl.Color(1, 1, 1, 1)
+end
+
+-- A click on an existing post with a new one to place. Any other click is the engine's.
+function gadget:MousePress(mx, my, button)
+	if button ~= 1 then return false end
+	local _, cmdID = Spring.GetActiveCommand()
+	if cmdID ~= -postDefID then return false end
+	local x, _, result, postID = Aim()
+	if not (x and postID) then return false end
+	if result.ok then
+		-- (not Spring.GiveOrder: the engine refuses orders from the unsynced half of LuaRules)
+		Spring.SendLuaRulesMsg("joinpost " .. postID)
+		local _, _, _, shift = Spring.GetModKeyState()
+		if not shift then Spring.SetActiveCommand(nil) end -- as after placing one
+	end
+	return true
 end
 
 function gadget:Initialize()

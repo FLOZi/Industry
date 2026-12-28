@@ -12,6 +12,7 @@ State.ForEach(function(o) if o.type == "yard" then yard = o end end)
 local JOIN = w.G.GG.CustomCommands.GetCmdID("CMD_JOIN_POST")
 
 local actions, read, active, aim, hover = {}, 0, nil, { 0, 0 }, nil
+local orders, shift = 0, false
 local lines, text, colour, strip -- what was drawn last
 local env = setmetatable({
 	gadget = {},
@@ -40,6 +41,23 @@ local env = setmetatable({
 		TestBuildOrder = function(...) return w.G.Spring.TestBuildOrder(...) end,
 		GetGameRulesParam = function(name) return name == "CMD_JOIN_POST" and JOIN or nil end,
 		GetUnitDefID = function(id) return w.units[id].def.id end,
+		GetUnitsInCylinder = function(x, z, r)
+			local list = {}
+			for id, un in pairs(w.units) do
+				local ux, _, uz = w.G.Spring.GetUnitPosition(id)
+				if ux and (ux - x) ^ 2 + (uz - z) ^ 2 <= r * r then list[#list + 1] = id end
+			end
+			return list
+		end,
+		SendLuaRulesMsg = function(msg)
+			orders = orders + 1
+			for _, g in ipairs(w.gadgets) do
+				if g.gadget.RecvLuaMsg and g.gadget:RecvLuaMsg(msg, 0) then return end
+			end
+			error("nobody took the message " .. msg)
+		end,
+		GetModKeyState = function() return false, false, false, shift end,
+		SetActiveCommand = function(index) assert(index == nil); active = nil end,
 		GetUnitPosition = function(id) return w.G.Spring.GetUnitPosition(id) end,
 		GetGroundHeight = function(x, z) return x / 100 end,
 	},
@@ -112,7 +130,7 @@ gate.state = 0; step()
 local shared = State.GetByUnit(State.UnitOf(gate.posts[2]))
 local second = spawn("field_gate", 1840, 1200); step()
 active, hover = JOIN, shared.unitID
-draw(0, 0); check(green() == 1 and not text, "joining a post is previewed too")
+draw(0, 0); check(green() == 1 and text:find("^Join"), "joining a post is previewed too")
 hover = second.unitID
 draw(0, 0); check(#lines == 0, "but only on a post")
 hover = nil
@@ -128,7 +146,7 @@ local yes, no = 0, 0
 for _ = 1, 150 do
 	local x, z = math.random(1050, 2100), math.random(1050, 1700)
 	draw(x, z)
-	local allowed = green() > 0
+	local allowed = green() > 0 and not (text and text:find("^Join")) -- (joining is tested below)
 	local before = State.Town().nextOid
 	w.G.Spring.GiveOrderToUnit(yard.unitID, POST, { x, 0, z, 0 }, {})
 	local placed = State.Town().nextOid > before
@@ -146,6 +164,33 @@ for _ = 1, 150 do
 end
 check(yes > 10 and no > 10, "a fair mix: " .. yes .. " allowed, " .. no .. " refused")
 
+-- a post to place, pointed at one that is there: that one is joined instead
+do
+	local one = spawn("field_gate", 3200, 1200)
+	local a, b = spawn("field_post", 3520, 1200), spawn("field_post", 3520, 1520)
+	step()
+	local two = spawn("field_gate", 3840, 1200); step()
+	active, hover = POST, nil
+	local function press(x, z, button) aim = { x, z }; return env.gadget:MousePress(100, 100, button or 1) end
+	draw(3528 + 6, 1208 - 5)
+	check(green() == 1 and text and text:find("^Join this post"), "offers to join it: " .. tostring(text))
+	check(not press(3700, 1300) and orders == 0 and active, "a click anywhere else is left to the engine")
+	check(not press(3528, 1208, 3) and orders == 0, "and so is the right button")
+	shift = true
+	check(press(3528 + 6, 1208 - 5) and orders == 1 and active, "a click joins it, and shift keeps the command")
+	step(); check(#two.posts == 2 and (two.posts[1] == a.oid or two.posts[2] == a.oid), "it is the new field's now, as well")
+	draw(3528, 1208); check(text and text:find("already", 1, true), "not twice: " .. tostring(text))
+	check(press(3528, 1208) and orders == 1, "nothing is ordered then")
+	shift = false
+	hover = b.unitID -- pointing at the post itself, with the ground behind it somewhere else
+	draw(3600, 1400); check(text and text:find("^Join this post"), "the post counts as well as the ground at its foot")
+	check(press(3600, 1400) and orders == 2 and not active, "without shift that is the end of the command")
+	step(); check(two.formed and one.formed and #two.posts == 3, "and the new field shares a side with the old")
+	hover = nil
+	w.G.Spring.DestroyUnit(two.unitID); w.G.Spring.DestroyUnit(one.unitID); step()
+end
+
+active = POST
 -- a field still to be built is marked out, whether or not anything is being placed
 active = nil
 draw(0, 0); check(planned() == 1 and #lines == 1, "one line, from the second gate to its only post: " .. planned())

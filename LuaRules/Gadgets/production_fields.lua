@@ -1011,6 +1011,20 @@ function gadget:Initialize()
 	end
 end
 
+local function JoinPost(postID)
+	local post = postID and State.GetByUnit(postID)
+	if post and post.type == "fieldpost" then post:Join() end
+end
+
+-- From gui_fields.lua: a new post was "placed" on one that is there already
+function gadget:RecvLuaMsg(msg, playerID)
+	local postID = msg:match("^joinpost (%d+)$")
+	if not postID then return false end
+	local _, _, spectator = Spring.GetPlayerInfo(playerID, false)
+	if not spectator then JoinPost(tonumber(postID)) end
+	return true
+end
+
 function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
 	if cmdID == CMD_WORK then
 		local allowed = AllowWork(unitID, cmdParams[1])
@@ -1019,10 +1033,7 @@ function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOpt
 	elseif cmdID ~= CMD_JOIN_POST then
 		return true
 	end
-	local post = State.GetByUnit(cmdParams[1])
-	if UnitDefs[unitDefID].name == "log_buildersyard" and post and post.type == "fieldpost" then
-		post:Join()
-	end
+	if UnitDefs[unitDefID].name == "log_buildersyard" then JoinPost(cmdParams[1]) end
 	return false -- dealt with here: nothing for the engine to queue
 end
 

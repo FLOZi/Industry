@@ -196,6 +196,7 @@ function H.New(opts)
 		return ids
 	end
 	S.GetHeadingFromVector = function(x, z) return math.floor((math.atan2 or math.atan)(x, z) * 32767 / math.pi) end
+	S.GetPlayerInfo = function(id) return "player", true, false end
 	S.GetFeaturesInRectangle = function(x1, z1, x2, z2)
 		local ids = {}
 		for id, f in pairs(world.features) do

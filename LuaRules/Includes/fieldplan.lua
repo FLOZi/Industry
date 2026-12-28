@@ -67,20 +67,24 @@ local function HasCorner(plan, x, z)
 end
 
 -- The field that a post at x, z joins: the latest that has not formed yet, or else the
--- nearest that is open. joining: the post is there already, so not one that it belongs to.
+-- nearest that is open. joining: the post is there already, so not one that it belongs to; and
+-- if it belongs to the one that is being laid out, none at all, and returns why as well.
 function FieldPlan.Choose(plans, x, z, joining)
 	local forming, nearest, nearestDistance
 	for _, plan in ipairs(plans) do
-		if plan.open and not (joining and HasCorner(plan, x, z)) then
+		if plan.open then
 			if not plan.formed then
 				forming = plan
-			else
+			elseif not (joining and HasCorner(plan, x, z)) then
 				local distance = FieldShape.DistanceTo(plan.outline, x, z)
 				if not nearest or distance < nearestDistance then
 					nearest, nearestDistance = plan, distance
 				end
 			end
 		end
+	end
+	if forming and joining and HasCorner(forming, x, z) then
+		return nil, "it is one of this field's posts already"
 	end
 	return forming or nearest
 end
@@ -94,9 +98,9 @@ end
 --   index    which point of it is the post
 --   other    the shape of the field that is in the way, if that is the reason
 function FieldPlan.Try(plans, x, z, joining)
-	local plan = FieldPlan.Choose(plans, x, z, joining)
+	local plan, why = FieldPlan.Choose(plans, x, z, joining)
 	if not plan then
-		return { ok = false, reason = joining and "there is no other field to join it to"
+		return { ok = false, reason = why or joining and "there is no other field to join it to"
 			or "place a gate first (posts can only be added to a fallow field)" }
 	end
 	local corners, index = FieldPlan.Insert(plan.corners, x, z)
