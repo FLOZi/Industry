@@ -29,7 +29,7 @@ local context, document, handle
 -- arrive in widget:TextInput.
 local MAX_NAME = 32
 local name = "quicksave"
-local shown = { saves = "", engineSaves = "", open = false, message = "", display = "", editing = false }
+local shown = { saves = "", engineSaves = "", open = false, message = "", display = "", editing = false, confirm = "" }
 
 local function Say(text)
 	if not handle then return end
@@ -112,7 +112,10 @@ local function SetEditing(on)
 end
 
 -- (called from the document as widget:Edit(): the name field was clicked)
-function widget.Edit() SetEditing(true) end
+function widget.Edit()
+	if handle and shown.confirm ~= "" then handle.confirm = ""; shown.confirm = "" end
+	SetEditing(true)
+end
 function widget.StopEditing() SetEditing(false) end
 
 -- While editing, every key is ours, so none reaches the engine's hotkeys
@@ -146,6 +149,26 @@ function widget:MousePress()
 	return false
 end
 
+-- Does a save of this name exist, of either kind?
+local function Exists(saveName)
+	for _, ext in ipairs({ EXT, ENGINE_EXT }) do
+		for _, existing in ipairs(ListSaves(ext)) do
+			if existing == saveName then return true end
+		end
+	end
+	return false
+end
+
+local function Ask(text)
+	handle.confirm = text; shown.confirm = text
+end
+
+local function DoSave(overwrite)
+	Spring.SendLuaRulesMsg("indsave " .. name) -- the in-game save: the text arrives in IndustrySaveFile
+	-- the engine will not replace a save of the same name unless told to
+	Spring.SendCommands((overwrite and "save -y " or "save ") .. name) -- loadable from any session
+end
+
 -- (called from the document as widget:Save())
 function widget.Save()
 	widget.StopEditing()
@@ -153,8 +176,23 @@ function widget.Save()
 		Say("Names can use letters, digits, - and _")
 		return
 	end
-	Spring.SendLuaRulesMsg("indsave " .. name) -- the in-game save: the text arrives in IndustrySaveFile
-	Spring.SendCommands("save -y " .. name) -- the engine's, loadable from any session
+	if Exists(name) then
+		Ask("Overwrite '" .. name .. "'?")
+		return
+	end
+	DoSave(false)
+end
+
+-- (called from the document as widget:ConfirmOverwrite() / widget:CancelOverwrite())
+function widget.ConfirmOverwrite()
+	if shown.confirm == "" then return end
+	Ask("")
+	if ValidName(name) then DoSave(true) end
+end
+
+function widget.CancelOverwrite()
+	Ask("")
+	Say("Not saved")
 end
 
 -- (called from the document as widget:ToggleList())

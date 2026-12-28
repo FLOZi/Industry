@@ -31,6 +31,7 @@
 		.save:hover { color: #f2d98a; }
 		.head { color: #b8b09a; font-size: 12dp; margin: 4dp 0dp 2dp 0dp; }
 		.none { color: #b8b09a; }
+		#confirm { margin-top: 6dp; padding: 5dp 6dp; background-color: #3a2a22; border: 1dp #a05a3a; color: #f2d98a; }
 		#message { margin-top: 4dp; color: #b8b09a; }
 	</style>
 </head>
@@ -46,6 +47,11 @@
 			<div data-rml="saves"></div>
 			<div class="head">Engine saves (restarts)</div>
 			<div data-rml="engineSaves"></div>
+		</div>
+		<div id="confirm" data-if="confirm != ''">
+			<div>{{confirm}}</div>
+			<span class="button" onclick="widget:ConfirmOverwrite()">Yes</span>
+			<span class="button" onclick="widget:CancelOverwrite()">No</span>
 		</div>
 		<div id="message" data-if="message != ''">{{message}}</div>
 	</div>
