@@ -14,6 +14,7 @@ Plain Lua, no dependencies. Run from the repository root with any Lua 5.1+ inter
     texlua tests/test_gate_script.lua # the gate opening and shutting
     texlua tests/test_gui_fields.lua # the field post preview
     texlua tests/test_gfx_fields.lua # the furrow decals
+    texlua tests/test_gfx_yard.lua   # the ground under the yard
     texlua tests/test_fieldshape.lua # field outlines and furrows
 
 `harness.lua` is a stub of the engine, just enough to load the real gadgets and run them

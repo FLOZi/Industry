@@ -22,6 +22,7 @@ local	resources = {
 			'unittextures/scrub.png', -- on this being second
 			'unittextures/gateway.png', -- on this being third
 			'unittextures/scrub_patch.png', -- and on this being fourth
+			'unittextures/yard_ground.png', -- LuaRules/Gadgets/gfx_yard.lua relies on this being fifth
 		},
 		groundfx = {
 			groundflash	= 'groundflash.tga',

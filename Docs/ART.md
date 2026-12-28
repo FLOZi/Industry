@@ -34,6 +34,8 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   Lua stands exactly where it was put, so the two can be up to 8 elmos apart each way: keep
   anything meant to be indoors more than 8 elmos (say 9 or 10) inside the walls. 12 pixels an
   elmo is plenty; the atlas does not shrink pictures, but it has only four mip levels.
+  The builder's yard has a Lua ground decal instead (`yard_ground.png`, `gfx_yard.lua`), because
+  it is kept at 1% built and its plate would hardly be seen.
 - **Origin** at the centre of the footprint, at ground level.
 - **Moving parts** (windmill sails): make them separate pieces so a script can spin them.
   They are cosmetic; nothing in the game logic needs them.
