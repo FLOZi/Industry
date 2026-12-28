@@ -100,7 +100,7 @@ end
 function FieldPlan.Try(plans, x, z, joining)
 	local plan, why = FieldPlan.Choose(plans, x, z, joining)
 	if not plan then
-		return { ok = false, reason = why or joining and "there is no other field to join it to"
+		return { ok = false, reason = why or joining and "place a gate first, for the field that is to share it"
 			or "place a gate first (posts can only be added to a fallow field)" }
 	end
 	local corners, index = FieldPlan.Insert(plan.corners, x, z)
