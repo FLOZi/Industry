@@ -252,6 +252,17 @@ function gadget:MousePress(mx, my, button)
 	return true
 end
 
+-- Says when there is a post to place, so that no field is sown meanwhile
+local saidPlacing = false
+function gadget:Update()
+	local _, cmdID = Spring.GetActiveCommand()
+	local placing = cmdID ~= nil and (cmdID == -postDefID or cmdID == Spring.GetGameRulesParam("CMD_JOIN_POST"))
+	if placing ~= saidPlacing then
+		saidPlacing = placing
+		Spring.SendLuaRulesMsg("placingposts " .. (placing and 1 or 0))
+	end
+end
+
 -- Does nothing, but has to be here. After a press that a gadget takes, the gadget handler gives
 -- it every click until the button is released, and it is only told of that if some gadget has
 -- this call-in. Without it no click after the first ever reaches the game again.

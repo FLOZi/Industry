@@ -25,7 +25,7 @@ if (gadgetHandler:IsSyncedCode()) then
 --   so the shape does not depend on which builder finishes first.
 -- * More posts can be added while the field is fallow: when it first forms, and for
 --   FALLOW_TICKS after each harvest. It stays fallow, with its old outline, until every
---   post it is waiting for is built.
+--   post it is waiting for is built, and for as long as the player has a post to place.
 -- * A new post joins the latest field that has not formed yet, or else the nearest
 --   fallow one, and is refused if that would make it overlap another: see
 --   LuaRules/Includes/fieldplan.lua. gui_fields.lua shows this before it is placed.
@@ -79,6 +79,7 @@ local CMD_WORK = GG.CustomCommands.GetCmdID("CMD_WORK")
 local GRID = 16 -- elmos: a 1x1 footprint
 local FALLOW, SOWING, GROWING, HARVESTING = 0, 1, 2, 3 -- Field.state
 local FALLOW_TICKS = 180 -- a minute, at a tick every 10 frames. TODO: seasons should decide this
+local PLACING_GRACE = 30 -- ticks left at least, once the player has put the post tool away
 local ELMOS_PER_WHEAT = 16 -- of furrow, so a 16x16 elmo square gives one, as in the square fields
 local FEATURE_CLEARANCE = 8 -- elmos left unworked around a tree or rock: half a row
 local VERGE, VERGE_OUTSIDE = 24, 14 -- elmos of scrubby ground inside the fence, and outside it
@@ -680,6 +681,10 @@ PostField.InfoLines = function(self)
 	return lines
 end
 
+-- Is the player placing posts? No fallow field is sown while they are: gui_fields.lua says when.
+-- Runtime only: it says so again if the gadgets are reloaded.
+local placing = false
+
 PostField.Tick = function(self)
 	self:Protect() -- does nothing unless the game has just been loaded
 	if not self.formed then
@@ -689,6 +694,7 @@ PostField.Tick = function(self)
 	local crop = self:Crop()
 	if self.state == FALLOW then
 		self.fallowTicks = self.fallowTicks + 1
+		if placing then self.fallowTicks = math.min(self.fallowTicks, FALLOW_TICKS - PLACING_GRACE) end
 		if self.fallowTicks >= FALLOW_TICKS and self:AllBuilt() then
 			self:LayFurrows()
 			self.yield = 0
@@ -1016,12 +1022,20 @@ local function JoinPost(postID)
 	if post and post.type == "fieldpost" then post:Join() end
 end
 
--- From gui_fields.lua: a new post was "placed" on one that is there already
+-- From gui_fields.lua:
+--   joinpost <unitID>   a new post was "placed" on one that is there already
+--   placingposts 1|0    the player has picked the post tool, or put it away
 function gadget:RecvLuaMsg(msg, playerID)
 	local postID = msg:match("^joinpost (%d+)$")
-	if not postID then return false end
+	local isPlacing = msg:match("^placingposts ([01])$")
+	if not (postID or isPlacing) then return false end
 	local _, _, spectator = Spring.GetPlayerInfo(playerID, false)
-	if not spectator then JoinPost(tonumber(postID)) end
+	if spectator then return true end
+	if postID then
+		JoinPost(tonumber(postID))
+	else
+		placing = isPlacing == "1"
+	end
 	return true
 end
 

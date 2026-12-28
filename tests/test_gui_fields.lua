@@ -12,7 +12,7 @@ State.ForEach(function(o) if o.type == "yard" then yard = o end end)
 local JOIN = w.G.GG.CustomCommands.GetCmdID("CMD_JOIN_POST")
 
 local actions, read, active, aim, hover = {}, 0, nil, { 0, 0 }, nil
-local orders, shift = 0, false
+local orders, messages, shift = 0, 0, false
 local lines, text, colour, strip -- what was drawn last
 local env = setmetatable({
 	gadget = {},
@@ -50,7 +50,8 @@ local env = setmetatable({
 			return list
 		end,
 		SendLuaRulesMsg = function(msg)
-			orders = orders + 1
+			if msg:find("^joinpost") then orders = orders + 1 end
+			messages = messages + 1
 			for _, g in ipairs(w.gadgets) do
 				if g.gadget.RecvLuaMsg and g.gadget:RecvLuaMsg(msg, 0) then return end
 			end
@@ -205,6 +206,18 @@ do
 	check(press(3600, 1400) and orders == 2 and not active, "without shift that is the end of the command")
 	step(); check(two.formed and one.formed and #two.posts == 3, "and the new field shares a side with the old")
 	hover = nil
+
+	-- nothing is sown while there is a post to place
+	active = POST
+	env.gadget:Update(); local said = messages; env.gadget:Update()
+	check(said == messages, "said once, not every frame")
+	step(1800 * 2); check(two.state == 0 and one.state == 0 and two.formed, "still fallow after two minutes")
+	active = -w.def.cottage.id; env.gadget:Update()
+	step(250); check(two.state == 0, "a few seconds' grace, to pick it up again")
+	step(150); check(two.state == 1 and one.state == 1, "and then they are sown, with some other tool in hand")
+	active = nil; env.gadget:Update()
+	gate.state, gate.fallowTicks = 0, 0 -- (so was the first field, which is needed again)
+
 	w.G.Spring.DestroyUnit(two.unitID); w.G.Spring.DestroyUnit(one.unitID); step()
 end
 
