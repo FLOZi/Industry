@@ -216,3 +216,9 @@ Status: done in the stub tests, not yet tried in the engine.
 
 - Spring restarts between towns, with trade routes linking them.
 - The only phase that needs a second map.
+- Mile markers (`Units/Milestones.lua`; so far only a model) are to stand at the arrival points
+  (`LuaRules/Configs/arrival_points.lua`): where newcomers come in, and what the player uses to
+  set up trade with other regions and to go to another region's map.
+- The towns on them get generated names, much as folk do: the first and last parts of real West
+  Yorkshire names, mixed (wake-, oul-, castle- with -field, -ton, -ford, and so on). The names on
+  the model are placeholders; `Docs/ART.md` says how its lettering is replaced.

@@ -66,6 +66,18 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   the sails 6 m to each side at their height. None of that blocks anything.
 - The build pictures in `UnitPics/` are still placeholders (128 x 128, `<NAME>.png`).
 
+## The mile marker
+
+`milestone.s3o` is a West Riding cast-iron milepost, half as big again as a real one (13.6 elmos).
+The iron of it (`base`) is blank. The lettering is on panels just in front, cut out by the second
+texture's alpha, each a piece of its own:
+
+- `names_road`: the road round the hood, and the place the marker stands in.
+- `names_left`, `names_right`: the towns each way, with their miles.
+
+The names on them are placeholders. When towns have generated names, a script can `Hide` these
+pieces and the names can be drawn in the same places. The panels' texture has 80 pixels to an elmo.
+
 ## Not yet decided
 
 - Trees (timber) and non-rectangular fields are open design questions; no art is needed for

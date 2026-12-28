@@ -170,13 +170,32 @@ do
 		check(data:find("brick" .. i .. "\0", 1, true) and data:find("timber" .. i .. "\0", 1, true), "the yard has pile " .. i .. " of each")
 	end
 end
+-- the mile marker: its lettering is on pieces that can be hidden
+check(defs.milestone.objectname == "building/milestone.s3o" and defs.milestone.customparams.nobuild == true, "the mile marker has its own model, and is not in the build menu")
+check(defs.milestone.customparams.object == "object" and not defs.milestone.customparams.costs, "the mile marker takes no workers and costs nothing")
+check(#defs.milestone.yardmap == defs.milestone.footprintx * defs.milestone.footprintz, "the mile marker's yardmap fits")
+do
+	local f = io.open("Objects3d/Building/milestone.s3o", "rb")
+	check(f ~= nil, "the mile marker's model exists")
+	local data = f and f:read("*a") or ""
+	if f then f:close() end
+	for _, texture in ipairs({ "milestone.png", "milestone2.png" }) do
+		check(data:find(texture, 1, true), "the mile marker uses " .. texture)
+		local t = io.open("UnitTextures/" .. texture, "rb")
+		check(t ~= nil, texture .. " exists")
+		if t then t:close() end
+	end
+	for _, name in ipairs({ "base", "names_road", "names_left", "names_right" }) do
+		check(data:find(name .. "\0", 1, true), "the mile marker has a piece " .. name)
+	end
+end
 -- normal maps, for the unit shaders (LuaRules/Gadgets/cus_gl4.lua)
 local function CheckNormal(name, path)
 	local f = path and io.open((path:gsub("^unittextures/", "UnitTextures/")), "rb")
 	check(f ~= nil, name .. "'s normal map exists: " .. tostring(path))
 	if f then f:close() end
 end
-for _, name in ipairs({ "cottage", "mill", "log_buildersyard", "field_gate", "field_post" }) do
+for _, name in ipairs({ "cottage", "mill", "log_buildersyard", "field_gate", "field_post", "milestone" }) do
 	CheckNormal(name, defs[name].customparams.normaltex)
 end
 for name, def in pairs(dofile("Features/Fences.lua")) do CheckNormal(name, def.customParams.normaltex) end
