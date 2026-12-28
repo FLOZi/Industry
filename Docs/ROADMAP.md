@@ -9,8 +9,8 @@ Playable: the builder's yard, fields (gate and posts), a windmill, bakery, wareh
 and terrace, and folk who fetch, build, produce, eat and get hungry. A HUD (info panel, build
 menu, goods totals) and save/load work in the engine. Phases 0-5 are done.
 
-Placeholder art: the mill, bakery and warehouse share `test.s3o`; cottage and terrace have
-untextured models; build pictures are name-text images. See `Docs/ART.md`.
+Placeholder art: the mill, bakery and warehouse share `test.s3o`; the terrace has an
+untextured model; build pictures are name-text images. See `Docs/ART.md`.
 
 Not yet in the repo: features (trees), sounds, bitmaps and icons. Testing uses an existing
 map picked from outside the repo.
@@ -92,9 +92,8 @@ Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, th
   trip; mixed loads are possible later but complicate delivery.
 - Selecting a building lists its workers (a home lists residents, hunger and jobs) via
   `cmd_distIcon.lua`, a stop-gap until Phase 4.
-- Models `res_cottage.s3o` and `res_terrace.s3o` (made from the yard's model, centred on their
-  origin) are in use, both on a 4 x 6 footprint; the terrace is the cottage with taller walls.
-  No textures or UVs yet.
+- The cottage has a textured model with four building stages, on a 6 x 3 footprint (96 x 48
+  elmos). The terrace (`res_terrace.s3o`, 4 x 6) is still an untextured placeholder.
 - Deferred: starvation, disease vulnerability, residents getting fed up and leaving, shops,
   other needs (fuel).
 - `ind_dump` lists each home's residents with hunger, job and max speed.

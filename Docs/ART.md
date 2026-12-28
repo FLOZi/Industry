@@ -2,9 +2,9 @@
 
 Models live in `Objects3d/` and are named in a unitdef's `objectName`, e.g.
 `objectName = "building/test.s3o"`. The mill, bakery and warehouse still use the placeholder
-`building/test.s3o`. The builder's yard, the field gate and post, the aqueduct, and the cottage
-and terrace (`res_cottage.s3o`, `res_terrace.s3o`, 4 x 6) have their own models, but those are
-untextured and have no usable UVs yet. The old `field_N` placeholder fields (disabled) use
+`building/test.s3o`. The cottage (`res_cottage.s3o`, made from a Rhino model) and the field gate
+and post have their own textured models. The builder's yard, the aqueduct and the terrace
+(`res_terrace.s3o`) have their own models, but those are untextured and have no usable UVs yet. The old `field_N` placeholder fields (disabled) use
 `empty.s3o`, which is invisible.
 
 ## A building model needs
@@ -14,10 +14,16 @@ untextured and have no usable UVs yet. The old `field_N` placeholder fields (dis
   (the Spring/Recoil Blender s3o import and export add-ons).
 - **A root piece.** Name it `base`. Scripts attach to the pieces by name (`Scripts/Building.lua`
   is the building script; check which piece names it expects before adding animation).
-- **Scale and footprint.** One footprint square is 8 elmos. The unitdef says how many squares
+- **Scale and footprint.** One footprint square is 16 elmos (the engine doubles
+  `footprintX`/`Z` into 8-elmo map squares), and 8 elmos is a metre, which makes folk 1.7 m tall.
+  The unitdef says how many squares
   the building occupies (`footprintX`, `footprintZ`) and which are blocked (`yardmap`), so
-  model to that outline. The mill is 4 x 4, the bakery 3 x 3, the warehouse 5 x 4, a cottage or terrace 4 x 6.
+  model to that outline. The mill is 4 x 4, the bakery 3 x 3, the warehouse 5 x 4,
+  a cottage 6 x 3 and a terrace 4 x 6. (The terrace's placeholder model fills only half its
+  footprint each way, and `test.s3o` is 16 elmos across.)
   Walls must sit on the edge of the footprint: workers deliver to the edge, not the middle.
+- **Building stages.** Pieces named `1`, `2`, `3`... appear in turn as it is built (the cottage:
+  walls, gables, roof, then doors and windows). Any other pieces are always there.
 - **Origin** at the centre of the footprint, at ground level.
 - **Moving parts** (windmill sails): make them separate pieces so a script can spin them.
   They are cosmetic; nothing in the game logic needs them.

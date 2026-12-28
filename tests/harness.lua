@@ -73,7 +73,7 @@ function H.New(opts)
 			stores = "{bricks=100,timber=100,wheat=100,flour=100,bread=100}" } },
 		{ name = "field_gate", xsize = 6, zsize = 6, walkable = true, buildTime = opts.buildTime or 5, customParams = { object = "postfield", costs = "{timber=2}" } },
 		{ name = "field_post", xsize = 2, zsize = 2, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "fieldpost", costs = "{timber=1}" } },
-		{ name = "cottage", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "home", costs = "{bricks=4}",
+		{ name = "cottage", xsize = 12, zsize = 6, buildTime = opts.buildTime or 5, customParams = { object = "home", costs = "{bricks=4}",
 			residents = "2", stores = "{bread=6}" } },
 		{ name = "bigtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=25}" } },
 	}
