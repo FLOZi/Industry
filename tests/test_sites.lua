@@ -156,12 +156,12 @@ test("the anchor chosen is forgotten when the placement ends, and only an anchor
 	send(w, "indanchor " .. far.unitID)
 	eq(place(2100).anchorOid, far.oid, "chosen from the far one")
 	send(w, "indanchor 0")
-	eq(place(2116).anchorOid, near.oid, "chosen from none: the nearest")
+	eq(place(2032).anchorOid, near.oid, "chosen from none: the nearest")
 	send(w, "indanchor " .. yard.unitID) -- not an anchor
-	eq(place(2132).anchorOid, near.oid, "a yard is not the anchor of a mill shed")
+	eq(place(2048).anchorOid, near.oid, "a yard is not the anchor of a mill shed")
 	send(w, "indanchor 99999") -- not a unit
 	send(w, "indanchor garbage")
-	eq(place(2148).anchorOid, near.oid)
+	eq(place(2064).anchorOid, near.oid)
 end)
 
 print(("sites: %d passed, %d failed"):format(passed, failed))
