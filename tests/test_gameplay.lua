@@ -96,7 +96,7 @@ test("building with the real carry capacity: ten round trips to a big yard", fun
 	eq(yard.resources.bricks, 90)
 	eq(countType(State, "task"), 0)
 	for _, u in pairs(w.units) do
-		if u.def.name == "folk_male" then eq(u.order, nil, "worker unit " .. u.id .. " has no order left") end
+		if u.def.name:find("^folk_") then eq(u.order, nil, "worker unit " .. u.id .. " has no order left") end
 	end
 	State.ForEach(function(o) if o.type == "worker" then truthy(o.idle, "worker " .. o.oid .. " idle") end end)
 end)
@@ -223,7 +223,7 @@ test("finishing a build sends each builder home once", function()
 	w.Step(300)
 	eq(returns, 2, "one RETURN for each of the two builders")
 	for _, u in pairs(w.units) do
-		if u.def.name == "folk_male" then eq(u.order, nil, "worker unit " .. u.id .. " has no order left") end
+		if u.def.name:find("^folk_") then eq(u.order, nil, "worker unit " .. u.id .. " has no order left") end
 	end
 end)
 
@@ -238,7 +238,7 @@ test("a site destroyed mid-build: builders go home and are free again", function
 		if o.type == "worker" then truthy(o.idle, "worker " .. o.oid .. " idle") end
 	end)
 	for _, u in pairs(w.units) do
-		if u.def.name == "folk_male" then eq(u.order, nil, "worker unit " .. u.id .. " has no order left") end
+		if u.def.name:find("^folk_") then eq(u.order, nil, "worker unit " .. u.id .. " has no order left") end
 	end
 end)
 

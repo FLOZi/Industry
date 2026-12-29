@@ -45,7 +45,8 @@ def ground_plate(name, squares_x, squares_z, ground=GROUND):
 
 def folk(x, z):
     """a man, 13.6 elmos tall, for scale"""
-    t, names, _ = model(GAME_DIR + 'Objects3d/Folk/folk_man.s3o'); return t, textures('RUSPartisan.dds'), x, z
+    worn = ('head_man', 'hair_1', 'hat_cap', '_waistcoat1', '_trousers1', 'foot_boot')
+    t, _, _ = model(find('Objects3d/Folk/', 'folk_man.s3o'), lambda p: p.endswith(worn)); return t, textures('folk.png', 'folk2.png'), x, z
 
 def _sample(t, uv):
     h, w = t.shape[:2]; f = np.floor(uv); r = uv - f; x, y = f.astype(int).T; a, b = r[:, :1], r[:, 1:]; g = lambda i, j: t[(y + j) % h, (x + i) % w]

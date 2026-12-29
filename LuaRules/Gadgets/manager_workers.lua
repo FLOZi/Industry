@@ -244,6 +244,13 @@ GG.Object = Object
 
 
 -- WORKER
+-- For Scripts/Folk.lua as well
+GG.Folk = {
+	looks = VFS.Include("LuaRules/Configs/folk_looks.lua"),
+	walk = VFS.Include("LuaRules/Configs/folk_walk.lua"),
+}
+local SEXES = { "folk_male", "folk_female" } -- as many of one as of the other, and they do the same work
+
 local Worker = State.NewClass("worker", Object)
 -- attributes
 Worker.Init = function(self)
@@ -261,7 +268,7 @@ Worker.SetName = function(self, newName)
 end
 
 Worker.Begin = function(cls, x, y, z)
-	local worker = Object.Begin(cls, "folk_male", x,y,z)
+	local worker = Object.Begin(cls, SEXES[math.random(1, #SEXES)], x,y,z)
 	if not worker then
 		return nil
 	end
@@ -276,7 +283,17 @@ Worker.Begin = function(cls, x, y, z)
 	local names = table.unserialize(cp.names)
 	worker:SetName(names[1][math.random(1, #names[1])] .. " " .. names[2][math.random(1, #names[2])])
 	Spring.SetUnitTooltip(worker.unitID, worker.name)
+	worker.look = GG.Folk.looks.Random(worker.defName)
+	worker:Dress()
 	return worker
+end
+
+-- Puts on the unit what worker.look says. Call it again if that changes
+Worker.Dress = function(self)
+	local env = Spring.UnitScript.GetScriptEnv(self.unitID)
+	if env and env.Dress then
+		Spring.UnitScript.CallAsUnit(self.unitID, env.Dress, self.look)
+	end
 end
 
 Worker.Assign = function(self, buildingOid)
@@ -287,6 +304,8 @@ end
 -- Called when a loaded game has made this worker's unit again
 Worker.OnLoad = function(self)
 	Spring.SetUnitTooltip(self.unitID, self.name)
+	self.look = self.look or GG.Folk.looks.Random(self.defName) -- (a save from before folk had looks)
+	self:Dress()
 end
 Worker.SetIdle = function(self, idle)
 	--Spring.Echo("Worker", self.name, "is now idle")

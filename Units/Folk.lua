@@ -1,8 +1,21 @@
+-- Folk have one of each: a first name and a surname
+local SURNAMES = {
+	"Adamson",
+	"Burton",
+	"Clarkson",
+	"Faulkner",
+	"Goldrick",
+	"Lawrence",
+	"Sheard",
+	"Wilkinson",
+}
+
 local Folk_Male = Folk:New{
 	description			= "Men Folk",
 	--iconType			= "rifle",
 	objectName			= "folk/folk_man.s3o",
 	customParams = {
+		normaltex = "unittextures/folk_normal.png",
 		names = {
 			[1] = {
 				"Adam",
@@ -27,18 +40,43 @@ local Folk_Male = Folk:New{
 				"Victor",
 				"Warren",
 			},
-			[2] = {
-				"Adamson",
-				"Burton",
-				"Clarkson",
-				"Faulkner",
-				"Goldrick",
-				"Lawrence",
-				"Sheard",
-				"Wilkinson",
-			},
+			[2] = SURNAMES,
 		},
 	},	
+}
+
+local Folk_Female = Folk:New{
+	description			= "Women Folk",
+	objectName			= "folk/folk_woman.s3o",
+	customParams = {
+		normaltex = "unittextures/folk_normal.png",
+		names = {
+			[1] = {
+				"Ada",
+				"Betsy",
+				"Charlotte",
+				"Dinah",
+				"Eliza",
+				"Fanny",
+				"Grace",
+				"Hannah",
+				"Isabella",
+				"Jemima",
+				"Keziah",
+				"Lydia",
+				"Martha",
+				"Nancy",
+				"Olive",
+				"Phoebe",
+				"Rachel",
+				"Sarah",
+				"Tabitha",
+				"Violet",
+				"Winifred",
+			},
+			[2] = SURNAMES,
+		},
+	},
 }
 
 local builder = Folk_Male:New{
@@ -55,6 +93,7 @@ local builder = Folk_Male:New{
 local boat = Folk:New{
 	objectName			= "folk/boat.s3o",
 	script 				= "boat.lua",
+	maxVelocity			= 1.6,
 	holdSteady = true,
 	isFirePlatform = true,
 }
@@ -66,6 +105,7 @@ local boat2 = boat:New{
 
 return lowerkeys({
 	["folk_male"] = Folk_Male,
+	["folk_female"] = Folk_Female,
 	["folk_builder"] = builder,
 	["boat"] = boat,
 	["boat2"] = boat2,

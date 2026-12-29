@@ -28,6 +28,7 @@ of `out/`, so empty it first if there are things in it that you do not want.
 | `bakehouse/` | `communal_bakehouse`: **the best one to copy for a new building** |
 | `milestone/` | `milestone`, `letters.py` its lettering and `LuaRules/Configs/milestone_letters.lua` |
 | `fields/` | Gate, post and fences: run `post_model`, `post_texture`, `gate_model`, `gate_texture`, then `peg` (it adds to what they wrote), and `fence_model`. Also the scrub and gateway decals |
+| `folk/` | The man and the woman: `build.py` (models and the texture they share), then `walk.py` (`LuaRules/Configs/folk_walk.lua`; `--film` for a film of it too). `sheet.py` draws them |
 
 The Rhino files (`Farm_Cottage_Only.3dm`, `Post_Mill_Only.3dm`) are FLOZi's and are not in the
 repo: put them in `Tools/art/source/`. `furrow.png` has no script; the one that made it is lost.

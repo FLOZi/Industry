@@ -1,0 +1,69 @@
+"""The walk, worked out from the ground up: a foot that is down moves back exactly as fast as the walker goes
+forward, so it does not slide, and the hips and knees are turned to suit (KEYS poses to a cycle, and straight
+turns between them, as a script does it). Makes out/LuaRules/Configs/folk_walk.lua, which
+Scripts/Folk.lua plays, and with --film also out/folk_walk.mp4, at several speeds side by side."""
+import os, sys; sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), p) for p in ('.', '../artlib')]
+import numpy as np, shape
+KEYS = 6
+# cycle: elmos covered in two steps; down: the part of the cycle a foot is on the ground; lift: how high it is carried
+GAIT = dict(man=dict(cycle=11.6, down=.53, lift=1.0, arm=24, elbow=22, sway=4), woman=dict(cycle=8.8, down=.55, lift=.7, arm=15, elbow=14, sway=5))
+def leg(F, side, y, z):
+    """hip and knee turns (degrees about x; minus is forward) to put the ankle at y, z from the hip"""
+    H, K, A = (np.array(F.joints[side + n][1], float)[1:] for n in ('thigh', 'leg', 'foot')); a, b = K - H, A - K; la, lb = np.hypot(*a), np.hypot(*b); d = min(np.hypot(y, z), (la + lb) * .998)
+    ang = lambda v: np.arctan2(-v[1], -v[0])                       # 0 is straight down, plus is behind
+    hip = np.arctan2(-z, -y) - np.arccos(np.clip((la * la + d * d - lb * lb) / (2 * la * d), -1, 1)); bend = np.pi - np.arccos(np.clip((la * la + lb * lb - d * d) / (2 * la * lb), -1, 1))
+    t = hip - ang(a); return np.degrees(t), np.degrees(hip + bend - ang(b) - t)
+def pose(kind, F, t):
+    """(turns, how far the hips drop) at t, 0 to 1, of the cycle"""
+    g = GAIT[kind]; J = F.joints; turns = {}; drop = -.42 - .16 * np.cos(4 * np.pi * (t - .02)) if kind == 'man' else -.3 - .12 * np.cos(4 * np.pi * (t - .02)); half = g['cycle'] * g['down'] / 2
+    for side, off in (('l', 0.), ('r', .5)):
+        p = (t + off) % 1; hy, hz = J[side + 'thigh'][1][1:]; ay, az = J[side + 'foot'][1][1:]; L = sum(np.linalg.norm(np.subtract(J[side + a][1], J[side + b][1])[1:]) for a, b in (('thigh', 'leg'), ('leg', 'foot')))
+        if p < g['down']: z = half * (1 - 2 * p / g['down']); y = 0.
+        else: q = (p - g['down']) / (1 - g['down']); z = half * -np.cos(np.pi * q) - .5 * np.sin(2 * np.pi * q) * (half * .28); y = g['lift'] * np.sin(np.pi * q) ** .8 * (1.15 - .5 * q)
+        up = hy + drop - ay; reach = np.sqrt(max((L * .995) ** 2 - z * z, .1)); y = max(y, up - reach)        # on its toes, or its heel, if it can't reach
+        hip, knee = leg(F, side, -(up - y), z + (az - hz) * .0); pitch = (28 * np.clip((p - .36) / (g['down'] - .36), 0, 1) if p < g['down'] else 28 * np.clip(1 - (p - g['down']) / .16, 0, 1) - 16 * np.clip((p - .84) / .16, 0, 1)) - (16 * np.clip(1 - p / .07, 0, 1) if p < .07 else 0)
+        turns[side + 'thigh'] = ('x', hip); turns[side + 'leg'] = ('x', knee); turns[side + 'foot'] = ('x', pitch - hip - knee)
+        s = np.cos(2 * np.pi * p); turns[side + 'uparm'] = ('x', g['arm'] * s + 2); turns[side + 'loarm'] = ('x', -g['elbow'] * (1 - .75 * s))        # an arm goes with the other leg
+    c = np.cos(2 * np.pi * t); turns['pelvis'] = ('y', -g['sway'] * c); turns['torso'] = ('y', 1.9 * g['sway'] * c); turns['head'] = ('y', -.9 * g['sway'] * c)
+    if kind == 'woman': turns['skirt'] = ('y', -1.2 * g['sway'] * np.cos(2 * np.pi * (t - .08)))
+    return turns, drop
+def keys(kind, F): return [pose(kind, F, i / KEYS) for i in range(KEYS)]
+def between(ks, t):
+    i = int(t % 1 * KEYS); f = t % 1 * KEYS - i; (a, da), (b, db) = ks[i], ks[(i + 1) % KEYS]; return {n: (a[n][0], a[n][1] * (1 - f) + b[n][1] * f) for n in a}, da * (1 - f) + db * f
+if __name__ == '__main__':
+    import subprocess, cv2
+    from multiprocessing import Pool
+    from PIL import ImageDraw, ImageFont
+    from sheet import *
+    figs = {'man': shape.man(), 'woman': shape.woman()}; ks = {k: keys(k, F) for k, F in figs.items()}; SPEEDS = (.6, .8, 1.); FRAMES = 150
+    # how far a foot that is flat on the ground slides, with the straight turns between the keys
+    for kind, F in figs.items():
+        path = []
+        for i in range(161):
+            t = i / 160; tu, dr = between(ks[kind], t); g = GAIT[kind]; M = lambda a: turn('x', a); h, k, a = (np.array(F.joints['l' + n][1], float) for n in ('thigh', 'leg', 'foot')); w = M(tu['lthigh'][1]); q = h + w @ (k - h) + w @ M(tu['lleg'][1]) @ (a - k); path.append((t, q[1] + dr - a[1], q[2] + g['cycle'] * t))
+        planted = np.array([p for p in path if .08 < p[0] < .4]); print(kind, 'planted foot: drifts %.2f elmos, rises %.2f' % (np.ptp(planted[:, 2]), np.ptp(planted[:, 1])))
+    with open(ART_OUT + 'LuaRules/Configs/folk_walk.lua', 'w') as f:
+        f.write('-- Made by Tools/art/folk/walk.py: change it there. How folk walk: the poses of one cycle (two steps).\n-- cycle: elmos covered in it. Each pose: drop, how far the hips are from standing height, and turns in degrees.\nreturn {\n')
+        for kind, name in (('man', 'folk_male'), ('woman', 'folk_female')):
+            f.write('\t%s = {\n\t\tcycle = %.4g,\n\t\tposes = {\n' % (name, GAIT[kind]['cycle']))
+            for tu, d in ks[kind]: f.write('\t\t\t{ drop = %.2f, x = { %s }, y = { %s } },\n' % (d, ', '.join('%s = %.1f' % (n, v) for n, (a, v) in tu.items() if a == 'x'), ', '.join('%s = %.1f' % (n, v) for n, (a, v) in tu.items() if a == 'y')))
+            f.write('\t\t},\n\t},\n')
+        f.write('}\n')
+    if '--film' not in sys.argv: sys.exit()
+    rng = np.random.default_rng(4); n = 512; g = np.ones((n, n, 3), np.float32) * (118, 112, 98)
+    for r in range(8):
+        for c in range(5): x = (c * 102 + r % 2 * 51) % n; cv2.rectangle(g, (x, r * 64), (x + 101, r * 64 + 63), tuple(float(v) for v in np.array((122, 116, 103)) * rng.uniform(.82, 1.12)), -1); cv2.rectangle(g, (x, r * 64), (x + 101, r * 64 + 63), (74, 72, 62), 3)
+    g *= 1 + .05 * cv2.GaussianBlur(rng.normal(size=(n, n)).astype(np.float32), (0, 0), 1.2)[..., None] * 3; flat = lambda *v: np.tile(np.float32(v), (n, n, 1)); PAVE = (np.dstack([g, np.full((n, n), 255.)]).astype(np.float32), flat(127.5, 127.5, 255, 255), flat(0, 0, 255, 255))
+    def ground(d): q = np.zeros((4, 8)); q[:, :3] = [(-13, 0, 15), (13, 0, 15), (13, 0, -15), (-13, 0, -15)]; q[:, 4] = 1; q[:, 6] = q[:, 0] / 22; q[:, 7] = -(q[:, 2] + d) / 22; return q[[[0, 1, 2], [0, 2, 3]]], PAVE, 0., 0.
+    LOOK = {.6: (MEN[0], WOMEN[0]), .8: (MEN[1], WOMEN[1]), 1.: (MEN[2], WOMEN[2])}
+    def frame(i):
+        o = Image.new('RGB', (1380, 560), GROUND); dr = ImageDraw.Draw(o); font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 20)
+        for c, sp in enumerate(SPEEDS):
+            items = [ground(sp * i)]
+            for kind, look, x, z in (('man', LOOK[sp][0], -4, -3.5), ('woman', LOOK[sp][1], 4, 3)):
+                tu, d = between(ks[kind], sp * i / GAIT[kind]['cycle'] + .3 * (kind == 'woman')); it = person(kind, {n: turn(a, v) for n, (a, v) in tu.items()}, x, z, **look); it[0][..., 1] += d; items.append(it)
+            o.paste(draw(items, -.95, .33, 21, 460, 560, 230, 400, light=(-.2, .8, .7)), (460 * c, 0)); dr.text((460 * c + 14, 10), '%.1f elmos a frame%s' % (sp, ''), font=font, fill=(250, 246, 230)); dr.text((460 * c + 14, 36), '%.1f m/s' % (sp * 30 / 8), font=font, fill=(225, 220, 200))
+        o.save('/tmp/walk/%04d.png' % i)
+    os.makedirs('/tmp/walk', exist_ok=True)
+    with Pool() as p: p.map(frame, range(FRAMES))
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', '30', '-i', '/tmp/walk/%04d.png', '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', ART_OUT + 'folk_walk.mp4'], check=True)

@@ -18,6 +18,7 @@ Plain Lua, no dependencies. Run from the repository root with any Lua 5.1+ inter
     texlua tests/test_goods.lua      # the goods definitions
     texlua tests/test_building_mask.lua # who may build on which ground
     texlua tests/test_gate_script.lua # the gate opening and shutting
+    texlua tests/test_folk.lua       # what folk wear, and their walk
     texlua tests/test_gui_fields.lua # the field post preview
     texlua tests/test_gfx_fields.lua # the furrow decals
     texlua tests/test_gfx_yard.lua   # the ground under the yard

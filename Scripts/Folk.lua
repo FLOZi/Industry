@@ -1,95 +1,112 @@
--- Test Mech Script
--- useful global stuff
-info = GG.lusHelper[unitDefID]
--- the following have to be non-local for the walkscript include to find them
-rad = math.rad
+-- Folk: how they walk, and what they wear.
+-- The walk is in LuaRules/Configs/folk_walk.lua: poses, one after another. How long each takes depends on
+-- how fast the unit is really going, so that a foot on the ground stays where it is, and the
+-- hungry (who are slower) take slower steps. The clothes are in LuaRules/Configs/folk_looks.lua.
+-- Pieces lhand, rhand, lshoulder, rshoulder, carry (at the chest) and back are empty: places to
+-- draw goods and tools at.
 
-SIG_ANIMATE = {}
-moving = false
-speedMod = (GG.modOptions and GG.modOptions.speed) or 1.0
+local walk = GG.Folk.walk[unitDef.name] or GG.Folk.walk.folk_male
+local pieces = Spring.GetUnitPieceMap(unitID)
+local pelvis = piece("pelvis")
 
--- localised API functions
-local SetUnitRulesParam 		= Spring.SetUnitRulesParam
-local GetUnitSeparation 		= Spring.GetUnitSeparation
-local GetUnitCommands   		= Spring.GetUnitCommands
-local GetUnitPosition 			= Spring.GetUnitPosition
-local SpawnCEG 					= Spring.SpawnCEG
--- localised GG functions
+local SIG_WALK = 1
+local FPS = 30
+local FRAME_MS = 1000 / FPS
+local USUAL_SPEED = unitDef.speed / FPS -- elmos a frame
+local SLOWEST = 0.2 -- elmos a frame: jostled or held up by less than this, they mark time
+local SETTLE_TURN, SETTLE_MOVE = math.rad(200), 4 -- per second: coming to a stand
 
-
--- includes
---include "smokeunit.lua"
-include ("anims/atlas.lua")-- .. unitDef.name:sub(4, (unitDef.name:find("_", 4) or 0) - 1) .. ".lua")
-
--- Info from lusHelper gadget
-
---Turning/Movement Locals
-local TORSO_SPEED = info.torsoTurnSpeed
-
---piece defines
-local pelvis, torso, rlowerleg, llowerleg = piece ("pelvis", "torso", "rleg", "lleg")
-
-rupperarm = piece("ruparm")
-lupperarm = piece("luparm")
-
-
-
---[[local function RestoreAfterDelay(unitID)
-	Sleep(RESTORE_DELAY)
-	Turn(torso, y_axis, 0, TORSO_SPEED)
-	for id in pairs(mantlets) do
-		Turn(mantlets[id], x_axis, 0, ELEVATION_SPEED)
+local poses = {} -- the walk's, with piece numbers and radians
+for i, pose in ipairs(walk.poses) do
+	local turns = {}
+	for axis, list in pairs({ [x_axis] = pose.x, [y_axis] = pose.y }) do
+		for name, degrees in pairs(list) do
+			turns[#turns + 1] = { piece = pieces[name], axis = axis, angle = math.rad(degrees) }
+		end
 	end
-	if lupperarm then
-		Turn(lupperarm, x_axis, 0, ELEVATION_SPEED)
-	end
-	if rupperarm then
-		Turn(rupperarm, x_axis, 0, ELEVATION_SPEED)
-	end
-end]]
+	poses[i] = { drop = pose.drop, turns = turns }
+end
+local STEP = walk.cycle / #poses -- elmos from one pose to the next
 
--- non-local function called by gadgets/game_ammo.lua
+local walking = false
+local at = unitID % #poses + 1 -- the pose they are in, or stopped in (so that a crowd is not in step)
+local angles = {} -- angles[piece] = where it was last sent
+local dropped = 0
 
---[[function script.setSFXoccupy(terrainType)
-	if terrainType == 2 or terrainType == 1 then -- water
-		inWater = true
-	else
-		inWater = false
-		coolRate = baseCoolRate
+local function Take(pose, seconds)
+	for _, t in ipairs(pose.turns) do
+		local change = math.abs(t.angle - (angles[t.piece] or 0))
+		if change > 0 then Turn(t.piece, t.axis, t.angle, change / seconds) end
+		angles[t.piece] = t.angle
 	end
-end]]
-
-function StartTurn(clockwise)
-	StartThread(anim_Turn, clockwise)
+	local change = math.abs(pose.drop - dropped)
+	if change > 0 then Move(pelvis, y_axis, pose.drop, change / seconds) end
+	dropped = pose.drop
 end
 
-function StopTurn()
-	StartThread(anim_Reset)
+local function Walk()
+	SetSignalMask(SIG_WALK)
+	local speed = USUAL_SPEED -- (they have hardly begun to move)
+	local owed = 0 -- a pose takes whole frames; what is left over goes on the next
+	while true do
+		at = at % #poses + 1
+		local due = STEP / math.max(speed, SLOWEST) + owed
+		local frames = math.max(math.floor(due + 0.5), 1)
+		owed = math.max(due - frames, -1)
+		Take(poses[at], frames / FPS)
+		Sleep(frames * FRAME_MS)
+		speed = select(4, Spring.GetUnitVelocity(unitID)) or USUAL_SPEED
+	end
 end
 
-function script.StartMoving(reversing)
-	--Spring.Echo("Reversing?", reversing)
-	StartThread(anim_Walk)
-	moving = true
+local function Stand()
+	for p, angle in pairs(angles) do
+		if angle ~= 0 then
+			-- (the hips, torso, head and skirt turn about y, everything else about x)
+			for _, t in ipairs(poses[1].turns) do
+				if t.piece == p then Turn(p, t.axis, 0, SETTLE_TURN) end
+			end
+			angles[p] = 0
+		end
+	end
+	Move(pelvis, y_axis, 0, SETTLE_MOVE)
+	dropped = 0
+end
+
+function script.StartMoving()
+	if walking then return end
+	walking = true
+	Signal(SIG_WALK)
+	StartThread(Walk)
 end
 
 function script.StopMoving()
-	StartThread(anim_Reset)
-	moving = false
+	walking = false
+	Signal(SIG_WALK)
+	Stand()
+end
+
+-- Shows the pieces that go with this look, and hides the rest
+function Dress(look)
+	local worn = GG.Folk.looks.Worn(unitDef.name, look)
+	for name, number in pairs(pieces) do
+		if name:find("_", 1, true) then -- (the joints have none in their names)
+			if worn[name] then Show(number) else Hide(number) end
+		end
+	end
 end
 
 function script.Create()
+	Dress() -- until someone says otherwise: see Worker.Dress in manager_workers.lua
 	Spring.SetUnitNanoPieces(unitID, {pelvis})
 end
 
 function script.StartBuilding(heading, pitch)
-    -- TODO: This is where you would add your unpack / point towards animation
-    SetUnitValue(COB.INBUILDSTANCE, true)
+	SetUnitValue(COB.INBUILDSTANCE, true)
 end
 
 function script.StopBuilding()
-    -- TODO: This is where you would add your pack-up animation
-    SetUnitValue(COB.INBUILDSTANCE, false)
+	SetUnitValue(COB.INBUILDSTANCE, false)
 end
 
 function script.Killed(recentDamage, maxHealth)

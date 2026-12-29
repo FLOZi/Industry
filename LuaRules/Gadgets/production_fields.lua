@@ -99,7 +99,7 @@ local MIN_NORMAL_Y = math.cos(math.rad(20)) -- ground steeper than this is not w
 -- A worker on a furrow is always sent to a point on it LEAD_DIST ahead, moved on at every
 -- check, rather than straight to the far end: that keeps pulling it back onto the row.
 -- Shorter holds the row more tightly, but it has to be well over what folk walk between
--- checks (about 24: 15 frames at 1.6) or they will arrive and stop each time.
+-- checks (about 9: 15 frames at 0.6) or they will arrive and stop each time.
 local LEAD_DIST = 48
 local GOAL_RADIUS = 4
 local ARRIVE_DIST = 8 -- near enough to the start of a furrow to begin on it
@@ -114,7 +114,7 @@ local GATE_CLEAR = 12 -- past it by this much is through it
 local GATE_LANE = 10 -- within this of its middle, to the side, is lined up to go through
 local GATE_AHEAD = 44 -- and if no further than this from it, need not stop in front first
 local ROUND_CORNERS = 20 -- how far from the corners of a field to go round it
-local GATE_STUCK_FRAMES = 150 -- if they get nowhere for this long, they stop trying to use it
+local GATE_STUCK_FRAMES = 300 -- if they get nowhere for this long, they stop trying to use it
 
 -- To the centre of a grid square, as the engine does for a 1x1 building or a 3x3 one
 local function Snap(x)

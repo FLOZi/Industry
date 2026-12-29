@@ -134,7 +134,7 @@ end
 
 -- A trip that takes suspiciously long says where everyone is, once in a while, so that a
 -- worker that cannot get where it is going shows up in the infolog.
-local SLOW_FRAMES = 900
+local SLOW_FRAMES = 2400 -- (they cover 1400 elmos in that, if nothing is in the way)
 local function ReportIfSlow(unitID, delivery, x, z)
 	local frame = Spring.GetGameFrame()
 	delivery.started = delivery.started or frame

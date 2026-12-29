@@ -108,6 +108,23 @@ the shape of the marker changes, so must the sizes at the top of that gadget's u
 
 `milestone_plate.png` is the ground round it, 3 x 3 squares: grass at its foot, road stone in front.
 
+## Folk
+
+`folk_man.s3o` and `folk_woman.s3o` (the units `folk_male` and `folk_female`) are made of rigid pieces and
+share one texture, `folk.png`. They may not be the final art: skinned models would be better, when it is
+clearer how well Recoil does them. 700 to 940 triangles are seen at once.
+
+- **The skeleton** is empty pieces: `ground` > `pelvis` > `torso` > `head`, `luparm` > `lloarm`; and `pelvis` >
+  `lthigh` > `lleg` > `lfoot` (and the same with `r`). The woman has a `skirt` under `pelvis` as well.
+- **What is seen** hangs from it in pieces named `<what>_<look>`: `hair_2`, `torso_jacket`. Only these have a
+  `_` in their names. Everybody has every look, and `Scripts/Folk.lua` (`Dress`) hides what they don't wear.
+- **Which look:** `LuaRules/Configs/folk_looks.lua`. It is picked at random and saved with the person
+  (`worker.look`). For somebody to change clothes, change that and call `worker:Dress()`.
+- **The walk** is six poses in `LuaRules/Configs/folk_walk.lua`, made by `Tools/art/folk/walk.py`. Each lasts as
+  long as the unit takes to cover its share of the stride, so feet do not slide at any speed.
+- **Goods and tools** are not in the models, as there will be too many. `lhand`, `rhand`, `lshoulder`,
+  `rshoulder`, `carry` (at the chest) and `back` are empty pieces to draw them at.
+
 ## Not yet decided
 
 - Trees (timber) and non-rectangular fields are open design questions; no art is needed for
