@@ -38,6 +38,9 @@ Builder's yard crew:
 Building sites (`gfx_sites.lua`):
 - [ ] A white outline of the footprint as soon as a building is placed, at all four facings, on a slope
       too, and it does not flicker. Is it too strong next to a field's faint one? (`GroundLine.WHITE`)
+- [ ] A peg at three corners and a ranging rod with a flag at the fourth (the front left, seen from the south),
+      lit, until the first delivery. Is the rod too thin from far off? (`Tools/art/sitemarks/build.py`)
+- [ ] What folk carry looks as it did: its drawing has moved to `LuaRules/Includes/shapes.lua`
 - [ ] The ground plate is there, all of it, at the first delivery (cottage, bakehouse, windmill), and the
       outline goes at the first hammering. With no plate (terrace, warehouse) it stays until it is finished
 - [ ] Nothing jumps when the building is finished and the engine's own plate takes over

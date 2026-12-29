@@ -59,9 +59,10 @@ local function Run(noShader)
 	gl.GetShaderLog = function() return "no" end
 	gl.GetUniformLocation = function() return 1 end
 	gl.GetSun = function() return 0.3, 0.8, 0.5 end
-	local env = setmetatable({
+	local env
+	env = setmetatable({
 		gadget = {}, gl = gl, GL = { TRIANGLES = 4, LEQUAL = 1, BACK = 2 },
-		VFS = { Include = dofile },
+		VFS = { Include = function(path) return setfenv and setfenv(assert(loadfile(path)), env)() or assert(loadfile(path, "t", env))() end },
 		gadgetHandler = { IsSyncedCode = function() return false end, AddSyncAction = function(_, n, f) actions[n] = f end, RemoveSyncAction = function(_, n) actions[n] = nil end },
 		Spring = {
 			ValidUnitID = function(id) return u.alive[id] end,

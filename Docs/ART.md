@@ -46,7 +46,9 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   delivery: until the building is finished `gfx_sites.lua` draws it, as a Lua ground decal in the same place, and
   `Building.ShowSite` (`manager_workers.lua`) takes the engine's own away meanwhile and gives it back at the
   end. Nothing has to be done for this for a new building: `unitdefs_post.lua` passes the picture's name on.
-  Before the first delivery there is only a white outline of the footprint. It goes when work
+  Before the first delivery there is only a white outline of the footprint, with a peg at three corners
+  and a surveyor's ranging rod at the fourth (`site_marks.lua` and `site_marks.png`, made by
+  `Tools/art/sitemarks/build.py`; `LuaRules/Includes/shapes.lua` draws them). The outline goes when work
   begins, or for a building with no plate, when it is finished.
   The engine rounds the plate's middle down to a multiple of 8 elmos, but a building created by
   Lua stands exactly where it was put, so the two can be up to 8 elmos apart each way: keep
@@ -142,6 +144,8 @@ clearer how well Recoil does them. 700 to 940 triangles are seen at once.
   `Tools/art/carried/build.py`. A shape is in the space of its piece. 36 to 330 triangles each.
 - The poses are `hold` in `folk_walk.lua`: `HOLD` in `Tools/art/folk/walk.py` says where the hands go, and it
   works out the arms.
+
+`LuaRules/Includes/shapes.lua` draws the shapes, for this and for the marks at building sites.
 
 For a new goods: a shape in `build.py`, an entry in `carried.lua`, and a pose if none will do.
 

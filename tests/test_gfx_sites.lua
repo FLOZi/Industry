@@ -16,17 +16,26 @@ local function World(opts)
 	w.def.cottage.buildingDecalSizeX, w.def.cottage.buildingDecalSizeY = 8, 6
 	local actions, read, nextID = {}, 0, 0
 	local strip, lines, state = nil, {}, {}
+	local lists, at, depth = {}, nil, 0
 	local S = w.G.Spring
 	local env
 	env = setmetatable({
-		gadget = {}, UnitDefs = w.G.UnitDefs, GL = { LINE_STRIP = 3 },
+		gadget = {}, UnitDefs = w.G.UnitDefs, GL = { LINE_STRIP = 3, TRIANGLES = 4, LEQUAL = 1, BACK = 2 },
 		VFS = { ZIP = 1, Include = function(path) return w.G.VFS.Include(path, env) end },
 		gl = {
 			DepthTest = function(on) state.depth, state.touched = on, true end,
 			LineWidth = function(n) state.width, state.touched = n, true end,
 			Color = function(r, g, b, a) state.colour, state.touched = { r, g, b, a }, true end,
-			BeginEnd = function(_, fn, ...) strip = {}; fn(...); lines[#lines + 1] = { points = strip, colour = state.colour, width = state.width, depth = state.depth } end,
+			BeginEnd = function(_, fn, ...) strip = {}; fn(...); if u.listing then return end; lines[#lines + 1] = { points = strip, colour = state.colour, width = state.width, depth = state.depth } end,
 			Vertex = function(x, y, z) strip[#strip + 1] = { x, y, z } end,
+			Normal = function() end, TexCoord = function() end, DepthMask = function(on) state.mask = on end,
+			Culling = function(on) state.culling = on end, Blending = function(on) state.blending = on end,
+			Texture = function(_, name) state.texture = name end, DeleteTexture = function() end,
+			CreateList = function(fn, ...) u.listing = true; fn(...); u.listing = nil; lists[#lists + 1] = #strip; return #lists end,
+			DeleteList = function(id) assert(lists[id]); u.deleted = (u.deleted or 0) + 1 end,
+			CallList = function(id) assert(at and state.texture == "unittextures/site_marks.png"); u.marks[#u.marks + 1] = { at[1], at[2], at[3], corners = lists[id] } end,
+			PushMatrix = function() depth = depth + 1 end, PopMatrix = function() depth = depth - 1; at = nil end,
+			Translate = function(...) at = { ... } end,
 		},
 		gadgetHandler = { IsSyncedCode = function() return false end,
 			AddSyncAction = function(_, n, f) actions[n] = f end, RemoveSyncAction = function(_, n) actions[n] = nil end },
@@ -65,11 +74,12 @@ local function World(opts)
 	-- what is seen now: lines in the outlines, and ground plates
 	function u.See()
 		pass()
-		lines = {}; state = {}
+		lines = {}; state = {}; u.marks = {}
 		u.gadget:DrawWorld()
 		local plates = 0
 		for _ in pairs(u.decals) do plates = plates + 1 end
 		u.lines, u.touched = lines, state.touched
+		check(#u.marks == 0 or (depth == 0 and state.texture == false and state.mask == false and state.culling == false and state.blending == true), "and after the marks")
 		check(#lines == 0 or (state.width == 1 and state.colour[4] == 1), "the state is put back")
 		return #lines, plates
 	end
@@ -105,13 +115,22 @@ local function Extent()
 	return x1, x2, z1, z2
 end
 local x1, x2, z1, z2 = Extent()
+local Marks = dofile("LuaRules/Configs/site_marks.lua")
+local rods = 0
+for _, m in ipairs(u.marks) do
+	check(math.abs(m[1] - 1000) == 48 and math.abs(m[3] - 500) == 24 and near(m[2], m[1] / 10), "a mark stands on the ground at a corner")
+	if m.corners == #Marks.rod / 8 then rods = rods + 1 else check(m.corners == #Marks.peg / 8, "the others are pegs") end
+end
+check(#u.marks == 4 and rods == 1, "a rod and three pegs mark it")
 check(x1 == 952 and x2 == 1048 and z1 == 476 and z2 == 524, "round its footprint")
 u.away = true
 u.Is(0, 0, "not drawn out of sight"); u.away = nil
+check(#u.marks == 0, "nor are the marks")
 check(not w.units[home.unitID].noPlate, "the engine's plate is left alone")
 
 home:ReceiveResource("bricks", 1)
 u.Is(1, 1, "the plate comes with the first delivery")
+check(#u.marks == 0, "and the marks go")
 local d = u.Plate()
 check(d.texture == "res_cottage_plate.png" and d.alpha == 1 and near(d.rot, 0), "its own, solid")
 check(d.quad[1] == 936 and d.quad[2] == 448 and d.quad[5] == 1064 and d.quad[6] == 544, "where the engine would put it")
@@ -170,6 +189,7 @@ u.Is(2, 2, "three sites")
 local text = w.G.GG.SaveLoad.Capture()
 check(w.G.GG.SaveLoad.Restore(text), "it loads")
 u.Is(2, 2, "and they look the same")
+check(#u.marks == 4, "one of them marked")
 local State = w.G.GG.State
 check(not w.units[State.UnitOf(placed.oid)].noPlate and w.units[State.UnitOf(delivered.oid)].noPlate and w.units[State.UnitOf(building.oid)].noPlate, "with the engine's plates away")
 w.G.GG.SaveLoad.Resend()
@@ -178,7 +198,22 @@ building = State.Get(building.oid)
 for _ = 1, 4 do building:BuildStep(1) end
 u.Is(2, 1, "the loaded one can be finished")
 u.gadget:Shutdown()
-check(next(u.decals) == nil, "it tidies up")
+check(next(u.decals) == nil and u.deleted == 2, "it tidies up")
+
+-- The shapes
+check(io.open("UnitTextures/site_marks.png", "rb"), "their picture exists")
+for name, m in pairs(Marks) do
+	check(#m > 0 and #m % 24 == 0, name .. " is whole triangles")
+	for i = 1, #m, 8 do
+		check(math.abs(m[i + 3] ^ 2 + m[i + 4] ^ 2 + m[i + 5] ^ 2 - 1) < 0.05, name .. ": a normal is of length 1")
+		check(m[i + 6] >= 0 and m[i + 6] <= 1 and m[i + 7] >= 0 and m[i + 7] <= 1, name .. ": on the picture")
+	end
+	for i = 1, #m, 24 do -- each triangle faces the way its normal does, or it would not be seen
+		local ux, uy, uz = m[i + 8] - m[i], m[i + 9] - m[i + 1], m[i + 10] - m[i + 2]
+		local vx, vy, vz = m[i + 16] - m[i], m[i + 17] - m[i + 1], m[i + 18] - m[i + 2]
+		check((uy * vz - uz * vy) * m[i + 3] + (uz * vx - ux * vz) * m[i + 4] + (ux * vy - uy * vx) * m[i + 5] > 0, name .. ": a triangle is inside out")
+	end
+end
 
 -- Without ground decals, or the picture
 for _, opts in ipairs({ { noDecals = true }, { noTexture = true } }) do
