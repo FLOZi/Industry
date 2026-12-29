@@ -120,5 +120,15 @@ test("a saved game keeps the part's anchor", function()
 	truthy(again:Working())
 end)
 
+test("an order with no place, as a factory's queue would give, is refused without an error", function()
+	local w, State = started()
+	local mill = anchor(w, 2000, 2000)
+	local ok = pcall(w.G.Spring.GiveOrderToUnit, mill.unitID, -w.def.mill_shed.id, {}, {})
+	truthy(ok, "no error")
+	eq(#ofType(State, "sitepart"), 0)
+	local yard = ofType(State, "yard")[1]
+	truthy(pcall(w.G.Spring.GiveOrderToUnit, yard.unitID, -w.def.test.id, {}, {}), "nor for the yard")
+end)
+
 print(("sites: %d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -279,6 +279,7 @@ do
 		local function has(list, name) for _, v in ipairs(list or {}) do if v == name then return true end end end
 		check(has(mill.buildoptions, "mill_shed") and #mill.buildoptions == 1, "the mill offers its part")
 		check(mill.builder == true and mill.customparams.anchor == "true", "so it is a builder, and an anchor")
+		check(mill.canmove == true and post.log_buildersyard.canmove == true, "that can move, like the yard: or the engine takes it for a factory")
 		check(has(yard.buildoptions, "mill") and not has(yard.buildoptions, "mill_shed"), "the yard does not offer the part")
 		check(post.bakehouse.buildoptions == nil and not post.bakehouse.builder, "and other buildings offer nothing")
 	end

@@ -66,6 +66,10 @@ for _, p in ipairs(PARTS) do
 		anchor.builder = true
 		anchor.builddistance = 9999999999999
 		anchor.canbeassisted = false
+		-- A builder that cannot move is treated as a factory: choosing a build option queues it
+		-- there and then, with no position, and the player is never asked where. The yard has the
+		-- same flag for the same reason (it also lets the engine take a placement order).
+		anchor.canmove = true
 		anchor.workertime = 1
 		anchor.buildoptions = anchor.buildoptions or {}
 		table.insert(anchor.buildoptions, p.part)
