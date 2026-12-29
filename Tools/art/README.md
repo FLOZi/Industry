@@ -53,7 +53,7 @@ In `artlib/`:
 4. Copy `bakehouse/plate.py` (or `cottage/plate.py`) for the ground decal.
 5. `preview.py`. Look for textures that are stretched, things poking through roofs, and shade
    painted where it does not belong. Give it a man for scale (it does).
-6. `preview.py ... --pic <unitname>` makes the build menu picture.
+6. Add a line to `unitpics.sh`, which makes the build menu pictures, and run it.
 7. Copy it in, write the unitdef (`Units/`), and add its pieces and textures to
    `tests/test_unitdefs.lua`.
 

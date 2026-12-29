@@ -9,13 +9,16 @@ It takes files from out/ if they are there, and the game's own if not, and write
   --beside MODEL          another building next to it, to compare
   --turn PIECE AXIS DEG   as its script would
   --show YEAR             the date on a date stone
-  --pic NAME              make its build menu picture instead: out/UnitPics/NAME.png"""
+  --pic NAME              make its build menu picture instead: out/UnitPics/NAME.png
+  --fill PART             how much of that picture the model fills (0.86)
+
+unitpics.sh has the command for each of the build menu pictures."""
 import argparse, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'artlib'))
 from render import *
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument('model'); ap.add_argument('--plate', nargs=3); ap.add_argument('--beside'); ap.add_argument('--turn', nargs=3, action='append', default=[]); ap.add_argument('--show', default='1837'); ap.add_argument('--pic')
+ap.add_argument('model'); ap.add_argument('--plate', nargs=3); ap.add_argument('--beside'); ap.add_argument('--turn', nargs=3, action='append', default=[]); ap.add_argument('--show', default='1837'); ap.add_argument('--pic'); ap.add_argument('--fill', type=float, default=.86)
 a = ap.parse_args()
 turned = {p: turn(axis, float(deg)) for p, axis, deg in a.turn}
 def load(name, stages=99, x=0.):
@@ -32,8 +35,8 @@ def fit(items, yaw, pitch, w, h, margin=.05, **k):   # as large as fits
     x = P[:, 0] * c - P[:, 2] * s; y = P[:, 1] * cp - (P[:, 0] * s + P[:, 2] * c) * sp; sc = min(w * (1 - 2 * margin) / np.ptp(x), h * (1 - 2 * margin) / np.ptp(y)); return draw(items, yaw, pitch, sc, w, h, w / 2 - (x.min() + x.max()) / 2 * sc, h / 2 + (y.min() + y.max()) / 2 * sc, **k)
 if a.pic:
     ground = (98, 112, 84); plate = [(*ground_plate(a.plate[0], float(a.plate[1]), float(a.plate[2]), ground), 0., 0.)] if a.plate else []
-    # the model fills it; its ground may run off the edge
-    P = T[..., :3].reshape(-1, 3); c, s, cp, sp = np.cos(.62), np.sin(.62), np.cos(.5), np.sin(.5); x = P[:, 0] * c - P[:, 2] * s; y = P[:, 1] * cp - (P[:, 0] * s + P[:, 2] * c) * sp; sc = 440 / max(np.ptp(x), np.ptp(y))
+    # what is above the ground fills it; its ground may run off the edge
+    P = T[..., :3].reshape(-1, 3) * 1.; P[:, 1] = P[:, 1].clip(0); c, s, cp, sp = np.cos(.62), np.sin(.62), np.cos(.5), np.sin(.5); x = P[:, 0] * c - P[:, 2] * s; y = P[:, 1] * cp - (P[:, 0] * s + P[:, 2] * c) * sp; sc = a.fill * 512 / max(np.ptp(x), np.ptp(y))
     p = ART_OUT + 'UnitPics/%s.png' % a.pic; draw(plate + [it], .62, .5, sc, 512, 512, 256 - (x.min() + x.max()) / 2 * sc, 256 + (y.min() + y.max()) / 2 * sc, ground=ground).resize((128, 128), Image.LANCZOS).save(p); print(p); sys.exit()
 o = Image.new('RGB', (2000, 1650), GROUND); m = 9.
 o.paste(fit(plate + [it, folk(lo[0] * .4, hi[2] + m)], -.5, .45, 1000, 950), (0, 0)); o.paste(fit(plate + [it, folk(hi[0] * .4, lo[2] - m)], 2.64, .45, 1000, 950), (1000, 0))

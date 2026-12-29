@@ -41,7 +41,7 @@ def ground_plate(name, squares_x, squares_z, ground=GROUND):
     """a building's ground decal, as a flat thing to draw"""
     a = np.asarray(Image.open(find('UnitTextures/', name)).convert('RGBA')).astype(np.float32); k = a[..., 3:] / 255; c = a.copy(); c[..., :3] = a[..., :3] * k + np.array(ground) * (1 - k) / 1.02; c[..., 3] = 255
     x, z = squares_x * 8., squares_z * 8.; g = np.zeros((4, 8)); g[:, :3] = [(-x, .02, z), (x, .02, z), (x, .02, -z), (-x, .02, -z)]; g[:, 4] = 1; g[:, 6:] = [(.001, .999), (.999, .999), (.999, .001), (.001, .001)]
-    flat = lambda *v: np.tile(np.float32(v), (*a.shape[:2], 1)); return g[[[0, 1, 2], [0, 2, 3]]], (c, flat(127.5, 127.5, 255, 255), flat(0, 0, 235, 255))
+    flat = lambda *v: np.tile(np.float32(v), (*a.shape[:2], 1)); return g[[[0, 1, 2], [0, 2, 3]]], (c, flat(127.5, 127.5, 255, 255), flat(0, 0, 255, 255)) # (no shine, so that its edge does not show)
 
 def folk(x, z):
     """a man, 13.6 elmos tall, for scale"""

@@ -10,7 +10,7 @@ and terrace, and folk who fetch, build, produce, eat and get hungry. A HUD (info
 menu, goods totals) and save/load work in the engine. Phases 0-6 are done; Phase 7 has begun (work priorities).
 
 Placeholder art: the warehouse uses `test.s3o`; the terrace has an
-untextured model; build pictures are name-text images. See `Docs/ART.md`.
+untextured model; their build pictures are name-text images. See `Docs/ART.md`.
 
 Not yet in the repo: features (trees), sounds, bitmaps and icons. Testing uses an existing
 map picked from outside the repo.
@@ -113,8 +113,8 @@ Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, th
   feature under the pointer, but not when the pointer is over any UI.
 - **Build menu** (`gui_build_menu.lua/.rml`): the selected builder's build commands in a
   fixed-size four-column grid, each with its build pic, name and cost. Options the town
-  cannot afford are dimmed (still clickable). Pics are placeholder name-text images in
-  `UnitPics/`.
+  cannot afford are dimmed (still clickable). Pics are in `UnitPics/`, drawn from the
+  models (`Tools/art/unitpics.sh`), or the name in text where there is no textured model.
 - **Goods totals** (`gui_goods_totals.lua`, with the gadget `ui_goods_totals.lua`): bricks and
   timber always on show at top centre, a drop-down for every other goods.
 - **Save panel** (`gui_save_load.lua`): see Phase 5.

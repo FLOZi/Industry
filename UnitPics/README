@@ -1,6 +1,6 @@
 unitpics/
 
 * Contains image files used for unit build picture icons, named <unitname>.png
-* The pictures here are placeholders: 128 x 128 images with the building's name in text.
-  Replace one by saving real art under the same name.
+* 128 x 128. Those of units with textured models are made by Tools/art/unitpics.sh.
+  The rest are placeholders with the unit's name in text.
 * https://springrts.com/wiki/Gamedev:Buildpics

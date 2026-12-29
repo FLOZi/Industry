@@ -75,7 +75,9 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
 - The lattice is a flat panel whose holes are where the second texture's alpha is below half. The
   holes are not quite 0 there, so that the panel does not vanish in the distance. A panel to be
   seen from both sides needs both modelled.
-- The build pictures in `UnitPics/` are still placeholders (128 x 128, `<NAME>.png`).
+- The build pictures in `UnitPics/` (128 x 128, `<NAME>.png`) are drawn from the models by
+  `Tools/art/unitpics.sh`: add a line there for a new building. Those of units without a textured
+  model are still placeholders.
 
 ## The communal bakehouse
 
