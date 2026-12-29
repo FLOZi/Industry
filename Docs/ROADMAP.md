@@ -5,11 +5,11 @@ the stable-ID / state-table refactor; reorder freely.
 
 ## Where things stand
 
-Playable: the builder's yard, fields (gate and posts), a windmill, bakery, warehouse, cottage
+Playable: the builder's yard, fields (gate and posts), a windmill, bakehouse, warehouse, cottage
 and terrace, and folk who fetch, build, produce, eat and get hungry. A HUD (info panel, build
 menu, goods totals) and save/load work in the engine. Phases 0-6 are done; Phase 7 has begun (work priorities).
 
-Placeholder art: the bakery and warehouse share `test.s3o`; the terrace has an
+Placeholder art: the warehouse uses `test.s3o`; the terrace has an
 untextured model; build pictures are name-text images. See `Docs/ART.md`.
 
 Not yet in the repo: features (trees), sounds, bitmaps and icons. Testing uses an existing
@@ -42,7 +42,7 @@ a dead worker is not replaced by a new one; retries never give up.
 
 ## Phase 2: first production chain (done, confirmed in the engine)
 
-The food chain: wheat field, mill, bakery, plus warehouses.
+The food chain: wheat field, mill, bakehouse, plus warehouses.
 
 - **Goods:** flour and bread added.
 - **Logistics:** everything is pulled. A building that has room for an input and an idle
@@ -56,8 +56,10 @@ The food chain: wheat field, mill, bakery, plus warehouses.
   so staffing sets the pace. A worker on a supply errand is not working.
 - **Orders:** refusals are detected by the command gadget itself rather than the return
   value of `GiveOrderToUnit`; one-off errands give up after four refusals.
-- **Unitdefs:** `mill`, `bakery`, `warehouse` in `Units/Production.lua`; the mill has its own
-  model with turning sails, the others the placeholder. `Docs/ART.md` says what real models need.
+- **Unitdefs:** `mill`, `bakehouse`, `warehouse` in `Units/Production.lua`; the mill has its own
+  model with turning sails and the bakehouse one with a chimney that smokes; the warehouse still
+  has the placeholder. (`bakery` is the old placeholder, kept for saved games: a separate
+  baker's shop is planned.) `Docs/ART.md` says what real models need.
 - **Dev:** `/luarules ind_eat <goods> <n>` stands in for the folk eating; `ind_spawn` now staffs
   what it spawns; `ind_dump` lists every store.
 
@@ -76,7 +78,7 @@ Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, th
 - `cottage` (2 residents) and `terrace` (4) in `Units/Housing.lua`; residents are folk
   assigned to the home. Every 250 ticks each resident eats 1 bread; a missed meal raises the
   home's hunger (0..3), each level taking 20% off its residents' walking speed.
-- Homes pull bread like producers do (`GG.SupplyInputs`), from a bakery or a warehouse. The
+- Homes pull bread like producers do (`GG.SupplyInputs`), from a bakehouse or a warehouse. The
   `CanFetchFrom` hook lets a building restrict its sources (later: shops only).
 - Every folk can have a `homeOid` (where they live and eat) and a `workplaceOid`. Hunger
   (0..3) belongs to the person; a home feeds all its residents each meal, whatever they do.
@@ -217,7 +219,8 @@ Status: done, confirmed in the engine.
 
 ## Phase 9: time and money
 
-- Calendar and seasons (fields need them), a treasury, and the external-trade stub (the
+- Calendar and seasons (fields need them; date stones do too: set `GG.Year` to a function that
+  returns the year, and new bakehouses will carry it), a treasury, and the external-trade stub (the
   ledger).
 
 ## Phase 10: multiple towns

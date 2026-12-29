@@ -90,7 +90,8 @@ for name, def in pairs(defs) do
 end
 check(defs.cottage and defs.terrace, "cottage and terrace are defined")
 check(tonumber(defs.cottage.customparams.residents) == 4, "a cottage houses four, so the starting town of three has twelve folk")
-check(defs.mill and defs.bakery, "mill and bakery are defined")
+check(defs.mill and defs.bakehouse and defs.bakery, "mill, bakehouse and (for old saves) bakery are defined")
+check(not defs.bakehouse.customparams.nobuild and defs.bakery.customparams.nobuild, "the bakehouse is built, the old bakery no longer")
 check(defs.mill.customparams.baseclass == "Building", "buildings from Production.lua are build options")
 
 -- fields made with a gate and posts
@@ -165,6 +166,25 @@ do
 	for _, name in ipairs({ "base", "buck", "shaft", "1", "2", "3", "4", "5" }) do
 		check(data:find(name .. "\0", 1, true), "the mill has a piece " .. name)
 	end
+end
+-- the bakehouse
+do
+	local def = defs.bakehouse
+	check(def.footprintx == 5 and def.footprintz == 3 and def.yardmap == ("o"):rep(15), "the bakehouse is 5 x 3 and solid")
+	local f = io.open("Objects3d/Building/communal_bakehouse.s3o", "rb")
+	local data = f and f:read("*a") or ""
+	if f then f:close() end
+	check(def.objectname == "building/communal_bakehouse.s3o" and #data > 0, "the bakehouse has its own model")
+	for _, texture in ipairs({ "communal_bakehouse.png", "communal_bakehouse2.png" }) do
+		check(data:find(texture, 1, true), "the bakehouse uses " .. texture)
+		local t = io.open("UnitTextures/" .. texture, "rb")
+		check(t ~= nil, texture .. " exists")
+		if t then t:close() end
+	end
+	local pieces = { "base", "1", "2", "3", "4", "smoke", "year1_1", "year2_8", "year2_9" }
+	for i = 0, 9 do pieces[#pieces + 1] = "year3_" .. i; pieces[#pieces + 1] = "year4_" .. i end
+	for _, name in ipairs(pieces) do check(data:find(name .. "\0", 1, true), "the bakehouse has a piece " .. name) end
+	check(dofile("effects/chimney_smoke.lua").chimney_smoke.puff.properties, "there is smoke for its chimney")
 end
 -- the builder's yard
 check(defs.log_buildersyard.script == "Builders_Yard.lua", "the yard has its own script")

@@ -1,4 +1,4 @@
--- The food chain: wheat (fields, see Logistical.lua) -> flour (mill) -> bread (bakery).
+-- The food chain: wheat (fields, see Logistical.lua) -> flour (mill) -> bread (bakehouse).
 --
 -- A producer's customParams:
 --   recipe = { inputs = {goods = amount, ...}, output = goods, amount = n, work = w }
@@ -7,7 +7,7 @@
 --   stores = { goods = capacity }   room for the inputs and the output
 --   costs  = { goods = amount }     what the yard delivers before the building is built
 --
--- PLACEHOLDER MODELS: all but the mill use building/test.s3o until there is real art.
+-- PLACEHOLDER MODELS: the bakery and the warehouse use building/test.s3o until there is real art.
 -- Docs/ART.md says what a model needs to work in the engine.
 
 -- A yardmap with every square blocked, for a footprint of x by z squares
@@ -66,6 +66,46 @@ local mill = Building:New{
 	},
 }
 
+-- The town's own oven, where everybody's bread is baked
+local bakehouse = Building:New{
+	description			= "Communal Bakehouse",
+	objectName			= "building/communal_bakehouse.s3o", -- the doors face +z, the date stone +x
+	script				= "Bakehouse.lua",
+	buildTime			= 50,
+	footprintX			= 5,
+	footprintZ			= 3,
+	yardmap				= SolidYardmap(5, 3),
+	-- the walls and roof, for clicking on, without the chimney
+	collisionVolumeType		= "box",
+	collisionVolumeScales	= "80 44 48",
+	collisionVolumeOffsets	= "0 -8 0", -- (from the model's middle, 30 up)
+	-- trodden earth, flags at the door and the bench, ashes and bark at the back
+	useBuildingGroundDecal		= true,
+	buildingGroundDecalType		= "communal_bakehouse_plate.png",
+	buildingGroundDecalSizeX	= 7, -- in footprint squares: a margin of 1 at the ends and 1.5 front and back
+	buildingGroundDecalSizeY	= 6,
+	customParams = {
+		object = "producer",
+		normaltex = "unittextures/communal_bakehouse_normal.png",
+		costs = {
+			bricks = 20,
+			timber = 10,
+		},
+		stores = {
+			flour = 20,
+			bread = 20,
+		},
+		recipe = {
+			inputs = { flour = 1 },
+			output = "bread",
+			amount = 1,
+			work = 30,
+		},
+	},
+}
+
+-- Replaced by the bakehouse, and kept out of the build menu until it is a different thing: a baker's
+-- own shop. It is still here so that games saved with one can be loaded.
 local bakery = Building:New{
 	description			= "Bakery",
 	objectName			= "building/test.s3o",
@@ -74,6 +114,7 @@ local bakery = Building:New{
 	footprintZ			= 3,
 	yardmap				= SolidYardmap(3, 3),
 	customParams = {
+		nobuild = true,
 		object = "producer",
 		costs = {
 			bricks = 20,
@@ -118,5 +159,6 @@ local warehouse = Building:New{
 return lowerkeys({
 	["warehouse"] = warehouse,
 	["mill"] = mill,
+	["bakehouse"] = bakehouse,
 	["bakery"] = bakery,
 })

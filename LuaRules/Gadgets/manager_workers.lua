@@ -585,6 +585,8 @@ Building.BuildStep = function(self, amount)
 		end
 		self.finished = true
 		State.AddTicker(self.oid)
+		self.yearBuilt = GG.Year and GG.Year() or nil
+		self:ShowYear()
 		self:OnBuilt()
 		self:SendInfo() -- no longer a site
 		local buildTask = State.Get(self.buildTaskOid)
@@ -595,6 +597,19 @@ Building.BuildStep = function(self, amount)
 end
 -- Called once, when construction is complete
 Building.OnBuilt = function(self)
+end
+-- Tells the unit's script the year it was built, if it has a date stone (Scripts/DateStone.lua).
+-- yearBuilt is nil for a building that was there from the start, and for all of them until there
+-- is a calendar: whatever keeps one should set GG.Year to a function that returns the year.
+Building.ShowYear = function(self)
+	local env = self.finished and self.unitID and Spring.UnitScript.GetScriptEnv(self.unitID)
+	if env and env.SetYear then
+		Spring.UnitScript.CallAsUnit(self.unitID, env.SetYear, self.yearBuilt)
+	end
+end
+-- A loaded game has made its unit again. (A class with its own OnLoad should call this too.)
+Building.OnLoad = function(self)
+	self:ShowYear()
 end
 Building.SetYard = function (self, yardOid)
 	self.yardOid = yardOid

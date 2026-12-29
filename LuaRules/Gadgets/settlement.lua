@@ -108,6 +108,7 @@ Home.OnBuilt = Home.MoveIn
 
 -- A loaded game has made the units again: their walking speed is not saved, hunger is
 Home.OnLoad = function(self)
+	Building.OnLoad(self)
 	local oids = {}
 	for oid in pairs(self.residents) do oids[#oids + 1] = oid end
 	table.sort(oids)

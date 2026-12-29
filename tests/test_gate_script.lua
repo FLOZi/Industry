@@ -249,6 +249,40 @@ check(#u.turns == 2 and u.spin > 0, "it turns while it grinds, and the sails go 
 u.env.SetWorking(false); u.Run(5000); u.Blow(math.rad(180))
 check(#u.turns == 3 and u.spin == 0, "and while it does not")
 
+-- Bakehouse.lua: the chimney smokes while it bakes, and it has a date
+local bakehouse = { base = 1, ["1"] = 2, ["2"] = 3, ["3"] = 4, ["4"] = 5, smoke = 6, year1_1 = 11, year2_8 = 28, year2_9 = 29 }
+for i = 0, 9 do bakehouse["year3_" .. i], bakehouse["year4_" .. i] = 30 + i, 40 + i end
+local function Bakehouse(build)
+	local u = Unit("Bakehouse.lua", bakehouse, { build = build, name = "bakehouse" })
+	u.puffs = 0
+	u.env.Spring.GetUnitPiecePosDir = function(_, p) assert(p == 6); return 10, 86, 20, 0, 0, 1 end
+	u.env.Spring.SpawnCEG = function(name, x, y, z) assert(name == "chimney_smoke" and x == 10 and y == 86 and z == 20); u.puffs = u.puffs + 1 end
+	function u.Reads()
+		local text = ""
+		for place = 1, 4 do for i = 0, 9 do
+			local p = bakehouse["year" .. place .. "_" .. i]
+			if p and not u.hidden[p] then text = text .. i end
+		end end
+		return text
+	end
+	return u
+end
+u = Bakehouse(1); u.Run(100); check(u.Reads() == "1837", "there before the game began: " .. u.Reads())
+u.env.SetYear(1852); check(u.Reads() == "1852", "or in 1852: " .. u.Reads())
+u.env.SetYear(1900); check(u.Reads() == "1900", "or in 1900: " .. u.Reads())
+u.env.SetYear(12); check(u.Reads() == "1837", "a year it has no figures for: " .. u.Reads())
+u = Bakehouse(1); u.env.SetYear(1861); u.Run(100); check(u.Reads() == "1861", "told before it is ready, as after a load: " .. u.Reads())
+u = Bakehouse(0); u.Run(100)
+for _ = 1, 9 do u.env.AddUnitBuildProgress(10) end
+u.Run(100); check(u.Reads() == "", "a site has no date yet")
+u.env.AddUnitBuildProgress(10); u.env.SetYear(nil); check(u.Reads() == "1837", "and without a calendar, the usual one")
+u = Bakehouse(1); u.Run(3000); u.env.SetWorking(false); u.Run(1000); check(u.puffs == 0, "no smoke without a fire")
+u.env.SetWorking(true); u.Run(10000); check(u.puffs > 25 and u.puffs < 50, "smokes as it bakes: " .. u.puffs)
+local before = u.puffs
+for _ = 1, 5 do u.env.SetWorking(false); u.Run(2000); u.env.SetWorking(true); u.Run(2000) end
+check(u.puffs - before > 50 and u.puffs - before < 100, "through short breaks, and no thicker for them: " .. u.puffs - before)
+u.env.SetWorking(false); u.Run(9000); before = u.puffs; u.Run(5000); check(u.puffs == before, "stops when the fire is out")
+
 -- Builders_Yard.lua: piles for what is in store
 local yardPieces = { base = 1, ["1"] = 2, ["2"] = 3, ["3"] = 4 }
 for i = 1, 5 do yardPieces["brick" .. i], yardPieces["timber" .. i] = 10 + i, 20 + i end

@@ -1,7 +1,7 @@
 function gadget:GetInfo()
 	return {
 		name = "Production",
-		desc = "Buildings that turn goods into other goods: mills, bakeries, and the warehouses that back them up",
+		desc = "Buildings that turn goods into other goods: mills, bakehouses, and the warehouses that back them up",
 		author = "FLOZi",
 		date = "25 December 2026",
 		license = "GNU GPL v2",
@@ -174,7 +174,7 @@ Producer.InfoLines = function(self)
 	return lines
 end
 
--- Tells the unit's script, if it wants to know (the windmill's sails turn). Told every tick:
+-- Tells the unit's script, if it wants to know (the windmill's sails turn, the bakehouse's chimney smokes). Told every tick:
 -- the script ignores what it knows already, and one that was just loaded finds out at once.
 local function ShowWorking(self, working)
 	local env = Spring.UnitScript.GetScriptEnv(self.unitID)

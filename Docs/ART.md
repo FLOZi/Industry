@@ -1,7 +1,7 @@
 # Getting art into the game
 
 Models live in `Objects3d/` and are named in a unitdef's `objectName`, e.g.
-`objectName = "building/test.s3o"`. The bakery and warehouse still use the placeholder
+`objectName = "building/test.s3o"`. The warehouse still uses the placeholder
 `building/test.s3o`. The cottage (`res_cottage.s3o`) and the windmill (`post_mill.s3o`), both made
 from Rhino models, and the field gate and post have their own textured models. So has the builder's yard, whose piles of bricks and
 timber (`brick1` to `brick5`, `timber1` to `timber5`) show what is in store: see
@@ -20,7 +20,7 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   `footprintX`/`Z` into 8-elmo map squares), and 8 elmos is a metre, which makes folk 1.7 m tall.
   The unitdef says how many squares
   the building occupies (`footprintX`, `footprintZ`) and which are blocked (`yardmap`), so
-  model to that outline. The mill is 8 x 9, the bakery 3 x 3, the warehouse 5 x 4,
+  model to that outline. The mill is 8 x 9, the bakehouse 5 x 3, the warehouse 5 x 4,
   a cottage 6 x 3 and a terrace 4 x 6. (The terrace's placeholder model fills only half its
   footprint each way, and `test.s3o` is 16 elmos across.)
   Walls must sit on the edge of the footprint: workers deliver to the edge, not the middle.
@@ -35,7 +35,7 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
     `normaltex = "unittextures/res_cottage_normal.png"`. Green is up in the picture (the OpenGL
     way), and it is best not to mirror the texture on the model: the shader ignores that, and lights the bumps
     from the wrong side.
-- **Ground plate** (optional): `buildingGroundDecalType` is a picture in `UnitTextures/` with
+- **Ground plate** (every new building should have one): `buildingGroundDecalType` is a picture in `UnitTextures/` with
   alpha, drawn on the ground under the building and turned with it. The bottom of the picture is
   the front (+z). `buildingGroundDecalSizeX`/`Y` are in footprint squares; make it a little larger
   than the footprint and fade it out before the edge. The engine fades it in as the building goes up. See `res_cottage_plate.png` (8 x 6).
@@ -71,6 +71,16 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   holes are not quite 0 there, so that the panel does not vanish in the distance. A panel to be
   seen from both sides needs both modelled.
 - The build pictures in `UnitPics/` are still placeholders (128 x 128, `<NAME>.png`).
+
+## The communal bakehouse
+
+`communal_bakehouse.s3o` has the cottage's stone and slates, a brick chimney and a date stone.
+
+- `smoke` is an empty piece at the mouth of the chimney. `Scripts/Bakehouse.lua` lets puffs of
+  `effects/chimney_smoke.lua` out there while it is baking. Any chimney can use the same.
+- The date stone on the +x gable is blank, and its figures are pieces: `year3_4` is a 4 in the third
+  place. `Scripts/DateStone.lua` shows four of them: 1837, or the year it was built once there is
+  a calendar (`GG.Year`). Other buildings can have a stone by including it.
 
 ## The mile marker
 

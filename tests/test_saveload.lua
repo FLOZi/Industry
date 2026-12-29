@@ -180,6 +180,34 @@ test("a production chain keeps producing after a load", function()
 	w.StepUntil(function() return bakery:Stock("bread") >= 4 end, 15000, "bread made again after the load")
 end)
 
+test("the year on a date stone: when it was built, if there is a calendar, and kept in a save", function()
+	local w, State, yard = started({ capacity = 2, buildTime = 2 })
+	local told = {} -- [unitID] = what its script was told last
+	w.G.Spring.UnitScript.GetScriptEnv = function(unitID)
+		return { SetYear = function(year) told[unitID] = year or "none" end }
+	end
+	w.G.Spring.UnitScript.CallAsUnit = function(_, fn, ...) return fn(...) end
+	w.Command("year 1852")
+	w.Command("spawn bakery 1500 1400") -- there already: not dated
+	placeSite(w, yard, "test", 1300, 1000)
+	local built
+	w.StepUntil(function()
+		State.ForEach(function(o) if o.defName == "test" and o.finished then built = o end end)
+		return built
+	end, 12000, "built")
+	eq(built.yearBuilt, 1852); eq(told[built.unitID], 1852)
+	State.ForEach(function(o) if o.defName == "bakery" then eq(o.yearBuilt, nil) end end)
+	w.Command("year 1860")
+	told = {}
+	truthy(w.G.GG.SaveLoad.Restore(w.G.GG.SaveLoad.Capture()))
+	local n = 0
+	State.ForEach(function(o)
+		if o.defName == "test" then n = n + 1; eq(told[o.unitID], 1852, "told again after the load") end
+		if o.defName == "bakery" then n = n + 1; eq(told[o.unitID], "none", "the usual one") end
+	end)
+	eq(n, 2)
+end)
+
 test("hunger and walking speed survive a load", function()
 	local w, State, yard = started({ capacity = 1 })
 	w.Command("spawn cottage 1500 1000")

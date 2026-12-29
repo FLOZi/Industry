@@ -1,7 +1,7 @@
 function gadget:GetInfo()
 	return {
 		name = "Dev Commands",
-		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_sites, ind_roundtrip, ind_fields, ind_save, ind_load, ind_census, ind_arrive",
+		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_sites, ind_roundtrip, ind_fields, ind_save, ind_load, ind_census, ind_arrive, ind_year",
 		author = "Industry",
 		date = "24 December 2026",
 		license = "GNU GPL v2",
@@ -35,6 +35,9 @@ end
 --                                  for them, how fast they are coming and where they come in
 --   /luarules ind_arrive [n]                bring n newcomers in now (default 1), whatever the census says
 --
+--   /luarules ind_year [year]               make it this year for buildings finished from now on (their
+--                                  date stones), until there is a calendar; no year: as it was
+--
 --   /luarules ind_fields                    list the fields made with posts, and draw their outlines
 --                                  and furrows as map marks (/clearmapmarks removes them)
 --
@@ -45,7 +48,7 @@ end
 
 local PREFIX = "industry "
 -- Every command, for the unsynced half to register. Each needs a commands.<name> below.
-local COMMANDS = {"give", "spawn", "workers", "eat", "dump", "sites", "roundtrip", "fields", "save", "load", "census", "arrive"}
+local COMMANDS = {"give", "spawn", "workers", "eat", "dump", "sites", "roundtrip", "fields", "save", "load", "census", "arrive", "year"}
 
 if gadgetHandler:IsSyncedCode() then
 --SYNCED
@@ -138,6 +141,12 @@ commands.arrive = function(playerID, words)
 	end
 	GG.Arrivals.Find().total = GG.Arrivals.Find().total + made
 	Reply(playerID, made .. " newcomers on their way in")
+end
+
+commands.year = function(playerID, words)
+	local year = tonumber(words[1])
+	GG.Year = year and function() return year end or nil
+	Reply(playerID, year and ("buildings finished from now on are dated " .. year) or "buildings are not dated")
 end
 
 commands.workers = function(playerID, words)
