@@ -92,6 +92,7 @@ function H.New(opts)
 		{ name = "anchormill", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "producer", reserve = "1", costs = "{bricks=4}",
 			stores = "{wheat=6,flour=6}", recipe = "{inputs={wheat=2},output='flour',amount=1,work=6}" } },
 		{ name = "mill_shed", xsize = 2, zsize = 2, buildTime = opts.buildTime or 5, customParams = { object = "sitepart", partof = "anchormill", within = "12", max = "2", costs = "{bricks=2}" } },
+		{ name = "mill_beam", xsize = 6, zsize = 2, buildTime = opts.buildTime or 5, customParams = { object = "sitepart", partof = "anchormill", within = "12", touches = "true", costs = "{bricks=2}" } },
 		{ name = "bigtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=25}" } },
 	}
 	G.UnitDefs, G.UnitDefNames = {}, {}

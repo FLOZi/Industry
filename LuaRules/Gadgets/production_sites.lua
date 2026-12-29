@@ -73,7 +73,7 @@ end
 
 -- What SiteRules needs to know of this anchor and part besides where: how many of the part it
 -- has (planned ones too) and how big each is
-local function ContextOf(anchor, defName)
+local function ContextOf(anchor, defName, facing)
 	local count = 0
 	State.ForEach(function(o)
 		if o.type == "sitepart" and o.anchorOid == anchor.oid and o.defName == defName then count = count + 1 end
@@ -81,8 +81,8 @@ local function ContextOf(anchor, defName)
 	local anchorDef, partDef = UnitDefNames[anchor.defName], UnitDefNames[defName]
 	return {
 		count = count,
-		anchorHalf = { anchorDef.xsize * 4, anchorDef.zsize * 4 }, -- xsize is in 8-elmo squares
-		partHalf = { partDef.xsize * 4, partDef.zsize * 4 },
+		anchorHalf = SiteRules.Half(anchorDef.xsize * 4, anchorDef.zsize * 4, anchor.facing), -- xsize is in 8-elmo squares
+		partHalf = SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, facing),
 	}
 end
 
@@ -141,13 +141,14 @@ SitePart.Begin = function(cls, defName, x, y, z, facing, noBuild, anchorOid)
 	if not anchor or anchor.defName ~= rules.partof or not anchor.unitID then
 		return Refuse("there is no " .. tostring(rules.anchorName) .. " for it to belong to")
 	end
-	local result = SiteRules.Try(rules, { anchor.xyz[1], anchor.xyz[3] }, x, z, SQUARE, ContextOf(anchor, defName))
+	local result = SiteRules.Try(rules, { anchor.xyz[1], anchor.xyz[3] }, x, z, SQUARE, ContextOf(anchor, defName, facing))
 	if not result.ok then return Refuse(result.reason) end
 	-- (its buildingMask is 0 so that it can go on the ground its anchor reserves: which lets it on
 	-- a field too, and the field is the field's)
 	local ud = UnitDefNames[defName]
-	for sx = math.floor((x - ud.xsize * 4) / SQUARE), math.ceil((x + ud.xsize * 4) / SQUARE) - 1 do
-		for sz = math.floor((z - ud.zsize * 4) / SQUARE), math.ceil((z + ud.zsize * 4) / SQUARE) - 1 do
+	local half = SiteRules.Half(ud.xsize * 4, ud.zsize * 4, facing)
+	for sx = math.floor((x - half[1]) / SQUARE), math.ceil((x + half[1]) / SQUARE) - 1 do
+		for sz = math.floor((z - half[2]) / SQUARE), math.ceil((z + half[2]) / SQUARE) - 1 do
 			if math.floor(GG.BuildingMask.Get(sx, sz) / 2) % 2 == 1 then return Refuse("it can't go on a field") end
 		end
 	end
@@ -196,7 +197,8 @@ local function ReserveName(oid) return "site " .. oid end
 local function ReserveSquares(anchor, margin)
 	local ud = UnitDefNames[anchor.defName]
 	local x, z = anchor.xyz[1], anchor.xyz[3]
-	local hx, hz = ud.xsize * 4, ud.zsize * 4
+	local half = SiteRules.Half(ud.xsize * 4, ud.zsize * 4, anchor.facing)
+	local hx, hz = half[1], half[2]
 	local x0, x1 = math.floor((x - hx) / SQUARE) - margin, math.ceil((x + hx) / SQUARE) - 1 + margin
 	local z0, z1 = math.floor((z - hz) / SQUARE) - margin, math.ceil((z + hz) / SQUARE) - 1 + margin
 	local xs, zs = {}, {}

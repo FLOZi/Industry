@@ -268,5 +268,23 @@ test("GG.Sites.Chosen: the chosen anchor of the kind, finished or not, and it is
 	eq(w.gameRules.siteAnchor, 0)
 end)
 
+test("rotation: the rules use the footprint as it is turned", function()
+	truthy(Rules.Half(24, 8, 0)[1] == 24 and Rules.Half(24, 8, 1)[1] == 8 and Rules.Half(24, 8, 2)[1] == 24 and Rules.Half(24, 8, 3)[2] == 24)
+	local w, State = started()
+	local mill = anchor(w, 2000, 2000) -- half 16 each way; the beam is 48 x 16: half 24 x 8
+	local yard = ofType(State, "yard")[1]
+	local function place(x, z, facing)
+		local before = #ofType(State, "sitepart")
+		send(w, "indanchor " .. mill.unitID)
+		w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.mill_beam.id, { x, 0, z, facing }, {})
+		send(w, "indanchor 0")
+		return #ofType(State, "sitepart") > before
+	end
+	eq(place(2024, 2000, 0), false, "lying east-west, 24 from the middle is inside the mill")
+	truthy(place(2040, 2000, 0), "against the east side: 16 + 24")
+	eq(place(2040, 2020, 1), false, "turned, it is 8 from the side to its middle: too far out")
+	truthy(place(2024, 2020, 1), "turned, against the east side: 16 + 8")
+end)
+
 print(("sites: %d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

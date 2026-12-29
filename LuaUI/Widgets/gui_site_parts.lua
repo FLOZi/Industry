@@ -107,10 +107,11 @@ local function Context()
 	end
 	local anchorDef = UnitDefs[Spring.GetUnitDefID(placing.anchorID)]
 	local partDef = UnitDefs[placing.defID]
+	local anchorFacing = Spring.GetUnitBuildFacing and Spring.GetUnitBuildFacing(placing.anchorID) or 0
 	return {
 		count = count,
-		anchorHalf = { anchorDef.xsize * 4, anchorDef.zsize * 4 },
-		partHalf = { partDef.xsize * 4, partDef.zsize * 4 },
+		anchorHalf = SiteRules.Half(anchorDef.xsize * 4, anchorDef.zsize * 4, anchorFacing),
+		partHalf = SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, placing.facing),
 	}
 end
 
@@ -123,7 +124,8 @@ local function Aim()
 	local what, pos = Spring.TraceScreenRay(mx, my, true)
 	if what ~= "ground" then return nil end
 	local x, y, z = pos[1], pos[2], pos[3]
-	if Spring.Pos2BuildPos then x, y, z = Spring.Pos2BuildPos(placing.defID, x, y, z, 0) end
+	placing.facing = Spring.GetBuildFacing and Spring.GetBuildFacing() or 0 -- the usual rotate keys
+	if Spring.Pos2BuildPos then x, y, z = Spring.Pos2BuildPos(placing.defID, x, y, z, placing.facing) end
 	return x, y, z, SiteRules.Try(placing.rules, { ax, az }, x, z, SQUARE, Context())
 end
 
@@ -172,7 +174,8 @@ function widget:DrawWorld()
 	local x, y, z, result = Aim()
 	if x and not result.ok then -- the engine's ghost is green: ours is red where the rules refuse
 		local ud = UnitDefs[placing.defID]
-		local hx, hz = ud.xsize * 4, ud.zsize * 4
+		local half = SiteRules.Half(ud.xsize * 4, ud.zsize * 4, placing.facing)
+		local hx, hz = half[1], half[2]
 		gl.Color(1, 0.25, 0.2, 0.95)
 		gl.LineWidth(3)
 		gl.BeginEnd(GL.LINE_LOOP, function()

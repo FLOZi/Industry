@@ -83,6 +83,7 @@ local mill_shed = Building:New{
 		partof = "mill", -- its anchor (unitdefs_post.lua puts it in the mill's build options)
 		within = 12, -- squares from the middle of the mill (see siterules.lua)
 		max = 2, -- no more than this many to a mill
+		touches = true, -- against the mill, in the strip of ground it reserves
 		nobuild = true, -- not in the yard's menu
 		costs = {
 			bricks = 10,

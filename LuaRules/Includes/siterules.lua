@@ -28,6 +28,13 @@ local SiteRules = {}
 
 local function Flag(v) return v == true or v == "true" or v == "1" or v == 1 end
 
+-- A footprint's half sizes (elmos) as it stands: turned a quarter or three quarters (facing 1
+-- or 3), its width and depth swap
+function SiteRules.Half(hx, hz, facing)
+	if (facing or 0) % 2 == 1 then return { hz, hx } end
+	return { hx, hz }
+end
+
 function SiteRules.FromParams(cp, anchorName, partName)
 	return {
 		partof = cp.partof,

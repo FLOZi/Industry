@@ -271,8 +271,11 @@ Status: done, confirmed in the engine.
     post joins the field of the gate it was chosen from. Posts are not `sitepart`s: a post can
     belong to several fields (`fieldOids`), and `FieldPlan.Try` has their rules. They use only the
     menu, `GG.Sites.Chosen` and the `siteAnchor` rules param. Stub tests only.
-  - Not yet: a part model that is not a test box, rotating the part (always facing 0), a part
-    that must not be near something (water, a road), and parts that need other parts.
+  - The Mill Shed is a made-up part for testing the rules, not the GDD's steam engine (that
+    needs a goods chain that is a long way off), so it keeps its test model. It has `touches`,
+    so it can only go against the mill. Rotation is the usual Recoil keys: the facing comes with
+    the order and the rules use the footprint as turned (`SiteRules.Half`), the preview too.
+  - Not yet: a part that must not be near something (water, a road), and parts that need other parts.
 - New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a
   chimney) so the placement rules can be tested.
 - Worker allocation: the player can weight which buildings the labour pool fills first, or
