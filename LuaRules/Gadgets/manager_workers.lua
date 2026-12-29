@@ -158,9 +158,13 @@ Object.ReleaseOutgoing = function(self, goods, amount)
 	if self.outgoing[goods] == 0 then self.outgoing[goods] = nil end
 end
 -- Would ReceiveResource take this much? Materials a site is waiting for are consumed
--- on arrival, so they never count against its storage.
+-- on arrival, so they never count against its storage. (Once it is finished they are goods like
+-- any other: a saw pit is built of timber, and then makes it.)
+local function IsMaterial(object, goods)
+	return not object.finished and object.costs and object.costs[goods] ~= nil
+end
 Object.CanReceive = function(self, goods, amount)
-	if self.costs and self.costs[goods] then
+	if IsMaterial(self, goods) then
 		return true
 	end
 	return self:Free(goods) >= amount
@@ -176,7 +180,7 @@ Object.ReceiveResource = function(self, resource, amount)
 		return false
 	end
 	--Spring.Echo(self.oid .. "(" .. self.defName .. ") received " .. amount .. " " .. resource)
-	if self.costs and self.costs[resource] then -- if for construction deduct from costs
+	if IsMaterial(self, resource) then -- if for construction deduct from costs
 		self.costs[resource] = math.max(self.costs[resource] - amount, 0)
 		self:SendInfo() -- the delivered/required lines
 		local remain = 0

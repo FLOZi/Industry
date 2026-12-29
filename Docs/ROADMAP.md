@@ -375,7 +375,7 @@ art thread's.
     rules as a field (`FieldPlan.Try` with a `kind`). Coppices and fields may not overlap.
   - The map's trees inside are felled one at a time, for three loads of logs each, and grow again
     in about four minutes, each in a time of its own. Every third job is planting a gap instead.
-    `LuaRules/Includes/trees.lua` decides which map features are trees, from their names;
+    `LuaRules/Includes/trees.lua` takes for trees those in `ModelMaterials_GL4/known_feature_trees.lua`;
     `/luarules ind_trees` lists what it makes of a map.
   - A saw pit (2 to a shelter, 2 sawyers, within 12 squares) makes one timber from one log. It is
     a `workpart` (`production_sites.lua`): a part that is a producer as well, with its own folk and

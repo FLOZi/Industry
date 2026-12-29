@@ -217,8 +217,8 @@ function H.New(opts)
 	S.GetGroundBlocked = function() return false end
 	-- world.features[id] = {x, z, blocking, def}; put them there yourself
 	world.features = {}
-	G.FeatureDefs = { { name = "tree", xsize = 2, zsize = 2 }, { name = "rock", xsize = 6, zsize = 4 } }
-	G.FeatureDefNames = { tree = { id = 1 }, rock = { id = 2 } }
+	G.FeatureDefs = { { name = "treetype0", xsize = 2, zsize = 2 }, { name = "rock", xsize = 6, zsize = 4 } }
+	G.FeatureDefNames = { treetype0 = { id = 1 }, rock = { id = 2 } }
 	for name in pairs(dofile("Features/Trees.lua")) do
 		local id = #G.FeatureDefs + 1
 		G.FeatureDefs[id] = { name = name, xsize = 2, zsize = 2 }

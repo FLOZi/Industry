@@ -58,15 +58,12 @@ local function staff(w, building, n)
 end
 local function count(coppice, state) return coppice:Count()[state] end
 
-test("which features are trees", function()
-	local Trees = dofile("LuaRules/Includes/trees.lua")
-	for _, fd in ipairs({ { name = "treetype3" }, { name = "btree01" }, { name = "ad0_aleppo_2", tooltip = "Aleppo Pine" },
-		{ name = "pinetree" }, { name = "x1", energy = 250, metal = 0 }, { name = "coppice_tree" } }) do
-		truthy(Trees.Is(fd), fd.name)
-	end
-	for _, fd in ipairs({ { name = "rock3" }, { name = "wreck", metal = 40, energy = 10 }, { name = "geovent" }, { name = "tree_stump" },
-		{ name = "bush2", energy = 5 }, { name = "fence_stake", customParams = { fence = "1" } }, { name = "coppice_stool" }, { name = "firepit" } }) do
-		truthy(not Trees.Is(fd), fd.name)
+test("which features are trees: those on the shaders' list, and nothing by guesswork", function()
+	local w = started()
+	local Is = w.G.GG.Woodland.IsTree
+	for _, name in ipairs({ "treetype3", "ad0_aleppo_2", "AD0_Aleppo_2", "artoakbighi", "palmetto_1", "coppice_tree" }) do truthy(Is(name), name) end
+	for _, name in ipairs({ "rock3", "farmhouse", "pine_farmhouse", "ad0_bush_2_l", "ad0_bushes_l_1", "artbush1hi", "fence_stake", "coppice_stool" }) do
+		truthy(not Is(name), name)
 	end
 end)
 
@@ -127,7 +124,7 @@ test("trees are felled, the logs carried home, and they grow again, one here and
 		end
 	end
 	truthy(axe > 0 and logs > 0, "seen with an axe, and then with the logs")
-	truthy(features(w, "tree") < 7, "a tree has gone from the map")
+	truthy(features(w, "treetype0") < 7, "a tree has gone from the map")
 	truthy(features(w, "coppice_stool") >= 1)
 	w.StepUntil(function() return count(s, GAP) < gaps end, 1000, "some to be planted")
 	w.Step(20000)
@@ -135,7 +132,7 @@ test("trees are felled, the logs carried home, and they grow again, one here and
 	w.StepUntil(function() return count(s, GROWING) + count(s, GAP) == 0 end, 20000, "all grown")
 	local lying = count(s, LYING) -- felled, and no room for the last of the logs
 	truthy(lying <= 2); eq(count(s, STANDING), 6 + gaps - lying)
-	eq(features(w, "tree"), 7 + gaps - lying); eq(features(w, "coppice_stool"), lying)
+	eq(features(w, "treetype0"), 7 + gaps - lying); eq(features(w, "coppice_stool"), lying)
 	for oid in pairs(s.workers) do eq(State.Get(oid):Stock("logs"), 0) end
 	-- all felled at about the same time, they do not come back at the same time
 	local needs = {}
@@ -186,6 +183,35 @@ test("the saw pit is built by the yard, chosen from the shelter; never more than
 	State.ForEach(function(o) if o.type == "workpart" then pits[#pits + 1] = o end end)
 	eq(#pits, 2)
 	w.StepUntil(function() return pits[1].finished and pits[2].finished end, 10000, "built")
+	-- built of timber, and it makes timber: that is for the store, not more building material
+	for _, pit in ipairs(pits) do pit.resources.logs = 4; staff(w, pit, 2) end
+	local before = 0
+	State.ForEach(function(o) if o.unitID and o.type ~= "worker" then before = before + o:Stock("timber") end end)
+	w.Step(3000)
+	local after = 0
+	State.ForEach(function(o) if o.unitID then after = after + o:Stock("timber") end end)
+	eq(after - before, 8, "one timber for each of the logs, none lost")
+end)
+
+test("a warehouse that was built keeps the materials that are brought to it", function()
+	local w, State, yard = started()
+	local site
+	w.G.Spring.GiveOrderToUnit(yard.unitID,
+		-w.def.warehouse.id, { 1300, 0, 1300, 0 }, {})
+	State.ForEach(function(o) if o.type == "warehouse" and not o.finished then site = o end end)
+	w.StepUntil(function() return site.finished end, 10000, "built")
+	truthy(site:ReceiveResource("bricks", 3)); eq(site:Stock("bricks"), 3)
+	eq(site:ReceiveResource("bricks", 1000), false, "nor is there endless room for them")
+end)
+
+test("a coppice from when farmhouses were taken for trees lets go of them", function()
+	local w, State = started()
+	local s = shelter(w)
+	truthy(wood(w, s)); local n = #s.trees
+	table.insert(s.trees, 2, { x = 2100, z = 1150, def = "rock", heading = 0, state = STANDING, grown = 0, needs = 0, logs = 0, work = 0, skip = 0 })
+	truthy(w.G.GG.SaveLoad.Restore(w.G.GG.SaveLoad.Capture())); w.G.GG.Woodland.Check()
+	State.ForEach(function(o) if o.type == "coppice" then s = o end end)
+	eq(#s.trees, n); eq(features(w, "rock"), 1, "and it is still there"); eq(count(s, STANDING), 6)
 end)
 
 test("more markers can be added, and losing one gives up the trees that are left out", function()

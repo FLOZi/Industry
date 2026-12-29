@@ -151,7 +151,7 @@ local function RemoveStrayStools()
 end
 
 local function IsTree(featureID)
-	return Trees.Is(FeatureDefs[Spring.GetFeatureDefID(featureID)])
+	return Trees.Is(FeatureDefs[Spring.GetFeatureDefID(featureID)].name)
 end
 
 -- Shows the tree as it is now: itself, a stool or nothing
@@ -215,6 +215,12 @@ local function Rebuild()
 	known, claimed = {}, {}
 	EachCoppice(function(coppice)
 		known[coppice] = true
+		-- (saves from when farmhouses and the like were taken for trees)
+		for i = #coppice.trees, 1, -1 do
+			local tree = coppice.trees[i]
+			tree.workerOid = nil -- (their places in the list may change: they are claimed afresh)
+			if tree.def and not Trees.Is(tree.def) then table.remove(coppice.trees, i) end
+		end
 		for _, tree in ipairs(coppice.trees) do Match(tree) end
 		ClaimGround(coppice)
 	end)

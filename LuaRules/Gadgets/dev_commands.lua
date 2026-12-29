@@ -338,7 +338,7 @@ commands.trees = function(playerID, words)
 	table.sort(names)
 	for _, defID in ipairs(names) do
 		local fd = FeatureDefs[defID]
-		Reply(playerID, (GG.Woodland.IsTree(fd) and "tree: " or "not a tree: ") .. fd.name .. " (" .. tostring(fd.tooltip) .. ") x "
+		Reply(playerID, (GG.Woodland.IsTree(fd.name) and "tree: " or "not a tree: ") .. fd.name .. " (" .. tostring(fd.tooltip) .. ") x "
 			.. counts[defID] .. ", metal " .. tostring(fd.metal) .. ", energy " .. tostring(fd.energy))
 	end
 	if #names == 0 then Reply(playerID, "there are no features on this map") end
