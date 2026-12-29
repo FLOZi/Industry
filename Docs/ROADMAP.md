@@ -58,6 +58,11 @@ Loading:
       info again, and its build menu is not all dimmed (the UI heard nothing sent during the load;
       the widget now asks again, `indresync`). Also check the town name, census and fields.
 
+- [ ] After the panel's engine load you are the player, not a spectator (the infolog says
+      "[industry] you are player N, team M, playing"): the load script now names the local player
+      (`MyPlayerName`), which the engine needs to find you among the saved players. If the yard
+      still says "Under construction 1%" while you are playing, that is a different bug
+
 Newcomers and the town:
 - [ ] Newcomers on a map other than Moro River arrive at the nearest map edge to the team start
 - [ ] The census's "jobs filled" counts the yard and housekeepers, "jobs empty" does not (a

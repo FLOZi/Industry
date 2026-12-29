@@ -34,8 +34,11 @@ local env = setmetatable({
 		GetViewGeometry = function() return 1920, 1080 end,
 		Echo = function() end,
 		Restart = function(a, b) restarted = { a, b } end,
+		GetMyPlayerID = function() return 3 end,
+		GetPlayerInfo = function(id) if id == 3 then return playerName end end,
 	},
 }, { __index = _G })
+playerName = "[SPR] Fl;o{Z}i"
 local path = "LuaUI/Widgets/gui_save_load.lua"
 local chunk
 if setfenv then chunk = setfenv(assert(loadfile(path)), env) else chunk = assert(loadfile(path, "t", env)) end
@@ -66,8 +69,12 @@ check(#sent == 0, "cancel sends nothing")
 -- menu, so the script itself must carry the save (doc/StartScriptFormat.txt: [GAME] { SaveFile=...; })
 widget.LoadEngineSave("quicksave")
 check(restarted ~= nil, "engine load calls Spring.Restart")
-check(restarted and restarted[2] == "[GAME]\n{\n\tSaveFile=Saves/quicksave.ssf;\n}\n",
-	"start script is a [GAME] section with SaveFile, got " .. tostring(restarted and restarted[2]))
+check(restarted and restarted[2] == "[GAME]\n{\n\tSaveFile=Saves/quicksave.ssf;\n\tMyPlayerName=[SPR] FloZi;\n}\n",
+	"start script is a [GAME] section with SaveFile and our name, got " .. tostring(restarted and restarted[2]))
+restarted = nil
+playerName = nil -- no name known: the script is as before
+widget.LoadEngineSave("quicksave")
+check(restarted and restarted[2] == "[GAME]\n{\n\tSaveFile=Saves/quicksave.ssf;\n}\n", "without a name, none is given")
 restarted = nil
 widget.LoadEngineSave("bad name; x")
 check(restarted == nil, "invalid names never reach the engine")

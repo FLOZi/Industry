@@ -232,8 +232,20 @@ end
 -- engine continue that save (doc/StartScriptFormat.txt: "SaveFile=save.ssf;  // if set this game is
 -- a continuation of a saved game", in the [GAME] section, which the script must have). The file is
 -- found as "Saves/<name>.ssf" through the data directories, so no absolute path is needed.
+-- It also names the local player (MyPlayerName): the save carries its own players, and the engine
+-- finds which of them is us by name. Without one the engine uses its default name, matches nobody,
+-- and we come back as a spectator: no control of the team, every unit flashing on the minimap.
+local function MyName()
+	local name = Spring.GetPlayerInfo and Spring.GetMyPlayerID and Spring.GetPlayerInfo(Spring.GetMyPlayerID(), false)
+	if type(name) ~= "string" then return nil end
+	name = name:gsub("[;{}%c]", "") -- (those would end the line or the section in the script)
+	return name ~= "" and name or nil
+end
+
 local function EngineSaveScript(name)
-	return "[GAME]\n{\n\tSaveFile=" .. DIR .. name .. ENGINE_EXT .. ";\n}\n"
+	local me = MyName()
+	return "[GAME]\n{\n\tSaveFile=" .. DIR .. name .. ENGINE_EXT .. ";\n"
+		.. (me and ("\tMyPlayerName=" .. me .. ";\n") or "") .. "}\n"
 end
 widget.EngineSaveScript = EngineSaveScript
 

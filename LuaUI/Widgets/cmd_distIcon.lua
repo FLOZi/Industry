@@ -39,6 +39,10 @@ function widget:Update()
 	if not asked and Spring.GetGameFrame() > 0 then
 		asked = true
 		Spring.SendLuaRulesMsg("indresync")
+		-- (a game that was loaded can come back with us a spectator: this says)
+		local spectating = Spring.GetSpectatingState()
+		Spring.Echo(string.format("[industry] you are player %s, team %s, %s", tostring(Spring.GetMyPlayerID()),
+			tostring(Spring.GetMyTeamID()), spectating and "SPECTATING" or "playing"))
 	end
 end
 
