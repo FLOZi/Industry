@@ -110,6 +110,7 @@ Object.Begin = function(cls, defName, x, y, z, facing, noBuild)
 		State.AddTicker(obj.oid)
 		obj:SendInfo() -- (it says what it is: a workplace's priority, for one)
 	end
+	obj:ShowSite()
 
 	return obj
 end
@@ -190,6 +191,7 @@ Object.ReceiveResource = function(self, resource, amount)
 	if IsMaterial(self, resource) then -- if for construction deduct from costs
 		self.costs[resource] = math.max(self.costs[resource] - amount, 0)
 		self:SendInfo() -- the delivered/required lines
+		self:ShowSite()
 		local remain = 0
 		for _, cost in pairs(self.costs) do
 			remain = remain + cost
@@ -249,6 +251,10 @@ Object.SendInfo = function(self)
 	if self.unitID and self.InfoLines then
 		SendToUnsynced("SetUnitInfoEvent", self.unitID, table.concat(self:InfoLines(), "\n"))
 	end
+end
+
+-- Shows on the ground how far a building site has got: see Building.ShowSite
+Object.ShowSite = function(self)
 end
 
 GG.Object = Object
@@ -593,6 +599,7 @@ Building.inProgress = false
 Building.finished = false
 Building.priority = 3 -- 0 to MAX_PRIORITY: who the labour pool fills first (settlement.lua). 0: no new workers
 Building.MAX_PRIORITY = 5
+Building.marksSite = true -- false: it has a look of its own until it is built, as a field and its posts do
 Building.Init = function(self)
 	self.workers = {} -- [workerOid] = true
 	self.idleWorkers = {} -- [workerOid] = true
@@ -669,6 +676,36 @@ Building.InfoLines = function(self)
 	return lines
 end
 
+-- How far a site has got, as gfx_sites.lua knows it: "placed", "delivered" (some of its materials are
+-- there) or "building". nil if it is not a site. Worked out from what is saved anyway.
+Building.SiteStage = function(self)
+	if self.finished or not (self.buildSite and self.marksSite and self.unitID) then return nil end
+	if self.buildLeft < self.buildTime then return "building" end
+	local required = self.costs and table.unserialize(UnitDefNames[self.defName].customParams.costs) or table.empty
+	for goods, amount in pairs(required) do
+		if (self.costs[goods] or 0) < amount then return "delivered" end
+	end
+	return "placed"
+end
+
+-- Tells gfx_sites.lua when that changes, or whatever it is if `again`. From the first delivery
+-- until it is finished gfx_sites.lua draws the ground plate, as the engine would fade its own in with
+-- the building: so the engine's is taken away meanwhile, or the plate's soft edges would be drawn
+-- twice, and jump when ours goes.
+Building.ShowSite = function(self, again)
+	local stage = self:SiteStage()
+	if stage == self._siteStage and not again then return end
+	local was = self._siteStage
+	self._siteStage = stage
+	if stage then
+		if stage ~= "placed" then Spring.RemoveObjectDecal(self.unitID) end
+		SendToUnsynced("SiteStage", self.unitID, stage)
+	elseif was and self.unitID then -- finished
+		Spring.AddObjectDecal(self.unitID)
+		SendToUnsynced("SiteStage", self.unitID, "finished")
+	end
+end
+
 -- Building site construction methods
 Building.BuildStep = function(self, amount)
 	local env = Spring.UnitScript.GetScriptEnv(self.unitID)
@@ -692,6 +729,7 @@ Building.BuildStep = function(self, amount)
 			buildTask:Finish()
 		end
 	end
+	self:ShowSite()
 end
 -- Called once, when construction is complete
 Building.OnBuilt = function(self)
@@ -885,6 +923,7 @@ local Field = State.NewClass("field", Building)
 
 -- attributes
 --Field.rotation = {"wheat", "turnip", "barley", "clover"}
+Field.marksSite = false
 Field.cropName = "wheat" -- a key of CROPS
 Field.yieldMult = 1 -- for +/- effects like manure, disease etc
 Field.yield = 0 -- each 'square' produces 1 so a 16x16 produces 256 if all is sown and harvested

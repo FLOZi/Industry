@@ -35,6 +35,15 @@ Builder's yard crew:
       (it was two: `Building.maxBuilders`); with two sites placed the other four work on the second.
       If they crowd the site, lower `Building.maxBuilders`. `ind_sites` shows "carriers n/5"
 
+Building sites (`gfx_sites.lua`):
+- [ ] A white outline of the footprint as soon as a building is placed, at all four facings, on a slope
+      too, and it does not flicker. Is it too strong next to a field's faint one? (`GroundLine.WHITE`)
+- [ ] The ground plate is there, all of it, at the first delivery (cottage, bakehouse, windmill), and the
+      outline goes at the first hammering. With no plate (terrace, warehouse) it stays until it is finished
+- [ ] Nothing jumps when the building is finished and the engine's own plate takes over
+- [ ] After a load, sites look as they did. For some 10 seconds a plate's soft edges may be a little stronger
+- [ ] Removing or destroying a site leaves nothing behind
+
 Composite sites (Phase 7):
 - [x] Rotating a part with the usual keys, with a part that is not square (both test parts are
       square), in the rules and in the preview outline

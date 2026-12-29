@@ -359,5 +359,18 @@ do
 		check(has(post.log_buildersyard.buildoptions, "mill") and has(post.log_buildersyard.buildoptions, "mill_waterwheel"), "the yard builds the part (the build menu hides it there, and offers it from the anchor)")
 	end
 end
+
+-- unitdefs_post.lua: gfx_sites.lua finds the picture of a building's ground plate in its customParams
+do
+	UnitDefs = defs
+	dofile("GameData/unitdefs_post.lua")
+	for name, def in pairs(defs) do
+		local plate = def.customparams and def.customparams.groundplate
+		check(plate == (def.usebuildinggrounddecal and def.buildinggrounddecaltype or nil), name .. " says what its ground plate is, if it has one")
+		check(not plate or io.open("UnitTextures/" .. plate, "rb"), name .. " has the picture")
+	end
+	check(defs.cottage.customparams.groundplate == "res_cottage_plate.png", "the cottage has its own")
+end
+
 print(failed == 0 and "unitdefs: ok" or (failed .. " failed"))
 os.exit(failed == 0 and 0 or 1)

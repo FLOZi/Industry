@@ -41,7 +41,13 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
 - **Ground plate** (every new building should have one): `buildingGroundDecalType` is a picture in `UnitTextures/` with
   alpha, drawn on the ground under the building and turned with it. The bottom of the picture is
   the front (+z). `buildingGroundDecalSizeX`/`Y` are in footprint squares; make it a little larger
-  than the footprint and fade it out before the edge. The engine fades it in as the building goes up. See `res_cottage_plate.png` (8 x 6).
+  than the footprint and fade it out before the edge. See `res_cottage_plate.png` (8 x 6).
+  The engine would fade it in as the building goes up. Instead, all of it is there from the first
+  delivery: until the building is finished `gfx_sites.lua` draws it, as a Lua ground decal in the same place, and
+  `Building.ShowSite` (`manager_workers.lua`) takes the engine's own away meanwhile and gives it back at the
+  end. Nothing has to be done for this for a new building: `unitdefs_post.lua` passes the picture's name on.
+  Before the first delivery there is only a white outline of the footprint. It goes when work
+  begins, or for a building with no plate, when it is finished.
   The engine rounds the plate's middle down to a multiple of 8 elmos, but a building created by
   Lua stands exactly where it was put, so the two can be up to 8 elmos apart each way: keep
   anything meant to be indoors more than 8 elmos (say 9 or 10) inside the walls. 12 pixels an

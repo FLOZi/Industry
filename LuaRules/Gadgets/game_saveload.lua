@@ -133,6 +133,7 @@ function SaveLoad.Resend()
 				SendToUnsynced("SetUnitResourceEvent", obj.unitID, name, obj.resources[name])
 			end
 			obj:SendInfo()
+			obj:ShowSite(true) -- the outlines and ground plates of building sites: gfx_sites.lua
 		end
 	end
 end

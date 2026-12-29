@@ -14,10 +14,11 @@ local actions, read, active, aim, hover = {}, 0, nil, { 0, 0 }, nil
 local orders, messages, shift = 0, 0, false
 local lines, text, colour, strip -- what was drawn last
 local selected -- the unit that is selected
-local env = setmetatable({
+local env
+env = setmetatable({
 	gadget = {},
 	UnitDefNames = w.G.UnitDefNames,
-	VFS = { ZIP = 1, Include = function(path) return w.G.VFS.Include(path) end },
+	VFS = { ZIP = 1, Include = function(path) return w.G.VFS.Include(path, env) end },
 	GL = { LINE_STRIP = 3, LINES = 1 },
 	gl = {
 		DepthTest = function() end, LineWidth = function() end,

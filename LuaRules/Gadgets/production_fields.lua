@@ -959,6 +959,7 @@ end
 -- FIELDPOST
 local FieldPost = State.NewClass("fieldpost", Building)
 FieldPost.luaPlaced = true
+FieldPost.marksSite = false
 FieldPost.maxWorkers = 0
 FieldPost.maxBuilders = 1
 FieldPost.Init = function(self)

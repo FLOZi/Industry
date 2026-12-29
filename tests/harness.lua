@@ -198,6 +198,8 @@ function H.New(opts)
 		units[id].health = t
 		if t.build and t.build >= 1 then units[id].building = nil end -- which finishes a site
 	end
+	S.RemoveObjectDecal = function(id) assert(units[id]).noPlate = true end -- the engine's ground plate
+	S.AddObjectDecal = function(id) assert(units[id]).noPlate = nil end
 	S.GetUnitIsBeingBuilt = function(id) return units[id] and units[id].building and true or false end
 	-- opts.stopShort: units end their move that far outside the radius asked for, as the engine can
 	S.SetUnitMoveGoal = function(id, x, y, z, radius) world.moveGoals = (world.moveGoals or 0) + 1; units[id].goal = { x = x, z = z, radius = radius + (opts.stopShort or 0) } end

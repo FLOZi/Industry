@@ -36,6 +36,10 @@ for name, ud in pairs(UnitDefs) do
 	local cp = ud.customparams
 	-- convert all customparams subtables back into strings for Spring
 	if cp then
+		-- The engine does not tell Lua the name of a building's ground plate: gfx_sites.lua needs it
+		if ud.usebuildinggrounddecal then
+			cp.groundplate = ud.buildinggrounddecaltype
+		end
 		-- The yard builds the parts of composite sites too, so the engine places them (its ghost,
 		-- its grid) and the order goes to a yard. The build menu hides them from the yard's own
 		-- list and offers them from their anchor instead (gui_site_parts.lua); an anchor itself

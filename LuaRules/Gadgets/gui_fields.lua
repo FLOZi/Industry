@@ -43,12 +43,13 @@ end
 --------------------------------------------------------------------------------
 
 local FieldPlan = VFS.Include("LuaRules/Includes/fieldplan.lua", nil, VFS.ZIP)
+local GroundLine = VFS.Include("LuaRules/Includes/groundline.lua", nil, VFS.ZIP)
+local Edge, Outline = GroundLine.Edge, GroundLine.Outline
 
 local GRID = 16
-local LINE_STEP, LINE_HEIGHT = 16, 3 -- lines follow the ground, this far above it
 local POST_HEIGHT = 24
 
-local WHITE = { 1, 1, 1, 0.8 }
+local WHITE = GroundLine.WHITE
 local GREY  = { 0.7, 0.7, 0.7, 0.4 }
 local GREEN = { 0.3, 1, 0.3, 0.95 }
 local PLANNED = { 1, 0.95, 0.75, 0.35 }
@@ -170,32 +171,10 @@ local function Aim()
 	return nil
 end
 
-local function EdgeVertices(a, b)
-	local steps = math.max(math.ceil(math.sqrt((b.x - a.x) ^ 2 + (b.z - a.z) ^ 2) / LINE_STEP), 1)
-	for i = 0, steps do
-		local x, z = a.x + (b.x - a.x) * i / steps, a.z + (b.z - a.z) * i / steps
-		gl.Vertex(x, math.max(Spring.GetGroundHeight(x, z), 0) + LINE_HEIGHT, z)
-	end
-end
-
-local function Edge(a, b, colour, width)
-	gl.Color(colour[1], colour[2], colour[3], colour[4])
-	gl.LineWidth(width)
-	gl.BeginEnd(GL.LINE_STRIP, EdgeVertices, a, b)
-end
-
 local function PostVertices(x, z)
 	local y = math.max(Spring.GetGroundHeight(x, z), 0)
 	gl.Vertex(x, y, z)
 	gl.Vertex(x, y + POST_HEIGHT, z)
-end
-
-local function Outline(points, colour, width)
-	for i, a in ipairs(points) do
-		if #points > 2 or i < #points then
-			Edge(a, points[i % #points + 1], colour, width)
-		end
-	end
 end
 
 function gadget:DrawWorld()
