@@ -20,12 +20,15 @@ if (gadgetHandler:IsSyncedCode()) then
 -- say. The anchor is an ordinary building with a unitdef flag, and the parts are real units
 -- built by folk, as any building is. What is different:
 --
---   * The parts are in the ANCHOR's build menu, not the yard's. (unitdefs_post.lua gives every
---     anchor the parts that name it as `partof` as its build options, and makes it a "builder"
---     so that the engine offers them.) Selecting the mill offers its parts; the order goes to
---     the mill, and cmd_deliver.lua places the site and gives it to the nearest yard to build,
---     which allocates builders in the usual way. A part is always its anchor's: there is no
---     guessing which of two nearby mills it joins.
+--   * The parts are in the ANCHOR's build menu, not the yard's. They are not the engine's build
+--     options: an anchor has a yardmap, and a building with a yardmap and build options is a
+--     factory to the engine, which queues what it is asked for with no say in where. So the menu
+--     (gui_build_menu.lua) lists the parts of the selected anchor itself, gui_site_parts.lua
+--     draws the preview and takes the click, and the click arrives here as
+--         indpart <anchor's unit ID> <part's unitdef ID> <x> <z> <facing>
+--     The site is placed (Place) and given to the nearest yard to build, which allocates
+--     builders in the usual way. A part is always its anchor's: there is no guessing which of
+--     two nearby mills it joins.
 --   * The part's rules are data in its customParams (partof, within: see siterules.lua), and one
 --     function, SiteRules.Try, checks them, here when the site is placed.
 --   * If the anchor is lost the parts stay where they are but stop working (SitePart.Working).
@@ -44,7 +47,9 @@ local SitePart = State.NewClass("sitepart", Building)
 SitePart.maxWorkers = 0
 SitePart.luaPlaced = true -- solid: the engine's builder must not build it as well
 
+local lastRefusal
 local function Refuse(reason)
+	lastRefusal = reason
 	Spring.Echo("[sites] can't place that here: " .. reason)
 	return nil
 end
@@ -87,6 +92,54 @@ SitePart.Begin = function(cls, defName, x, y, z, facing, noBuild, anchorOid)
 	return part
 end
 
+-- The finished yard nearest to a place
+local function NearestYard(x, z)
+	local best, bestD
+	State.ForEach(function(o)
+		if o.type == "yard" and o.finished and o.unitID then
+			local d = (o.xyz[1] - x) ^ 2 + (o.xyz[3] - z) ^ 2
+			if not bestD or d < bestD then best, bestD = o, d end
+		end
+	end)
+	return best
+end
+
+-- The player has chosen `defID` (a part of the anchor) and a place for it. Places the site and
+-- gives it to the nearest yard. Returns the part, or nil and why not.
+local function Place(anchorUnitID, defID, x, z, facing)
+	local anchor = State.GetByUnit(anchorUnitID)
+	local ud = UnitDefs[defID]
+	if not (anchor and ud and anchor.finished and ud.customParams.partof == anchor.defName) then
+		return nil, "that is not one of its parts"
+	end
+	local y = Spring.GetGroundHeight(x, z)
+	if Spring.Pos2BuildPos then x, y, z = Spring.Pos2BuildPos(defID, x, y, z, facing) end -- snapped as the preview is
+	if Spring.TestBuildOrder(defID, x, y, z, facing) == 0 then
+		return nil, "the ground is blocked"
+	end
+	local yard = NearestYard(x, z)
+	if not yard then return nil, "there is no builder's yard to build it" end
+	lastRefusal = nil
+	local part = SitePart:Begin(defID, x, y, z, facing, false, anchor.oid)
+	if not part then return nil, lastRefusal or "it can't go there" end
+	part:SetYard(yard.oid)
+	yard:AddSite(part.oid)
+	return part
+end
+
+-- From gui_site_parts.lua
+function gadget:RecvLuaMsg(msg, playerID)
+	local anchorID, defID, x, z, facing = msg:match("^indpart (%d+) (%d+) ([%-%d%.]+) ([%-%d%.]+) (%d)$")
+	if not anchorID then return false end
+	local _, _, spectator = Spring.GetPlayerInfo(playerID, false)
+	if spectator then return true end
+	local part, why = Place(tonumber(anchorID), tonumber(defID), tonumber(x), tonumber(z), tonumber(facing))
+	if not part and Spring.SendMessageToPlayer then
+		Spring.SendMessageToPlayer(playerID, "Can't place that: " .. why)
+	end
+	return true
+end
+
 -- The building this is a part of, while there is one
 SitePart.Anchor = function(self)
 	local anchor = self.anchorOid and State.Get(self.anchorOid)
@@ -107,6 +160,7 @@ SitePart.InfoLines = function(self)
 end
 
 GG.SiteRules = SiteRules
+GG.Sites = { Place = Place }
 
 else
 -- UNSYNCED

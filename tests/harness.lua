@@ -89,7 +89,7 @@ function H.New(opts)
 		{ name = "cottage", xsize = 12, zsize = 6, buildTime = opts.buildTime or 5, customParams = { object = "home", costs = "{bricks=4}",
 			residents = tostring(opts.residents or 2), stores = "{bread=6}" } },
 		-- a windmill is an anchor: its parts are in its build menu (see production_sites.lua)
-		{ name = "anchormill", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "producer", costs = "{bricks=4}", anchor = "true",
+		{ name = "anchormill", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "producer", costs = "{bricks=4}",
 			stores = "{wheat=6,flour=6}", recipe = "{inputs={wheat=2},output='flour',amount=1,work=6}" } },
 		{ name = "mill_shed", xsize = 2, zsize = 2, buildTime = opts.buildTime or 5, customParams = { object = "sitepart", partof = "anchormill", within = "12", costs = "{bricks=2}" } },
 		{ name = "bigtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=25}" } },

@@ -281,24 +281,6 @@ GG.Deliver.Fetch = function(workerUnitID, targetUnitID, sourceUnitID, goods)
 	return GG.Deliver.result[workerUnitID] == true
 end
 
--- Does this unitdef offer parts of a composite site? (unitdefs_post.lua flags them)
-local function IsAnchor(unitDefID)
-	local cp = UnitDefs[unitDefID].customParams
-	return cp and cp.anchor == "true"
-end
-
--- The finished yard nearest to a place
-local function NearestYard(x, z)
-	local best, bestD
-	GG.State.ForEach(function(o)
-		if o.type == "yard" and o.finished and o.unitID then
-			local d = (o.xyz[1] - x) ^ 2 + (o.xyz[3] - z) ^ 2
-			if not bestD or d < bestD then best, bestD = o, d end
-		end
-	end)
-	return best
-end
-
 AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
 	if cmdID == CMD_DELIVER then
 		--Spring.Echo("CMD_DELIVER issued to", unitID, deliverys[unitID])
@@ -399,49 +381,34 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 		buildsites[unitID] = buildsite
 		worker.idle = false
 		return true
-	elseif cmdID < 0 and (UnitDefs[unitDefID].name == "log_buildersyard" or IsAnchor(unitDefID)) then
-		-- A build order for the yard, or for an anchor (a mill, offering its parts). The site is
-		-- ours either way, and a yard builds it.
-		local ud = UnitDefs[-cmdID]
-		local cp = ud.customParams
-		local giver = GG.GetObjectFromID(unitID)
-		-- The engine makes this test too, but only after we have placed the site
-		local x, y, z, facing = unpack(cmdParams)
-		if not (x and z) then
-			-- queued like a factory's unit: there is no place to build it
-			return false
-		end
-		if Spring.TestBuildOrder(-cmdID, x, y, z, facing or 0) == 0 then
-			Spring.Echo("Can't build " .. ud.name .. " there: the ground is blocked")
-			return false
-		end
-		-- Refused, not an error: after an error here the engine lets the order through, and the
-		-- yard builds it (and whatever is queued after it) by itself, with no object to go with it
-		local class = GG.ObjectFactory[cp.object]
-		if not class then
-			Spring.Echo("Can't build " .. ud.name .. ": there is no class '" .. tostring(cp.object)
-				.. "'. The gadget that makes it did not load: look for \"Failed to load\" near the top of infolog.txt")
-			return false
-		end
-		local yard = giver
-		local anchorOid
-		if giver.type ~= "yard" then
-			-- a part of an anchor: the nearest yard builds it
-			anchorOid = giver.oid
-			yard = NearestYard(x, z)
-			if not yard then
-				Spring.Echo("Can't build " .. ud.name .. ": there is no builder's yard to build it")
+	elseif UnitDefs[unitDefID].name == "log_buildersyard" then
+		if cmdID < 0 then
+			local ud = UnitDefs[-cmdID]
+			local cp = ud.customParams
+			local yard = GG.GetObjectFromID(unitID)
+			-- The engine makes this test too, but only after we have placed the site
+			local x, y, z, facing = unpack(cmdParams)
+			if x and Spring.TestBuildOrder(-cmdID, x, y, z, facing or 0) == 0 then
+				Spring.Echo("Can't build " .. ud.name .. " there: the ground is blocked")
 				return false
 			end
-		end
-		local site = class:Begin(-cmdID, x, y, z, facing, false, anchorOid)
-		if not site then
-			return false -- it can't go there
-		end
-		site:SetYard(yard.oid)
-		yard:AddSite(site.oid)
-		if site.luaPlaced then
-			return false -- placed: the yard must not try to build it as well
+			-- Refused, not an error: after an error here the engine lets the order through, and the
+			-- yard builds it (and whatever is queued after it) by itself, with no object to go with it
+			local class = GG.ObjectFactory[cp.object]
+			if not class then
+				Spring.Echo("Can't build " .. ud.name .. ": there is no class '" .. tostring(cp.object)
+					.. "'. The gadget that makes it did not load: look for \"Failed to load\" near the top of infolog.txt")
+				return false
+			end
+			local site = class:Begin(-cmdID,unpack(cmdParams))
+			if not site then
+				return false -- it can't go there
+			end
+			site:SetYard(yard.oid)
+			yard:AddSite(site.oid)
+			if site.luaPlaced then
+				return false -- placed: the yard must not try to build it as well
+			end
 		end
 		return true
 	else

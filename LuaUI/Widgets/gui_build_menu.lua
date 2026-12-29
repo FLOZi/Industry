@@ -46,39 +46,47 @@ local function Costs(ud)
 	return costs
 end
 
--- The build commands the selection offers: { {unitDefID, name, cost, pic}, ... } in name order
+-- One entry of the menu for a unitdef: { id, name, cost, short, pic }. `stock` is what the selected
+-- unit has in store, to show what is lacking in red; a part of a composite site is paid for from
+-- the yard that builds it, not from the anchor that is selected, so nothing is lacking for it.
+local function Option(unitDefID, stock, isPart)
+	local ud = UnitDefs[unitDefID]
+	local costs = Costs(ud)
+	local names, parts, short = {}, {}, false
+	for goods in pairs(costs) do names[#names + 1] = goods end
+	table.sort(names)
+	for _, goods in ipairs(names) do
+		local text = Escape(goods .. " " .. costs[goods])
+		if not isPart and (stock[goods] or 0) < costs[goods] then
+			short = true
+			text = '<span class="lack">' .. text .. '</span>' -- what is missing, in red
+		end
+		parts[#parts + 1] = text
+	end
+	return {
+		id = unitDefID,
+		name = DisplayName(ud),
+		cost = table.concat(parts, ", "),
+		short = short,
+		pic = ud.buildpicname or (ud.name .. ".png"),
+	}
+end
+
+-- The build commands the selection offers, and the parts of it if it is an anchor (see
+-- gui_site_parts.lua): { {id, name, cost, short, pic}, ... } in name order
 local function BuildOptions()
 	local options = {}
 	-- what the builder has in store: the first selected unit's stock, as cmd_distIcon.lua has it
 	local builder = Spring.GetSelectedUnits()[1]
 	local stock = builder and WG.industry and WG.industry.resources[builder] or {}
 	for _, desc in ipairs(Spring.GetActiveCmdDescs() or {}) do
-		if type(desc) == "table" and type(desc.id) == "number" and desc.id < 0 then
-			local ud = UnitDefs[-desc.id]
-			if ud then
-				local costs = Costs(ud)
-				local names, parts, short = {}, {}, false
-				for goods in pairs(costs) do names[#names + 1] = goods end
-				table.sort(names)
-				for _, goods in ipairs(names) do
-					local text = Escape(goods .. " " .. costs[goods])
-					-- (a part of a composite site is paid for from a yard's stock, not the anchor's, which is
-					-- what is selected, so there is nothing to compare it with)
-					local fromYard = ud.customParams and ud.customParams.partof
-					if not fromYard and (stock[goods] or 0) < costs[goods] then
-						short = true
-						text = '<span class="lack">' .. text .. '</span>' -- what is missing, in red
-					end
-					parts[#parts + 1] = text
-				end
-				options[#options + 1] = {
-					id = -desc.id,
-					name = DisplayName(ud),
-					cost = table.concat(parts, ", "),
-					short = short,
-					pic = ud.buildpicname or (ud.name .. ".png"),
-				}
-			end
+		if type(desc) == "table" and type(desc.id) == "number" and desc.id < 0 and UnitDefs[-desc.id] then
+			options[#options + 1] = Option(-desc.id, stock, false)
+		end
+	end
+	if builder and WG.siteParts then
+		for _, id in ipairs(WG.siteParts.Parts(builder)) do
+			options[#options + 1] = Option(id, stock, true)
 		end
 	end
 	table.sort(options, function(a, b) return a.name < b.name end)
@@ -102,6 +110,10 @@ end
 function widget.Build(a, b)
 	local unitDefID = tonumber(a) or tonumber(b)
 	if not unitDefID then return end
+	if WG.siteParts and WG.siteParts.IsPart(unitDefID) then -- a part of the selected anchor
+		WG.siteParts.Begin(unitDefID)
+		return
+	end
 	for index, desc in ipairs(Spring.GetActiveCmdDescs() or {}) do
 		if type(desc) == "table" and desc.id == -unitDefID then
 			Spring.SetActiveCommand(index, 1, true, false, false, false, false, false)

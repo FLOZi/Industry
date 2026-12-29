@@ -24,14 +24,22 @@ local function anchor(w, x, z)
 	local State = w.G.GG.State
 	return State.classes.producer:Begin("anchormill", x, 0, z, 0, true)
 end
--- orders the anchor to place a part: returns the new site (nil if refused)
+-- the player's click, as gui_site_parts.lua sends it: returns the new site (nil if refused) and
+-- what the player was told
+local function send(w, msg)
+	for _, g in ipairs(w.gadgets) do
+		if g.gadget.RecvLuaMsg and g.gadget:RecvLuaMsg(msg, 0) then return true end
+	end
+	return false
+end
 local function order(w, State, from, x, z)
 	local before = {}
 	State.ForEach(function(o) before[o.oid] = true end)
-	w.G.Spring.GiveOrderToUnit(from.unitID, -w.def.mill_shed.id, { x, 0, z, 0 }, {})
+	local told = #w.replies
+	send(w, string.format("indpart %d %d %d %d 0", from.unitID, w.def.mill_shed.id, x, z))
 	local site
 	State.ForEach(function(o) if not before[o.oid] and o.type == "sitepart" then site = o end end)
-	return site
+	return site, w.replies[#w.replies + (#w.replies > told and 0 or 1)] -- the new message, if any
 end
 
 test("a part ordered from the anchor is the anchor's, and the yard builds it", function()
@@ -50,9 +58,11 @@ end)
 test("a part too far from its anchor is refused, with the reason", function()
 	local w, State = started()
 	local mill = anchor(w, 2000, 2000)
-	eq(order(w, State, mill, 2000 + 13 * 16, 2000), nil, "13 squares is too far")
+	local site, told = order(w, State, mill, 2000 + 13 * 16, 2000)
+	eq(site, nil, "13 squares is too far")
+	truthy(told and told:find("too far from the"), tostring(told))
 	eq(#ofType(State, "sitepart"), 0, "nothing is left behind")
-	truthy(order(w, State, mill, 2000 + 12 * 16, 2000), "12 squares is the limit")
+	truthy(order(w, State, mill, 2000 + 11 * 16, 2000), "11 squares is near enough (the spot is snapped to the grid first, as the engine does)")
 end)
 
 test("a part belongs to the anchor it was chosen from, not the nearest", function()
@@ -120,14 +130,18 @@ test("a saved game keeps the part's anchor", function()
 	truthy(again:Working())
 end)
 
-test("an order with no place, as a factory's queue would give, is refused without an error", function()
+test("only the anchor's own parts, from a finished anchor, from a real unit", function()
 	local w, State = started()
 	local mill = anchor(w, 2000, 2000)
-	local ok = pcall(w.G.Spring.GiveOrderToUnit, mill.unitID, -w.def.mill_shed.id, {}, {})
-	truthy(ok, "no error")
-	eq(#ofType(State, "sitepart"), 0)
 	local yard = ofType(State, "yard")[1]
-	truthy(pcall(w.G.Spring.GiveOrderToUnit, yard.unitID, -w.def.test.id, {}, {}), "nor for the yard")
+	send(w, string.format("indpart %d %d 2100 2000 0", yard.unitID, w.def.mill_shed.id))
+	eq(#ofType(State, "sitepart"), 0, "a yard does not have it")
+	send(w, string.format("indpart %d %d 2100 2000 0", mill.unitID, w.def.test.id))
+	eq(#ofType(State, "sitepart"), 0, "nor is a test unit one of its parts")
+	send(w, string.format("indpart %d %d 2100 2000 0", 99999, w.def.mill_shed.id))
+	eq(#ofType(State, "sitepart"), 0, "nor a unit that is not there")
+	send(w, "indpart garbage")
+	eq(#ofType(State, "sitepart"), 0)
 end)
 
 print(("sites: %d passed, %d failed"):format(passed, failed))

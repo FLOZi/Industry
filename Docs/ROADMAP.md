@@ -234,12 +234,16 @@ Status: done, confirmed in the engine.
     builders to the construction in the usual way.
 - First slice, written (stub tests only, not yet seen in the engine): the windmill is an anchor
   and the placeholder `Mill Shed` (test model) is its part.
-  - `unitdefs_post.lua` gives an anchor its parts as build options (any unit that names it in
-    `customParams.partof`) and makes it a builder, so selecting the mill shows the shed in the
-    build menu. Parts are `nobuild`, so they are not in the yard's menu.
-  - The order goes to the anchor and `cmd_deliver.lua` places it, the same path as the yard's
-    (`TestBuildOrder`, then the class's `Begin`, refused if it returns nil); the nearest finished
-    yard builds it and allocates builders as usual.
+  - The parts are not engine build options. An anchor has a yardmap, and to the engine a
+    building with a yardmap and build options is a factory: choosing an option queues it there
+    and then, with no say in where (and `canMove` does not change that). So the build menu lists
+    the selected anchor's parts itself (any unit whose `customParams.partof` is the anchor), and
+    `gui_site_parts.lua` places them: its own preview (the footprint, green or red, the reason
+    by the pointer, and a ring for the range), a left click to place (shift keeps the part
+    ready), right click or escape to put it away. The click is `indpart <anchor> <part> <x> <z>
+    <facing>` to `production_sites.lua`, which places the site, checks the ground
+    (`TestBuildOrder`) and the rules again, and gives it to the nearest finished yard to
+    build, which allocates builders as usual. Parts are `nobuild`, so not in the yard's menu.
   - The class is `sitepart` (`production_sites.lua`). Its `Begin` checks the rules with
     `SiteRules.Try` (`LuaRules/Includes/siterules.lua`, pure Lua), which reads them from the part's
     customParams: `partof`, `within` (squares from the middle of the anchor; the shed has 12). A
@@ -247,9 +251,8 @@ Status: done, confirmed in the engine.
     goes to the nearest anchor of its kind, or is refused.
   - The anchor's oid is saved on the part. With the anchor gone the part stays but is not
     `Working()`, and its info says so.
-  - Not yet: a red preview with the reason (the engine's preview shows green and the click is
-    refused, with the reason in the console), the mask for reserved ground, other rules
-    (`max`, `touches`), and a real part model.
+  - Not yet: the mask for reserved ground, other rules (`max`, `touches`), a part model that is
+    not a test box, and rotating the part (always facing 0).
 - New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a
   chimney) so the placement rules can be tested.
 - Worker allocation: the player can weight which buildings the labour pool fills first, or
