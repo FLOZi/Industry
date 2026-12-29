@@ -99,11 +99,25 @@ local function NearestAnchor(partof, x, z)
 end
 
 -- The anchor the player chose the part from (gui_site_parts.lua tells us before the yard's
--- build order, as the order itself says only which yard), if it is one the part belongs to
+-- build order, as the order itself says only which yard)
 local chosenOid
-local function ChosenAnchor(partof)
+
+-- The chosen anchor, if it is of the kind `partof` and has a unit: finished or not (a part may
+-- be placed against an anchor still being built, if its class allows: SitePart.Begin does not,
+-- and checks for itself)
+local function Chosen(partof)
 	local anchor = chosenOid and State.Get(chosenOid)
-	if anchor and anchor.defName == partof and anchor.finished and anchor.unitID then return anchor end
+	if anchor and anchor.defName == partof and anchor.unitID then return anchor end
+end
+
+-- What an unsynced gadget can read: the chosen anchor's unit ID, 0 for none
+local function Publish(anchor)
+	chosenOid = anchor and anchor.oid or nil
+	Spring.SetGameRulesParam("siteAnchor", anchor and anchor.unitID or 0, { public = true })
+end
+
+function gadget:Initialize()
+	Publish(nil)
 end
 
 function gadget:RecvLuaMsg(msg, playerID)
@@ -111,8 +125,7 @@ function gadget:RecvLuaMsg(msg, playerID)
 	if not unitID then return false end
 	local _, _, spectator = Spring.GetPlayerInfo(playerID, false)
 	if spectator then return true end
-	local anchor = State.GetByUnit(tonumber(unitID))
-	chosenOid = anchor and anchor.oid or nil -- 0, or not a unit of ours: none
+	Publish(State.GetByUnit(tonumber(unitID))) -- 0, or not a unit of ours: none
 	return true
 end
 
@@ -122,7 +135,9 @@ SitePart.Begin = function(cls, defName, x, y, z, facing, noBuild, anchorOid)
 	if not x then return nil end
 	defName = UnitDefs[defName] and UnitDefs[defName].name or defName -- (a unitdef ID, from the build order)
 	local rules = RulesOf(defName)
-	local anchor = anchorOid and State.Get(anchorOid) or ChosenAnchor(rules.partof) or NearestAnchor(rules.partof, x, z)
+	local chosen = Chosen(rules.partof)
+	if chosen and not chosen.finished then chosen = nil end -- a part needs a finished anchor
+	local anchor = anchorOid and State.Get(anchorOid) or chosen or NearestAnchor(rules.partof, x, z)
 	if not anchor or anchor.defName ~= rules.partof or not anchor.unitID then
 		return Refuse("there is no " .. tostring(rules.anchorName) .. " for it to belong to")
 	end
@@ -220,7 +235,7 @@ function gadget:GameFrame(frame)
 end
 
 GG.SiteRules = SiteRules
-GG.Sites = { Sweep = SweepReserved }
+GG.Sites = { Sweep = SweepReserved, Chosen = Chosen }
 
 else
 -- UNSYNCED

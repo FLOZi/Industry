@@ -251,5 +251,22 @@ test("a part can stand on the ground its anchor reserves, but not on a field", f
 	truthy(order(w, State, mill, 2330, 2000), "and off it")
 end)
 
+test("GG.Sites.Chosen: the chosen anchor of the kind, finished or not, and it is published", function()
+	local w, State = started({ buildTime = 600 })
+	local Sites = w.G.GG.Sites
+	local mill = State.classes.producer:Begin("anchormill", 2000, 0, 2000, 0, false) -- a site, not built
+	truthy(mill.unitID and not mill.finished)
+	eq(w.gameRules.siteAnchor, 0, "none to start with")
+	eq(Sites.Chosen("anchormill"), nil)
+	send(w, "indanchor " .. mill.unitID)
+	eq(Sites.Chosen("anchormill"), mill, "unfinished, but chosen")
+	eq(Sites.Chosen("mill"), nil, "of another kind")
+	eq(w.gameRules.siteAnchor, mill.unitID, "published for unsynced code")
+	eq(State.classes.sitepart:Begin("mill_shed", 2100, 0, 2000, 0, true), nil, "but a part of ours needs it finished")
+	send(w, "indanchor 0")
+	eq(Sites.Chosen("anchormill"), nil)
+	eq(w.gameRules.siteAnchor, 0)
+end)
+
 print(("sites: %d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

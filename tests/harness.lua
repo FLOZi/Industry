@@ -275,7 +275,7 @@ function H.New(opts)
 	S.IsCheatingEnabled = function() return world.cheats ~= false end
 	S.SendMessageToPlayer = function(_, text) world.replies[#world.replies + 1] = text end
 	S.SetCustomCommandDrawData = function() end
-	S.SetGameRulesParam = function() end
+	S.SetGameRulesParam = function(name, value) world.gameRules = world.gameRules or {}; world.gameRules[name] = value end
 	-- walking speed, as far as hunger is concerned: units start at 1.6 and it can be changed
 	S.GetUnitMoveTypeData = function(id) return units[id] and { maxSpeed = units[id].maxSpeed or 1.6 } end
 	S.MoveCtrl = { SetRotation = function() end, SetRotationVelocity = function() end,
