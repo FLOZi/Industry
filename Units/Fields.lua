@@ -42,6 +42,7 @@ local field_post = FieldCorner:New{
 	buildTime			= 5,
 	customParams = {
 		object = "fieldpost",
+		partof = "field_gate", -- chosen from the gate's menu, and joins its field
 		normaltex = "unittextures/field_post_normal.png",
 		costs = {
 			timber = 1,

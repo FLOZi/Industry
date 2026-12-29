@@ -39,7 +39,7 @@ local env = setmetatable({
 			return "ground", { aim[1], 0, aim[2] }
 		end,
 		TestBuildOrder = function(...) return w.G.Spring.TestBuildOrder(...) end,
-		GetGameRulesParam = function(name) return name == "CMD_JOIN_POST" and JOIN or nil end,
+		GetGameRulesParam = function(name) return name == "CMD_JOIN_POST" and JOIN or w.gameRules[name] end,
 		GetUnitDefID = function(id) return w.units[id].def.id end,
 		GetUnitsInCylinder = function(x, z, r)
 			local list = {}
@@ -222,6 +222,19 @@ do
 end
 
 active = POST
+do -- chosen from a gate's menu: that field's outline is the one shown, and the one joined
+	hover = nil
+	local far = spawn("field_gate", 3200, 2400); step()
+	env.Spring.SendLuaRulesMsg("indanchor " .. gate.unitID)
+	draw(1360, 1100); check(green() == 2 and grey() == 1 and not text, "the first field's, though another is being laid out")
+	gate.state = 2; step()
+	draw(1360, 1100); check(text and text:find("crop in this field"), "refused, not given to another")
+	gate.state = 0; step()
+	env.Spring.SendLuaRulesMsg("indanchor " .. far.unitID)
+	draw(1360, 1100); check(green() == 1 and grey() == 0 and not text, "one line, from the far gate")
+	env.Spring.SendLuaRulesMsg("indanchor 0")
+	w.G.Spring.DestroyUnit(far.unitID); step()
+end
 -- a field still to be built is marked out, whether or not anything is being placed
 active = nil
 draw(0, 0); check(planned() == 1 and #lines == 1, "one line, from the second gate to its only post: " .. planned())

@@ -26,11 +26,14 @@ if (gadgetHandler:IsSyncedCode()) then
 -- * More posts can be added while the field is fallow: when it first forms, and for
 --   FALLOW_TICKS after each harvest. It stays fallow, with its old outline, until every
 --   post it is waiting for is built, and for as long as the player has a post to place.
--- * A new post joins the latest field that has not formed yet, or else the nearest
---   fallow one, and is refused if that would make it overlap another: see
+-- * Posts are in the gate's build menu, as the parts of a composite site are in their anchor's
+--   (customParams.partof: see production_sites.lua, though a post is not a sitepart), and join
+--   the field of the gate they were chosen from. Placed any other way (the dev commands, a
+--   test) a post joins the latest field that has not formed yet, or else the nearest fallow
+--   one. It is refused if it would make the field overlap another: see
 --   LuaRules/Includes/fieldplan.lua. gui_fields.lua shows this before it is placed.
--- * Neighbouring fields can share a post: the yard's "Join Post" command adds a post that
---   already exists to the field that a new post there would have joined.
+-- * Neighbouring fields can share a post: "placing" a post on one that is there already adds
+--   that one to the field, and so does the yard's "Join Post" command.
 --
 -- Sowing and harvesting are done on foot, at a walk. A worker claims a furrow, goes to its
 -- nearer end and walks it (CMD_WORK), then claims the next: the nearest one left in the
@@ -358,6 +361,17 @@ local function Plans()
 	return plans
 end
 
+-- The field whose gate the player is choosing posts from, if any (production_sites.lua)
+local function Chosen()
+	return GG.Sites and GG.Sites.Chosen("field_gate")
+end
+
+-- What would come of a post at x, z: see FieldPlan.Try
+local function Try(x, z, joining)
+	local chosen = Chosen()
+	return FieldPlan.Try(Plans(), x, z, joining, chosen and chosen.oid)
+end
+
 -- Tells gui_fields.lua about any field whose plan has changed.
 -- Runtime only: sentPlans[oid] = what was last sent, as text
 local sentPlans = {}
@@ -371,11 +385,12 @@ local function SendPlans()
 	for _, plan in ipairs(Plans()) do
 		local formed, open = plan.formed and 1 or 0, plan.open and 1 or 0
 		local corners, outline = Text(plan.corners), Text(plan.outline)
-		local text = table.concat({ formed, open, corners, outline }, "|")
+		local gateID = State.Get(plan.oid).unitID or 0
+		local text = table.concat({ formed, open, corners, outline, gateID }, "|")
 		present[plan.oid] = true
 		if sentPlans[plan.oid] ~= text then
 			sentPlans[plan.oid] = text
-			SendToUnsynced("FieldPlan", plan.oid, formed, open, corners, outline)
+			SendToUnsynced("FieldPlan", plan.oid, formed, open, corners, outline, gateID)
 		end
 	end
 	for oid in pairs(sentPlans) do
@@ -653,7 +668,8 @@ PostField.InfoLines = function(self)
 	return lines
 end
 
--- Is the player placing posts? No fallow field is sown while they are: gui_fields.lua says when.
+-- Is the player placing posts? The field they are for is not sown while they are, nor any
+-- if it is not known which that is: gui_fields.lua says when.
 -- Runtime only: it says so again if the gadgets are reloaded.
 local placing = false
 
@@ -666,7 +682,7 @@ PostField.Tick = function(self)
 	local crop = self:Crop()
 	if self.state == FALLOW then
 		self.fallowTicks = self.fallowTicks + 1
-		if placing then self.fallowTicks = math.min(self.fallowTicks, FALLOW_TICKS - PLACING_GRACE) end
+		if placing and (Chosen() or self) == self then self.fallowTicks = math.min(self.fallowTicks, FALLOW_TICKS - PLACING_GRACE) end
 		if self.fallowTicks >= FALLOW_TICKS and self:AllBuilt() then
 			self:LayFurrows()
 			self.yield = 0
@@ -928,7 +944,7 @@ end
 FieldPost.Begin = function(cls, defName, x, y, z, facing, noBuild)
 	if not x then return nil end
 	x, z = Snap(x), Snap(z)
-	local result = FieldPlan.Try(Plans(), x, z)
+	local result = Try(x, z)
 	if not result.ok then
 		return Refuse(result.reason)
 	end
@@ -955,7 +971,7 @@ FieldPost.OnDestroyed = function(self)
 end
 
 FieldPost.Join = function(self)
-	local result = FieldPlan.Try(Plans(), self.xyz[1], self.xyz[3], true)
+	local result = Try(self.xyz[1], self.xyz[3], true)
 	if not result.ok then
 		return Refuse(result.reason)
 	end

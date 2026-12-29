@@ -267,6 +267,10 @@ Status: done, confirmed in the engine.
     after a load too, and let go when the anchor is not in the game; the mill reserves 1. A part
     has `buildingMask = 0` to be allowed there, as a field's posts are, which would let it onto a
     field, so `SitePart.Begin` refuses a part on any field square.
+  - A field's gate offers its posts the same way (`partof = "field_gate"`), finished or not, and a
+    post joins the field of the gate it was chosen from. Posts are not `sitepart`s: a post can
+    belong to several fields (`fieldOids`), and `FieldPlan.Try` has their rules. They use only the
+    menu, `GG.Sites.Chosen` and the `siteAnchor` rules param. Stub tests only.
   - Not yet: a part model that is not a test box, rotating the part (always facing 0), a part
     that must not be near something (water, a road), and parts that need other parts.
 - New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a

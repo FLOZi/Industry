@@ -27,13 +27,17 @@ end
 -- Fields with posts still to be built are shown all the time: a faint line wherever their
 -- fence will be and is not yet.
 --
+-- The field is the one whose gate the post was chosen from: production_sites.lua says which that
+-- is, as a game rules param.
+--
 -- With a post to place, pointing at a post that is there already joins that one to the field
 -- instead, so that neighbours can share it. (The engine would only refuse to build on it, and
 -- gives no order at all, so the click is taken here: see MousePress.)
 --
 -- production_fields.lua keeps it up to date:
---   FieldPlan      oid, formed, open, corners, outline   see fieldplan.lua. formed and open
---                  are 0 or 1; the last two are text, "x z p x z p ...", with g for p at the gate
+--   FieldPlan      oid, formed, open, corners, outline, gateID   see fieldplan.lua. formed and open
+--                  are 0 or 1; corners and outline are text, "x z p x z p ...", with g for p at
+--                  the gate; gateID is the gate's unit ID
 --   FieldPlanGone  oid
 --------------------------------------------------------------------------------
 
@@ -88,9 +92,9 @@ local function Planned(plan)
 	return edges
 end
 
-local function OnPlan(_, oid, formed, open, corners, outline)
+local function OnPlan(_, oid, formed, open, corners, outline, gateID)
 	Drop(oid)
-	local plan = { oid = oid, formed = formed == 1, open = open == 1,
+	local plan = { oid = oid, gateID = gateID, formed = formed == 1, open = open == 1,
 		corners = Points(corners), outline = Points(outline) }
 	plan.planned = Planned(plan)
 	plans[#plans + 1] = plan
@@ -123,6 +127,14 @@ local function Snap(x)
 	return math.floor(x / GRID) * GRID + GRID / 2
 end
 
+-- The oid of the field whose gate the posts are being chosen from, if any (production_sites.lua)
+local function Chosen()
+	local gateID = Spring.GetGameRulesParam("siteAnchor") or 0
+	for _, plan in ipairs(gateID ~= 0 and plans or {}) do
+		if plan.gateID == gateID then return plan.oid end
+	end
+end
+
 -- What is being placed, and what would come of it: x, z, result (from FieldPlan.Try), and the
 -- unit ID of the post if it is one to join; or nil if it is nothing to do with us
 local function Aim()
@@ -135,12 +147,12 @@ local function Aim()
 	if unitID then
 		local x, _, z = Spring.GetUnitPosition(unitID)
 		x, z = Snap(x), Snap(z)
-		return x, z, FieldPlan.Try(plans, x, z, true), unitID
+		return x, z, FieldPlan.Try(plans, x, z, true, Chosen()), unitID
 	elseif not joinCommand then
 		local what, pos = Spring.TraceScreenRay(mx, my, true)
 		if what ~= "ground" then return nil end
 		local x, z = Snap(pos[1]), Snap(pos[3])
-		local result = FieldPlan.Try(plans, x, z)
+		local result = FieldPlan.Try(plans, x, z, false, Chosen())
 		if result.ok and Spring.TestBuildOrder(postDefID, x, pos[2], z, 0) == 0 then
 			result.ok, result.reason = false, "the ground is blocked"
 		end

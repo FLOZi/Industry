@@ -12,6 +12,8 @@
 --                      is two points here, its two posts: see Shape
 --            open      can posts be added to it now?
 --   plans  Array of them, in oid order
+--   chosen The oid of the field whose gate the post was chosen from, if it was: it goes to that
+--          one or none. Otherwise it is worked out: see Choose
 --------------------------------------------------------------------------------
 
 local FieldShape = VFS.Include("LuaRules/Includes/fieldshape.lua", nil, VFS.ZIP)
@@ -69,7 +71,17 @@ end
 -- The field that a post at x, z joins: the latest that has not formed yet, or else the
 -- nearest that is open. joining: the post is there already, so not one that it belongs to; and
 -- if it belongs to the one that is being laid out, none at all, and returns why as well.
-function FieldPlan.Choose(plans, x, z, joining)
+function FieldPlan.Choose(plans, x, z, joining, chosen)
+	for _, plan in ipairs(chosen and plans or {}) do
+		if plan.oid == chosen then
+			if not plan.open then
+				return nil, "there is a crop in this field (posts can only be added while it is fallow)"
+			elseif joining and HasCorner(plan, x, z) then
+				return nil, "it is one of this field's posts already"
+			end
+			return plan
+		end
+	end
 	local forming, nearest, nearestDistance
 	for _, plan in ipairs(plans) do
 		if plan.open then
@@ -97,8 +109,8 @@ end
 --            it is just the corners, and not closed
 --   index    which point of it is the post
 --   other    the shape of the field that is in the way, if that is the reason
-function FieldPlan.Try(plans, x, z, joining)
-	local plan, why = FieldPlan.Choose(plans, x, z, joining)
+function FieldPlan.Try(plans, x, z, joining, chosen)
+	local plan, why = FieldPlan.Choose(plans, x, z, joining, chosen)
 	if not plan then
 		return { ok = false, reason = why or joining and "place a gate first, for the field that is to share it"
 			or "place a gate first (posts can only be added to a fallow field)" }

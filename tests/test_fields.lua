@@ -114,6 +114,42 @@ test("a post joins the nearest of several fallow fields", function()
 	eq(#a.posts, 4); eq(#b.posts, 5)
 end)
 
+-- What gui_site_parts.lua says when a post is chosen from a gate's menu (or, with none, is put away)
+local function choose(w, gate)
+	for _, g in ipairs(w.gadgets) do
+		if g.gadget.RecvLuaMsg and g.gadget:RecvLuaMsg("indanchor " .. (gate and gate.unitID or 0), 0) then return end
+	end
+	error("nobody took the message")
+end
+
+test("a post joins the field whose gate it was chosen from, wherever it is", function()
+	local w, State, yard, place, spawn, join = started()
+	local a, _, a3 = square(spawn, 1200, 1200)
+	local b = square(spawn, 2200, 1200)
+	local new = place("field_gate", 1200, 2400) -- not built yet, and would get the next post
+	choose(w, a)
+	truthy(place("field_post", 1840, 1360), "nearer to the second field"); eq(#a.posts, 5); eq(#b.posts, 4); eq(#new.posts, 1)
+	choose(w, new)
+	truthy(not new.finished)
+	truthy(place("field_post", 1520, 2400), "a gate still to be built has posts already"); eq(#new.posts, 2)
+	join(a3); eq(#new.posts, 3, "an existing post is shared with it too"); eq(#a3.fieldOids, 2)
+	join(a3); eq(#new.posts, 3, "once")
+	b.state = 2; choose(w, b)
+	eq(place("field_post", 2360, 1100), nil, "a crop is in, and it does not go to another field instead")
+	eq(#a.posts, 5); eq(#new.posts, 3)
+	choose(w, nil)
+	truthy(place("field_post", 1360, 2560)); eq(#new.posts, 4, "with none chosen it is worked out, as before")
+end)
+
+test("only the field that posts are being chosen for waits to be sown", function()
+	local w, State, yard, place, spawn = started()
+	local a, b = square(spawn, 1200, 1200), square(spawn, 2200, 1200)
+	for _, g in ipairs(w.gadgets) do if g.gadget.RecvLuaMsg then g.gadget:RecvLuaMsg("placingposts 1", 0) end end
+	choose(w, a)
+	w.Step(2000)
+	eq(a.state, 0, "waits"); truthy(b.state ~= 0, "the other does not")
+end)
+
 test("neighbours share posts", function()
 	local w, State, yard, place, spawn, join = started()
 	local a, a2, a3 = square(spawn, 1200, 1200)
