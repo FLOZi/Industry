@@ -198,6 +198,32 @@ Status: done, confirmed in the engine.
 - Placement rules for multi-part industrial sites. Decide first between `buildingMask` and
   Lua-side placement validation. (Fields now use the mask to keep buildings off, see
   `production_fields.lua`: it is per map square, and Lua can set but not read it.)
+- Design notes from the fields thread (its recommendations, not yet agreed). Fields already use
+  both the mask and Lua (commits c65e05e, 3f45605):
+  - Split: the mask answers "may this kind of building stand on this ground?" (field squares
+    are 2, normal ones 1, posts have `buildingMask = 0`; the engine's preview shows it with no
+    extra code). Lua (`fieldplan.lua`) answers anything about relationships: which site a part
+    joins, crossing edges, overlap, "touches water", "within n squares of the mill", "one chimney
+    per site", and the reason shown to the player.
+  - Limits: Lua can set the mask but not read it; it is per 16-elmo square and 16 bits; a unit's
+    mask is fixed in its unitdef; `Spring.CreateUnit` ignores it (the starting town, loading and
+    `ind_spawn` bypass it).
+  - Keeping them in step: one owner of the mask (move `Protect`, `Uncover` and `coverCount` out of
+    `production_fields.lua` into a shared module that counts each owner's claims and combines
+    their bits, before Phase 7 sets any); the mask is derived, never saved, and rebuilt from the
+    saved objects (cleared at the start of a load and in `Shutdown`); one pure rule function
+    (`FieldPlan.Try`, in `LuaRules/Includes`) for both preview and order, with the position
+    snapped the same way and facing included; the synced check has the final say.
+  - Enforcement: the class's `Begin` returns nil to refuse (the yard's `AllowCommand` in
+    `cmd_deliver.lua` already calls it after `TestBuildOrder`). Loading does not call `Begin`.
+    Preview: an unsynced gadget like `gui_fields.lua` draws the red and the reason, since the
+    engine's preview only knows the mask.
+  - For composite sites: one anchor unit owns the site, parts hold its oid; parts are real units
+    built by folk (`luaPlaced = true`); check against planned parts as well as finished ones.
+    Differently: let the player choose which site a part joins (or highlight it); rules as data
+    in customParams (`partOf`, `within`, `touches`, `max`); decide what happens to parts when
+    the anchor goes; use the mask only to reserve empty ground, and yardmap squares for ground
+    inside one building's own footprint (walkable, not buildable, as on the windmill).
 - New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a
   chimney) so the placement rules can be tested.
 - Worker allocation: the player can weight which buildings the labour pool fills first, or
