@@ -103,8 +103,8 @@ test("priority 0 takes no one, and is not a job on offer", function()
 	eq(w.G.GG.Arrivals.Census().jobs, 0, "the field is not hiring")
 	rehouse(w, State, 2)
 	w.Step(600)
-	eq(field.workerCount, 4)
-	eq(ofType(State, "yard")[1].workerCount, 5, "they went to the yard, which was hiring")
+	eq(field.workerCount, 0, "its idle workers were let go")
+	eq(ofType(State, "yard")[1].workerCount, 9, "they, and the two newcomers, went to the yard, which was hiring")
 end)
 
 test("fill now: a jobless person comes at once", function()
@@ -162,6 +162,36 @@ test("a saved game keeps its priorities", function()
 	local again = ofType(State, "producer")[1]
 	eq(again.priority, 5)
 	eq(rulesParam(w, again), 5)
+end)
+
+test("priority 0 lets go the workers who are idle, and they find work elsewhere", function()
+	local w, State = town()
+	local field = ofType(State, "postfield")[1]
+	local mill = ofType(State, "producer")[1]
+	w.Step(100)
+	local before = field.workerCount
+	truthy(before >= 2, "the field has workers to let go")
+	local ids = {}
+	for oid in pairs(field.workers) do ids[#ids + 1] = oid end
+	send(w, "indprio " .. field.unitID .. " down")
+	send(w, "indprio " .. field.unitID .. " down")
+	send(w, "indprio " .. field.unitID .. " down")
+	eq(field.priority, 0)
+	local idle = 0
+	for _, oid in ipairs(ids) do if not State.Get(oid).workplaceOid then idle = idle + 1 end end
+	truthy(idle > 0, "the idle ones were let go at once")
+	truthy(field.workerCount < before)
+	w.Step(300)
+	eq(field.workerCount, 0, "none are taken back while it is off")
+	for _, oid in ipairs(ids) do
+		local worker = State.Get(oid)
+		truthy(worker.workplaceOid ~= field.oid or worker.taskOid, "a worker is not on the off field unless he is finishing a job")
+	end
+	-- on again: nobody is out of work, so it has to ask (fill now), of a building that matters less
+	field:SetPriority(3)
+	ofType(State, "yard")[1]:SetPriority(1)
+	send(w, "indprio " .. field.unitID .. " fill")
+	eq(field.workerCount, 1, "hiring again")
 end)
 
 print(("labour: %d passed, %d failed"):format(passed, failed))

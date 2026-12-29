@@ -189,7 +189,8 @@ end
 -- The player sets how soon a building is filled with its priority (0 to 5, 3 to start with; see
 -- Building.priority): the highest first, the yard last among equals (it has room for ten, so
 -- would take everyone before the rest had a hand), then in the order they were made. Priority 0
--- is "no new workers", and it is not a job on offer, so it draws no newcomers either.
+-- is "no workers": no new ones, it is not a job on offer (so it draws no newcomers), and the idle
+-- ones it has are let go.
 -- "Fill now" takes someone for a place at once: a jobless person if there is one, else an idle
 -- worker from a building of lower priority.
 
@@ -220,7 +221,25 @@ local function Jobless()
 	return jobless
 end
 
+-- Priority 0 also lets go the workers a building has that are doing nothing (not one with a job
+-- in hand, who is let go once he has finished it, nor the porter, who is the yard's own); they
+-- are jobless then, and go to the vacancies of buildings that are hiring
+local function Release(building)
+	local going = {}
+	for oid in pairs(building.idleWorkers) do going[#going + 1] = oid end
+	for _, oid in ipairs(going) do
+		local w = State.Get(oid)
+		if w and not w.taskOid and oid ~= building.porterOid then
+			building:UnassignWorker(oid)
+			w.workplaceOid = nil
+		end
+	end
+end
+
 local function Employ()
+	for _, o in ipairs(Workplaces()) do
+		if o.priority == 0 and o.workerCount > 0 then Release(o) end
+	end
 	local jobless = Jobless()
 	if #jobless == 0 then return end
 	local vacancies = {}
@@ -278,7 +297,7 @@ local function FillNow(building)
 	return true
 end
 
-GG.Labour = { Employ = Employ, FillNow = FillNow }
+GG.Labour = { Employ = Employ, FillNow = FillNow, Release = Release }
 
 -- From gui_info_panel.lua:  indprio <unitID> up | down | fill
 function gadget:RecvLuaMsg(msg, playerID)
@@ -292,6 +311,7 @@ function gadget:RecvLuaMsg(msg, playerID)
 		building:SetPriority(building.priority + 1)
 	elseif action == "down" then
 		building:SetPriority(building.priority - 1)
+		if building.priority == 0 then Release(building) end
 	elseif action == "fill" then
 		local ok, why = FillNow(building)
 		if not ok and Spring.SendMessageToPlayer then Spring.SendMessageToPlayer(playerID, "Fill now: " .. why) end

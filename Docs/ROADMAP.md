@@ -23,7 +23,9 @@ loading saves from older versions for now.
 
 Worker allocation (Phase 7; the buttons crashed on first try, fixed in `fb17a10`):
 - [ ] [ - ], [ + ] and Fill now in the info panel work, and the number shown updates
-- [ ] A higher priority fills first; 0 shows "off" and the building takes no new workers
+- [ ] A higher priority fills first; 0 shows "off": the building takes no new workers and its
+      idle ones are let go (they go to other buildings that are hiring). `ind_spawn` staffs what it
+      spawns with up to 2 new workers of its own, which a newcomer does not
 - [ ] Fill now takes a jobless person first, then an idle worker from a lower-priority
       building, never a housekeeper
 - [ ] The priority survives a save and a load
@@ -367,8 +369,9 @@ Status: done, confirmed in the engine.
   fix who works where. The automatic allocation of Phase 3 stays the default.
   Done (stub tests only): each workplace has a priority, 0 to 5 and 3 to start with, set with
   [ - ] and [ + ] in the info panel (`indprio <unitID> up|down` to `settlement.lua`). The labour
-  pool fills the highest first, the yard last among equals. 0 is "no new workers", and is not a
-  job on offer, so it draws no newcomers. "Fill now" gives a building a worker at once: a jobless
+  pool fills the highest first, the yard last among equals. 0 is "no workers": no new ones, not a
+  job on offer (so it draws no newcomers), and the idle workers it has are let go (those with a job
+  in hand, once it is done; not the yard's porter), to be hired by buildings that are. "Fill now" gives a building a worker at once: a jobless
   person, else an idle worker (not a housekeeper, not one with a job in hand) from a building of
   lower priority. Priority is saved with the building (`Building.priority`).
   Still to do: fixing who works where.
