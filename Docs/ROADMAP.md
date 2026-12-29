@@ -278,7 +278,13 @@ Status: done, confirmed in the engine.
     needs a goods chain that is a long way off), so it keeps its test model. It has `touches`,
     so it can only go against the mill. Rotation is the usual Recoil keys: the facing comes with
     the order and the rules use the footprint as turned (`SiteRules.Half`), the preview too.
-  - Not yet: a part that must not be near something (water, a road), and parts that need other parts.
+  - Water, "must be in" or "must not be in": no rule of ours, the unitdef tags `minWaterDepth` and
+    `maxWaterDepth` (the engine's preview, `TestBuildOrder` and so `cmd_deliver.lua`'s check
+    all take them into account). Not tried yet: nothing has them, so it is not known how the
+    engine measures the depth over a footprint, and `Spring.CreateUnit` ignores them as it does
+    the mask. Their refusal says only that the ground is blocked.
+  - Not yet: a part that must not be near a road (with the roads phase), and parts that need
+    other parts.
 - New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a
   chimney) so the placement rules can be tested.
 - Worker allocation: the player can weight which buildings the labour pool fills first, or
