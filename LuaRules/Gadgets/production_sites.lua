@@ -37,6 +37,9 @@ if (gadgetHandler:IsSyncedCode()) then
 --   * If the anchor is lost the parts stay where they are but stop working (SitePart.Working).
 --     (A "demolish site" is for later.)
 --
+--   * An anchor can reserve ground round it (customParams.reserve, in squares) for its parts:
+--     see RESERVED GROUND below.
+--
 -- Parts that are placed any other way (the dev spawn commands, a test) belong to the nearest
 -- anchor of the right kind, if there is one in range; with none they are refused.
 --------------------------------------------------------------------------------
@@ -57,13 +60,30 @@ local function Refuse(reason)
 	return nil
 end
 
+local function DisplayName(ud)
+	return (ud.tooltip and ud.tooltip ~= "") and ud.tooltip or ud.name
+end
+
 -- The rules for a part: its customParams, ready for SiteRules
 local function RulesOf(defName)
-	local cp = UnitDefNames[defName].customParams
-	local rules = { partof = cp.partof, within = tonumber(cp.within) }
-	local anchorDef = rules.partof and UnitDefNames[rules.partof]
-	rules.anchorName = anchorDef and ((anchorDef.tooltip and anchorDef.tooltip ~= "") and anchorDef.tooltip or anchorDef.name)
-	return rules
+	local ud = UnitDefNames[defName]
+	local anchorDef = ud.customParams.partof and UnitDefNames[ud.customParams.partof]
+	return SiteRules.FromParams(ud.customParams, anchorDef and DisplayName(anchorDef), DisplayName(ud))
+end
+
+-- What SiteRules needs to know of this anchor and part besides where: how many of the part it
+-- has (planned ones too) and how big each is
+local function ContextOf(anchor, defName)
+	local count = 0
+	State.ForEach(function(o)
+		if o.type == "sitepart" and o.anchorOid == anchor.oid and o.defName == defName then count = count + 1 end
+	end)
+	local anchorDef, partDef = UnitDefNames[anchor.defName], UnitDefNames[defName]
+	return {
+		count = count,
+		anchorHalf = { anchorDef.xsize * 4, anchorDef.zsize * 4 }, -- xsize is in 8-elmo squares
+		partHalf = { partDef.xsize * 4, partDef.zsize * 4 },
+	}
 end
 
 -- The nearest finished anchor of the kind a part belongs to
@@ -106,8 +126,16 @@ SitePart.Begin = function(cls, defName, x, y, z, facing, noBuild, anchorOid)
 	if not anchor or anchor.defName ~= rules.partof or not anchor.unitID then
 		return Refuse("there is no " .. tostring(rules.anchorName) .. " for it to belong to")
 	end
-	local result = SiteRules.Try(rules, { anchor.xyz[1], anchor.xyz[3] }, x, z, SQUARE)
+	local result = SiteRules.Try(rules, { anchor.xyz[1], anchor.xyz[3] }, x, z, SQUARE, ContextOf(anchor, defName))
 	if not result.ok then return Refuse(result.reason) end
+	-- (its buildingMask is 0 so that it can go on the ground its anchor reserves: which lets it on
+	-- a field too, and the field is the field's)
+	local ud = UnitDefNames[defName]
+	for sx = math.floor((x - ud.xsize * 4) / SQUARE), math.ceil((x + ud.xsize * 4) / SQUARE) - 1 do
+		for sz = math.floor((z - ud.zsize * 4) / SQUARE), math.ceil((z + ud.zsize * 4) / SQUARE) - 1 do
+			if math.floor(GG.BuildingMask.Get(sx, sz) / 2) % 2 == 1 then return Refuse("it can't go on a field") end
+		end
+	end
 	local part = Building.Begin(cls, defName, x, y, z, facing, noBuild)
 	if part then part.anchorOid = anchor.oid end
 	return part
@@ -117,6 +145,15 @@ end
 SitePart.Anchor = function(self)
 	local anchor = self.anchorOid and State.Get(self.anchorOid)
 	return anchor and anchor.unitID and anchor or nil
+end
+
+-- The widget counts a part's anchor's parts to show the same refusals as we give
+SitePart.SendInfo = function(self)
+	Building.SendInfo(self)
+	local anchor = self:Anchor()
+	if self.unitID and anchor then
+		Spring.SetUnitRulesParam(self.unitID, "anchorUnit", anchor.unitID, { public = true })
+	end
 end
 
 -- A part works while its anchor stands
@@ -132,7 +169,58 @@ SitePart.InfoLines = function(self)
 	return lines
 end
 
+-- RESERVED GROUND
+-- An anchor may keep ground round it clear (customParams.reserve: how many squares beyond its
+-- footprint), so that parts that have to touch it have somewhere to go. Nothing ordinary can be
+-- built there (api_building_mask.lua); a part has buildingMask 0, like a field's posts, and can.
+-- The claims are derived from the anchors, never saved: this makes them again after a load, and
+-- lets go of those of anchors that have gone.
+local reserved = {} -- reserved[oid] = what the claim was made for
+local function ReserveName(oid) return "site " .. oid end
+
+local function ReserveSquares(anchor, margin)
+	local ud = UnitDefNames[anchor.defName]
+	local x, z = anchor.xyz[1], anchor.xyz[3]
+	local hx, hz = ud.xsize * 4, ud.zsize * 4
+	local x0, x1 = math.floor((x - hx) / SQUARE) - margin, math.ceil((x + hx) / SQUARE) - 1 + margin
+	local z0, z1 = math.floor((z - hz) / SQUARE) - margin, math.ceil((z + hz) / SQUARE) - 1 + margin
+	local xs, zs = {}, {}
+	for sx = x0, x1 do
+		for sz = z0, z1 do
+			xs[#xs + 1], zs[#zs + 1] = sx, sz
+		end
+	end
+	return xs, zs, table.concat({ x0, x1, z0, z1 }, ",")
+end
+
+local function SweepReserved()
+	local seen = {}
+	State.ForEach(function(o)
+		local ud = o.defName and o.unitID and UnitDefNames[o.defName]
+		local margin = ud and tonumber(ud.customParams.reserve)
+		if margin then
+			seen[o.oid] = true
+			local xs, zs, key = ReserveSquares(o, margin)
+			if reserved[o.oid] ~= key then
+				reserved[o.oid] = key
+				GG.BuildingMask.Claim(ReserveName(o.oid), xs, zs, { bars = { "normal" } })
+			end
+		end
+	end)
+	for oid in pairs(reserved) do
+		if not seen[oid] then
+			reserved[oid] = nil
+			GG.BuildingMask.Release(ReserveName(oid))
+		end
+	end
+end
+
+function gadget:GameFrame(frame)
+	if frame % 30 == 0 then SweepReserved() end
+end
+
 GG.SiteRules = SiteRules
+GG.Sites = { Sweep = SweepReserved }
 
 else
 -- UNSYNCED

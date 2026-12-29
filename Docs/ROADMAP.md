@@ -252,8 +252,19 @@ Status: done, confirmed in the engine.
     goes to the nearest anchor of its kind, or is refused.
   - The anchor's oid is saved on the part. With the anchor gone the part stays but is not
     `Working()`, and its info says so.
-  - Not yet: the mask for reserved ground, other rules (`max`, `touches`), a part model that is
-    not a test box, and rotating the part (always facing 0).
+  - More rules, in `siterules.lua`, from the part's customParams: `touches` (a side of the part
+    along a side of the anchor, to a quarter square) and `max` (how many of the part one anchor
+    may have, planned ones counted; the shed has 2). The preview counts them through a public
+    `anchorUnit` rules param on each part. Stub-tested only; `touches` has no unitdef using it
+    yet, so it is untried in the engine.
+  - Reserved ground: an anchor with customParams `reserve = n` claims the squares round its
+    footprint (n beyond it) through `GG.BuildingMask` as `"site <oid>"`, barring ordinary
+    buildings so that parts have room. The claims are made again by a sweep every 30 frames, so
+    after a load too, and let go when the anchor is not in the game; the mill reserves 1. A part
+    has `buildingMask = 0` to be allowed there, as a field's posts are, which would let it onto a
+    field, so `SitePart.Begin` refuses a part on any field square.
+  - Not yet: a part model that is not a test box, rotating the part (always facing 0), a part
+    that must not be near something (water, a road), and parts that need other parts.
 - New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a
   chimney) so the placement rules can be tested.
 - Worker allocation: the player can weight which buildings the labour pool fills first, or

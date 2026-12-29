@@ -111,7 +111,8 @@ check(post.footprintx == 1 and post.footprintz == 1 and post.yardmap == "o", "a 
 check(gate.footprintx == 3 and gate.footprintz == 3 and gate.yardmap:gsub("%s", "") == ("u"):rep(9), "a gate is 3x3 and can be walked through")
 check(post.buildingmask == 0, "a post can go on a field")
 for name, def in pairs(defs) do
-	check(name == "field_post" or (def.buildingmask or 1) == 1, name .. " can't be built on a field")
+	check(name == "field_post" or name == "mill_shed" -- (which SitePart.Begin keeps off fields)
+		or (def.buildingmask or 1) == 1, name .. " can't be built on a field")
 end
 check(gate.customparams.costs.timber == 2 and post.customparams.costs.timber == 1, "the gate's costs are its own")
 

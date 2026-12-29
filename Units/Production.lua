@@ -46,6 +46,7 @@ local mill = Building:New{
 	buildingGroundDecalSizeY	= 14,
 	customParams = {
 		object = "producer",
+		reserve = 1, -- squares kept clear round it for its parts (see production_sites.lua)
 		-- the roundhouse, in elmos from the middle of the footprint: where folk go to be at the mill
 		solid = { x = 0, z = 40, size = 64 },
 		normaltex = "unittextures/post_mill_normal.png",
@@ -76,10 +77,12 @@ local mill_shed = Building:New{
 	footprintX			= 3,
 	footprintZ			= 3,
 	yardmap				= SolidYardmap(3, 3),
+	buildingMask		= 0, -- can go on the ground the mill reserves (production_sites.lua)
 	customParams = {
 		object = "sitepart",
 		partof = "mill", -- its anchor (unitdefs_post.lua puts it in the mill's build options)
 		within = 12, -- squares from the middle of the mill (see siterules.lua)
+		max = 2, -- no more than this many to a mill
 		nobuild = true, -- not in the yard's menu
 		costs = {
 			bricks = 10,

@@ -98,6 +98,22 @@ local function Begin(unitDefID)
 	pending = { defID = unitDefID, anchorID = anchorID, yardID = yardID, waited = 0 }
 end
 
+-- What SiteRules needs besides where: how many of this part the anchor has (each says which
+-- unit is its anchor, public, in production_sites.lua) and the sizes of both
+local function Context()
+	local count = 0
+	for _, id in ipairs(Spring.GetTeamUnitsByDefs(Spring.GetMyTeamID(), { placing.defID }) or {}) do
+		if Spring.GetUnitRulesParam(id, "anchorUnit") == placing.anchorID then count = count + 1 end
+	end
+	local anchorDef = UnitDefs[Spring.GetUnitDefID(placing.anchorID)]
+	local partDef = UnitDefs[placing.defID]
+	return {
+		count = count,
+		anchorHalf = { anchorDef.xsize * 4, anchorDef.zsize * 4 },
+		partHalf = { partDef.xsize * 4, partDef.zsize * 4 },
+	}
+end
+
 -- Where the pointer is on the ground, snapped as the engine snaps it, and whether a part may go
 -- there by our rules: x, y, z, result
 local function Aim()
@@ -108,7 +124,7 @@ local function Aim()
 	if what ~= "ground" then return nil end
 	local x, y, z = pos[1], pos[2], pos[3]
 	if Spring.Pos2BuildPos then x, y, z = Spring.Pos2BuildPos(placing.defID, x, y, z, 0) end
-	return x, y, z, SiteRules.Try(placing.rules, { ax, az }, x, z, SQUARE)
+	return x, y, z, SiteRules.Try(placing.rules, { ax, az }, x, z, SQUARE, Context())
 end
 
 function widget:Update()
@@ -124,7 +140,7 @@ function widget:Update()
 				placing = {
 					defID = pending.defID,
 					anchorID = pending.anchorID,
-					rules = { within = tonumber(cp.within), anchorName = anchorDef and DisplayName(anchorDef) or nil },
+					rules = SiteRules.FromParams(cp, anchorDef and DisplayName(anchorDef), DisplayName(ud)),
 				}
 				pending = nil
 				return
