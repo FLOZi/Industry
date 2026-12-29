@@ -114,6 +114,22 @@ local function Respawn(obj)
 	return true
 end
 
+-- Tells the UI what each unit holds and shows (the info panel and build menu read it from the
+-- widget, which only hears it as it changes). The engine loads a save before the widgets are
+-- listening, so what Restore sent then is lost: the widget asks again when it starts ("indresync").
+function SaveLoad.Resend()
+	for _, obj in ipairs(Objects()) do
+		if obj.unitID then
+			local goods = {}
+			for name in pairs(obj.resources or {}) do goods[#goods + 1] = name end
+			for _, name in ipairs(Sorted(goods)) do
+				SendToUnsynced("SetUnitResourceEvent", obj.unitID, name, obj.resources[name])
+			end
+			obj:SendInfo()
+		end
+	end
+end
+
 -- Replaces the game with the one in text. The old game's units go only once the new state
 -- has been read, so a bad file changes nothing.
 function SaveLoad.Restore(text)
@@ -162,16 +178,9 @@ function SaveLoad.Restore(text)
 	end
 
 	-- with every unit back: what each object shows, and what it must set on its unit
+	SaveLoad.Resend()
 	for _, obj in ipairs(objects) do
-		if obj.unitID then
-			local goods = {}
-			for name in pairs(obj.resources or {}) do goods[#goods + 1] = name end
-			for _, name in ipairs(Sorted(goods)) do
-				SendToUnsynced("SetUnitResourceEvent", obj.unitID, name, obj.resources[name])
-			end
-			obj:SendInfo()
-			if obj.OnLoad then obj:OnLoad() end
-		end
+		if obj.unitID and obj.OnLoad then obj:OnLoad() end
 	end
 
 	SaveLoad.loaded = true
@@ -228,7 +237,10 @@ local function Unhex(hex)
 end
 
 function gadget:RecvLuaMsg(msg, playerID)
-	if msg:sub(1, #PREFIX_SAVE) == PREFIX_SAVE then
+	if msg == "indresync" then
+		SaveLoad.Resend()
+		return true
+	elseif msg:sub(1, #PREFIX_SAVE) == PREFIX_SAVE then
 		local name = msg:sub(#PREFIX_SAVE + 1)
 		if not ValidName(name) then return true end
 		local text = SaveLoad.Capture()

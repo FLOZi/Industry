@@ -49,6 +49,11 @@ Folk at work:
       woodmen have an axe, and stoop to plant. No scythe blade through the ground on a slope to speak of
 - [ ] The tool goes away when the job is done, and is not seen together with a load
 
+Loading:
+- [ ] After loading an engine save, the builder's yard (and every building) shows its goods and
+      info again, and its build menu is not all dimmed (the UI heard nothing sent during the load;
+      the widget now asks again, `indresync`). Also check the town name, census and fields.
+
 Newcomers and the town:
 - [ ] Newcomers on a map other than Moro River arrive at the nearest map edge to the team start
 - [ ] The census's "jobs filled" counts the yard and housekeepers, "jobs empty" does not (a

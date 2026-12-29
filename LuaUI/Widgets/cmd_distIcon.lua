@@ -29,6 +29,17 @@ local function SetUnitInfoUI(unitID, text)
 	unitInfo[unitID] = lines
 end
 
+-- Once the game is running, ask for everything again: after an engine load the gadgets sent it
+-- before this widget was listening (see SaveLoad.Resend in game_saveload.lua), and a reloaded
+-- widget has forgotten it
+local asked = false
+function widget:Update()
+	if not asked and Spring.GetGameFrame() > 0 then
+		asked = true
+		Spring.SendLuaRulesMsg("indresync")
+	end
+end
+
 function widget:UnitDestroyed(unitID)
 	unitResources[unitID] = nil
 	unitInfo[unitID] = nil

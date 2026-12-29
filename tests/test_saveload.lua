@@ -413,5 +413,21 @@ test("panel load: a chunk out of order, or garbage, is refused and changes nothi
 	eq(State.Serialize(), before)
 end)
 
+test("the widget can ask for everything again: 'indresync' sends each unit's goods and info", function()
+	local w, State, yard = started({ start = "town", residents = 4 })
+	yard.resources.timber = 7
+	w.unsynced = {} -- what was sent before the widget was listening
+	truthy(send(w, "indresync"))
+	local stock, info = {}, {}
+	for _, m in ipairs(w.unsynced) do
+		if m[1] == "SetUnitResourceEvent" and m[2] == yard.unitID then stock[m[3]] = m[4] end
+		if m[1] == "SetUnitInfoEvent" then info[m[2]] = true end
+	end
+	eq(stock.timber, 7, "the yard's stock")
+	local workers = 0
+	for _ in pairs(info) do workers = workers + 1 end
+	truthy(workers > 0, "and the info of the units that have some")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
