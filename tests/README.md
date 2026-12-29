@@ -21,6 +21,7 @@ Plain Lua, no dependencies. Run from the repository root with any Lua 5.1+ inter
     texlua tests/test_gate_script.lua # the gate opening and shutting
     texlua tests/test_folk.lua       # what folk wear, and their walk
     texlua tests/test_gfx_carried.lua # what folk are seen to carry
+    texlua tests/test_gui_info_panel.lua # the info panel's buttons, and stock in it and the hover tooltip
     texlua tests/test_gui_fields.lua # the field post preview
     texlua tests/test_gfx_fields.lua # the furrow decals
     texlua tests/test_gfx_yard.lua   # the ground under the yard
@@ -32,8 +33,9 @@ for thousands of frames: unit IDs are handed out and reused after death, callins
 engine order, custom commands go through AllowCommand / CommandFallback. It has no
 pathfinding or physics. A pass here means the game logic is consistent; it does not mean
 the game works in Recoil: several things have only been found out by trying them (see
-`Docs/ROADMAP.md` for what is confirmed). The RmlUi widgets in `LuaUI/` are not covered by
-these tests at all, apart from the logic in the gadgets that feeds them.
+`Docs/ROADMAP.md` for what is confirmed). The RmlUi widgets in `LuaUI/` are mostly not
+covered: a few tests run one against a stand-in for RmlUi, which shows what it hands to the
+document, not how that looks.
 
 ## Numbers
 

@@ -49,6 +49,10 @@ Folk at work:
       woodmen have an axe, and stoop to plant. No scythe blade through the ground on a slope to speak of
 - [ ] The tool goes away when the job is done, and is not seen together with a load
 
+Hover tooltip:
+- [ ] No text over units in the world; the tooltip of a building or one of the folk lists what it
+      holds under its health, and changes while the pointer stays there. Near the bottom of the screen it opens above the pointer
+
 Loading:
 - [ ] After loading an engine save, the builder's yard (and every building) shows its goods and
       info again, and its build menu is not all dimmed (the UI heard nothing sent during the load;
@@ -155,7 +159,7 @@ Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, th
   (5), so a trip takes 1 brick or plank, 2 wheat or flour, or 5 loaves. One goods type per
   trip; mixed loads are possible later but complicate delivery.
 - Selecting a building lists its workers (a home lists residents, hunger and jobs) via
-  `cmd_distIcon.lua`, a stop-gap until Phase 4.
+  the info panel (`gui_info_panel.lua`, Phase 4).
 - The cottage has a textured model with four building stages, on a 6 x 3 footprint (96 x 48
   elmos). The terrace (`res_terrace.s3o`, 4 x 6) is still an untextured placeholder.
 - Deferred: starvation, disease vulnerability, residents getting fed up and leaving, shops,
@@ -172,7 +176,8 @@ Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, th
   Lines starting `~bar|label|fraction` are progress bars: construction (hidden once built),
   a producer's working/waiting, a home's next meal, a gate field's crop stage. A site also
   lists what has been delivered out of what it needs. A hover tooltip names the unit or
-  feature under the pointer, but not when the pointer is over any UI.
+  feature under the pointer, with a unit's health and what it has in stock, but not when the
+  pointer is over any UI.
 - **Build menu** (`gui_build_menu.lua/.rml`): the selected builder's build commands in a
   fixed-size four-column grid, each with its build pic, name and cost. Options the town
   cannot afford are dimmed (still clickable). Pics are in `UnitPics/`, drawn from the
@@ -180,8 +185,8 @@ Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, th
 - **Goods totals** (`gui_goods_totals.lua`, with the gadget `ui_goods_totals.lua`): bricks and
   timber always on show at top centre, a drop-down for every other goods.
 - **Save panel** (`gui_save_load.lua`): see Phase 5.
-- Map text (`cmd_distIcon.lua`) still draws stock and info lines over units; `~bar` lines show
-  there as `Label N%`.
+- Nothing is written over units in the world any more. `cmd_distIcon.lua` still keeps the stock and
+  info lines that the gadgets send, for the panels (`WG.industry`).
 - Lessons about RmlUi in Recoil, learned the hard way: there is no default stylesheet, so
   every document needs `div { display: block; }`; build pics load with a leading slash
   (`/unitpics/name.png`); set the data-model handle before the local copy or a change is not

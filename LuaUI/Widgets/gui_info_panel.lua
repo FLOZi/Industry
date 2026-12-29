@@ -1,7 +1,7 @@
 function widget:GetInfo()
 	return {
 		name    = "Industry info panel",
-		desc    = "RmlUi panel: the selected building's name, stock, and its workers or residents",
+		desc    = "RmlUi panel: the selected building's name, stock, and its workers or residents; and the hover tooltip",
 		author  = "FLOZi",
 		date    = "27 December 2026",
 		license = "GNU GPL, v2 or later",
@@ -18,6 +18,7 @@ local FONT = "fonts/FreeSansBold.otf" -- ships with the engine
 
 local context, document, handle
 local TIP_WIDTH = 300 -- the tooltip's max-width in the .rml, in pixels
+local TIP_LINE, TIP_EDGES = 18, 12 -- about how high a line of it is, and its padding and border, in dp
 local HINT_TITLE, HINT_BODY = "Industry", "Select a building"
 local shown = { title = HINT_TITLE, body = HINT_BODY, tip = "", tipX = "0px", tipY = "0px" } -- always visible, so a missing panel means a render problem, not no data
 
@@ -104,6 +105,19 @@ local function AfterRemoving()
 	end
 end
 
+-- What a unit has in stock, a line of plain text for each goods, by name: for the panel and the
+-- tooltip. Empty if it holds nothing, or if there is no data.
+local function StockLines(unitID)
+	local resources = WG.industry and WG.industry.resources[unitID] or {}
+	local lines = {}
+	for name, amount in pairs(resources) do
+		if amount > 0 then lines[#lines + 1] = name end
+	end
+	table.sort(lines)
+	for i, name in ipairs(lines) do lines[i] = name .. ": " .. resources[name] end
+	return lines
+end
+
 -- What to show for the first selected unit: its name, then whatever the gadgets have told us
 -- about it (stock, workers or residents). Returns nil when nothing is selected. The body is a
 -- block per line, so that bars can sit between them.
@@ -116,19 +130,15 @@ local function Describe()
 	if ud and ud.name:find("^folk") then
 		title = Spring.GetUnitTooltip(unitID) or title -- a person's own name
 	end
-	local resources, lines = data and data.resources[unitID], data and data.info[unitID]
-	local parts, goods = {}, {}
+	local stock, lines = StockLines(unitID), data and data.info[unitID]
+	local parts = {}
 	-- a building site: how far it has got
 	local buildProgress = ConstructionProgress(unitID)
 	if buildProgress then
 		parts[#parts + 1] = Bar("Under construction", buildProgress)
 	end
-	for name, amount in pairs(resources or {}) do
-		if amount > 0 then goods[#goods + 1] = name end
-	end
-	table.sort(goods)
-	for _, name in ipairs(goods) do
-		parts[#parts + 1] = "<div>" .. Escape(name) .. ": " .. resources[name] .. "</div>"
+	for _, line in ipairs(stock) do
+		parts[#parts + 1] = "<div>" .. Escape(line) .. "</div>"
 	end
 	local first = true
 	for _, line in ipairs(lines or {}) do
@@ -136,7 +146,7 @@ local function Describe()
 		if label then
 			parts[#parts + 1] = Bar(label, tonumber(fraction) or 0)
 		else
-			if first and #goods > 0 then parts[#parts + 1] = '<div class="gap"></div>' end
+			if first and #stock > 0 then parts[#parts + 1] = '<div class="gap"></div>' end
 			first = false
 			parts[#parts + 1] = "<div>" .. Escape(line) .. "</div>"
 		end
@@ -178,6 +188,7 @@ local function TipLines(kind, id)
 		if health and maxHealth and maxHealth > 0 then
 			lines[#lines + 1] = string.format("Health %d / %d", health, maxHealth)
 		end
+		for _, line in ipairs(StockLines(id)) do lines[#lines + 1] = line end
 	else
 		local fd = FeatureDefs[Spring.GetFeatureDefID(id)]
 		if fd then
@@ -211,7 +222,11 @@ local function Hover()
 	local vsx, vsy = Spring.GetViewGeometry()
 	local x = mx + 16
 	if x + TIP_WIDTH > vsx then x = mx - 16 - TIP_WIDTH end
-	return table.concat(lines, "<br/>"), x, vsy - my + 20
+	-- below the pointer, or above it if the list would go off the bottom of the screen
+	local height = (#lines * TIP_LINE + TIP_EDGES) * math.max(vsy / 1080, 0.75) -- (dp_ratio, as below)
+	local y = vsy - my + 20
+	if y + height > vsy then y = math.max(vsy - my - 8 - height, 0) end
+	return table.concat(lines, "<br/>"), x, y
 end
 
 function widget:Initialize()

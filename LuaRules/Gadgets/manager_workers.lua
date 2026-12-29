@@ -232,7 +232,7 @@ end
 Object.Tick = function(self)
 end
 
--- What a selected building lists under its stock (see cmd_distIcon.lua): its workers, or for
+-- What a selected building lists under its stock (see gui_info_panel.lua): its workers, or for
 -- a home its residents. Objects that have InfoLines send it whenever it changes.
 Object.SendInfo = function(self)
 	if self.unitID and self.InfoLines then

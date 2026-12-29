@@ -1,4 +1,4 @@
--- The info panel's labour buttons: the document calls widget:Priority('up'), so the function is
+-- The info panel's buttons, and the stock shown in it and in the hover tooltip. The document calls widget:Priority('up'), so the function is
 -- given the widget table first and the action second. From the repo root:  texlua tests/test_gui_info_panel.lua
 local sent, passed, failed = {}, 0, 0
 local function test(name, fn)
@@ -68,6 +68,85 @@ test("a Remove button on what can be removed, and then what it was a part of is 
 	selected = 50; widget:Update(); gone, selected = 43, nil
 	widget:Update(); eq(selected, nil)
 	sent = {}; widget:Remove(); eq(#sent, 0, "nothing selected")
+end)
+
+-- cmd_distIcon.lua keeps the stock and the panel's widget shows it, so both are run here. The
+-- model is a stand-in that counts what is assigned to it: every assignment redraws the document.
+local function Hovering()
+	local globals, writes, values = {}, {}, {}
+	widgetHandler = {
+		RegisterGlobal = function(_, name, fn) globals[name] = fn end,
+		DeregisterGlobal = function() end,
+	}
+	Spring.GetConfigInt = function() return 0 end
+	Spring.SendCommands = function() end
+	local model = setmetatable({}, {
+		__index = values,
+		__newindex = function(_, k, v) values[k] = v; writes[k] = (writes[k] or 0) + 1 end,
+	})
+	RmlUi = { LoadFontFace = function() end, GetContext = function() return {
+		OpenDataModel = function() return model end, RemoveDataModel = function() end,
+		IsMouseInteracting = function() return false end,
+		LoadDocument = function() return { Show = function() end, Close = function() end } end } end }
+	WG, params, selected, gone = {}, {}, nil, nil
+	widget = {}; assert(loadfile("LuaUI/Widgets/cmd_distIcon.lua"))()
+	local data = widget
+	data:Initialize()
+	widget = {}; assert(loadfile("LuaUI/Widgets/gui_info_panel.lua"))()
+	widget:Initialize()
+	Spring.TraceScreenRay = function() return "unit", 42 end
+	return model, writes, globals.SetUnitResourceUIEvent, data, globals.SetUnitInfoUIEvent
+end
+
+test("the tooltip lists what a unit holds, by name, without what it has none of", function()
+	local model, _, SetStock, _, SetInfo = Hovering()
+	widget:Update(); eq(model.tip, "Thing<br/>Health 1 / 1", "nothing stored")
+	SetStock(42, "timber", 3); SetStock(42, "bricks", 1); SetStock(42, "flour", 0); SetStock(43, "wheat", 9)
+	SetInfo(42, "Workers: 2")
+	widget:Update(); eq(model.tip, "Thing<br/>Health 1 / 1<br/>bricks: 1<br/>timber: 3")
+	selected = 42
+	widget:Update(); eq(model.body, '<div>bricks: 1</div><div>timber: 3</div><div class="gap"></div><div>Workers: 2</div>', "the panel")
+end)
+
+test("the tooltip follows the stock while the pointer stays, and is left alone otherwise", function()
+	local model, writes, SetStock, data = Hovering()
+	SetStock(42, "bricks", 1)
+	for _ = 1, 5 do widget:Update() end
+	eq(writes.tip, 1, "assigned once")
+	SetStock(42, "bricks", 2)
+	for _ = 1, 5 do widget:Update() end
+	eq(model.tip, "Thing<br/>Health 1 / 1<br/>bricks: 2"); eq(writes.tip, 2)
+	SetStock(42, "bricks", 0)
+	widget:Update(); eq(model.tip, "Thing<br/>Health 1 / 1", "all gone")
+	SetStock(42, "bricks", 4); data:UnitDestroyed(42)
+	widget:Update(); eq(model.tip, "Thing<br/>Health 1 / 1", "a unit that has its ID later starts with nothing")
+end)
+
+test("one of the folk: their own name, and what they carry", function()
+	local model, _, SetStock = Hovering()
+	UnitDefs[1].name, Spring.GetUnitTooltip = "folk_male", function() return "Amos Holroyd" end
+	SetStock(42, "bread", 5)
+	widget:Update(); eq(model.tip, "Amos Holroyd<br/>Health 1 / 1<br/>bread: 5")
+	UnitDefs[1].name, Spring.GetUnitTooltip = "thing", function() end
+end)
+
+test("the tooltip is above the pointer when there is no room for it below", function()
+	local model, _, SetStock = Hovering()
+	local mouse = Spring.GetMouseState
+	local function top() widget:Update() return tonumber((model.tipY:gsub("px", ""))) end
+	for _, goods in ipairs({ "bricks", "timber", "logs", "bread" }) do SetStock(42, goods, 1) end
+	Spring.GetMouseState = function() return 500, 600 end
+	eq(top(), 1080 - 600 + 20, "below")
+	Spring.GetMouseState = function() return 500, 30 end -- (y is from the bottom)
+	local y = top()
+	eq(y + 6 * 18 + 12 < 1080 - 30, true, "clear of the pointer"); eq(y > 800, true, "but near it")
+	Spring.GetMouseState = mouse
+end)
+
+test("without cmd_distIcon.lua there is no stock, and no error", function()
+	local model = Hovering()
+	WG.industry = nil; selected = 42
+	widget:Update(); eq(model.tip, "Thing<br/>Health 1 / 1"); eq(model.body, "<div>(nothing stored)</div>")
 end)
 
 print(("info panel: %d passed, %d failed"):format(passed, failed))

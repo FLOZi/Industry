@@ -1,7 +1,7 @@
 function widget:GetInfo()
 	return {
 		name = "1944 Icon Distance",
-		desc = "Sets Icon Distance to a suitable level for Spring: 1944",
+		desc = "Sets the icon distance, and keeps every unit's stock and info lines for the panels",
 		author = "Craig Lawrence",
 		date = "09-12-2008",
 		license = "Public Domain",
@@ -14,7 +14,9 @@ local unitIconDist = 0
 
 local unitResources = {}
 local unitInfo = {} -- unitID -> its info lines (workers, or a home's residents), from the gadgets
-WG.industry = { resources = unitResources, info = unitInfo } -- for the info panel (gui_info_panel.lua)
+-- For the info panel and hover tooltip (gui_info_panel.lua) and the build menu (gui_build_menu.lua).
+-- Nothing is drawn here: this widget only keeps what the gadgets send.
+WG.industry = { resources = unitResources, info = unitInfo }
 
 
 local function SetUnitResourceUI(unitID, resource, amount)
@@ -57,46 +59,4 @@ function widget:Shutdown()
 	Spring.SetConfigInt('UnitIconDist', unitIconDist)
 	widgetHandler:DeregisterGlobal("SetUnitResourceUIEvent")
 	widgetHandler:DeregisterGlobal("SetUnitInfoUIEvent")
-end
-
-local function ResourceCounter(resourceTable, height)
-	gl.PushMatrix()
-	gl.Billboard()
-	for resource, amount in pairs(resourceTable) do
-		if amount > 0 then
-			gl.Text(resource .. ": " .. amount, 0, height + 8, 20, "c")
-			height = height + 16
-		end
-	end
-	gl.PopMatrix()
-end
-
--- The selected buildings' lists, to the right of the building, a line each, first line on top
-local function InfoLines(lines, height)
-	gl.PushMatrix()
-	gl.Billboard()
-	for i, line in ipairs(lines) do
-		-- "~bar|Working|0.30" is a progress bar for the info panel; here it is plain text
-		local label, fraction = line:match("^~bar|(.-)|([%d%.]+)$")
-		if label then
-			line = string.format("%s %d%%", label, math.floor((tonumber(fraction) or 0) * 100 + 0.5))
-		end
-		gl.Text(line, 60, height + 8 - (i - 1) * 16, 14, "o")
-	end
-	gl.PopMatrix()
-end
-
-function widget:DrawWorldPreUnit()
-	for _, unitID in ipairs(Spring.GetSelectedUnits()) do
-		if unitInfo[unitID] and Spring.IsUnitVisible(unitID) then
-			gl.DrawFuncAtUnit(unitID, true, InfoLines, unitInfo[unitID], math.max(Spring.GetUnitHeight(unitID), 0))
-		end
-	end
-	for _,unitID in ipairs(Spring.GetAllUnits()) do
-		if (Spring.IsUnitVisible(unitID)) then
-			if unitResources[unitID] then
-				gl.DrawFuncAtUnit(unitID, true, ResourceCounter, unitResources[unitID], math.max(Spring.GetUnitHeight(unitID), 0))
-			end
-		end
-	end
 end

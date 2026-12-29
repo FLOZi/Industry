@@ -4,7 +4,7 @@ LuaUI/Widgets/
   Panels are RmlUi: a widget (.lua) and its document (.rml).
 
 Panels
-* gui_info_panel      selected unit: name, stock, workers or residents, progress bars, hover tooltip
+* gui_info_panel      selected unit: name, stock, workers or residents, progress bars, hover tooltip (name, health, stock)
 * gui_build_menu      the selected builder's build commands in a grid; hides the engine's menu
 * gui_goods_totals    bricks and timber always, a drop-down for the rest
 * gui_town_census    folk, free beds, jobs filled and empty, with a drop-down of who works where
@@ -14,7 +14,7 @@ Panels
 * gui_hide_engine_ui  hides the engine's resource bars and tooltip
 
 Others
-* cmd_distIcon        stock and info text drawn over units; exports WG.industry for the panels
+* cmd_distIcon        sets the icon distance; keeps units' stock and info lines for the panels (WG.industry)
 
 The gadgets send these widgets their data (SetUnitInfoEvent, SetGoodsTotalsEvent, ...); see
 manager_workers.lua, ui_goods_totals.lua and game_saveload.lua.
