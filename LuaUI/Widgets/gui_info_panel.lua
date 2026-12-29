@@ -74,6 +74,36 @@ function widget.Priority(a, b)
 	if unitID then Spring.SendLuaRulesMsg("indprio " .. unitID .. " " .. action) end
 end
 
+-- The button for something that can be taken away again: a coppice's marker. The gadget
+-- (cmd_remove.lua) says what can be, and has the last word.
+local function RemoveControl(unitID)
+	if Spring.GetUnitRulesParam(unitID, "removable") ~= 1 then return nil end
+	return '<div class="gap"></div><div class="labour"><span class="button" onclick="widget:Remove()">Remove</span></div>'
+end
+
+local removing -- { unitID, anchorID }: asked for, and not gone yet
+
+function widget.Remove()
+	local unitID = Spring.GetSelectedUnits()[1]
+	if not unitID then return end
+	removing = { unitID = unitID, anchorID = Spring.GetUnitRulesParam(unitID, "anchorUnit") }
+	Spring.SendLuaRulesMsg("indremove " .. unitID)
+end
+
+-- Once it has gone, back to what it was a part of, unless something else has been selected
+local function AfterRemoving()
+	if not removing then return end
+	local selected = Spring.GetSelectedUnits()[1]
+	if selected and selected ~= removing.unitID then
+		removing = nil
+	elseif not Spring.ValidUnitID(removing.unitID) or Spring.GetUnitIsDead(removing.unitID) then
+		if removing.anchorID and Spring.ValidUnitID(removing.anchorID) then
+			Spring.SelectUnitArray({ removing.anchorID })
+		end
+		removing = nil
+	end
+end
+
 -- What to show for the first selected unit: its name, then whatever the gadgets have told us
 -- about it (stock, workers or residents). Returns nil when nothing is selected. The body is a
 -- block per line, so that bars can sit between them.
@@ -114,6 +144,8 @@ local function Describe()
 	local controls = PriorityControls(unitID)
 	if #parts == 0 then parts[1] = "<div>(nothing stored)</div>" end
 	if controls then parts[#parts + 1] = controls end
+	local remove = RemoveControl(unitID)
+	if remove then parts[#parts + 1] = remove end
 	return Escape(title), table.concat(parts)
 end
 
@@ -214,6 +246,7 @@ end
 -- new selection shows at once, and so does a change in the building's stock or workers.
 function widget:Update()
 	if not handle then return end
+	AfterRemoving()
 	local title, body = Describe()
 	title, body = title or HINT_TITLE, body or HINT_BODY
 	if title ~= shown.title then handle.title = title; shown.title = title end

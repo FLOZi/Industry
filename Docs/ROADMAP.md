@@ -308,8 +308,11 @@ Status: done, confirmed in the engine.
     stores. It takes logs from its own shelter or a warehouse, never another coppice's.
   - Map features are not saved. The coppice's list of trees is, and the map is put right from it
     after a load.
-  - Not yet: art (shelter, saw pit, stool, young trees), an axe to swing, taking a marker away, a
-    say in how much is planted, and the rest of the design document's Timber Yard (log pond, drying
+  - A marker is taken away with Remove in the info panel (`cmd_remove.lua`: any class of object can
+    have the button, by having a `TryRemove`). It is refused if the outline would then cross itself
+    or overlap something. Young trees left outside are lost.
+  - Not yet: art (shelter, saw pit, stool, young trees), an axe to swing, ways of cutting (coppice or
+    clear), other goods than logs (firewood), and the rest of the design document's Timber Yard (log pond, drying
     shed, steam sawmill).
 - New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a
   chimney) so the placement rules can be tested.

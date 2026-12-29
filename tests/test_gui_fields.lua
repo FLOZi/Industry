@@ -60,7 +60,8 @@ local env = setmetatable({
 		GetModKeyState = function() return false, false, false, shift end,
 		SetActiveCommand = function(index) assert(index == nil); active = nil end,
 		GetUnitPosition = function(id) return w.G.Spring.GetUnitPosition(id) end,
-		IsUnitSelected = function(id) return id == selected end,
+		GetSelectedUnits = function() return { selected } end,
+		GetUnitRulesParam = function(...) return w.G.Spring.GetUnitRulesParam(...) end,
 		GetGroundHeight = function(x, z) return x / 100 end,
 	},
 	gadgetHandler = {
@@ -271,6 +272,10 @@ do
 	draw(0, 0); check(#lines == 0, "a coppice is not marked out all the time")
 	selected = shelter.unitID
 	draw(0, 0); check(planned() == 3, "but it is while its shelter is selected")
+	selected = State.UnitOf(shelter.markers[1])
+	draw(0, 0); check(planned() == 3, "or one of its markers")
+	selected = yard.unitID
+	draw(0, 0); check(planned() == 0, "and not something else")
 	active = POST
 	local field = spawn("field_gate", 4800, 3100); step()
 	draw(5200, 3100); check(text and text:find("inside a coppice"), "a post can't go in it")

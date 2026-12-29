@@ -20,7 +20,8 @@ if (gadgetHandler:IsSyncedCode()) then
 -- The woodman's shelter is the coppice's object. Markers are chosen from its menu, as posts are
 -- from a field's gate, and are the corners of the ground that is its to work: three or more
 -- make an outline (LuaRules/Includes/fieldplan.lua). The shelter is not a corner, and need not be
--- inside. Markers are free and stand at once. More can be added at any time.
+-- inside. Markers are free and stand at once. They can be added at any time, and taken away
+-- (the Remove button: cmd_remove.lua). Trees then outside are let go: those not grown are lost.
 --
 -- Inside the outline is a list of places where a tree is or could be. Each goes round:
 --   GAP       nothing there: room for a tree, to be planted
@@ -572,12 +573,26 @@ Marker.Begin = function(cls, defName, x, y, z, facing)
 	result = SiteRules.Try(rules, { coppice.xyz[1], coppice.xyz[3] }, x, z, GRID)
 	if not result.ok then return Refuse(result.reason) end
 	local marker = Building.Begin(cls, defName, x, y, z, 0, true) -- finished: there is nothing to build
-	if marker then coppice:AddMarker(marker) end
+	if marker then
+		coppice:AddMarker(marker)
+		marker:SendInfo() -- (now that it has a coppice)
+	end
 	return marker
 end
 
 Marker.InfoLines = function(self)
 	return { "a corner of the coppice" }
+end
+
+Marker.SendInfo = function(self)
+	Building.SendInfo(self)
+	GG.Removable.Tell(self, State.Get(self.coppiceOid))
+end
+
+-- For the Remove button: see cmd_remove.lua
+Marker.TryRemove = function(self)
+	local result = FieldPlan.TryRemove(GG.FieldPlans(), self.coppiceOid, self.xyz[1], self.xyz[3])
+	return result.ok, result.reason
 end
 
 Marker.OnDestroyed = function(self)

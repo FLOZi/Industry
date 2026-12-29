@@ -194,6 +194,40 @@ test("more markers can be added, and losing one gives up the trees that are left
 	eq(w.G.Spring.TestBuildOrder(w.def.cottage.id, 2136, 0, 1150, 0), 2, "it can be built on again")
 end)
 
+test("the Remove button takes a marker away, unless that makes a mess of the outline", function()
+	local w, State = started()
+	local s = shelter(w)
+	-- a notch in the top side, with a field reaching into it
+	local corners = { { 2008, 1064 }, { 2264, 1064 }, { 2264, 1400 }, { 2008, 1400 } }
+	for _, c in ipairs(corners) do truthy(mark(w, s, c[1], c[2])) end
+	truthy(mark(w, s, 2136, 1304)); eq(#s.markers, 5)
+	local function at(x, z)
+		local found
+		State.ForEach(function(o) if o.type == "coppicemarker" and o.xyz[1] == x and o.xyz[3] == z then found = o end end)
+		return found
+	end
+	local notch = at(2136, 1304)
+	eq(w.G.Spring.GetUnitRulesParam(notch.unitID, "removable"), 1); eq(w.G.Spring.GetUnitRulesParam(notch.unitID, "anchorUnit"), s.unitID)
+	local gate = State.classes.postfield:Begin("field_gate", 2056, 0, 1560, 0, true)
+	truthy(State.classes.fieldpost:Begin("field_post", 2216, 0, 1560, 0, true))
+	truthy(State.classes.fieldpost:Begin("field_post", 2136, 0, 1352, 0, true), "the field goes up into the notch")
+	send(w, "indremove " .. notch.unitID)
+	eq(#s.markers, 5, "it would overlap the field"); truthy(w.replies[#w.replies]:find("overlap a field"), w.replies[#w.replies])
+	send(w, "indremove " .. s.unitID); truthy(State.Get(s.oid), "the shelter has no such button")
+	send(w, "indremove 99999")
+	w.G.Spring.DestroyUnit(gate.unitID)
+	-- (saved and loaded, the button is still there)
+	truthy(w.G.GG.SaveLoad.Restore(w.G.GG.SaveLoad.Capture()))
+	State.ForEach(function(o) if o.type == "coppice" then s = o end end)
+	notch = at(2136, 1304)
+	eq(w.G.Spring.GetUnitRulesParam(notch.unitID, "removable"), 1); eq(w.G.Spring.GetUnitRulesParam(notch.unitID, "anchorUnit"), s.unitID)
+	send(w, "indremove " .. notch.unitID)
+	eq(#s.markers, 4); truthy(s.formed); eq(#s.outline, 4)
+	send(w, "indremove " .. at(2264, 1400).unitID); eq(#s.outline, 3)
+	send(w, "indremove " .. at(2264, 1064).unitID); eq(s.formed, false, "two are not enough"); eq(#s.trees, 0)
+	truthy(mark(w, s, 2264, 1240) and s.formed, "and it can be put somewhere else")
+end)
+
 test("losing the shelter takes the markers with it", function()
 	local w, State = started()
 	local s = shelter(w)

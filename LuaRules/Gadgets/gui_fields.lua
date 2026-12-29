@@ -26,7 +26,7 @@ end
 --
 -- Fields with posts still to be built are shown all the time: a faint line wherever their
 -- fence will be and is not yet. A coppice has no fence: its outline is shown while its shelter
--- is selected.
+-- or any part of it (a marker, a saw pit) is selected.
 --
 -- The field is the one whose gate the post was chosen from: production_sites.lua says which that
 -- is, as a game rules param.
@@ -138,6 +138,12 @@ local function Chosen()
 	end
 end
 
+-- Is this unit, or a part of it, the first of those selected?
+local function IsSelected(unitID)
+	local selected = Spring.GetSelectedUnits()[1]
+	return selected and (selected == unitID or Spring.GetUnitRulesParam(selected, "anchorUnit") == unitID)
+end
+
 -- What is being placed, and what would come of it: x, z, result (from FieldPlan.Try), and the
 -- unit ID of the post if it is one to join; or nil if it is nothing to do with us
 local function Aim()
@@ -200,7 +206,7 @@ function gadget:DrawWorld()
 			for _, edge in ipairs(plan.planned) do
 				Edge(edge[1], edge[2], PLANNED, 2)
 			end
-			if plan.kind == "coppice" and plan.formed and Spring.IsUnitSelected(plan.gateID) then
+			if plan.kind == "coppice" and plan.formed and IsSelected(plan.gateID) then
 				Outline(plan.outline, PLANNED, 2)
 			end
 		end

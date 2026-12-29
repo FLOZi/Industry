@@ -18,6 +18,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/api_priorityQueue.lua",
 	"LuaRules/Gadgets/api_state.lua",
 	"LuaRules/Gadgets/cmd_deliver.lua",
+	"LuaRules/Gadgets/cmd_remove.lua",
 	"LuaRules/Gadgets/dev_commands.lua",
 	"LuaRules/Gadgets/manager_workers.lua",
 	"LuaRules/Gadgets/production.lua",
@@ -182,6 +183,7 @@ function H.New(opts)
 		return ids
 	end
 	S.SetUnitTooltip = function(id, text) units[id].tooltip = text end
+	S.GetUnitRulesParam = function(id, name) return units[id] and (units[id].rulesParams or {})[name] end
 	S.SetUnitRulesParam = function(id, name, value)
 		units[id].rulesParams = units[id].rulesParams or {}
 		units[id].rulesParams[name] = value

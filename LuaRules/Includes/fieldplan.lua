@@ -116,6 +116,22 @@ function FieldPlan.Choose(plans, x, z, joining, chosen, kind)
 	return forming or nearest
 end
 
+-- Would `plan` overlap another field if it had this shape? If so returns why not, and the shape
+-- of the one in the way
+local function Overlapped(plans, plan, shape)
+	for _, other in ipairs(plans) do
+		if other ~= plan then
+			-- as it is now, and as it will be when the posts it is waiting for are up
+			for _, otherShape in ipairs({ other.outline, FieldPlan.Shape(other.corners) or {} }) do
+				if #otherShape >= 3 and FieldShape.Overlap(shape, otherShape) then
+					return "it would overlap " .. (KindOf(other) == KindOf(plan) and "another " or "a ") .. KindOf(other), otherShape
+				end
+			end
+		end
+	end
+	return nil
+end
+
 -- What would come of a post at x, z? Returns a table:
 --   ok       may it be placed?
 --   reason   if not, why not
@@ -150,19 +166,32 @@ function FieldPlan.Try(plans, x, z, joining, chosen, kind)
 		if gateAt and gateAt < index then index = index + 1 end -- (the gate is two points)
 	end
 	if #corners >= 3 then
-		for _, other in ipairs(plans) do
-			if other ~= plan then
-				-- as it is now, and as it will be when the posts it is waiting for are up
-				for _, otherShape in ipairs({ other.outline, FieldPlan.Shape(other.corners) or {} }) do
-					if #otherShape >= 3 and FieldShape.Overlap(shape, otherShape) then
-						return { ok = false, reason = "it would overlap " .. (KindOf(other) == kind and "another " or "a ") .. KindOf(other), plan = plan,
-							shape = shape, index = index, other = otherShape }
-					end
-				end
-			end
+		local reason, other = Overlapped(plans, plan, shape)
+		if reason then
+			return { ok = false, reason = reason, plan = plan, shape = shape, index = index, other = other }
 		end
 	end
 	return { ok = true, plan = plan, shape = shape, index = index }
+end
+
+-- Could the field with this oid do without its post at x, z? Where the outline goes in at the
+-- post, taking it away makes the field bigger. Returns a table: ok, and reason if not. With fewer
+-- than three left there is no outline, and so nothing in the way.
+function FieldPlan.TryRemove(plans, oid, x, z)
+	for _, plan in ipairs(plans) do
+		if plan.oid == oid then
+			local corners = {}
+			for _, c in ipairs(plan.corners) do
+				if c.x ~= x or c.z ~= z then corners[#corners + 1] = c end
+			end
+			if #corners < 3 then return { ok = true } end
+			local shape = FieldPlan.Shape(corners)
+			if not shape then return { ok = false, reason = "the " .. KindOf(plan) .. "'s edges would cross" } end
+			local reason = Overlapped(plans, plan, shape)
+			return { ok = not reason, reason = reason }
+		end
+	end
+	return { ok = true }
 end
 
 return FieldPlan

@@ -7,10 +7,23 @@ local function test(name, fn)
 end
 local function eq(a, b, msg) if a ~= b then error((msg or "") .. " expected " .. tostring(b) .. " got " .. tostring(a), 2) end end
 
+local selected, gone = 42, nil
+local params = { priority = 3 }
+UnitDefs = { { name = "thing", tooltip = "Thing" } }
 Spring = {
-	GetSelectedUnits = function() return { 42 } end,
+	GetSelectedUnits = function() return { selected } end,
+	SelectUnitArray = function(t) selected = t[1] end,
+	ValidUnitID = function(id) return id ~= gone end,
+	GetUnitIsDead = function() return false end,
+	GetUnitDefID = function() return 1 end,
+	GetUnitHealth = function() return 1, 1, 0, 0, 1 end,
+	GetUnitTooltip = function() end,
+	GetMouseState = function() return 0, 0 end,
+	TraceScreenRay = function() end,
+	GetViewGeometry = function() return 1920, 1080 end,
+	Echo = function() end,
 	SendLuaRulesMsg = function(m) sent[#sent + 1] = m end,
-	GetUnitRulesParam = function(_, name) if name == "priority" then return 3 end end,
+	GetUnitRulesParam = function(_, name) return params[name] end,
 }
 WG = {}
 widget = {}
@@ -33,6 +46,28 @@ test("called with the action alone, too; with none, nothing is sent", function()
 	widget.Priority(widget)
 	widget.Priority()
 	eq(#sent, 0)
+end)
+
+test("a Remove button on what can be removed, and then what it was a part of is selected", function()
+	local model = {}
+	RmlUi = { LoadFontFace = function() end, GetContext = function() return {
+		OpenDataModel = function() return model end, RemoveDataModel = function() end,
+		LoadDocument = function() return { Show = function() end, Close = function() end } end } end }
+	widget:Initialize()
+	widget:Update(); eq(model.body:find("widget:Remove"), nil, "not on everything")
+	params = { removable = 1, anchorUnit = 7 }
+	widget:Update(); eq(model.body:find("widget:Remove()", 1, true) ~= nil, true, "the button")
+	sent = {}
+	widget:Remove(); eq(sent[1], "indremove 42")
+	widget:Update(); eq(selected, 42, "still there (refused, say)")
+	gone, selected = 42, nil
+	widget:Update(); eq(selected, 7)
+	selected = nil; widget:Update(); eq(selected, nil, "once")
+	-- something else was selected in the meantime
+	gone, selected = nil, 43; widget:Remove()
+	selected = 50; widget:Update(); gone, selected = 43, nil
+	widget:Update(); eq(selected, nil)
+	sent = {}; widget:Remove(); eq(#sent, 0, "nothing selected")
 end)
 
 print(("info panel: %d passed, %d failed"):format(passed, failed))
