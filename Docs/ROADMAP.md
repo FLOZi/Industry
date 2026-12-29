@@ -15,6 +15,47 @@ untextured model; their build pictures are name-text images. See `Docs/ART.md`.
 Not yet in the repo: features (trees), sounds, bitmaps and icons. Testing uses an existing
 map picked from outside the repo.
 
+## To confirm in the engine
+
+Nothing counts as verified until it has been seen in the engine; the tests use a stub. Tick a
+box when you have seen it work, and add a line when something new is built. Not worrying about
+loading saves from older versions for now.
+
+Worker allocation (Phase 7; the buttons crashed on first try, fixed in `fb17a10`):
+- [ ] [ - ], [ + ] and Fill now in the info panel work, and the number shown updates
+- [ ] A higher priority fills first; 0 shows "off" and the building takes no new workers
+- [ ] Fill now takes a jobless person first, then an idle worker from a lower-priority
+      building, never a housekeeper
+- [ ] The priority survives a save and a load
+
+Composite sites (Phase 7):
+- [ ] Rotating a part with the usual keys, with a part that is not square (both test parts are
+      square), in the rules and in the preview outline
+- [x] Two anchors: a part belongs to the one chosen, and `max` counts per anchor (seen with
+      two fields on the piece system; not yet seen with two mills)
+- [ ] Shift places several in a row; right click or Esc puts the part away and the anchor is
+      selected again
+- [ ] The message when there is no builder's yard, and the nearest of two yards builds the part
+- [ ] Losing the anchor: destroy the mill; its parts stay but go idle ("idle: its Windmill is
+      gone"); a save and load keeps a part's mill
+- [ ] Water: our depth reading against the engine's near the edges of a stream
+- [ ] Dev-spawned parts (`Spring.CreateUnit`) are not checked for water or the mask: expected,
+      not a bug; see whether it matters
+
+Newcomers and the town:
+- [ ] Newcomers on a map other than Moro River arrive at the nearest map edge to the team start
+- [ ] The census's "jobs filled" counts the yard and housekeepers, "jobs empty" does not (a
+      known quirk; decide whether it matters)
+
+Confirmed on 29 Dec 2026: Phase 6 (starting town and newcomers), the census panel, the town
+name and its prompt, composite sites (placing from the mill's menu through the yard, the
+`within` and `max` rules, the reserved strip round the mill, the field refusal, the strip after a
+load, `touches`, the waterwheel in water and the reasons), overwriting saves, and loading an
+engine save from the panel.
+
+The fields and coppice work are the other thread's to tick: `GG.Sites.Chosen`, the `siteAnchor`
+rules param, and the coppice markers and saw pit.
+
 ## Phase 0: test bed (no new art)
 
 - Debug commands: spawn goods and units, skip time.
