@@ -109,7 +109,7 @@ local function Respawn(obj)
 	-- (it has done, when units were made while a save was loading), its commands are all off and
 	-- the panel shows it "under construction": complete it, and say so.
 	if not site and Spring.GetUnitIsBeingBuilt and Spring.GetUnitIsBeingBuilt(unitID) then
-		Spring.Echo("[industry] load: " .. tostring(obj.defName) .. " (object " .. tostring(obj.oid) .. ") came back under construction though it was finished: completing it")
+		SaveLoad.completed = (SaveLoad.completed or 0) + 1 -- (reported once, after the load)
 		Spring.SetUnitHealth(unitID, { build = 1 })
 	end
 	if site and obj.buildTime and obj.buildTime > 0 then
@@ -140,6 +140,7 @@ end
 -- Replaces the game with the one in text. The old game's units go only once the new state
 -- has been read, so a bad file changes nothing.
 function SaveLoad.Restore(text)
+	SaveLoad.completed = nil
 	local file, err = State.ParseTable(text)
 	if not file then
 		return nil, "cannot read the save: " .. tostring(err)
@@ -182,6 +183,11 @@ function SaveLoad.Restore(text)
 				failed[#failed + 1] = obj.oid
 			end
 		end
+	end
+
+	if SaveLoad.completed then
+		Spring.Echo("[industry] load: " .. SaveLoad.completed .. " finished units came back as building sites, and were completed")
+		SaveLoad.completed = nil
 	end
 
 	-- with every unit back: what each object shows, and what it must set on its unit

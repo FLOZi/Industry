@@ -87,10 +87,11 @@ Object.Begin = function(cls, defName, x, y, z, facing, noBuild)
 		return nil
 	end
 	State.Bind(obj, unitID)
-	-- Placed finished must mean finished. If the engine hands the unit back as a building site all
-	-- its commands are off and the panel says "under construction": complete it, and say so.
+	-- Placed finished must mean finished. The engine can report a unit as being built for a moment
+	-- after CreateUnit (it does for every one at game start, and then they work), and a unit left
+	-- that way has all its commands off and shows "under construction": so complete it. (Not
+	-- logged: it is the usual case.)
 	if noBuild and Spring.GetUnitIsBeingBuilt and Spring.GetUnitIsBeingBuilt(unitID) then
-		Spring.Echo("[industry] " .. defName .. " (object " .. obj.oid .. ") was made finished but the engine has it under construction: completing it")
 		Spring.SetUnitHealth(unitID, { build = 1 })
 	end
 

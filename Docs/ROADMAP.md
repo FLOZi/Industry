@@ -50,14 +50,13 @@ Composite sites (Phase 7):
       not a bug; see whether it matters
 
 Loading:
-- [ ] After loading an engine save, the builder's yard (and every building) shows its goods and
-      info again, and its build menu is not all dimmed (the UI heard nothing sent during the load;
-      the widget now asks again, `indresync`). Also check the town name, census and fields.
-
-- [ ] After the panel's engine load you are the player, not a spectator (the infolog says
-      "[industry] you are player N, team M, playing"): the load script now names the local player
-      (`MyPlayerName`), which the engine needs to find you among the saved players. If the yard
-      still says "Under construction 1%" while you are playing, that is a different bug
+- [x] After loading an engine save the builder's yard (and every building) shows its goods and
+      info again and is not dimmed (the widget asks again, `indresync`; finished units the engine
+      returns as building sites are completed). Seen 29 Dec. Still to look at: the town name, the
+      census and fields after a load
+- [x] After the panel's engine load you are the player, not a spectator (the load script names
+      the local player, `MyPlayerName`). Seen 29 Dec
+- [ ] `ind_spawn` of a second yard: it has no goods (`ind_give` goes to the first yard), as expected
 
 Newcomers and the town:
 - [ ] Newcomers on a map other than Moro River arrive at the nearest map edge to the team start
