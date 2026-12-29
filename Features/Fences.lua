@@ -7,13 +7,18 @@
 
 local SHORTEST, LONGEST, STEP = 4, 32, 2 -- the same as in fence.lua
 
-local function FencePart(name)
+-- volume: {type, scales, offsets} of the collision volume, which fits the model. (Without one the
+-- engine uses a sphere round the whole model: 36 elmos in radius for the longest rails.)
+local function FencePart(name, volume)
 	return {
 		description		= "Fence",
 		object			= "building/" .. name .. ".s3o",
 		footprintX		= 1,
 		footprintZ		= 1,
 		blocking		= false,
+		collisionVolumeType		= volume[1],
+		collisionVolumeScales	= volume[2],
+		collisionVolumeOffsets	= volume[3], -- from the model's middle, 5.5 up
 		upright			= true, -- or the engine would tilt it to match the ground
 		noselect		= true,
 		indestructible	= true,
@@ -28,11 +33,12 @@ local function FencePart(name)
 end
 
 local featureDefs = {
-	fence_stake = FencePart("fence_stake"),
+	fence_stake = FencePart("fence_stake", { "cylY", "2 11 2", "0 0 0" }),
 }
 for length = SHORTEST, LONGEST, STEP do
 	local name = string.format("fence_rails_%02d", length)
-	featureDefs[name] = FencePart(name)
+	-- (they start at the stake, and go 0.8 past it at both ends)
+	featureDefs[name] = FencePart(name, { "box", string.format("2.4 7.2 %.1f", length + 1.6), string.format("0 0.5 %d", length / 2) })
 end
 
 return featureDefs

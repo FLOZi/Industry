@@ -10,8 +10,12 @@ local FieldCorner = Building:New{
 	maxSlope			= 30,
 	maxDamage			= 500,
 	showNanoFrame		= false, -- until it is built it is a peg in the ground, drawn like anything else
-	collisionVolumeType	= "box",
-	collisionVolumeScales	= "16 32 16", -- roomier than the models, to be easy to click on
+	-- The collision volumes fit the models, so that nobody is caught on empty air. What the pointer
+	-- has to hit is roomier, to be easy to click on.
+	collisionVolumeType	= "cylY",
+	selectionVolumeType	= "box",
+	selectionVolumeScales	= "16 32 16",
+	selectionVolumeOffsets	= "0 0 0",
 }
 
 local field_gate = FieldCorner:New{
@@ -22,6 +26,10 @@ local field_gate = FieldCorner:New{
 	-- middle, a corner of the field, is in line with the posts.
 	footprintX			= 3,
 	footprintZ			= 3,
+	-- (a cylinder, as the script turns the model and not the unit: wherever its two posts end up)
+	collisionVolumeScales	= "32 13 32",
+	selectionVolumeType	= "cylY",
+	selectionVolumeScales	= "32 20 32",
 	yardmap				= "uuu uuu uuu", -- folk can walk through, nothing can be built on it
 	buildTime			= 10,
 	customParams = {
@@ -37,6 +45,7 @@ local field_post = FieldCorner:New{
 	description			= "Field Post",
 	objectName			= "building/field_post.s3o",
 	script				= "Field_Post.lua",
+	collisionVolumeScales	= "4 13 4",
 	-- Folk can walk through, as they can through the fence on either side, and nothing can be built
 	-- on it. When it was solid ("o") they got caught on it.
 	yardmap				= "u",

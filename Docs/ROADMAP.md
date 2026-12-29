@@ -70,8 +70,22 @@ name and its prompt, composite sites (placing from the mill's menu through the y
 load, `touches`, the waterwheel in water and the reasons), overwriting saves, and loading an
 engine save from the panel.
 
-The fields and coppice work are the other thread's to tick: `GG.Sites.Chosen`, the `siteAnchor`
-rules param, and the coppice markers and saw pit.
+Fields and coppices (the fields thread's list):
+- [ ] Builders cross a field without sticking at its posts or fence (the collision volumes now fit the
+      models; before, a rail had a sphere of up to 36 elmos)
+- [ ] Posts, gates and coppice markers are still easy to click on (`selectionVolume...`)
+- [ ] A save made partway through felling, then loaded: standing, felled and young trees are as they
+      were. Both in the same session and after an engine restart
+- [ ] A save made while folk have goods in their hands, then loaded: they go on
+- [ ] Removing a post that two fields share: both change, and the fence and furrows are redrawn
+- [ ] Bricks and timber taken to a warehouse that the yard built are added to its stock
+- [ ] A building can't be placed on a field after a load
+- [ ] Bakehouse: smoke while it bakes, the date stone (1837, or the year for a new one), its decal
+- [ ] Mile marker: the town's name is readable, and it stands in a good place
+
+Confirmed on 29 Dec 2026: posts from the gate's menu (from a peg, the further of two gates, sharing a
+post), coppice markers and their Remove button, felling and planting, which features are trees, the
+saw pit's timber fetched by the porter, and removing a post (refused with a crop in).
 
 ## Phase 0: test bed (no new art)
 

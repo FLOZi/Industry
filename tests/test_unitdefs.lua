@@ -158,6 +158,62 @@ do
 	for name in pairs(dofile("Features/Trees.lua")) do seen = seen + 1; check(name:find("^coppice_"), name) end
 	check(seen == 2, "a stool and a tree to stand in for one")
 end
+-- collision volumes fit the models: round all of what stands above ground (within half an elmo), and
+-- not much more. Without one, or if it is no bigger than 1 1 1, the engine uses a sphere
+do
+	-- the extent of an s3o's pieces, relative to the model's middle. only: that piece alone
+	local function Extent(path, only)
+		local f = assert(io.open(path, "rb")); local d = f:read("*a"); f:close()
+		local _, _, mx, my, mz, root = string.unpack("<fffffI4", d, 17)
+		local mid = { mx, my, mz }
+		local lo, hi = { 1e9, 1e9, 1e9 }, { -1e9, -1e9, -1e9 }
+		local function Piece(at, ox, oy, oz)
+			local name, children, childAt, vertices, vertexAt = string.unpack("<I4I4I4I4I4", d, at + 1)
+			local x, y, z = string.unpack("<fff", d, at + 41)
+			local o = { ox + x, oy + y, oz + z }
+			if not only or string.unpack("z", d, name + 1) == only then
+				for i = 0, vertices - 1 do
+					local v = { string.unpack("<fff", d, vertexAt + 32 * i + 1) }
+					for k = 1, 3 do
+						local p = v[k] + o[k]
+						if k == 2 then p = math.max(p, 0) end
+						lo[k], hi[k] = math.min(lo[k], p - mid[k]), math.max(hi[k], p - mid[k])
+					end
+				end
+			end
+			for i = 0, children - 1 do Piece((string.unpack("<I4", d, childAt + 4 * i + 1)), o[1], o[2], o[3]) end
+		end
+		Piece(root, 0, 0, 0)
+		return lo, hi
+	end
+	local function Three(text)
+		local t = {}
+		for n in (text or "0 0 0"):gmatch("%S+") do t[#t + 1] = tonumber(n) end
+		return t
+	end
+	local function Fits(name, object, kind, scales, offsets, only)
+		local lo, hi = Extent("Objects3d/Building/" .. object:lower():gsub("^building/", ""), only)
+		scales, offsets = Three(scales), Three(offsets)
+		check(#scales == 3 and #offsets == 3 and (kind == "box" or kind == "cylY"), name .. " has a collision volume")
+		for k = 1, 3 do
+			local a, b = offsets[k] - scales[k] / 2, offsets[k] + scales[k] / 2
+			check(a <= lo[k] + 0.5 and b >= hi[k] - 0.5, name .. "'s volume is round its model, axis " .. k)
+			-- (the gate's is a cylinder, for whichever way it faces)
+			check(name == "field_gate" or (a >= lo[k] - 1 and b <= hi[k] + 1), name .. "'s volume is no bigger than it need be, axis " .. k)
+		end
+	end
+	local pieceOf = { field_post = "base", coppice_marker = "peg" } -- what is seen of it
+	for _, name in ipairs({ "field_gate", "field_post", "coppice_marker" }) do
+		local def = defs[name]
+		Fits(name, def.objectname, def.collisionvolumetype, def.collisionvolumescales, def.collisionvolumeoffsets, pieceOf[name])
+		check(Three(def.selectionvolumescales)[1] >= 16 and def.selectionvolumeoffsets, name .. " is easy to click on")
+	end
+	for _, file in ipairs({ "Fences", "Trees" }) do
+		for name, fd in pairs(dofile("Features/" .. file .. ".lua")) do
+			Fits(name, fd.object, fd.collisionVolumeType, fd.collisionVolumeScales, fd.collisionVolumeOffsets)
+		end
+	end
+end
 -- the windmill
 check(defs.mill.objectname == "building/post_mill.s3o" and defs.mill.script == "Post_Mill.lua", "the mill has its own model and script")
 check(defs.mill.windgenerator > 0 and defs.mill.windgenerator < 0.01, "the mill is told about the wind, and makes no energy to speak of")

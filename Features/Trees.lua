@@ -9,6 +9,9 @@ return {
 		footprintX		= 1,
 		footprintZ		= 1,
 		blocking		= false,
+		collisionVolumeType		= "cylY", -- (as fence_stake has)
+		collisionVolumeScales	= "2 11 2",
+		collisionVolumeOffsets	= "0 0 0",
 		upright			= true,
 		noselect		= true,
 		indestructible	= true,
@@ -26,6 +29,9 @@ return {
 		footprintX		= 1,
 		footprintZ		= 1,
 		blocking		= true,
+		collisionVolumeType		= "box",
+		collisionVolumeScales	= "16 80 16",
+		collisionVolumeOffsets	= "0 40 0", -- (the model's middle is at its foot)
 		upright			= true,
 		indestructible	= true,
 		reclaimable		= false,
