@@ -21,7 +21,13 @@
 --                count        how many of this part the anchor has already (for max)
 --                anchorHalf   { x, z } half the anchor's footprint, in elmos (for touches)
 --                partHalf     { x, z } the same for the part
+--                depths       { shallowest, deepest } of the water under the part, in elmos, 0
+--                             for dry land (SiteRules.Depths), for the water rule
 --   returns { ok = true } or { ok = false, reason = "..." }
+--
+-- Water: the unitdef's own tags minWaterDepth and maxWaterDepth ("must be in water" and "must
+-- not be"). The engine refuses the placement itself; this says why. FromParams reads them from
+-- the unitdef table when it is given one (the engine's defaults are huge numbers: no limit).
 --------------------------------------------------------------------------------
 
 local SiteRules = {}
@@ -35,8 +41,16 @@ function SiteRules.Half(hx, hz, facing)
 	return { hx, hz }
 end
 
-function SiteRules.FromParams(cp, anchorName, partName)
+local NO_LIMIT = 1e5 -- the engine's defaults for the water depth tags are larger than this
+local function Limit(v)
+	v = tonumber(v)
+	if v and math.abs(v) < NO_LIMIT then return v end
+end
+
+function SiteRules.FromParams(cp, anchorName, partName, ud)
 	return {
+		minWaterDepth = ud and Limit(ud.minWaterDepth),
+		maxWaterDepth = ud and Limit(ud.maxWaterDepth),
 		partof = cp.partof,
 		within = tonumber(cp.within),
 		max = tonumber(cp.max),
@@ -44,6 +58,34 @@ function SiteRules.FromParams(cp, anchorName, partName)
 		anchorName = anchorName,
 		partName = partName,
 	}
+end
+
+-- How deep the water is under a footprint: { shallowest, deepest }. `height(x, z)` is the ground
+-- height (below 0 is under water); half = { half width, half depth } of the footprint, in elmos
+function SiteRules.Depths(height, x, z, half)
+	local shallowest, deepest
+	local function sample(sx, sz)
+		local depth = math.max(-height(sx, sz), 0)
+		if not shallowest or depth < shallowest then shallowest = depth end
+		if not deepest or depth > deepest then deepest = depth end
+	end
+	local nx, nz = math.max(math.ceil(half[1] / 4), 1), math.max(math.ceil(half[2] / 4), 1) -- every 8 elmos
+	for i = -nx, nx do
+		for j = -nz, nz do
+			sample(x + half[1] * i / nx, z + half[2] * j / nz)
+		end
+	end
+	return { shallowest, deepest }
+end
+
+-- Why this depth of water is no good for these limits, or nil if it is
+function SiteRules.WaterReason(minDepth, maxDepth, depths)
+	if minDepth and depths[1] < minDepth then
+		return string.format("it has to stand in water at least %d deep (here at least part is %d)", minDepth, depths[1])
+	end
+	if maxDepth and depths[2] > maxDepth then
+		return string.format("it can't stand in water deeper than %d (here it is %d)", maxDepth, depths[2])
+	end
 end
 
 function SiteRules.Try(rules, anchor, x, z, square, context)
@@ -73,7 +115,16 @@ function SiteRules.Try(rules, anchor, x, z, square, context)
 			return { ok = false, reason = string.format("it has to touch the %s", anchorName) }
 		end
 	end
+	if (rules.minWaterDepth or rules.maxWaterDepth) and context.depths then
+		local why = SiteRules.WaterReason(rules.minWaterDepth, rules.maxWaterDepth, context.depths)
+		if why then return { ok = false, reason = why } end
+	end
 	return { ok = true }
+end
+
+-- The limits a unitdef table puts on water depth: min, max (nil for none)
+function SiteRules.WaterLimits(ud)
+	return Limit(ud.minWaterDepth), Limit(ud.maxWaterDepth)
 end
 
 return SiteRules

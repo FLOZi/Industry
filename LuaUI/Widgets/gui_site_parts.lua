@@ -100,7 +100,7 @@ end
 
 -- What SiteRules needs besides where: how many of this part the anchor has (each says which
 -- unit is its anchor, public, in production_sites.lua) and the sizes of both
-local function Context()
+local function Context(x, z)
 	local count = 0
 	for _, id in ipairs(Spring.GetTeamUnitsByDefs(Spring.GetMyTeamID(), { placing.defID }) or {}) do
 		if Spring.GetUnitRulesParam(id, "anchorUnit") == placing.anchorID then count = count + 1 end
@@ -112,6 +112,7 @@ local function Context()
 		count = count,
 		anchorHalf = SiteRules.Half(anchorDef.xsize * 4, anchorDef.zsize * 4, anchorFacing),
 		partHalf = SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, placing.facing),
+		depths = SiteRules.Depths(Spring.GetGroundHeight, x, z, SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, placing.facing)),
 	}
 end
 
@@ -126,7 +127,7 @@ local function Aim()
 	local x, y, z = pos[1], pos[2], pos[3]
 	placing.facing = Spring.GetBuildFacing and Spring.GetBuildFacing() or 0 -- the usual rotate keys
 	if Spring.Pos2BuildPos then x, y, z = Spring.Pos2BuildPos(placing.defID, x, y, z, placing.facing) end
-	return x, y, z, SiteRules.Try(placing.rules, { ax, az }, x, z, SQUARE, Context())
+	return x, y, z, SiteRules.Try(placing.rules, { ax, az }, x, z, SQUARE, Context(x, z))
 end
 
 function widget:Update()
@@ -142,7 +143,7 @@ function widget:Update()
 				placing = {
 					defID = pending.defID,
 					anchorID = pending.anchorID,
-					rules = SiteRules.FromParams(cp, anchorDef and DisplayName(anchorDef), DisplayName(ud)),
+					rules = SiteRules.FromParams(cp, anchorDef and DisplayName(anchorDef), DisplayName(ud), ud),
 				}
 				pending = nil
 				return

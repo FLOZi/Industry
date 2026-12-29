@@ -412,7 +412,8 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 			-- The engine makes this test too, but only after we have placed the site
 			local x, y, z, facing = unpack(cmdParams)
 			if x and Spring.TestBuildOrder(-cmdID, x, y, z, facing or 0) == 0 then
-				Spring.Echo("Can't build " .. ud.name .. " there: the ground is blocked")
+				local why = GG.Sites and GG.Sites.WhyBlocked(-cmdID, x, z, facing or 0) -- the water, if it is that
+				Spring.Echo("Can't build " .. ud.name .. " there: " .. (why or "the ground is blocked"))
 				return false
 			end
 			-- Refused, not an error: after an error here the engine lets the order through, and the

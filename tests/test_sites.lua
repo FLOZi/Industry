@@ -286,5 +286,48 @@ test("rotation: the rules use the footprint as it is turned", function()
 	truthy(place(2024, 2020, 1), "turned, against the east side: 16 + 8")
 end)
 
+test("water: the depths under a footprint, and the reason it is no good", function()
+	local flat = function() return -10 end
+	local d = Rules.Depths(flat, 100, 100, { 24, 8 })
+	eq(d[1], 10); eq(d[2], 10)
+	local slope = function(x) return -(x - 50) / 2 end -- 0 at x = 50, 25 at x = 100, 50 at x = 150
+	d = Rules.Depths(slope, 100, 100, { 20, 20 })
+	eq(d[1], 15, "shallowest at the near edge"); eq(d[2], 35, "deepest at the far edge")
+	eq(Rules.Depths(function() return 30 end, 0, 0, { 8, 8 })[2], 0, "dry land is depth 0")
+	eq(Rules.WaterReason(5, 40, { 10, 20 }), nil)
+	truthy(Rules.WaterReason(5, 40, { 0, 0 }):find("at least 5 deep"), "dry land")
+	truthy(Rules.WaterReason(5, 40, { 3, 20 }):find("at least 5 deep"), "a part dry")
+	truthy(Rules.WaterReason(5, 40, { 10, 60 }):find("deeper than 40"), "too deep")
+	eq(Rules.WaterReason(nil, nil, { 0, 0 }), nil, "no limits")
+	-- the engine's defaults are no limits
+	local rules = Rules.FromParams({}, "Windmill", "Waterwheel", { minWaterDepth = -10e6, maxWaterDepth = 10e6 })
+	eq(rules.minWaterDepth, nil); eq(rules.maxWaterDepth, nil)
+	rules = Rules.FromParams({}, "Windmill", "Waterwheel", { minWaterDepth = 5, maxWaterDepth = 40 })
+	eq(rules.minWaterDepth, 5)
+end)
+
+test("a part that must stand in water: refused on land and in the deep, with the reason", function()
+	local w, State = started()
+	local mill = anchor(w, 2200, 2000)
+	local yard = ofType(State, "yard")[1]
+	w.G.Spring.GetGroundHeight = function(x, z) return x > 2150 and -10 or 20 end -- a stream east of 2150, land to its west
+	local function place(x)
+		local before = #ofType(State, "sitepart")
+		send(w, "indanchor " .. mill.unitID)
+		w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.mill_wheel.id, { x, 0, 2000, 0 }, {})
+		send(w, "indanchor 0")
+		return #ofType(State, "sitepart") > before
+	end
+	eq(place(2100), false, "on dry land")
+	truthy(place(2300), "in a stream 10 deep")
+	w.G.Spring.GetGroundHeight = function() return -60 end
+	eq(place(2300), false, "in the deep")
+	-- what cmd_deliver says when the engine refuses it
+	w.G.Spring.GetGroundHeight = function() return 20 end
+	local why = w.G.GG.Sites.WhyBlocked(w.def.mill_wheel.id, 2100, 2000, 0)
+	truthy(why and why:find("at least 5 deep"), tostring(why))
+	eq(w.G.GG.Sites.WhyBlocked(w.def.cottage.id, 2100, 2000, 0), nil, "a building with no limits has no water reason")
+end)
+
 print(("sites: %d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

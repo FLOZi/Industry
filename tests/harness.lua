@@ -99,6 +99,7 @@ function H.New(opts)
 		{ name = "coppice_marker", xsize = 2, zsize = 2, walkable = true, buildingMask = 0, buildTime = 0, customParams = { object = "coppicemarker", partof = "woodmans_shelter", within = "40", nobuild = "true" } },
 		{ name = "saw_pit", xsize = 6, zsize = 6, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "workpart", partof = "woodmans_shelter", within = "12", max = "2", costs = "{timber=1}",
 			stores = "{logs=4,timber=6}", recipe = "{inputs={logs=1},output='timber',amount=1,work=6}" } },
+		{ name = "mill_wheel", xsize = 4, zsize = 4, minWaterDepth = 5, maxWaterDepth = 40, buildTime = opts.buildTime or 5, customParams = { object = "sitepart", partof = "anchormill", within = "12", costs = "{bricks=2}" } },
 		{ name = "bigtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=25}" } },
 	}
 	G.UnitDefs, G.UnitDefNames = {}, {}

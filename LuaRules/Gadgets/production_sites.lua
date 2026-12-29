@@ -68,12 +68,12 @@ end
 local function RulesOf(defName)
 	local ud = UnitDefNames[defName]
 	local anchorDef = ud.customParams.partof and UnitDefNames[ud.customParams.partof]
-	return SiteRules.FromParams(ud.customParams, anchorDef and DisplayName(anchorDef), DisplayName(ud))
+	return SiteRules.FromParams(ud.customParams, anchorDef and DisplayName(anchorDef), DisplayName(ud), ud)
 end
 
 -- What SiteRules needs to know of this anchor and part besides where: how many of the part it
 -- has (planned ones too) and how big each is
-local function ContextOf(anchor, defName, facing)
+local function ContextOf(anchor, defName, facing, x, z)
 	local count = 0
 	State.ForEach(function(o)
 		if o.anchorOid == anchor.oid and o.defName == defName then count = count + 1 end
@@ -83,7 +83,18 @@ local function ContextOf(anchor, defName, facing)
 		count = count,
 		anchorHalf = SiteRules.Half(anchorDef.xsize * 4, anchorDef.zsize * 4, anchor.facing), -- xsize is in 8-elmo squares
 		partHalf = SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, facing),
+		depths = SiteRules.Depths(Spring.GetGroundHeight, x, z, SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, facing)),
 	}
+end
+
+-- Why a building may not stand here, when it is the water (the engine refuses, saying nothing of
+-- why: cmd_deliver.lua asks). nil if the water is no reason.
+local function WhyBlocked(defID, x, z, facing)
+	local ud = UnitDefs[defID]
+	local minDepth, maxDepth = SiteRules.WaterLimits(ud)
+	if not (minDepth or maxDepth) then return nil end
+	local depths = SiteRules.Depths(Spring.GetGroundHeight, x, z, SiteRules.Half(ud.xsize * 4, ud.zsize * 4, facing))
+	return SiteRules.WaterReason(minDepth, maxDepth, depths)
 end
 
 -- The nearest finished anchor of the kind a part belongs to
@@ -141,7 +152,7 @@ SitePart.Begin = function(cls, defName, x, y, z, facing, noBuild, anchorOid)
 	if not anchor or anchor.defName ~= rules.partof or not anchor.unitID then
 		return Refuse("there is no " .. tostring(rules.anchorName) .. " for it to belong to")
 	end
-	local result = SiteRules.Try(rules, { anchor.xyz[1], anchor.xyz[3] }, x, z, SQUARE, ContextOf(anchor, defName, facing))
+	local result = SiteRules.Try(rules, { anchor.xyz[1], anchor.xyz[3] }, x, z, SQUARE, ContextOf(anchor, defName, facing, x, z))
 	if not result.ok then return Refuse(result.reason) end
 	-- (its buildingMask is 0 so that it can go on the ground its anchor reserves: which lets it on
 	-- a field too, and the field is the field's)
@@ -277,7 +288,7 @@ function gadget:GameFrame(frame)
 end
 
 GG.SiteRules = SiteRules
-GG.Sites = { Sweep = SweepReserved, Chosen = Chosen }
+GG.Sites = { Sweep = SweepReserved, Chosen = Chosen, WhyBlocked = WhyBlocked }
 
 else
 -- UNSYNCED

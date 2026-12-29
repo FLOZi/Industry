@@ -68,22 +68,24 @@ local mill = Building:New{
 }
 
 -- Something that belongs to the windmill (a composite site): offered when the windmill is
--- selected, not in the yard's menu, and placed within 12 squares of it. A placeholder: it uses the
--- test model until there is art for a real part.
-local mill_shed = Building:New{
-	description			= "Mill Shed",
+-- selected, not in the yard's menu, and placed within 12 squares of it. It has to stand in the
+-- water, a stream a few elmos deep (the unitdef's own depth tags, which the engine checks). A
+-- placeholder: it uses the test model until there is art for a real part.
+local mill_waterwheel = Building:New{
+	description			= "Waterwheel",
 	objectName			= "building/test.s3o",
 	buildTime			= 30,
 	footprintX			= 3,
 	footprintZ			= 3,
 	yardmap				= SolidYardmap(3, 3),
 	buildingMask		= 0, -- can go on the ground the mill reserves (production_sites.lua)
+	minWaterDepth		= 5, -- in water at least this deep, but a stream, not the deep
+	maxWaterDepth		= 40,
 	customParams = {
 		object = "sitepart",
-		partof = "mill", -- its anchor (unitdefs_post.lua puts it in the mill's build options)
+		partof = "mill", -- its anchor (unitdefs_post.lua puts it in the yard's build options)
 		within = 12, -- squares from the middle of the mill (see siterules.lua)
 		max = 2, -- no more than this many to a mill
-		touches = true, -- against the mill, in the strip of ground it reserves
 		nobuild = true, -- not in the yard's menu
 		costs = {
 			bricks = 10,
@@ -188,5 +190,5 @@ return lowerkeys({
 	["mill"] = mill,
 	["bakehouse"] = bakehouse,
 	["bakery"] = bakery,
-	["mill_shed"] = mill_shed,
+	["mill_waterwheel"] = mill_waterwheel,
 })

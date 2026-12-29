@@ -240,7 +240,7 @@ Status: done, confirmed in the engine.
     chosen from and there is no ambiguity between two nearby mills. The yards still allocate
     builders to the construction in the usual way.
 - First slice, confirmed in the engine (yard-built, engine-placed; see below): the windmill is an anchor
-  and the placeholder `Mill Shed` (test model) is its part.
+  and the placeholder `Waterwheel` (test model) is its part.
   - An anchor has no engine build options: it has a yardmap, and to the engine a building with a
     yardmap and build options is a factory (choosing an option queues it there and then, with no
     say in where; `canMove` does not change that). Nor does our own click handling work, so the
@@ -254,14 +254,14 @@ Status: done, confirmed in the engine.
     the range and a red outline with the reason where the rules refuse, over the engine's ghost.
   - The class is `sitepart` (`production_sites.lua`). Its `Begin` checks the rules with
     `SiteRules.Try` (`LuaRules/Includes/siterules.lua`, pure Lua), which reads them from the part's
-    customParams: `partof`, `within` (squares from the middle of the anchor; the shed has 12). A
+    customParams: `partof`, `within` (squares from the middle of the anchor; the waterwheel has 12). A
     part chosen from an anchor belongs to that anchor; one placed another way (dev spawn, tests)
     goes to the nearest anchor of its kind, or is refused.
   - The anchor's oid is saved on the part. With the anchor gone the part stays but is not
     `Working()`, and its info says so.
   - More rules, in `siterules.lua`, from the part's customParams: `touches` (a side of the part
     along a side of the anchor, to a quarter square) and `max` (how many of the part one anchor
-    may have, planned ones counted; the shed has 2). The preview counts them through a public
+    may have, planned ones counted; the waterwheel has 2). The preview counts them through a public
     `anchorUnit` rules param on each part. Stub-tested only; `touches` has no unitdef using it
     yet, so it is untried in the engine.
   - Reserved ground: an anchor with customParams `reserve = n` claims the squares round its
@@ -274,15 +274,22 @@ Status: done, confirmed in the engine.
     post joins the field of the gate it was chosen from. Posts are not `sitepart`s: a post can
     belong to several fields (`fieldOids`), and `FieldPlan.Try` has their rules. They use only the
     menu, `GG.Sites.Chosen` and the `siteAnchor` rules param. Stub tests only.
-  - The Mill Shed is a made-up part for testing the rules, not the GDD's steam engine (that
-    needs a goods chain that is a long way off), so it keeps its test model. It has `touches`,
-    so it can only go against the mill. Rotation is the usual Recoil keys: the facing comes with
-    the order and the rules use the footprint as turned (`SiteRules.Half`), the preview too.
-  - Water, "must be in" or "must not be in": no rule of ours, the unitdef tags `minWaterDepth` and
-    `maxWaterDepth` (the engine's preview, `TestBuildOrder` and so `cmd_deliver.lua`'s check
-    all take them into account). Not tried yet: nothing has them, so it is not known how the
-    engine measures the depth over a footprint, and `Spring.CreateUnit` ignores them as it does
-    the mask. Their refusal says only that the ground is blocked.
+  - The Waterwheel (`mill_waterwheel`, once the Mill Shed) is a made-up part for testing the
+    rules, not the GDD's steam engine (that needs a goods chain that is a long way off), so it
+    keeps its test model. It has to stand in a stream, 5 to 40 elmos deep (`minWaterDepth`,
+    `maxWaterDepth`; change them to suit the map), and within 12 squares of the mill. The
+    `touches` rule, confirmed in the engine on the shed, is no longer used by any unitdef.
+    Rotation is the usual Recoil keys: the facing comes with the order and the rules use the
+    footprint as turned (`SiteRules.Half`), the preview too.
+  - Water, "must be in" or "must not be in": the engine does the refusing, from the unitdef tags
+    `minWaterDepth` and `maxWaterDepth` (its preview, `TestBuildOrder` and so `cmd_deliver.lua`'s
+    check all take them into account). We add the reason: `SiteRules.Depths` samples the ground
+    under the footprint every 8 elmos, `SiteRules.WaterReason` says "it has to stand in water at
+    least 5 deep" or "it can't stand in water deeper than 40", the preview and `SitePart.Begin`
+    use it, and `cmd_deliver.lua` asks `GG.Sites.WhyBlocked` when the engine refuses. The
+    engine's own measure of the depth over a footprint is not known, so the reason can disagree
+    with it at the edges; `Spring.CreateUnit` ignores the tags as it does the mask. Stub tests
+    only.
   - Not yet: a part that must not be near a road (with the roads phase), and parts that need
     other parts.
 - The coppice, a second composite site (`production_woodland.lua`, `Units/Timber.lua`; stub tests
