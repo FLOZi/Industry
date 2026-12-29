@@ -42,6 +42,11 @@ Composite sites (Phase 7):
 - [ ] Dev-spawned parts (`Spring.CreateUnit`) are not checked for water or the mask: expected,
       not a bug; see whether it matters
 
+Folk at work:
+- [ ] Builders hammer, facing the site; sowers have a seed basket and mowers a scythe, while they walk;
+      woodmen have an axe, and stoop to plant. No scythe blade through the ground on a slope to speak of
+- [ ] The tool goes away when the job is done, and is not seen together with a load
+
 Newcomers and the town:
 - [ ] Newcomers on a map other than Moro River arrive at the nearest map edge to the team start
 - [ ] The census's "jobs filled" counts the yard and housekeepers, "jobs empty" does not (a
@@ -124,7 +129,8 @@ Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, th
 - Folk are men and women, half and half, who do the same work for now; no children yet. They walk at
   0.6 elmos a frame (it was 1.6), so everything on foot takes 2.7 times as long as it did: rates have not
   been looked at since. See Folk in `ART.md`. Confirmed in the engine.
-  What they carry is drawn on them (`gfx_carried.lua`), and their arms are held for it: not yet tried.
+  What they carry is drawn on them (`gfx_carried.lua`), and their arms are held for it: confirmed. Tools and
+  the motions for them: not yet tried.
 - Every folk can have a `homeOid` (where they live and eat) and a `workplaceOid`. Hunger
   (0..3) belongs to the person; a home feeds all its residents each meal, whatever they do.
   A home's one worker is its housekeeper, who fetches the bread (until shops exist). The

@@ -803,6 +803,7 @@ end
 -- Runtime only: walking[unitID] = {furrow, entered, started, nearly, x, z, frame}. entered:
 -- it is in the field, and stays so for the whole job. started: it has reached the furrow. nearly: the frame it got within NEARLY_DIST of the start. x, z, frame: where it was when it last got anywhere.
 local walking = {}
+local TOOLS = { [SOWING] = "seedlip", [HARVESTING] = "scythe" } -- see carried.lua
 
 local function AllowWork(unitID, gateID)
 	local worker, field = State.GetByUnit(unitID), State.GetByUnit(gateID)
@@ -824,6 +825,7 @@ local function WorkStep(unitID, gateID)
 		walk = { furrow = furrow, entered = walk and walk.entered, started = false, x = x, z = z, frame = frame }
 		walking[unitID] = walk
 	end
+	worker:Use(TOOLS[field.state], walk.started) -- (in hand on the way there)
 	if not walk.entered then
 		local gx, gz
 		if field.heading and not GivenUp(walk, x, z) then

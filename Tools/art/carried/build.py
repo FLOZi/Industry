@@ -8,7 +8,7 @@ import numpy as np, cv2
 from PIL import Image
 from shape import Figure, ring, ALONG_Z
 A = 512; R = np.random.default_rng(1851)
-UV = dict(plank=(0, 0, 512, 60), bark=(0, 64, 250, 90), wood_end=(254, 64, 64, 64), brick=(322, 64, 100, 48), brick_end=(426, 64, 60, 48), straw=(0, 158, 250, 120), ears=(254, 132, 60, 140), sack=(318, 116, 190, 156), wicker=(0, 282, 250, 70), crust=(254, 282, 100, 70), old=(0, 356, 512, 50))
+UV = dict(plank=(0, 0, 512, 60), bark=(0, 64, 250, 90), wood_end=(254, 64, 64, 64), brick=(322, 64, 100, 48), brick_end=(426, 64, 60, 48), straw=(0, 158, 250, 120), ears=(254, 132, 60, 140), sack=(318, 116, 190, 156), steel=(0, 410, 250, 40), ash=(254, 410, 250, 40), seed=(0, 454, 120, 50), wicker=(0, 282, 250, 70), crust=(254, 282, 100, 70), old=(0, 356, 512, 50))
 # ---- paint
 G = lambda a, s, t=None: cv2.GaussianBlur(a.astype(np.float32), (0, 0), s, sigmaY=t or s, borderType=cv2.BORDER_REFLECT)
 def noise(h, w, sx, sy=None): n = G(R.normal(size=(h, w)), sx, sy); return (n - n.mean()) / n.std()
@@ -25,6 +25,11 @@ u, v = grid('ears'); h, w = u.shape; put('ears', (186, 150, 86), .22 * np.cos(v 
 u, v = grid('sack'); h, w = u.shape; put('sack', (196, 180, 148), .045 * np.cos(u * w * 2.1) + .045 * np.cos(v * h * 2.1) + .08 * noise(h, w, 7, 20) + .07 * noise(h, w, 24) - .5 * np.exp(-((v - .9) / .02) ** 2)); x, y, w, h = UV['sack']; img[y:y + h, x:x + w] += 26 * np.clip(noise(h, w, 16) - .3, 0, 1)[..., None]   # floury
 u, v = grid('wicker'); h, w = u.shape; put('wicker', (150, 112, 66), .26 * np.cos(v * h * .9) * np.sign(np.cos(u * 2 * np.pi * 21)) + .16 * np.abs(np.cos(u * 2 * np.pi * 21)) - .2 + .08 * noise(h, w, 2))
 u, v = grid('crust'); h, w = u.shape; put('crust', (168, 114, 66), .12 * noise(h, w, 8) + .05 * noise(h, w, 1)); x, y, w, h = UV['crust']; k = np.clip(noise(h, w, 9) - .6, 0, 1)[..., None] * .5; img[y:y + h, x:x + w] = img[y:y + h, x:x + w] * (1 - k) + np.float32((226, 190, 136)) * k
+KEEP, R = R, np.random.default_rng(1852)       # (so that the paint for tools changes nothing before or after it)
+u, v = grid('steel'); h, w = u.shape; put('steel', (142, 144, 146), .06 * noise(h, w, 30, 1) + .10 * noise(h, w, 9) + .3 * (v > .8))
+u, v = grid('ash'); h, w = u.shape; put('ash', (184, 156, 114), .08 * noise(h, w, 50, 1.4) + .06 * noise(h, w, 20, 7))
+u, v = grid('seed'); h, w = u.shape; put('seed', (196, 158, 92), .2 * noise(h, w, 1.1))
+R = KEEP
 # ---- shapes
 F = Figure({}); TAU = 2 * np.pi
 def rot(ax, d): c, s = np.cos(np.radians(d)), np.sin(np.radians(d)); return np.array({'x': [[1, 0, 0], [0, c, -s], [0, s, c]], 'y': [[c, 0, s], [0, 1, 0], [-s, 0, c]], 'z': [[c, -s, 0], [s, c, 0], [0, 0, 1]]}[ax])
@@ -77,6 +82,17 @@ F.loft('basket', '', 'wicker', [ring(-1.0, 1.25, .85), ring(.35, 1.7, 1.12)], 10
 F.loft('basket', '', 'wicker', [ring(.25, 1.68, 1.1), ring(.42, 1.84, 1.24), ring(.52, 1.66, 1.08)], 10, v=(0, .2))
 for i, (x, y, z, a) in enumerate(((-.72, .22, .22, 10), (.74, .22, .2, -14), (0, .3, -.3, 80), (-.42, .85, 0, -25), (.48, .9, .1, 30))):
     F.loft('loaf_%d' % (i + 1), '', 'crust', [ring(-.42, .44, .34), ring(.05, .68, .5), ring(.38, .46, .34), ring(.5, .02, .02)], 7, turn=(rot('y', a), (x, y, z)))
+# ---- tools. The hammer is in the hand (the shaft goes forward when the arm hangs down); the others are on the chest
+def rod(piece, pts, r, side='ash'):
+    for p, q in zip(pts, pts[1:]): d = np.subtract(q, p); d = d / np.linalg.norm(d) * r * .6; stick(piece, np.subtract(p, d), np.add(q, d), r, side)
+rod('hammer', [(0, 0, -.7), (0, 0, 2.9)], .13); box('hammer', (0, .06, 2.75), (.5, 1.35, .5), side='steel', end='steel')
+rod('scythe', [(2.1, -.8, .45), (-1.5, -2.2, 1.35), (-2.5, -4.6, 3.2), (-2.75, -7.9, 6.3)], .15)
+B = [(-3., -8.0, 6.3), (-1.2, -8.02, 7.5), (1., -8.02, 7.75), (3., -8., 7.1)]
+for (p, q, w) in zip(B, B[1:], (.62, .54, .3)):
+    d = np.subtract(q, p); L = np.linalg.norm(d); d = d / L; n = np.array([0, 1., 0]); n -= d * (n @ d); n /= np.linalg.norm(n); box('scythe', (np.array(p) + q) / 2, (L + .16, .07, w), np.stack([d, n, np.cross(d, n)], 1), 'steel', 'steel')
+rod('axe', [(2.2, -.75, .5), (-2.1, -2.25, 1.15), (-5.6, -3.45, 1.7)], .15); box('axe', (-5.35, -3.35, 2.2), (.28, .8, 1.4), side='steel', end='steel')
+F.loft('seedlip', '', 'wicker', [ring(-2.2, 1.45, .8, .35, 0), ring(-.95, 1.75, 1.0, .35, 0)], 10, two=True); F.loft('seedlip', '', 'wicker', [ring(-2.2, 1.45, .8, .35, 0), ring(-2.19, .02, .02, .35, 0)][::-1], 10, v=(0, .3)); F.loft('seedlip', '', 'seed', [ring(-1.25, 1.68, .95, .35, 0), ring(-1.1, .02, .02, .35, 0)], 10)
+rod('seedlip', [(1.7, -1., -.3), (1.05, 2.05, -1.65)], .12, 'sack'); rod('seedlip', [(-1.1, -1., -.3), (-.95, 2.05, -1.65)], .12, 'sack')
 # ---- out
 os.makedirs(ART_OUT + 'LuaRules/Configs', exist_ok=True)
 Image.fromarray(np.dstack([img.clip(0, 255), np.full((A, A), 255.)]).round().astype(np.uint8), 'RGBA').save(ART_TEX + 'carried.png')

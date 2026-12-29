@@ -2,7 +2,8 @@
 -- The walk is in LuaRules/Configs/folk_walk.lua: poses, one after another. How long each takes depends on
 -- how fast the unit is really going, so that a foot on the ground stays where it is, and the
 -- hungry (who are slower) take slower steps. The clothes are in LuaRules/Configs/folk_looks.lua.
--- What they carry is not in the model: LuaRules/Gadgets/gfx_carried.lua draws it, and Carry sets their arms.
+-- What they carry is not in the model: LuaRules/Gadgets/gfx_carried.lua draws it, and Carry sets their arms,
+-- or has them work with a tool.
 -- Pieces lhand, rhand, lshoulder, rshoulder, carry (at the chest) and back are empty: places to
 -- draw goods and tools at.
 
@@ -10,7 +11,7 @@ local walk = GG.Folk.walk[unitDef.name] or GG.Folk.walk.folk_male
 local pieces = Spring.GetUnitPieceMap(unitID)
 local pelvis = piece("pelvis")
 
-local SIG_WALK = 1
+local SIG_WALK, SIG_WORK = 1, 2
 local FPS = 30
 local FRAME_MS = 1000 / FPS
 local USUAL_SPEED = unitDef.speed / FPS -- elmos a frame
@@ -19,12 +20,19 @@ local WATCH_FRAMES = 6
 local SLOWEST = 0.2 -- elmos a frame: jostled or held up by less than this, they mark time
 local SETTLE_TURN, SETTLE_MOVE = math.rad(200), 4 -- per second: coming to a stand
 
-local poses = {} -- the walk's, with piece numbers and radians
+-- A piece and an axis it turns about, as one number
+local function Key(p, axis) return p * 4 + axis end
+local function TurnTo(key, angle, speed) Turn(math.floor(key / 4), key % 4, angle, speed) end
+
+local inWalk = {} -- inWalk[key] = the walk turns it
+local poses = {} -- the walk's, with keys and radians
 for i, pose in ipairs(walk.poses) do
 	local turns = {}
 	for axis, list in pairs({ [x_axis] = pose.x, [y_axis] = pose.y }) do
 		for name, degrees in pairs(list) do
-			turns[#turns + 1] = { piece = pieces[name], axis = axis, angle = math.rad(degrees) }
+			local key = Key(pieces[name], axis)
+			inWalk[key] = true
+			turns[#turns + 1] = { key = key, angle = math.rad(degrees) }
 		end
 	end
 	poses[i] = { drop = pose.drop, turns = turns }
@@ -35,16 +43,16 @@ local walking = false
 local pushed -- how fast someone else is moving them, or nil
 local fromX, fromZ -- where they were when last looked at; nil just after a stop (see WatchForPushes)
 local at = unitID % #poses + 1 -- the pose they are in, or stopped in (so that a crowd is not in step)
-local angles = {} -- angles[piece] = where it was last sent
+local angles = {} -- angles[key] = where it was last sent
 local dropped = 0
-local held = {} -- held[piece] = the angle of an arm that is holding something, whatever the walk says
+local held = {} -- held[key] = where it is kept, whatever the walk says: arms with a load, a body at work
 
 local function Take(pose, seconds)
 	for _, t in ipairs(pose.turns) do
-		local angle = held[t.piece] or t.angle
-		local change = math.abs(angle - (angles[t.piece] or 0))
-		if change > 0 then Turn(t.piece, t.axis, angle, change / seconds) end
-		angles[t.piece] = angle
+		local angle = held[t.key] or t.angle
+		local change = math.abs(angle - (angles[t.key] or 0))
+		if change > 0 then TurnTo(t.key, angle, change / seconds) end
+		angles[t.key] = angle
 	end
 	local change = math.abs(pose.drop - dropped)
 	if change > 0 then Move(pelvis, y_axis, pose.drop, change / seconds) end
@@ -67,14 +75,11 @@ local function Walk()
 end
 
 local function Stand()
-	for p, angle in pairs(angles) do
-		local rest = held[p] or 0
+	for key, angle in pairs(angles) do
+		local rest = held[key] or 0
 		if angle ~= rest then
-			-- (the hips, torso, head and skirt turn about y, everything else about x)
-			for _, t in ipairs(poses[1].turns) do
-				if t.piece == p then Turn(p, t.axis, rest, SETTLE_TURN) end
-			end
-			angles[p] = rest
+			TurnTo(key, rest, SETTLE_TURN)
+			angles[key] = rest
 		end
 	end
 	Move(pelvis, y_axis, 0, SETTLE_MOVE)
@@ -114,19 +119,55 @@ local function WatchForPushes()
 	end
 end
 
--- Holds the arms for carrying something: pose is one of `hold` in folk_walk.lua, or nil for empty hands
-function Carry(pose)
-	held = {}
-	for name, degrees in pairs(pose and walk.hold[pose] or {}) do
-		held[pieces[name]] = math.rad(degrees)
+-- Every angle a pose of `work` names, as fn(key, radians)
+local function Each(pose, fn)
+	for axis, list in pairs({ [x_axis] = pose.x, [y_axis] = pose.y }) do
+		for name, degrees in pairs(list) do fn(Key(pieces[name], axis), math.rad(degrees)) end
 	end
-	for _, name in ipairs({ "luparm", "lloarm", "ruparm", "rloarm" }) do
-		local p = pieces[name]
-		if held[p] or not walking then -- (or the next step of the walk will see to it)
-			Turn(p, x_axis, held[p] or 0, SETTLE_TURN)
-			angles[p] = held[p] or 0
+end
+
+-- Goes through the poses for as long as the work lasts. They may be walking all the while
+local function Work(work)
+	SetSignalMask(SIG_WORK)
+	Sleep((10 + unitID % 12) * FRAME_MS) -- to take up the first pose, and not all in step
+	local i = 1
+	while true do
+		i = i % #work + 1
+		local pose = work[i]
+		Each(pose, function(key, angle)
+			local change = math.abs(angle - (angles[key] or 0))
+			if change > 0 then TurnTo(key, angle, change * FPS / pose.frames) end
+			angles[key], held[key] = angle, angle
+		end)
+		Sleep(pose.frames * FRAME_MS)
+	end
+end
+
+-- For what is in their hands: pose is one of `hold` in folk_walk.lua, or of `work` there, or nil for nothing.
+-- still: they have the tool, but are not at work with it yet
+function Carry(pose, still)
+	Signal(SIG_WORK)
+	local before = held
+	held = {}
+	local work = pose and walk.work[pose]
+	if work then
+		Each(work[1], function(key, angle) held[key] = angle end)
+	else
+		for name, degrees in pairs(pose and walk.hold[pose] or {}) do
+			held[Key(pieces[name], x_axis)] = math.rad(degrees)
 		end
 	end
+	for key, angle in pairs(held) do
+		TurnTo(key, angle, SETTLE_TURN)
+		angles[key] = angle
+	end
+	for key in pairs(before) do
+		if not held[key] and not (walking and inWalk[key]) then -- (or the next step of the walk will see to it)
+			TurnTo(key, 0, SETTLE_TURN)
+			angles[key] = 0
+		end
+	end
+	if work and not still then StartThread(Work, work) end
 end
 
 -- Shows the pieces that go with this look, and hides the rest

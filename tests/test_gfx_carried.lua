@@ -12,7 +12,7 @@ local data = {}
 for _, name in ipairs({ "folk_man", "folk_woman" }) do data[name] = assert(io.open("Objects3d/Folk/" .. name .. ".s3o", "rb")):read("*a") end
 for name, thing in pairs(Things) do
 	for file, d in pairs(data) do check(d:find(thing.at .. "\0", 1, true), file .. " has a piece for " .. name .. ": " .. thing.at) end
-	for who, walk in pairs(Walks) do check(walk.hold[thing.pose], who .. " can hold " .. name) end
+	for who, walk in pairs(Walks) do check(walk.hold[thing.pose] or walk.work[thing.pose], who .. " can hold " .. name) end
 	for _, model in ipairs(thing.models) do check(Models[model], name .. " has a shape " .. model) end
 	if thing.each then check(Models[thing.each .. "_1"], name .. " has shapes for each") end
 end

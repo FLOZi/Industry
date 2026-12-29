@@ -17,6 +17,37 @@ return {
 			sack = { ruparm = -29, rloarm = -117 },
 			arms = { luparm = 13, lloarm = -80, ruparm = 13, rloarm = -80 },
 		},
+		work = { -- poses one after another, each taking so many frames; what is not named stays put
+			hammer = {
+				{ frames = 12, x = { ruparm = -58, rloarm = -112, luparm = -28, lloarm = -62 }, y = { torso = -8, head = 4 } },
+				{ frames = 4, x = { ruparm = -44, rloarm = -46 }, y = { torso = 5 } },
+				{ frames = 3, x = {  }, y = {  } },
+				{ frames = 5, x = { ruparm = -48, rloarm = -66 }, y = {  } },
+			},
+			scythe = {
+				{ frames = 20, x = { luparm = 4, lloarm = -72, ruparm = -33, rloarm = 0 }, y = { torso = -34, head = 20 } },
+				{ frames = 13, x = {  }, y = { torso = 36, head = -14 } },
+				{ frames = 3, x = {  }, y = {  } },
+			},
+			sow = {
+				{ frames = 13, x = { luparm = 10, lloarm = -70, ruparm = 10, rloarm = -81 }, y = { torso = 6, head = 0 } },
+				{ frames = 3, x = {  }, y = {  } },
+				{ frames = 8, x = { ruparm = -58, rloarm = -22 }, y = { torso = -20, head = 10 } },
+				{ frames = 3, x = {  }, y = {  } },
+			},
+			axe = {
+				{ frames = 18, x = { luparm = 4, lloarm = -73, ruparm = -31, rloarm = -1 }, y = { torso = -22, head = 24 } },
+				{ frames = 4, x = {  }, y = {  } },
+				{ frames = 6, x = {  }, y = { torso = 62, head = -34 } },
+				{ frames = 7, x = {  }, y = {  } },
+			},
+			plant = {
+				{ frames = 16, x = { torso = 34, head = -6, luparm = -46, lloarm = -30, ruparm = -40, rloarm = -42 }, y = {  } },
+				{ frames = 8, x = { ruparm = -62, rloarm = -14, torso = 40 }, y = {  } },
+				{ frames = 8, x = { ruparm = -40, rloarm = -42 }, y = {  } },
+				{ frames = 8, x = { luparm = -60, lloarm = -14 }, y = {  } },
+			},
+		},
 	},
 	folk_female = {
 		cycle = 8.8,
@@ -33,6 +64,37 @@ return {
 			shoulder = { ruparm = -35, rloarm = -92 },
 			sack = { ruparm = -33, rloarm = -103 },
 			arms = { luparm = 5, lloarm = -63, ruparm = 5, rloarm = -63 },
+		},
+		work = { -- poses one after another, each taking so many frames; what is not named stays put
+			hammer = {
+				{ frames = 12, x = { ruparm = -58, rloarm = -112, luparm = -28, lloarm = -62 }, y = { torso = -8, head = 4 } },
+				{ frames = 4, x = { ruparm = -44, rloarm = -46 }, y = { torso = 5 } },
+				{ frames = 3, x = {  }, y = {  } },
+				{ frames = 5, x = { ruparm = -48, rloarm = -66 }, y = {  } },
+			},
+			scythe = {
+				{ frames = 20, x = { luparm = -5, lloarm = -53, ruparm = -30, rloarm = 0 }, y = { torso = -34, head = 20 } },
+				{ frames = 13, x = {  }, y = { torso = 36, head = -14 } },
+				{ frames = 3, x = {  }, y = {  } },
+			},
+			sow = {
+				{ frames = 13, x = { luparm = 1, lloarm = -51, ruparm = 1, rloarm = -63 }, y = { torso = 6, head = 0 } },
+				{ frames = 3, x = {  }, y = {  } },
+				{ frames = 8, x = { ruparm = -58, rloarm = -22 }, y = { torso = -20, head = 10 } },
+				{ frames = 3, x = {  }, y = {  } },
+			},
+			axe = {
+				{ frames = 18, x = { luparm = -5, lloarm = -54, ruparm = -28, rloarm = 0 }, y = { torso = -22, head = 24 } },
+				{ frames = 4, x = {  }, y = {  } },
+				{ frames = 6, x = {  }, y = { torso = 62, head = -34 } },
+				{ frames = 7, x = {  }, y = {  } },
+			},
+			plant = {
+				{ frames = 16, x = { torso = 34, head = -6, luparm = -46, lloarm = -30, ruparm = -40, rloarm = -42 }, y = {  } },
+				{ frames = 8, x = { ruparm = -62, rloarm = -14, torso = 40 }, y = {  } },
+				{ frames = 8, x = { ruparm = -40, rloarm = -42 }, y = {  } },
+				{ frames = 8, x = { luparm = -60, lloarm = -14 }, y = {  } },
+			},
 		},
 	},
 }

@@ -231,8 +231,15 @@ test("a site destroyed mid-build: builders go home and are free again", function
 	local w, State, yard = started()
 	local site = placeSite(w, State, yard, "test", 1200, 1200)
 	w.StepUntil(function() return site.readyToBuild and site.buildLeft < site.buildTime end, 4000, "building under way")
+	local function hammers()
+		local n = 0
+		State.ForEach(function(o) if o.type == "worker" and o._tool == "hammer" and o._working then n = n + 1 end end)
+		return n
+	end
+	truthy(hammers() > 0, "whoever builds has a hammer")
 	w.G.Spring.DestroyUnit(site.unitID)
 	w.Step(400)
+	eq(hammers(), 0, "and puts it away")
 	eq(countType(State, "task"), 0)
 	State.ForEach(function(o)
 		if o.type == "worker" then truthy(o.idle, "worker " .. o.oid .. " idle") end

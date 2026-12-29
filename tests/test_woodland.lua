@@ -118,6 +118,15 @@ test("trees are felled, the logs carried home, and they grow again, one here and
 	truthy(wood(w, s)); staff(w, s, 2)
 	local gaps = count(s, GAP)
 	w.StepUntil(function() return s:Stock("logs") >= 3 end, 6000, "logs")
+	local last, axe, logs = {}, 0, 0
+	for _, m in ipairs(w.unsynced) do
+		if m[1] == "FolkCarry" then
+			if m[3] == "axe" then axe = axe + 1 end
+			if m[3] == "logs" then logs = logs + 1; truthy(last[m[2]] ~= "axe", "the axe is put down first") end
+			last[m[2]] = m[3]
+		end
+	end
+	truthy(axe > 0 and logs > 0, "seen with an axe, and then with the logs")
 	truthy(features(w, "tree") < 7, "a tree has gone from the map")
 	truthy(features(w, "coppice_stool") >= 1)
 	w.StepUntil(function() return count(s, GAP) < gaps end, 1000, "some to be planted")

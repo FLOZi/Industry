@@ -394,6 +394,12 @@ test("a worker who can't quite reach the start begins anyway", function()
 	end
 	w.StepUntil(function() return gate.state == 2 end, 60000, "sown")
 	truthy(held > 45)
+	-- tools (only for show: see carried.lua)
+	eq(worker._tool, nil, "sown, and the seed basket is put away")
+	local seeds, scythe = 0, 0
+	for _, m in ipairs(w.unsynced) do if m[1] == "FolkCarry" and m[3] == "seedlip" then seeds = seeds + 1 end end
+	truthy(seeds > 1, "in hand, and in use")
+	w.StepUntil(function() scythe = scythe + (worker._tool == "scythe" and worker._working and 1 or 0) return scythe > 100 end, 60000, "mowing")
 	for _, f in ipairs(gate.furrows) do truthy(not f.skipped, "nothing skipped") end
 end)
 

@@ -605,6 +605,7 @@ end
 -- Runtime only: walking[unitID] = {tree, x, z, frame, last}. x, z, frame: where it was when it
 -- last got anywhere. last: the frame up to which its work has been counted, once it is there.
 local walking = {}
+local TOOLS = { [GAP] = "planting", [STANDING] = "axe" } -- see carried.lua. To pick up logs, none
 
 local function AllowFell(unitID, shelterID)
 	local worker, coppice = State.GetByUnit(unitID), State.GetByUnit(shelterID)
@@ -661,6 +662,8 @@ local function FellStep(unitID, shelterID)
 		half = fd and math.max(fd.xsize, fd.zsize) * 4 or 0
 	end
 	if not walk.last and Distance2(x, z, tree.x, tree.z) <= (half + REACHED) ^ 2 then walk.last = frame end
+	-- an axe is in hand on the way there; nobody walks bent double to plant
+	worker:Use((walk.last or tree.state == STANDING) and TOOLS[tree.state] or nil, walk.last ~= nil)
 	if walk.last then
 		tree.work = tree.work + frame - walk.last
 		walk.last = frame

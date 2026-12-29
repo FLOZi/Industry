@@ -31,12 +31,25 @@ def pose(kind, F, t):
 HOLD = dict(hod=('rshoulder', 'r', -2.7, 1.2), shoulder=('rshoulder', 'r', -.05, 2.3), sack=('rshoulder', 'r', .1, 1.9), arms=('carry', 'lr', -.85, .15))
 def hold(F, name):
     """turns of the arms (degrees about x) that put the hand, or both, there: tried one by one"""
-    at, sides, up, fwd = HOLD[name]; J = {k: np.array(v[1], float)[1:] for k, v in F.joints.items()}; goal = J[at] + [up, fwd]; out = {}
+    return reach(F, *HOLD[name])
+def reach(F, at, sides, up, fwd):
+    J = {k: np.array(v[1], float)[1:] for k, v in F.joints.items()}; goal = J[at] + [up, fwd]; out = {}
     for d in sides:
         S, E, W = J[d + 'uparm'], J[d + 'loarm'], J[d + 'hand']; a, b = np.meshgrid(np.radians(np.arange(-120, 61.)), np.radians(np.arange(-150, 1.)), indexing='ij')
         t = lambda v, k: (np.cos(k) * v[0] - np.sin(k) * v[1], np.sin(k) * v[0] + np.cos(k) * v[1]); e, w = t(E - S, a), t(W - E, a + b); miss = np.hypot(S[0] + e[0] + w[0] - goal[0], S[1] + e[1] + w[1] - goal[1]) + .002 * np.abs(np.degrees(a)); i = np.unravel_index(miss.argmin(), miss.shape)
         out[d + 'uparm'], out[d + 'loarm'] = np.degrees(a[i]), np.degrees(b[i])
     return out
+# Work: poses in turn, for ever, as (frames to get there, turns about x, turns about y). The first has all that ever
+# moves, and is how the tool is held when it is not in use. Arms on a tool that hangs from the chest stay on it,
+# and it is swung by turning the body (minus is to their right)
+def work(F):
+    on = lambda side, up, fwd: reach(F, 'carry', side, up, fwd)
+    return dict(
+        hammer=[(12, dict(ruparm=-58, rloarm=-112, luparm=-28, lloarm=-62), dict(torso=-8, head=4)), (4, dict(ruparm=-44, rloarm=-46), dict(torso=5)), (3, {}, {}), (5, dict(ruparm=-48, rloarm=-66), {}), ],
+        scythe=[(20, {**on('l', -.85, .5), **on('r', -2.5, 1.5)}, dict(torso=-34, head=20)), (13, {}, dict(torso=36, head=-14)), (3, {}, {})],
+        sow=[(13, {**on('l', -1.2, .2), **on('r', -.7, .3)}, dict(torso=6, head=0)), (3, {}, {}), (8, dict(ruparm=-58, rloarm=-22), dict(torso=-20, head=10)), (3, {}, {})],
+        axe=[(18, {**on('l', -.8, .5), **on('r', -2.2, 1.1)}, dict(torso=-22, head=24)), (4, {}, {}), (6, {}, dict(torso=62, head=-34)), (7, {}, {})],
+        plant=[(16, dict(torso=34, head=-6, luparm=-46, lloarm=-30, ruparm=-40, rloarm=-42), {}), (8, dict(ruparm=-62, rloarm=-14, torso=40), {}), (8, dict(ruparm=-40, rloarm=-42), {}), (8, dict(luparm=-60, lloarm=-14), {})])
 def keys(kind, F): return [pose(kind, F, i / KEYS) for i in range(KEYS)]
 def between(ks, t):
     i = int(t % 1 * KEYS); f = t % 1 * KEYS - i; (a, da), (b, db) = ks[i], ks[(i + 1) % KEYS]; return {n: (a[n][0], a[n][1] * (1 - f) + b[n][1] * f) for n in a}, da * (1 - f) + db * f
@@ -59,6 +72,8 @@ if __name__ == '__main__':
             for tu, d in ks[kind]: f.write('\t\t\t{ drop = %.2f, x = { %s }, y = { %s } },\n' % (d, ', '.join('%s = %.1f' % (n, v) for n, (a, v) in tu.items() if a == 'x'), ', '.join('%s = %.1f' % (n, v) for n, (a, v) in tu.items() if a == 'y')))
             f.write('\t\t},\n\t\thold = { -- how the arms are when carrying: these stay as they are\n')
             for h in HOLD: f.write('\t\t\t%s = { %s },\n' % (h, ', '.join('%s = %.0f' % i for i in hold(figs[kind], h).items())))
+            f.write('\t\t},\n\t\twork = { -- poses one after another, each taking so many frames; what is not named stays put\n')
+            for w, ps in work(figs[kind]).items(): f.write('\t\t\t%s = {\n' % w + ''.join('\t\t\t\t{ frames = %d, x = { %s }, y = { %s } },\n' % (n, *(', '.join('%s = %.0f' % i for i in d.items()) for d in (x, y))) for n, x, y in ps) + '\t\t\t},\n')
             f.write('\t\t},\n\t},\n')
         f.write('}\n')
     if '--film' not in sys.argv: sys.exit()

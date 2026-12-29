@@ -28,7 +28,7 @@ local SPEED = 0.6
 
 -- The real script, on a unit with the model's pieces
 local function Unit(defName, names, unitID)
-	local u = { angle = {}, hidden = {}, speed = SPEED, frame = 0, takes = {}, drop = 0, x = 0, push = 0 }
+	local u = { turns = {}, angle = {}, hidden = {}, speed = SPEED, frame = 0, takes = {}, drop = 0, x = 0, push = 0 }
 	local pieces, threads = {}, {}
 	local current
 	for i, name in ipairs(names) do pieces[name] = i end
@@ -43,6 +43,7 @@ local function Unit(defName, names, unitID)
 		Turn = function(p, axis, angle, speed)
 			assert(p and (axis == 1 or axis == 2) and speed > 0 and speed < 100, "a turn of a piece, at some speed")
 			u.angle[p] = angle
+			u.turns[p .. "/" .. axis] = angle
 			u.turned = u.frame
 		end,
 		Move = function(p, axis, to, speed) assert(p == pieces.pelvis and axis == 2 and speed > 0); u.drop = to end,
@@ -52,7 +53,7 @@ local function Unit(defName, names, unitID)
 			if current.mask then u.takes[#u.takes + 1] = math.floor(ms / 33) end
 			 coroutine.yield(math.max(math.floor(ms / 33), 1))
 		end,
-		StartThread = function(fn) threads[#threads + 1] = { co = coroutine.create(fn), at = u.frame } end,
+		StartThread = function(fn, arg) threads[#threads + 1] = { co = coroutine.create(function() fn(arg) end), at = u.frame } end,
 		Spring = {
 			GetUnitPieceMap = function() return pieces end,
 			GetUnitVelocity = function() return 0, 0, u.speed, u.speed end,
@@ -170,6 +171,42 @@ for defName, path in pairs(FILES) do
 		check(Held(), "and after")
 		u.env.Carry(nil)
 		for name in pairs(arms) do check(u.angle[u.pieces[name]] == 0, "put down") end
+	end
+
+	-- at work: the body goes through the poses, walking or not, and straightens up afterwards
+	for pose, work in pairs(walk.work) do
+		for _, p in ipairs(work) do
+			check(p.frames >= 1, pose .. ": poses take time")
+			for axis, list in pairs({ x = p.x, y = p.y }) do
+				for name in pairs(list) do
+					check(has[name] and not seen[name], defName .. " turns a joint: " .. name)
+					check(work[1][axis][name], pose .. ": the first pose has all that moves: " .. name)
+				end
+			end
+		end
+		for _, moving in ipairs({ false, true }) do
+			u = Unit(defName, names)
+			if moving then u.env.script.StartMoving() end
+			u.env.Carry(pose, true)
+			local first = u.turns[u.pieces.ruparm .. "/1"]
+			u.Run(60)
+			check(first == math.rad(work[1].x.ruparm) and u.turns[u.pieces.ruparm .. "/1"] == first, "ready, but not at work: " .. pose)
+			u.env.Carry(pose)
+			local places = {}
+			for _ = 1, 200 do
+				u.Run(1)
+				for _, name in ipairs({ "torso", "ruparm" }) do
+					for axis = 1, 2 do places[name .. axis .. tostring(u.turns[u.pieces[name] .. "/" .. axis])] = true end
+				end
+			end
+			local n = 0
+			for _ in pairs(places) do n = n + 1 end
+			check(n >= 5 and n < 14, pose .. ": works, and the walk does not get in the way: " .. n)
+			if moving then check(u.turns[u.pieces.lthigh .. "/1"] ~= 0, "the legs go on walking"); u.env.script.StopMoving() end
+			u.env.Carry(nil)
+			u.Run(100)
+			for _, angle in pairs(u.turns) do check(angle == 0, pose .. ": straight again") end
+		end
 	end
 
 	-- an ordinary walk and stop, wherever the watch for pushes is in its round

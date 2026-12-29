@@ -324,11 +324,22 @@ Worker.ShowLoad = function(self)
 			break
 		end
 	end
+	local still = false
+	if not load and self._tool then load, amount, still = self._tool, 1, not self._working end
 	local env = Spring.UnitScript.GetScriptEnv(self.unitID)
 	if env and env.Carry then
-		Spring.UnitScript.CallAsUnit(self.unitID, env.Carry, load and GG.Folk.carried[load].pose)
+		Spring.UnitScript.CallAsUnit(self.unitID, env.Carry, load and GG.Folk.carried[load].pose, still)
 	end
 	SendToUnsynced("FolkCarry", self.unitID, load, amount)
+end
+-- Has them take up a tool from carried.lua, and be at work with it or only have it with them. nil: put it
+-- away. That is done for them when a step or a job is over. It is only for show, and is not seen while
+-- they have a load. (Not saved: whoever is at work says so again.)
+Worker.Use = function(self, tool, working)
+	working = tool and working or nil
+	if self._tool == tool and self._working == working then return end
+	self._tool, self._working = tool, working
+	self:ShowLoad()
 end
 Worker.ReceiveResource = function(self, ...)
 	local taken = Object.ReceiveResource(self, ...)
@@ -365,6 +376,7 @@ end
 Worker.SetIdle = function(self, idle)
 	--Spring.Echo("Worker", self.name, "is now idle")
 	self.idle = idle
+	self:Use(nil)
 	local building = State.Get(self.workplaceOid)
 	if building then
 		building.idleWorkers[self.oid] = idle or nil
@@ -377,6 +389,7 @@ Worker.TaskAllocated = function(self, task)
 end
 
 Worker.TaskNextCmd = function(self)
+	self:Use(nil)
 	local task = State.Get(self.taskOid)
 	if task then
 		task:NextCommand(self.oid)

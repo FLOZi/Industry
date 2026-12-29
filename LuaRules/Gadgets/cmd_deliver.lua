@@ -592,6 +592,8 @@ function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 				local site = GG.State.Get(delivery.targetOid)
 				if site and site.readyToBuild then
 					if site.buildLeft > 0 then
+						local worker = GG.GetObjectFromID(unitID)
+						if worker and worker.Use then worker:Use("hammer", true) end
 						site:BuildStep(1)
 						return true, false -- used, not yet finished check again
 					end

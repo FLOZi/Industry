@@ -137,8 +137,13 @@ clearer how well Recoil does them. 700 to 940 triangles are seen at once.
 - The poses are `hold` in `folk_walk.lua`: `HOLD` in `Tools/art/folk/walk.py` says where the hands go, and it
   works out the arms.
 
-For a new goods: a shape in `build.py`, an entry in `carried.lua`, and a pose if none will do. Tools can go
-the same way, with something else than a load to say when they are in hand.
+For a new goods: a shape in `build.py`, an entry in `carried.lua`, and a pose if none will do.
+
+**Tools** go the same way: a hammer (building), a seed basket (sowing), a scythe (the harvest), an axe (felling),
+and planting, which is by hand. Whatever does the job calls `worker:Use("scythe", working)`; with `working` false they
+have it with them but are not at it yet. It is put away by itself when the step or job is over. The motions are
+`work` in `folk_walk.lua`, from `work()` in `walk.py`: poses in turn, for the arms, body and head only, so that folk can
+walk at the same time. Tools for two hands hang from `carry` and are swung by turning the body.
 
 ## Not yet decided
 
