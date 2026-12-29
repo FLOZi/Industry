@@ -51,7 +51,7 @@ local uniformBins = {
 	fence = {
 		bitOptions = defaultUnitBitShaderOptions,
 		baseVertexDisplacement = 0.0,
-		brightnessFactor = 1.1,
+		brightnessFactor = 1.0,
 	},
 
 	-- DEFAULT UNIFORM BINS
@@ -59,38 +59,38 @@ local uniformBins = {
 		-- by default gadget will assign these options to every unit texture set bin
 		bitOptions = defaultUnitBitShaderOptions,
 		baseVertexDisplacement = 0.0,
-		brightnessFactor = 1.1,
+		brightnessFactor = 1.0,
 	},
 	-- These are the default featureDef uniformBins, you probably don't want to mess with them unless you really know what you're doing
 	feature = {
 		-- by default gadget will assign these options to every (non-wreck, non-tree) feature texture set bin
 		bitOptions = defaultBitShaderOptions + OPTION_PBROVERRIDE,
 		baseVertexDisplacement = 0.0,
-		brightnessFactor = 1.3,
+		brightnessFactor = 1.0,
 	},
 	featurepbr = {
 		-- any feature with featureDef.customParams.cuspbr or with 'pilha_crystal' in the name
 		bitOptions = defaultBitShaderOptions,
 		baseVertexDisplacement = 0.0,
-		brightnessFactor = 1.3,
+		brightnessFactor = 1.0,
 	},
 	treepbr = {
 		-- Currently unused?
 		bitOptions = defaultBitShaderOptions + OPTION_TREEWIND + OPTION_PBROVERRIDE,
 		baseVertexDisplacement = 0.0,
-		brightnessFactor = 1.3,
+		brightnessFactor = 1.0,
 	},
 	tree = {
 		-- any whitelisted tree in ModelMaterials_GL4/known_feature_trees.lua or with featureDef.customParams.treeshader = 'yes'
 		bitOptions = defaultBitShaderOptions + OPTION_TREEWIND + OPTION_PBROVERRIDE,
 		baseVertexDisplacement = 0.0,
-		brightnessFactor = 1.3,
+		brightnessFactor = 1.0,
 	},
 	wreck = {
 		-- any feature referenced in a unitDef.corpse, or featureDef.featureDead or with '_x', '_dead' or '_heap' in the name
 		bitOptions = defaultBitShaderOptions + OPTION_VERTEX_AO,
 		baseVertexDisplacement = 0.0,
-		brightnessFactor = 1.3,
+		brightnessFactor = 1.0,
 	},
 } -- maps uniformbins to a table of uniform names/values
 
