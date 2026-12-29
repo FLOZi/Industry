@@ -1,5 +1,8 @@
 # Getting art into the game
 
+The scripts that make the models and textures, and draw previews of them, are in `Tools/art/`: see its
+`README.md`. This page is about what the engine and the game need.
+
 Models live in `Objects3d/` and are named in a unitdef's `objectName`, e.g.
 `objectName = "building/test.s3o"`. The warehouse still uses the placeholder
 `building/test.s3o`. The cottage (`res_cottage.s3o`) and the windmill (`post_mill.s3o`), both made
@@ -48,7 +51,9 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
 - **Origin** at the centre of the footprint, at ground level.
 - **Moving parts** (windmill sails): make them separate pieces so a script can spin them.
   They are cosmetic; nothing in the game logic needs them.
-- **Poly budget:** keep it low. A town will have hundreds of buildings.
+- **Poly budget:** up to about 1500 triangles for an ordinary building, more for a special one
+  (the bakehouse has 1086, the builder's yard about 1350, the windmill 799). A town will have
+  hundreds of buildings, so keep small and common things low: a field post has 88.
 
 ## The windmill
 
