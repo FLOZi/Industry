@@ -25,10 +25,12 @@ local function place(w, defName, x, z)
 	local State = w.G.GG.State
 	return State.classes[w.G.UnitDefNames[defName].customParams.object]:Begin(defName, x, 0, z, 0, true)
 end
--- the town, with room for `beds` more folk who have no work yet
-local function town(beds)
+-- the town, with room for `beds` more folk who have no work yet. Its empty bakehouse takes nobody
+-- (unless `baking`), so that the field's is the only vacancy
+local function town(beds, baking)
 	local w = H.New({ start = "town", residents = 4 }); w.Start()
 	local State = w.G.GG.State
+	State.ForEach(function(o) if o.defName == "bakehouse" and not baking then o:SetPriority(0) end end)
 	if beds then place(w, "cottage", 1800, 1800) end
 	return w, State
 end
@@ -46,7 +48,7 @@ end
 local function rulesParam(w, b) return (w.units[b.unitID].rulesParams or {}).priority end
 
 test("every workplace starts at 3, and the UI can read it", function()
-	local w, State = town()
+	local w, State = town(nil, true)
 	w.Step(30)
 	for _, o in ipairs(ofType(State, "producer")) do eq(o.priority, 3); eq(rulesParam(w, o), 3) end
 	local home = ofType(State, "home")[1]

@@ -26,13 +26,16 @@ end
 local function ofType(State, t) return all(State, function(o) return o.type == t end) end
 local function named(State, defName) return all(State, function(o) return o.defName == defName end)[1] end
 
-test("the town: three cottages, a mill, a field and the yard", function()
+test("the town: three cottages, a bakehouse, a mill, a field and the yard", function()
 	local w, State = town()
 	eq(#ofType(State, "home"), 3)
 	for _, home in ipairs(ofType(State, "home")) do
 		truthy(home.finished); eq(home.defName, "cottage"); eq(home.residentCount, 4)
 	end
 	eq(#ofType(State, "yard"), 1); eq(#all(State, function(o) return o.defName == "mill" end), 1)
+	local bakehouse = named(State, "bakehouse")
+	truthy(bakehouse and bakehouse.finished and not bakehouse.yearBuilt, "a bakehouse, from before the game began")
+	eq(bakehouse.workerCount, 0, "with nobody in it yet")
 	eq(#ofType(State, "postfield"), 1); eq(#ofType(State, "fieldpost"), 3)
 	eq(#all(State, function(o) return o.defName == "terrace" end), 0, "no terraces")
 end)
@@ -89,6 +92,24 @@ test("laid out: the field to the west, the mill by it, the cottages around the y
 	truthy(n >= 2, "the cottages do not all face one way")
 end)
 
+test("no building stands on another", function()
+	local w, State = town()
+	-- half sizes in elmos of the real footprints, as they are turned (Units/)
+	local half = { cottage = { 48, 24 }, bakehouse = { 40, 24 }, mill = { 64, 72 }, log_buildersyard = { 56, 56 }, field_gate = { 24, 24 } }
+	local list = all(State, function(o) return half[o.defName] and o.unitID end)
+	eq(#list, 7)
+	for i, a in ipairs(list) do
+		for j = i + 1, #list do
+			local b = list[j]
+			local ha, hb = half[a.defName], half[b.defName]
+			local ax, az = ha[1 + a.facing % 2], ha[2 - a.facing % 2]
+			local bx, bz = hb[1 + b.facing % 2], hb[2 - b.facing % 2]
+			truthy(math.abs(a.xyz[1] - b.xyz[1]) >= ax + bx + 16 or math.abs(a.xyz[3] - b.xyz[3]) >= az + bz + 16,
+				a.defName .. " and " .. b.defName .. " have room to walk between them")
+		end
+	end
+end)
+
 test("the field is formed (a rectangle, not a square), and nothing is owed to any building", function()
 	local w, State = town()
 	local gate = ofType(State, "postfield")[1]
@@ -140,7 +161,7 @@ test("wherever the start position is, every building is on the build grid", func
 			local x, _, z = w.G.Spring.Pos2BuildPos(ud.id, o.xyz[1], 0, o.xyz[3], o.facing)
 			eq(o.xyz[1], x, o.defName .. " x"); eq(o.xyz[3], z, o.defName .. " z")
 		end)
-		eq(n, 9, "yard, three cottages, mill, gate and three posts")
+		eq(n, 10, "yard, three cottages, bakehouse, mill, gate and three posts")
 		-- the field is still a true rectangle
 		local gate = ofType(State, "postfield")[1]
 		local on = 0

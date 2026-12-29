@@ -25,6 +25,10 @@ local function all(State, pred)
 	return list
 end
 local function folk(State) return all(State, function(o) return o.type == "worker" end) end
+-- the town's bakehouse starts with nobody in it: this takes its two jobs off the offer
+local function closeBakehouse(State)
+	State.ForEach(function(o) if o.defName == "bakehouse" then o:SetPriority(0) end end)
+end
 -- a finished building, placed as the game's start does: with nobody in it
 local function placeBuilding(w, defName, x, z)
 	local State = w.G.GG.State
@@ -61,6 +65,7 @@ end)
 
 test("open jobs draw newcomers too, but folk without a home do not work", function()
 	local w, State, Arrivals = started({ start = "town" })
+	closeBakehouse(State)
 	local field = all(State, function(o) return o.type == "postfield" end)[1]
 	local mill = placeBuilding(w, "mill", 1500, 1000)
 	local jobs = mill.maxWorkers + 1 -- and the field has a place free
@@ -78,6 +83,18 @@ test("open jobs draw newcomers too, but folk without a home do not work", functi
 	eq(home.workerCount, 1, "one of them keeps house")
 	eq(field.workerCount, 5, "the field's vacancy is filled first")
 	eq(mill.workerCount, 1, "and the other works the mill")
+end)
+
+test("the starting town's empty bakehouse draws folk, who bake once they have a home", function()
+	local w, State, Arrivals = started({ start = "town" })
+	local bakehouse = all(State, function(o) return o.defName == "bakehouse" end)[1]
+	eq(bakehouse.workerCount, 0)
+	eq(Arrivals.Census().freeJobs, 3, "two there and one in the field")
+	w.Step(9000)
+	eq(#folk(State), 12 + 3)
+	eq(bakehouse.workerCount, 0, "nowhere to live yet")
+	placeBuilding(w, "cottage", 1800, 1800)
+	w.StepUntil(function() return bakehouse.workerCount > 0 end, 3000, "someone to bake")
 end)
 
 test("the pull is the larger of free beds and free jobs, less those waiting", function()
@@ -109,6 +126,7 @@ end)
 
 test("work goes to the other buildings before the yard", function()
 	local w, State, Arrivals = started({ start = "town" })
+	closeBakehouse(State)
 	local field = all(State, function(o) return o.type == "postfield" end)[1]
 	local yard = all(State, function(o) return o.type == "yard" end)[1]
 	eq(field.workerCount, 4); eq(yard.workerCount, 3)
@@ -162,8 +180,8 @@ test("dev commands: census says what draws them, arrive brings some at once", fu
 	local w, State, Arrivals = started({ start = "town" })
 	local _, replies = w.Command("census")
 	truthy(replies[1]:find("beds 0 free of 0"), replies[1])
-	truthy(replies[1]:find("jobs 1 open"), replies[1])
-	truthy(replies[2]:find("0.5 newcomers a minute"), replies[2])
+	truthy(replies[1]:find("jobs 3 open"), replies[1])
+	truthy(replies[2]:find("1.5 newcomers a minute"), replies[2])
 	local before = #folk(State)
 	truthy(w.Command("arrive 3"):find("3 newcomers"))
 	eq(#folk(State), before + 3)
@@ -175,7 +193,7 @@ test("the UI is told: folk, beds, jobs filled and empty, and who works where", f
 	w.Step(60)
 	local text
 	for _, m in ipairs(w.unsynced) do if m[1] == "SetTownCensusEvent" then text = m[2] end end
-	eq(text, "folk=12;beds=0;filled=12;empty=1;jobless=0;homeless=0|cottage=3;field_gate=4;log_buildersyard=3;mill=2")
+	eq(text, "folk=12;beds=0;filled=12;empty=3;jobless=0;homeless=0|cottage=3;field_gate=4;log_buildersyard=3;mill=2")
 	placeBuilding(w, "cottage", 1800, 1800)
 	w.Step(60)
 	for _, m in ipairs(w.unsynced) do if m[1] == "SetTownCensusEvent" then text = m[2] end end

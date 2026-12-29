@@ -168,10 +168,10 @@ Status: done apart from loading an engine save from inside the game (`game_savel
 
 Status: done, confirmed in the engine.
 - The starting town is written (`game_setup.lua`, mod option `start`). Three cottages of four
-  residents each (12 folk), a rectangular field (a gate and three posts, 320 x 240), a mill and
-  the builder's yard, laid out around the team's start position. Each cottage's first resident is
+  residents each (12 folk), a rectangular field (a gate and three posts, 320 x 240), a mill,
+  a bakehouse and the builder's yard, laid out around the team's start position. Each cottage's first resident is
   its housekeeper; the other nine are assigned at the start: two to the mill, four to the
-  field, three to the yard. `start = yard` gives the old bare yard with ten homeless folk,
+  field, three to the yard. Nobody works in the bakehouse. `start = yard` gives the old bare yard with ten homeless folk,
   which most tests use.
 - Newcomers (`settlement_arrivals.lua`). Free beds (places in finished homes, less the
   homeless already here) and open jobs (vacancies in finished workplaces other than the yard,
@@ -187,8 +187,9 @@ Status: done, confirmed in the engine.
   and `ind_arrive [n]` are the dev commands. The same numbers are on screen in the census panel
   (`gui_town_census.lua`, with the gadget `ui_town_census.lua`), beside the goods panel: folk,
   beds free, jobs filled and empty, and a drop-down of folk by workplace type. The town's `arrivals` object is saved with the game.
-- Open question: the town starts with one open job (the field has five places and four
-  workers), so one newcomer turns up soon, homeless, until a home is built.
+- The town starts with three open jobs, on purpose: two at the bakehouse, and one in the field
+  (five places and four workers). So three newcomers turn up soon, and there is no bread until the
+  player builds them a home.
 - Not in this phase: starvation, disease, folk leaving, and the player weighting or
   enforcing who works where.
 

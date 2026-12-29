@@ -76,6 +76,8 @@ function H.New(opts)
 			stores = "{wheat=6,flour=6}", recipe = "{inputs={wheat=2},output='flour',amount=1,work=6}", solid = "{x=0,z=40,size=64}" } },
 		{ name = "bakery", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "producer", costs = "{bricks=4}",
 			stores = "{flour=6,bread=6}", recipe = "{inputs={flour=1},output='bread',amount=2,work=6}" } },
+		{ name = "bakehouse", xsize = 10, zsize = 6, buildTime = opts.buildTime or 5, customParams = { object = "producer", costs = "{bricks=4}",
+			stores = "{flour=6,bread=6}", recipe = "{inputs={flour=1},output='bread',amount=2,work=6}" } },
 		{ name = "field_4", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "field", costs = "{bricks=4}", stores = "{wheat=16}" } },
 		{ name = "warehouse", xsize = 5, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "warehouse", costs = "{bricks=4}",
 			stores = "{bricks=100,timber=100,wheat=100,flour=100,bread=100}" } },

@@ -22,12 +22,15 @@ local State = GG.State
 -- in all), every cottage's first resident keeping house, and the other nine given work:
 -- two at the mill, four on the field, three at the yard. Nobody is recruited: every folk has a
 -- home, so every folk eats.
+-- The bakehouse is there but nobody works in it: its two open jobs are what first draws newcomers,
+-- and they will need somewhere to live.
 --------------------------------------------------------------------------------
 -- (made for the Moro River map, where the river runs along the top left and the start
 -- position is south-east of it: the field is on the left just below the river)
 local TOWN = {
 	-- { x, z, facing }: 0 and 2 have the cottage's long side east-west, 1 and 3 north-south
 	cottages = { { -120, -140, 0 }, { 290, 20, 3 }, { -60, 300, 2 } },
+	bakehouse = { 40, -140 }, -- beside the first cottage, its doors to the south
 	mill = { -314, -20 }, -- (the middle of its footprint: the roundhouse is 40 south of that)
 	-- a field is a gate and three posts, a rectangle with the gate at one corner. The gate is on
 	-- the east side, towards the mill, and the field lies west and south of it.
@@ -77,6 +80,7 @@ local function LayOutTown(x0, z0)
 	Spawn("field_post", gx - w, gz)
 	Spawn("field_post", gx - w, gz + d)
 	Spawn("field_post", gx, gz + d)
+	Spawn("bakehouse", x0 + TOWN.bakehouse[1], z0 + TOWN.bakehouse[2])
 
 	local workplaces = { mill = mill, field = field, yard = yard }
 	local next = 1
