@@ -65,8 +65,11 @@ local function PriorityControls(unitID)
 		.. '<span class="button fill-now" onclick="widget:Priority(\'fill\')">Fill now</span></div>'
 end
 
--- (called from the document: the first selected unit is the building)
-function widget.Priority(action)
+-- (called from the document as widget:Priority('up'), which hands the widget over first, then the
+-- action: the first selected unit is the building)
+function widget.Priority(a, b)
+	local action = type(a) == "string" and a or b
+	if type(action) ~= "string" then return end
 	local unitID = Spring.GetSelectedUnits()[1]
 	if unitID then Spring.SendLuaRulesMsg("indprio " .. unitID .. " " .. action) end
 end
