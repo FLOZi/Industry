@@ -165,8 +165,9 @@ end
 
 local function DoSave(overwrite)
 	Spring.SendLuaRulesMsg("indsave " .. name) -- the in-game save: the text arrives in IndustrySaveFile
-	-- the engine will not replace a save of the same name unless told to
-	Spring.SendCommands((overwrite and "save -y " or "save ") .. name) -- loadable from any session
+	-- the engine will not replace a save of the same name unless told to: the syntax is
+	-- /save <filename> -y, with the flag AFTER the name (before it, "-y" is taken as the filename)
+	Spring.SendCommands("save " .. name .. (overwrite and " -y" or "")) -- loadable from any session
 end
 
 -- (called from the document as widget:Save())
