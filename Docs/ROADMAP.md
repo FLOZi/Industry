@@ -7,7 +7,7 @@ the stable-ID / state-table refactor; reorder freely.
 
 Playable: the builder's yard, fields (gate and posts), a windmill, bakehouse, warehouse, cottage
 and terrace, and folk who fetch, build, produce, eat and get hungry. A HUD (info panel, build
-menu, goods totals) and save/load work in the engine. Phases 0-6 are done; Phase 7 has begun (work priorities).
+menu, goods totals) and save/load work in the engine. Phases 0-7 are done (some of Phase 7 is still being ticked off in "To confirm in the engine").
 
 Placeholder art: the warehouse uses `test.s3o`; the terrace has an
 untextured model; their build pictures are name-text images. See `Docs/ART.md`.
@@ -256,7 +256,12 @@ Status: done, confirmed in the engine.
 - Not in this phase: starvation, disease, folk leaving, and the player weighting or
   enforcing who works where.
 
-## Phase 7: composite sites and worker allocation
+## Phase 7: composite sites and worker allocation (done 29 Dec 2026)
+
+Closed with these decisions: the priority buttons and Fill now are enough control over who works
+where (no per-worker assignment); a part that must not be near a road, and parts that need other
+parts, wait for Phase 8 (roads); the waterwheel keeps its test model, and the coppice's art is the
+art thread's.
 
 - Placement rules for multi-part industrial sites. Decide first between `buildingMask` and
   Lua-side placement validation. (Fields now use the mask to keep buildings off, see
@@ -346,7 +351,7 @@ Status: done, confirmed in the engine.
     engine's own measure of the depth over a footprint is not known, so the reason can disagree
     with it at the edges; `Spring.CreateUnit` ignores the tags as it does the mask. Stub tests
     only.
-  - Not yet: a part that must not be near a road (with the roads phase), and parts that need
+  - Left for Phase 8: a part that must not be near a road (with the roads), and parts that need
     other parts.
 - The coppice, a second composite site (`production_woodland.lua`, `Units/Timber.lua`; stub tests
   only, placeholder models):
@@ -379,11 +384,12 @@ Status: done, confirmed in the engine.
   in hand, once it is done; not the yard's porter), to be hired by buildings that are. "Fill now" gives a building a worker at once: a jobless
   person, else an idle worker (not a housekeeper, not one with a job in hand) from a building of
   lower priority. Priority is saved with the building (`Building.priority`).
-  Still to do: fixing who works where.
+  Decided enough: no further control over who works where.
 
 ## Phase 8: transport
 
-- Roads first. Spike how a road changes folk speed before committing to a design.
+- Roads first. Spike how a road changes folk speed before committing to a design. A site rule
+  for a part that must not be near a road (see Phase 7's rules, `siterules.lua`) comes with them.
 - Then canals and boats, then rail.
 - New unitdefs and models: road pieces, canal segments, a lock, bridges, track pieces
   (straight, curve, points), a locomotive and wagons, and a wharf or station. Boats and the
