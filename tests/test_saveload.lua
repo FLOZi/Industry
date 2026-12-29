@@ -208,6 +208,41 @@ test("the year on a date stone: when it was built, if there is a calendar, and k
 	eq(n, 2)
 end)
 
+test("saved with goods in hand: every trip is still finished, whenever it was saved", function()
+	-- (one thing to a trip, as in the real game, so that a load fills a worker's hands)
+	local carried = { site = 0, haul = 0 }
+	for frames = 20, 200, 15 do
+		local w, State, yard = started({ capacity = 1, buildTime = 2 })
+		placeSite(w, yard, "mixedtest", 1300, 1300)
+		w.Command("spawn mill 1500 1000")
+		local mill, warehouse
+		warehouse = State.classes.warehouse:Begin("warehouse", 1700, 0, 1000, 0, true)
+		warehouse.resources.wheat = 40
+		State.ForEach(function(o) if o.defName == "mill" then mill = o end end)
+		w.Step(frames)
+		State.ForEach(function(o)
+			if o.type == "worker" then
+				if (o.resources.bricks or 0) + (o.resources.timber or 0) > 0 then carried.site = carried.site + 1 end
+				if (o.resources.wheat or 0) > 0 then carried.haul = carried.haul + 1 end
+			end
+		end)
+		local text = w.G.GG.SaveLoad.Capture()
+		truthy(w.G.GG.SaveLoad.Restore(text))
+		local site
+		State.ForEach(function(o)
+			if o.defName == "mill" then mill = o elseif o.defName == "mixedtest" then site = o elseif o.defName == "warehouse" then warehouse = o end
+		end)
+		w.StepUntil(function() return site.finished and mill:Stock("flour") + warehouse:Stock("flour") >= 8 end, 30000, "saved at " .. frames)
+		w.Step(300)
+		State.ForEach(function(o)
+			if o.type == "worker" then
+				for g, n in pairs(o.resources) do truthy(n == 0 or o.taskOid, "nobody is left holding " .. g) end
+			end
+		end)
+	end
+	truthy(carried.site > 1 and carried.haul > 1, "some were saved with a load: " .. carried.site .. ", " .. carried.haul)
+end)
+
 test("hunger and walking speed survive a load", function()
 	local w, State, yard = started({ capacity = 1 })
 	w.Command("spawn cottage 1500 1000")

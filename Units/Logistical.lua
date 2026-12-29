@@ -14,6 +14,11 @@ local log_buildersyard = Yard:New{
 			bricks = 500,
 			timber = 500,
 		},
+		-- its porter fetches these until there is this much (and enough for its sites besides)
+		keeps = {
+			bricks = 100,
+			timber = 100,
+		},
 	},	
 }
 

@@ -24,7 +24,8 @@ end
 --   * Orders. Every worker on a task is given the step it was on again, so a walk or a
 --     pick-up starts over. Workers with no task stand where they were.
 --   * Reservations ("this stock is promised to a trip", "this space to a delivery").
---     Trips that were under way start over, so what they had promised is let go.
+--     Trips that were under way start over, so what they had promised is let go. Folk who had
+--     picked up their load still have it, and go on from there (cmd_deliver.lua).
 --   * Anything GG.Delay was going to do. Cleared; nothing in it is worth keeping.
 --   * What a gadget keeps in local tables. Fields draw themselves again from their
 --     objects, see production_fields.lua.
@@ -149,6 +150,10 @@ function SaveLoad.Restore(text)
 	local objects = Objects()
 	for _, obj in ipairs(objects) do
 		obj.incoming, obj.outgoing = nil, nil -- see the notes at the top
+		if obj.costs and obj.needs then -- (needs leaves out what was on its way to the site)
+			obj.needs = {}
+			for goods, amount in pairs(obj.costs) do obj.needs[goods] = amount end
+		end
 		if type(obj.defName) == "string" and obj.defName ~= "" and obj.xyz then
 			if not Respawn(obj) then
 				failed[#failed + 1] = obj.oid

@@ -198,18 +198,34 @@ end
 -- the source, picks the goods up there, and carries them to the target. The stock at the
 -- source and the space at the target are reserved for the whole trip, so nobody else is
 -- promised them. delivery.stage is "toSource" and then "carry".
-local function IsCarrying(worker)
-	for _, amount in pairs(worker.resources) do
-		if amount > 0 then return true end
+-- What a worker has in hand: the goods and how much, or nil
+local function Carrying(worker)
+	for goods, amount in pairs(worker.resources) do
+		if amount > 0 then return goods, amount end
 	end
-	return false
+	return nil
 end
 
 local function AllowFetch(unitID, worker, cp, targetID, sourceID, goods)
 	local target = GG.GetObjectFromID(targetID)
 	local source = GG.GetObjectFromID(sourceID)
-	if not target or not source or not goods or target == source or IsCarrying(worker) then
+	if not target or not source or not goods or target == source then
 		return false
+	end
+	-- A game saved while it was on the way back with its load: it has been to the source already
+	local held, heldAmount = Carrying(worker)
+	if held then
+		if held ~= goods or not target:ReserveIncoming(goods, heldAmount) then return false end
+		local tx, tz, targetHalf = Place(targetID)
+		deliverys[unitID] = {
+			stage = "carry",
+			sourceOid = source.oid,
+			targetOid = target.oid, x = tx, z = tz, half = targetHalf,
+			resource = goods, amount = heldAmount, inReserved = true,
+		}
+		returning[unitID] = nil
+		worker.idle = false
+		return true
 	end
 	local amount = math.min(GG.Goods.Load(tonumber(cp.carryweight), goods), source:Available(goods), target:Free(goods))
 	if amount <= 0 or not worker:CanReceive(goods, amount) then
@@ -303,7 +319,12 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 			-- Check everything before recording anything: a rejected order must leave no
 			-- trace (a stale deliverys[unitID] would block every later delivery).
 			local resource, amount
-			if target.needs then
+			local held, heldAmount = Carrying(worker)
+			if held and target.needs then
+				-- a game saved while it was on its way here: it has its load
+				resource, amount = held, heldAmount
+				if (target.needs[resource] or 0) < amount then return false end
+			elseif target.needs then
 				-- a site: bring whichever of its missing materials the base can supply
 				resource, amount = ChooseGoods(target, base, carryWeight)
 				if not resource then
@@ -318,7 +339,7 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 					return false -- nothing to pick up, or the target has no room
 				end
 			end
-			if not worker:CanReceive(resource, amount) then
+			if not (held and target.needs) and not worker:CanReceive(resource, amount) then
 				return false -- already carrying, or cannot carry that much
 			end
 			local x, z, half = Place(targetID)
@@ -339,7 +360,9 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 			end
 			--Spring.Echo("Transfer", delivery.resource, delivery.amount, "from base", delivery.baseOid, "to worker", worker.name, worker.oid)
 			--GG.Resources.TransferUnitResource(delivery.base, unitID, delivery.resource, delivery.amount)
-			base:TransferResource(worker.oid, delivery.resource, delivery.amount)
+			if not (held and target.needs) then
+				base:TransferResource(worker.oid, delivery.resource, delivery.amount)
+			end
 			worker.idle = false
 			--Spring.Echo("CMD_DELIVER issued to", unitID, "no really")
 			return true

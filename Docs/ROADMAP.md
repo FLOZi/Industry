@@ -86,6 +86,10 @@ Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, th
   other residents start jobless and the labour pool (`Employ`, in `settlement.lua`) puts them
   into vacancies at finished buildings, nearest first. The player will later be able to
   weight or enforce allocations.
+- The builder's yard has a porter in the same way: with two workers or more, one of them only
+  fetches bricks and timber, until the yard has what its unitdef `keeps` (100 of each) and enough
+  for its sites besides, whichever it is shortest of first (`Yard.Supply`). He takes them from
+  whoever makes them, or a warehouse. Warehouses may get porters later. Stub tests only.
 - Buildings bring no folk with them (the old `recruits` hack is gone). Newcomers arrive
   homeless and jobless at the map edge, drawn by free beds and open jobs, and move into free
   housing (`settlement_arrivals.lua`, Phase 6).

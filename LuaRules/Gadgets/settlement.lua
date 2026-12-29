@@ -261,7 +261,7 @@ local function FillNow(building)
 			if other ~= building and other.priority < building.priority then
 				for oid in pairs(other.idleWorkers) do
 					local w = State.Get(oid)
-					if w and w.unitID and not w.taskOid then
+					if w and w.unitID and not w.taskOid and oid ~= other.porterOid then
 						local d = Distance2(w.unitID, building.unitID)
 						if not bestD or d < bestD then best, bestD = w, d end
 					end

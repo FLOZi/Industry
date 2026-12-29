@@ -617,9 +617,13 @@ end
 
 
 -- YARD (subclass of Building)
+-- One of its folk is the porter, as one of a cottage's is its housekeeper: he keeps the yard in
+-- bricks and timber and does nothing else. If he built as well, everyone could be waiting at
+-- a site for timber, with nobody left to go for it.
 local Yard = State.NewClass("yard", Building)
 -- attributes
 Yard.maxWorkers = 10
+-- porterOid: which of the workers is the porter. nil if there are fewer than two: he would build
 Yard.Init = function(self)
 	-- Priority queue of sites, a plain array of {item = siteOid, p = priority} that
 	-- GG.pqueue works on. The best (lowest priority value) site is last.
@@ -634,6 +638,7 @@ end
 local function AllocateIdleWorkers(yard, task, count)
 	for _ = 1, count do
 		local workerOid = next(yard.idleWorkers)
+		if workerOid and workerOid == yard.porterOid then workerOid = next(yard.idleWorkers, workerOid) end
 		Spring.Echo("allocating workerOid", workerOid)
 		if not workerOid then break end -- no more idle workers
 		if task:AllocateWorker(workerOid) == false then break end -- task is full
@@ -679,10 +684,76 @@ Yard.TaskFinished = function(self, task)
 	end
 end
 
+-- Keeps a porter as long as there are two or more to choose from. A new one is someone with
+-- nothing to do, so with everyone busy it waits until somebody is done.
+Yard.AppointPorter = function(self)
+	local before = self.porterOid
+	if self.porterOid and not self.workers[self.porterOid] then self.porterOid = nil end -- he died, or left
+	if self.workerCount < 2 then
+		self.porterOid = nil
+	elseif not self.porterOid then
+		for oid in pairs(self.idleWorkers) do
+			if not self.porterOid or oid < self.porterOid then self.porterOid = oid end
+		end
+	end
+	if self.porterOid ~= before then self:SendInfo() end
+end
+
+-- From the unitdef, not saved: so that a change to it reaches old games
+local keeps = {} -- keeps[defName] = {goods = amount}
+local function Keeps(defName)
+	if not keeps[defName] then
+		keeps[defName] = table.unserialize(UnitDefNames[defName].customParams.keeps or "{}")
+	end
+	return keeps[defName]
+end
+
+-- How much of a goods the yard wants to have: what its unitdef says it keeps (customParams.keeps),
+-- and whatever its sites are still to be brought, so that a big one is not short
+Yard.Wanted = function(self, goods)
+	local wanted = Keeps(self.defName)[goods] or 0
+	for _, entry in ipairs(self.sites) do
+		local site = State.Get(entry.item)
+		wanted = wanted + (site and site.needs and site.needs[goods] or 0)
+	end
+	return math.min(wanted, self:Capacity(goods))
+end
+
+-- Sends the porter for whatever the yard is shortest of, of what there is to be had. (A yard with
+-- one worker sends him, when he has nothing to build.)
+Yard.Supply = function(self)
+	local porterOid = self.porterOid or (self.workerCount == 1 and #self.sites == 0 and next(self.idleWorkers)) or nil
+	if not porterOid or not self.idleWorkers[porterOid] or not GG.FindSource then return end
+	local best, bestShare, bestSource
+	for _, goods in ipairs(GG.Goods.List()) do
+		local wanted = self:Wanted(goods)
+		local share = wanted > 0 and (self:Stock(goods) + self:Incoming(goods)) / wanted or 1
+		if share < 1 and (not best or share < bestShare) then
+			local source = GG.FindSource(self, goods)
+			if source then best, bestShare, bestSource = goods, share, source end
+		end
+	end
+	if best then GG.StartHaul(self, porterOid, self.oid, bestSource.oid, best) end
+end
+
+Yard.InfoLines = function(self)
+	local lines = Building.InfoLines(self)
+	local porter = self.porterOid and State.Get(self.porterOid)
+	for i, line in ipairs(lines) do
+		if porter and line == porter.name then
+			lines[i] = line .. " - porter"
+			break
+		end
+	end
+	return lines
+end
+
 -- Sites placed while everyone was busy wait here for a worker to become free. Checked on
 -- every tick rather than when a worker goes idle, so it also covers new workers, a worker
 -- replaced, and a loaded game. Best priority first (the end of the array).
 Yard.Tick = function(self)
+	self:AppointPorter()
+	self:Supply()
 	for i = #self.sites, 1, -1 do
 		if not next(self.idleWorkers) then return end
 		local site = State.Get(self.sites[i].item)

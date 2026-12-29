@@ -119,6 +119,7 @@ local function HaulExcess(building, goods, keepFree)
 	end
 end
 GG.HaulExcess = HaulExcess
+GG.StartHaul = StartHaul
 
 
 -- WAREHOUSE

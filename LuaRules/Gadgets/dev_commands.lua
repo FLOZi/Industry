@@ -13,7 +13,8 @@ end
 --------------------------------------------------------------------------------
 -- Usage (all need cheating enabled, i.e. /cheat first, and are typed as /luarules ind_<name>):
 --
---   /luarules ind_give <goods> <amount>     add goods to the first yard      /ind_give bricks 50
+--   /luarules ind_give <goods> <amount> [unitdef]  add goods to the first yard, or to the first building
+--                                  of another kind      /ind_give timber 50 warehouse
 --   /luarules ind_spawn <unitdef> [x z]     spawn a finished unit, built through its object class
 --                                  (at the mouse cursor if x z are left out)
 --   /luarules ind_workers [n]               spawn n workers (default 1), assigned to the first
@@ -76,18 +77,24 @@ commands.give = function(playerID, words)
 	if not goods or not amount then
 		return Reply(playerID, "usage: give <goods> <amount>")
 	end
-	local yard = FirstObjectOfType("yard")
+	local place = words[3] or "yard"
+	local yard
+	if words[3] then
+		State.ForEach(function(o) if not yard and o.defName == place and o.unitID and o.finished then yard = o end end)
+	else
+		yard = FirstObjectOfType("yard")
+	end
 	if not yard then
-		return Reply(playerID, "there is no yard")
+		return Reply(playerID, "there is no " .. place)
 	end
 	if not GG.Goods.Valid(goods) then
 		return Reply(playerID, "unknown goods '" .. goods .. "' (known: " .. table.concat(GG.Goods.List(), ", ") .. ")")
 	end
 	local given = math.min(amount, yard:Free(goods))
 	if given <= 0 or not yard:ReceiveResource(goods, given) then
-		return Reply(playerID, "yard has no room for " .. goods .. " (" .. yard:Stock(goods) .. "/" .. yard:Capacity(goods) .. ")")
+		return Reply(playerID, place .. " has no room for " .. goods .. " (" .. yard:Stock(goods) .. "/" .. yard:Capacity(goods) .. ")")
 	end
-	Reply(playerID, "yard now holds " .. yard:Stock(goods) .. "/" .. yard:Capacity(goods) .. " " .. goods
+	Reply(playerID, place .. " now holds " .. yard:Stock(goods) .. "/" .. yard:Capacity(goods) .. " " .. goods
 		.. (given < amount and (" (only " .. given .. " fitted)") or ""))
 end
 
