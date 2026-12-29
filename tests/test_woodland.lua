@@ -1,0 +1,278 @@
+-- Coppices: a woodman's shelter, markers round some trees, and a saw pit.
+-- From the repo root:  texlua tests/test_woodland.lua
+local H = dofile("tests/harness.lua")
+local passed, failed = 0, 0
+local function test(name, fn)
+	local ok, err = pcall(fn)
+	if ok then passed = passed + 1 else failed = failed + 1; print("FAIL " .. name .. "\n     " .. tostring(err)) end
+end
+local function eq(a, b, msg) if a ~= b then error((msg or "") .. " expected " .. tostring(b) .. " got " .. tostring(a), 2) end end
+local function truthy(v, msg) if not v then error(msg or "expected truthy", 2) end end
+
+local GAP, GROWING, STANDING, LYING = 0, 1, 2, 3
+
+local function send(w, msg)
+	for _, g in ipairs(w.gadgets) do
+		if g.gadget.RecvLuaMsg and g.gadget:RecvLuaMsg(msg, 0) then return end
+	end
+	error("nobody took " .. msg)
+end
+local function features(w, name)
+	local n = 0
+	for _, f in pairs(w.features) do if w.G.FeatureDefs[f.def].name == name then n = n + 1 end end
+	return n
+end
+-- six map trees in a row, well clear of the yard at 1000, 1000, and one a long way off
+local function started(opts)
+	opts = opts or {}
+	opts.capacity = opts.capacity or 1
+	local w = H.New(opts)
+	w.Start()
+	for i = 1, 6 do w.features[i] = { x = 2000 + i * 40, y = 0, z = 1100, blocking = true, def = 1, heading = i } end
+	w.features[7] = { x = 4000, y = 0, z = 4000, blocking = true, def = 1 }
+	w.features[8] = { x = 2100, y = 0, z = 1150, blocking = true, def = 2 } -- a rock
+	local State, yard = w.G.GG.State, nil
+	State.ForEach(function(o) if o.type == "yard" then yard = o end end)
+	return w, State, yard
+end
+local function shelter(w, x, z)
+	return w.G.GG.State.classes.coppice:Begin("woodmans_shelter", x or 1900, 0, z or 1100, 0, true)
+end
+local function mark(w, coppice, x, z)
+	local yard
+	w.G.GG.State.ForEach(function(o) if o.type == "yard" then yard = o end end)
+	local before = #coppice.markers
+	send(w, "indanchor " .. coppice.unitID)
+	w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.coppice_marker.id, { x, 0, z, 0 }, {})
+	send(w, "indanchor 0")
+	return #coppice.markers > before
+end
+local function wood(w, coppice, x1, z1, x2, z2)
+	x1, z1, x2, z2 = x1 or 2008, z1 or 1064, x2 or 2264, z2 or 1240
+	return mark(w, coppice, x1, z1) and mark(w, coppice, x2, z1) and mark(w, coppice, x2, z2) and mark(w, coppice, x1, z2)
+end
+local function staff(w, building, n)
+	for i = 1, n do
+		building:AssignWorker(w.G.GG.State.classes.worker:Begin(building.xyz[1] + 40, 0, building.xyz[3] + 40 + i))
+	end
+end
+local function count(coppice, state) return coppice:Count()[state] end
+
+test("which features are trees", function()
+	local Trees = dofile("LuaRules/Includes/trees.lua")
+	for _, fd in ipairs({ { name = "treetype3" }, { name = "btree01" }, { name = "ad0_aleppo_2", tooltip = "Aleppo Pine" },
+		{ name = "pinetree" }, { name = "x1", energy = 250, metal = 0 }, { name = "coppice_tree" } }) do
+		truthy(Trees.Is(fd), fd.name)
+	end
+	for _, fd in ipairs({ { name = "rock3" }, { name = "wreck", metal = 40, energy = 10 }, { name = "geovent" }, { name = "tree_stump" },
+		{ name = "bush2", energy = 5 }, { name = "fence_stake", customParams = { fence = "1" } }, { name = "coppice_stool" }, { name = "firepit" } }) do
+		truthy(not Trees.Is(fd), fd.name)
+	end
+end)
+
+test("markers stand at once, cost nothing, and make the outline; the trees in it are found", function()
+	local w, State, yard = started()
+	local s = State.classes.coppice:Begin("woodmans_shelter", 1900, 0, 1100, 0) -- not built yet
+	local timber = yard:Stock("timber")
+	truthy(not s.finished and wood(w, s))
+	eq(yard:Stock("timber"), timber); eq(#yard.sites, 0, "nothing for the yard to do")
+	truthy(s.formed); eq(count(s, STANDING), 6); truthy(count(s, GAP) > 0, "and room for more")
+	for _, t in ipairs(s.trees) do
+		truthy(t.x > 2008 and t.x < 2264 and t.z > 1064 and t.z < 1240, "inside")
+		for _, o in ipairs(s.trees) do truthy(t == o or (t.x - o.x) ^ 2 + (t.z - o.z) ^ 2 >= (t.state == GAP and 40 or 39) ^ 2, "apart") end
+	end
+	eq(s:TakesWorkers(), false, "not until it is built")
+	w.Step(5); eq(w.G.Spring.TestBuildOrder(w.def.cottage.id, 2136, 0, 1150, 0), 0, "nothing can be built there")
+end)
+
+test("where markers may go", function()
+	local w, State = started()
+	local yard
+	State.ForEach(function(o) if o.type == "yard" then yard = o end end)
+	w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.coppice_marker.id, { 1500, 0, 1500, 0 }, {})
+	truthy(w.Log("build a woodman's shelter first") == 1)
+	local s = shelter(w)
+	eq(mark(w, s, 1900 + 41 * 16, 1100), false, "too far off")
+	truthy(wood(w, s))
+	local field = State.classes.postfield:Begin("field_gate", 1200, 0, 2000, 0, true)
+	for _, p in ipairs({ { 1520, 2000 }, { 1520, 2320 }, { 1200, 2320 } }) do
+		truthy(State.classes.fieldpost:Begin("field_post", p[1], 0, p[2], 0, true), "a post goes to the field and not the coppice")
+	end
+	truthy(field.formed)
+	local other = shelter(w, 1400, 1800)
+	eq(mark(w, other, 1360, 2160), false, "in a field, though it is the first")
+	truthy(w.Log("inside a field") == 1)
+	truthy(mark(w, other, 1100, 1900) and mark(w, other, 1700, 1900))
+	eq(mark(w, other, 1400, 2500), false, "over a field"); truthy(w.Log("overlap a field") == 1)
+	eq(mark(w, other, 2136, 1150), false, "in the other coppice"); truthy(w.Log("inside another coppice") == 1)
+	-- and a field may not go over a coppice
+	local gate = State.classes.postfield:Begin("field_gate", 1960, 0, 1032, 0, true)
+	State.classes.fieldpost:Begin("field_post", 2320, 0, 1032, 0, true)
+	eq(State.classes.fieldpost:Begin("field_post", 2320, 0, 1300, 0, true), nil, "over the coppice")
+	truthy(not gate.formed and w.Log("overlap a coppice") == 1)
+end)
+
+test("trees are felled, the logs carried home, and they grow again, one here and one there", function()
+	local w, State = started()
+	local s = shelter(w)
+	truthy(wood(w, s)); staff(w, s, 2)
+	local gaps = count(s, GAP)
+	w.StepUntil(function() return s:Stock("logs") >= 3 end, 6000, "logs")
+	truthy(features(w, "tree") < 7, "a tree has gone from the map")
+	truthy(features(w, "coppice_stool") >= 1)
+	w.StepUntil(function() return count(s, GAP) < gaps end, 1000, "some to be planted")
+	w.Step(20000)
+	eq(s:Stock("logs"), 8, "full, and no more"); eq(s:Capacity("logs"), 8)
+	w.StepUntil(function() return count(s, GROWING) + count(s, GAP) == 0 end, 20000, "all grown")
+	local lying = count(s, LYING) -- felled, and no room for the last of the logs
+	truthy(lying <= 2); eq(count(s, STANDING), 6 + gaps - lying)
+	eq(features(w, "tree"), 7 + gaps - lying); eq(features(w, "coppice_stool"), lying)
+	for oid in pairs(s.workers) do eq(State.Get(oid):Stock("logs"), 0) end
+	-- all felled at about the same time, they do not come back at the same time
+	local needs = {}
+	for _, t in ipairs(s.trees) do needs[t.needs] = true; truthy(t.needs == 0 or (t.needs > 500 and t.needs < 940)) end
+	local kinds = 0
+	for _ in pairs(needs) do kinds = kinds + 1 end
+	truthy(kinds > 3)
+end)
+
+test("a tree gives three loads, no more and no fewer", function()
+	local w, State = started()
+	local s = shelter(w)
+	truthy(wood(w, s))
+	for _, t in ipairs(s.trees) do if t.state == GAP then t.lost = true end end
+	s.stores.logs = 1000; staff(w, s, 3)
+	w.StepUntil(function() return count(s, GROWING) == 6 end, 30000, "all felled")
+	w.StepUntil(function() return next(s.idleWorkers) and s.workerCount == 3 and s:Stock("logs") == 18 end, 3000, "all home")
+end)
+
+test("logs go to the coppice's own saw pit, and the porter fetches the timber", function()
+	local w, State, yard = started()
+	local s = shelter(w)
+	local pit = State.classes.workpart:Begin("saw_pit", 1900, 0, 1230, 0, true)
+	truthy(pit); eq(pit.anchorOid, s.oid); eq(pit.recipe.output, "timber")
+	local near = shelter(w, 1700, 1230) -- another coppice's, just as near
+	near.resources.logs = 8
+	staff(w, pit, 2); w.Step(1500)
+	eq(pit:Stock("timber"), 0, "not from the neighbour's"); eq(near:Stock("logs"), 8)
+	yard.resources.timber = 0
+	truthy(wood(w, s)); staff(w, s, 3)
+	w.StepUntil(function() return yard:Stock("timber") >= 5 end, 30000, "timber at the yard")
+	w.G.Spring.DestroyUnit(s.unitID); w.Step(600)
+	eq(pit:Working(), false); eq(pit:TakesWorkers(), false); local had = pit.progress
+	w.Step(600); eq(pit.progress, had, "idle without its shelter")
+	truthy(table.concat(pit:InfoLines(), "\n"):find("is gone"))
+end)
+
+test("the saw pit is built by the yard, chosen from the shelter; never more than two", function()
+	local w, State, yard = started()
+	local s = shelter(w)
+	local function order(x, z)
+		send(w, "indanchor " .. s.unitID)
+		w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.saw_pit.id, { x, 0, z, 0 }, {})
+		send(w, "indanchor 0")
+	end
+	order(1900, 1230); order(1900, 970); order(1800, 1100)
+	local pits = {}
+	State.ForEach(function(o) if o.type == "workpart" then pits[#pits + 1] = o end end)
+	eq(#pits, 2)
+	w.StepUntil(function() return pits[1].finished and pits[2].finished end, 10000, "built")
+end)
+
+test("more markers can be added, and losing one gives up the trees that are left out", function()
+	local w, State = started()
+	local s = shelter(w)
+	truthy(mark(w, s, 2008, 1064) and mark(w, s, 2136, 1064))
+	eq(s.formed, false)
+	truthy(mark(w, s, 2136, 1240) and mark(w, s, 2008, 1240))
+	eq(count(s, STANDING), 3); staff(w, s, 3); w.Step(300)
+	truthy(mark(w, s, 2264, 1150)); truthy(count(s, STANDING) + count(s, LYING) > 3, "with folk at work in it")
+	w.StepUntil(function() return s:Stock("logs") > 3 end, 8000, "logs")
+	for _ = 1, 3 do w.G.Spring.DestroyUnit(State.UnitOf(s.markers[1])) end
+	eq(s.formed, false); eq(#s.trees, 0); eq(features(w, "coppice_stool"), 0, "nobody tends them now")
+	w.Step(1000)
+	eq(w.G.Spring.TestBuildOrder(w.def.cottage.id, 2136, 0, 1150, 0), 2, "it can be built on again")
+end)
+
+test("losing the shelter takes the markers with it", function()
+	local w, State = started()
+	local s = shelter(w)
+	truthy(wood(w, s)); staff(w, s, 2); w.Step(1000)
+	w.G.Spring.DestroyUnit(s.unitID); w.Step(500)
+	State.ForEach(function(o) truthy(o.type ~= "coppicemarker" and o.type ~= "coppice") end)
+	eq(features(w, "coppice_stool"), 0)
+	eq(w.G.Spring.TestBuildOrder(w.def.cottage.id, 2136, 0, 1150, 0), 2)
+end)
+
+-- the state of the wood, from the map: what stands where
+local function map(w)
+	local list = {}
+	for _, f in pairs(w.features) do list[#list + 1] = ("%s %.1f %.1f"):format(w.G.FeatureDefs[f.def].name, f.x, f.z) end
+	table.sort(list)
+	return table.concat(list, "\n")
+end
+local function find(State) local s; State.ForEach(function(o) if o.type == "coppice" then s = o end end); return s end
+
+test("loading a game puts the trees back as they were, at any point, and work goes on", function()
+	for frames = 100, 1900, 150 do
+		local w, State = started()
+		local s = shelter(w)
+		truthy(wood(w, s)); staff(w, s, 3); w.Step(frames)
+		local text, then_, logs = w.G.GG.SaveLoad.Capture(), map(w), s:Stock("logs")
+		w.StepUntil(function() return map(w) ~= then_ end, 12000, "it to move on")
+		w.Step(2000)
+		truthy(w.G.GG.SaveLoad.Restore(text)); s = find(State)
+		w.G.GG.Woodland.Check()
+		eq(map(w), then_, "saved at " .. frames)
+		eq(w.G.Spring.TestBuildOrder(w.def.cottage.id, 2136, 0, 1150, 0), 0)
+		w.StepUntil(function() return s:Stock("logs") >= logs + 3 or s:Stock("logs") == 8 end, 8000, "work after a load, saved at " .. frames)
+		-- the same save, on the map as it is when the engine has just been started
+		local v = started()
+		truthy(v.G.GG.SaveLoad.Restore(text)); v.G.GG.Woodland.Check()
+		eq(map(v), then_, "in a fresh engine, saved at " .. frames)
+	end
+end)
+
+test("loading a game from before the coppice gives the map its trees back", function()
+	local w, State = started()
+	local before, fresh = w.G.GG.SaveLoad.Capture(), map(w)
+	local s = shelter(w)
+	truthy(wood(w, s)); staff(w, s, 3); w.Step(4000)
+	truthy(map(w) ~= fresh)
+	truthy(w.G.GG.SaveLoad.Restore(before)); w.Step(20)
+	eq(map(w), fresh); eq(w.G.Spring.TestBuildOrder(w.def.cottage.id, 2136, 0, 1150, 0), 2)
+end)
+
+test("a map with no trees can still be planted", function()
+	local w = started()
+	w.features = {}
+	w.G.Spring.GetAllFeatures = function() return {} end
+	local s = shelter(w)
+	truthy(wood(w, s)); staff(w, s, 2)
+	eq(count(s, STANDING), 0); truthy(count(s, GAP) > 3)
+	w.Step(3000); truthy(count(s, GROWING) > 1)
+	w.Command("trees grow"); w.Step(50)
+	truthy(features(w, "coppice_tree") > 0 or features(w, "coppice_stool") == 0)
+	w.StepUntil(function() return s:Stock("logs") > 0 end, 9000, "logs from what was planted")
+end)
+
+test("a tree nobody can get to is left for later, and a woodman who dies is replaced", function()
+	local w, State = started()
+	local s = shelter(w)
+	truthy(wood(w, s))
+	local real = w.G.Spring.SetUnitMoveGoal
+	w.G.Spring.SetUnitMoveGoal = function(id, x, y, z, r)
+		if math.abs(x - 2040) < 1 and math.abs(z - 1100) < 1 then return end -- the nearest tree
+		return real(id, x, y, z, r)
+	end
+	staff(w, s, 1)
+	w.StepUntil(function() return s:Stock("logs") >= 2 end, 9000, "logs from the others")
+	w.StepUntil(function() for i in ipairs(s.trees) do if s:ClaimedBy(i) then return true end end end, 2000, "a claim")
+	w.G.Spring.DestroyUnit(State.UnitOf(next(s.workers)))
+	for i in ipairs(s.trees) do eq(s:ClaimedBy(i), nil) end
+	staff(w, s, 1); local had = s:Stock("logs")
+	w.StepUntil(function() return s:Stock("logs") > had end, 9000, "someone else goes on")
+end)
+
+print(("woodland: %d passed, %d failed"):format(passed, failed))
+os.exit(failed == 0 and 0 or 1)

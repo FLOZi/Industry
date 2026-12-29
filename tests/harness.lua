@@ -31,6 +31,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/ui_town_name.lua",
 	"LuaRules/Gadgets/production_fields.lua",
 	"LuaRules/Gadgets/production_sites.lua",
+	"LuaRules/Gadgets/production_woodland.lua",
 }
 
 local MOVE_SPEED = 8 -- elmos per frame
@@ -83,7 +84,7 @@ function H.New(opts)
 			stores = "{flour=6,bread=6}", recipe = "{inputs={flour=1},output='bread',amount=2,work=6}" } },
 		{ name = "field_4", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "field", costs = "{bricks=4}", stores = "{wheat=16}" } },
 		{ name = "warehouse", xsize = 5, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "warehouse", costs = "{bricks=4}",
-			stores = "{bricks=100,timber=100,wheat=100,flour=100,bread=100}" } },
+			stores = "{bricks=100,timber=100,logs=100,wheat=100,flour=100,bread=100}" } },
 		{ name = "field_gate", xsize = 6, zsize = 6, walkable = true, buildTime = opts.buildTime or 5, customParams = { object = "postfield", costs = "{timber=2}" } },
 		{ name = "milestone", xsize = 2, zsize = 2, walkable = true, buildTime = 10, customParams = { object = "milestone", names = "{{'Wake','Oul','Castle','Dews','Den','Hudders'},{'field','ton','ford','den','ley','stone'}}" } },
 		{ name = "field_post", xsize = 2, zsize = 2, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "fieldpost", partof = "field_gate", costs = "{timber=1}" } },
@@ -94,6 +95,10 @@ function H.New(opts)
 			stores = "{wheat=6,flour=6}", recipe = "{inputs={wheat=2},output='flour',amount=1,work=6}" } },
 		{ name = "mill_shed", xsize = 2, zsize = 2, buildTime = opts.buildTime or 5, customParams = { object = "sitepart", partof = "anchormill", within = "12", max = "2", costs = "{bricks=2}" } },
 		{ name = "mill_beam", xsize = 6, zsize = 2, buildTime = opts.buildTime or 5, customParams = { object = "sitepart", partof = "anchormill", within = "12", touches = "true", costs = "{bricks=2}" } },
+		{ name = "woodmans_shelter", xsize = 6, zsize = 6, buildTime = opts.buildTime or 5, customParams = { object = "coppice", costs = "{timber=2}", stores = "{logs=8}" } },
+		{ name = "coppice_marker", xsize = 2, zsize = 2, walkable = true, buildingMask = 0, buildTime = 0, customParams = { object = "coppicemarker", partof = "woodmans_shelter", within = "40", nobuild = "true" } },
+		{ name = "saw_pit", xsize = 6, zsize = 6, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "workpart", partof = "woodmans_shelter", within = "12", max = "2", costs = "{timber=1}",
+			stores = "{logs=4,timber=6}", recipe = "{inputs={logs=1},output='timber',amount=1,work=6}" } },
 		{ name = "bigtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=25}" } },
 	}
 	G.UnitDefs, G.UnitDefNames = {}, {}
@@ -206,7 +211,12 @@ function H.New(opts)
 	-- world.features[id] = {x, z, blocking, def}; put them there yourself
 	world.features = {}
 	G.FeatureDefs = { { name = "tree", xsize = 2, zsize = 2 }, { name = "rock", xsize = 6, zsize = 4 } }
-	G.FeatureDefNames = {}
+	G.FeatureDefNames = { tree = { id = 1 }, rock = { id = 2 } }
+	for name in pairs(dofile("Features/Trees.lua")) do
+		local id = #G.FeatureDefs + 1
+		G.FeatureDefs[id] = { name = name, xsize = 2, zsize = 2 }
+		G.FeatureDefNames[name] = { id = id }
+	end
 	for name, fd in pairs(dofile("Features/Fences.lua")) do
 		local id = #G.FeatureDefs + 1
 		G.FeatureDefs[id] = { name = name, xsize = 2, zsize = 2, customParams = { fence = tostring(fd.customParams.fence) } }
@@ -221,6 +231,7 @@ function H.New(opts)
 		return nextFeature
 	end
 	S.DestroyFeature = function(id) assert(world.features[id]); world.features[id] = nil end
+	S.GetFeatureHeading = function(id) return world.features[id].heading or 0 end
 	S.ValidFeatureID = function(id) return world.features[id] ~= nil end
 	S.SetFeatureHeadingAndUpDir = function(id, heading, x, y, z)
 		assert(math.abs(x * x + y * y + z * z - 1) < 0.001)

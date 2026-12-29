@@ -175,6 +175,7 @@ local warehouse = Building:New{
 		stores = {
 			bricks = 200,
 			timber = 200,
+			logs = 200,
 			wheat = 200,
 			flour = 200,
 			bread = 200,

@@ -76,7 +76,7 @@ end
 local function ContextOf(anchor, defName, facing)
 	local count = 0
 	State.ForEach(function(o)
-		if o.type == "sitepart" and o.anchorOid == anchor.oid and o.defName == defName then count = count + 1 end
+		if o.anchorOid == anchor.oid and o.defName == defName then count = count + 1 end
 	end)
 	local anchorDef, partDef = UnitDefNames[anchor.defName], UnitDefNames[defName]
 	return {
@@ -183,6 +183,46 @@ SitePart.InfoLines = function(self)
 		lines[#lines + 1] = "idle: its " .. tostring(RulesOf(self.defName).anchorName) .. " is gone"
 	end
 	return lines
+end
+
+-- WORKPART
+-- A part that makes something (a saw pit): a producer, with its own folk and its own stores (see
+-- production.lua for its customParams), as well as a part.
+local Producer = State.classes.producer
+local WorkPart = State.NewClass("workpart", Producer)
+WorkPart.Anchor = SitePart.Anchor
+WorkPart.Working = SitePart.Working
+
+WorkPart.Begin = function(cls, defName, ...)
+	local part = SitePart.Begin(cls, defName, ...)
+	if part then
+		part.recipe = table.unserialize(UnitDefNames[part.defName].customParams.recipe)
+		part:SendInfo() -- (now that it has one)
+	end
+	return part
+end
+
+WorkPart.SendInfo = SitePart.SendInfo
+
+WorkPart.InfoLines = function(self)
+	local lines = Producer.InfoLines(self)
+	if self.finished and not self:Anchor() then
+		lines[#lines + 1] = "idle: its " .. tostring(RulesOf(self.defName).anchorName) .. " is gone"
+	end
+	return lines
+end
+
+-- What another site's anchor makes is for its own parts
+WorkPart.CanFetchFrom = function(self, source, goods)
+	return source.defName ~= UnitDefNames[self.defName].customParams.partof or source.oid == self.anchorOid
+end
+
+WorkPart.TakesWorkers = function(self)
+	return self:Anchor() ~= nil and Producer.TakesWorkers(self)
+end
+
+WorkPart.Tick = function(self)
+	if self:Working() then Producer.Tick(self) end
 end
 
 -- RESERVED GROUND

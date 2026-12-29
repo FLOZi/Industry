@@ -272,20 +272,23 @@ Worker.Begin = function(cls, x, y, z)
 	if not worker then
 		return nil
 	end
-	local ud = UnitDefs[Spring.GetUnitDefID(worker.unitID)]
-	local cp = ud.customParams
-	-- a worker carries one kind of goods at a time, as many as its carry weight allows
-	local carryWeight = tonumber(cp.carryweight) or 0
-	worker.stores = {}
-	for _, goods in ipairs(GG.Goods.List()) do
-		worker.stores[goods] = GG.Goods.Load(carryWeight, goods)
-	end
+	local cp = UnitDefNames[worker.defName].customParams
+	worker:SetStores()
 	local names = table.unserialize(cp.names)
 	worker:SetName(names[1][math.random(1, #names[1])] .. " " .. names[2][math.random(1, #names[2])])
 	Spring.SetUnitTooltip(worker.unitID, worker.name)
 	worker.look = GG.Folk.looks.Random(worker.defName)
 	worker:Dress()
 	return worker
+end
+
+-- A worker carries one kind of goods at a time, as many as its carry weight allows
+Worker.SetStores = function(self)
+	local carryWeight = tonumber(UnitDefNames[self.defName].customParams.carryweight) or 0
+	self.stores = {}
+	for _, goods in ipairs(GG.Goods.List()) do
+		self.stores[goods] = GG.Goods.Load(carryWeight, goods)
+	end
 end
 
 -- Puts on the unit what worker.look says. Call it again if that changes
@@ -304,6 +307,7 @@ end
 -- Called when a loaded game has made this worker's unit again
 Worker.OnLoad = function(self)
 	Spring.SetUnitTooltip(self.unitID, self.name)
+	self:SetStores() -- (there may be goods now that there were not when it was saved)
 	self.look = self.look or GG.Folk.looks.Random(self.defName) -- (a save from before folk had looks)
 	self:Dress()
 end

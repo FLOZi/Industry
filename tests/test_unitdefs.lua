@@ -112,7 +112,8 @@ check(gate.footprintx == 3 and gate.footprintz == 3 and gate.yardmap:gsub("%s", 
 check(post.buildingmask == 0, "a post can go on a field")
 check(post.customparams.partof == "field_gate", "and is chosen from the gate's menu")
 for name, def in pairs(defs) do
-	check(name == "field_post" or name == "mill_shed" -- (which SitePart.Begin keeps off fields)
+	check(name == "field_post" or name == "mill_shed" or name == "saw_pit" -- (which SitePart.Begin keeps off fields)
+		or name == "coppice_marker" -- (FieldPlan.Try does)
 		or (def.buildingmask or 1) == 1, name .. " can't be built on a field")
 end
 check(gate.customparams.costs.timber == 2 and post.customparams.costs.timber == 1, "the gate's costs are its own")
@@ -139,6 +140,23 @@ for name, size in pairs({ cottage = { 6, 3 }, terrace = { 4, 6 } }) do
 			end
 		end
 	end
+end
+-- the coppice and its parts
+do
+	local shelter, marker, pit = defs.woodmans_shelter, defs.coppice_marker, defs.saw_pit
+	check(shelter and shelter.customparams.object == "coppice" and (shelter.buildingmask or 1) == 1, "the shelter is a coppice")
+	for name, def in pairs({ marker = marker, pit = pit }) do
+		check(def.customparams.partof == "woodmans_shelter" and def.customparams.nobuild, "the " .. name .. " is a part of it")
+	end
+	check(not marker.customparams.costs, "a marker is free")
+	check(io.open("Scripts/" .. marker.script, "rb"), "and has a script")
+	local cp = serialize(pit.customparams)
+	local recipe, stores = table.unserialize(cp.recipe), table.unserialize(cp.stores)
+	check(recipe.output == "timber" and recipe.inputs.logs and stores.logs and stores.timber, "logs in, timber out")
+	check(table.unserialize(serialize(defs.warehouse.customparams).stores).logs, "a warehouse holds logs")
+	local seen = 0
+	for name in pairs(dofile("Features/Trees.lua")) do seen = seen + 1; check(name:find("^coppice_"), name) end
+	check(seen == 2, "a stool and a tree to stand in for one")
 end
 -- the windmill
 check(defs.mill.objectname == "building/post_mill.s3o" and defs.mill.script == "Post_Mill.lua", "the mill has its own model and script")

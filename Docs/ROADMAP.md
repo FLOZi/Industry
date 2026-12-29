@@ -63,8 +63,7 @@ The food chain: wheat field, mill, bakehouse, plus warehouses.
 - **Dev:** `/luarules ind_eat <goods> <n>` stands in for the folk eating; `ind_spawn` now staffs
   what it spawns; `ind_dump` lists every store.
 
-Not done, carried forward: timber (how trees are harvested needs the same design
-discussion as non-rectangular fields), spoilage, a worker's supply errands are lost on
+Not done, carried forward: timber (since done: see Phase 7), spoilage, a worker's supply errands are lost on
 save/load until Phase 5, and a producer whose workplace is destroyed strands its workers.
 
 ## Phase 3: homes and demand
@@ -285,6 +284,23 @@ Status: done, confirmed in the engine.
     the mask. Their refusal says only that the ground is blocked.
   - Not yet: a part that must not be near a road (with the roads phase), and parts that need
     other parts.
+- The coppice, a second composite site (`production_woodland.lua`, `Units/Timber.lua`; stub tests
+  only, placeholder models):
+  - The anchor is a woodman's shelter (3 folk, holds 30 logs). Coppice markers, from its menu, are
+    free and stand at once; three or more round some trees make the coppice, laid out by the same
+    rules as a field (`FieldPlan.Try` with a `kind`). Coppices and fields may not overlap.
+  - The map's trees inside are felled one at a time, for three loads of logs each, and grow again
+    in about four minutes, each in a time of its own. Every third job is planting a gap instead.
+    `LuaRules/Includes/trees.lua` decides which map features are trees, from their names;
+    `/luarules ind_trees` lists what it makes of a map.
+  - A saw pit (2 to a shelter, 2 sawyers, within 12 squares) makes one timber from one log. It is
+    a `workpart` (`production_sites.lua`): a part that is a producer as well, with its own folk and
+    stores. It takes logs from its own shelter or a warehouse, never another coppice's.
+  - Map features are not saved. The coppice's list of trees is, and the map is put right from it
+    after a load.
+  - Not yet: art (shelter, saw pit, stool, young trees), an axe to swing, taking a marker away, a
+    say in how much is planted, and the rest of the design document's Timber Yard (log pond, drying
+    shed, steam sawmill).
 - New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a
   chimney) so the placement rules can be tested.
 - Worker allocation: the player can weight which buildings the labour pool fills first, or

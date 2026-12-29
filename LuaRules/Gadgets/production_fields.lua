@@ -348,17 +348,21 @@ PostField.TryForm = function(self)
 	return true
 end
 
--- Every field, as fieldplan.lua wants them
+PostField.Plan = function(self)
+	return { oid = self.oid, kind = "field", formed = self.formed, open = self:CanChange(),
+		corners = self:Corners(), outline = self.outline }
+end
+
+-- Every field, as fieldplan.lua wants them, and whatever else is laid out like one: anything
+-- with a Plan method (coppices: production_woodland.lua)
 local function Plans()
 	local plans = {}
 	State.ForEach(function(obj) -- (goes up in oid order)
-		if obj.type == "postfield" then
-			plans[#plans + 1] = { oid = obj.oid, formed = obj.formed, open = obj:CanChange(),
-				corners = obj:Corners(), outline = obj.outline }
-		end
+		if obj.Plan then plans[#plans + 1] = obj:Plan() end
 	end)
 	return plans
 end
+GG.FieldPlans = Plans
 
 -- The field whose gate the player is choosing posts from, if any (production_sites.lua)
 local function Chosen()
@@ -385,11 +389,11 @@ local function SendPlans()
 		local formed, open = plan.formed and 1 or 0, plan.open and 1 or 0
 		local corners, outline = Text(plan.corners), Text(plan.outline)
 		local gateID = State.Get(plan.oid).unitID or 0
-		local text = table.concat({ formed, open, corners, outline, gateID }, "|")
+		local text = table.concat({ formed, open, corners, outline, gateID }, "|") -- (its kind never changes)
 		present[plan.oid] = true
 		if sentPlans[plan.oid] ~= text then
 			sentPlans[plan.oid] = text
-			SendToUnsynced("FieldPlan", plan.oid, formed, open, corners, outline, gateID)
+			SendToUnsynced("FieldPlan", plan.oid, formed, open, corners, outline, gateID, plan.kind)
 		end
 	end
 	for oid in pairs(sentPlans) do

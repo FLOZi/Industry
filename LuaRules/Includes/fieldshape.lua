@@ -35,6 +35,8 @@ local function DistanceToEdge(x, z, a, b)
 	return Distance(x, z, a.x + t * dx, a.z + t * dz)
 end
 
+FieldShape.DistanceToEdge = DistanceToEdge
+
 -- Which side of the line a-b is c on? > 0, < 0, or 0 if in line
 local function Side(a, b, c)
 	return (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)

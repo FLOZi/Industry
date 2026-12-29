@@ -427,6 +427,9 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 			if not site then
 				return false -- it can't go there
 			end
+			if site.finished then
+				return false -- it is there at once (a coppice's marker): nothing to build
+			end
 			site:SetYard(yard.oid)
 			yard:AddSite(site.oid)
 			if site.luaPlaced then

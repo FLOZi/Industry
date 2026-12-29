@@ -5,7 +5,12 @@
 -- production_fields.lua to place posts and by gui_fields.lua to preview them, so that the
 -- two always agree. Pure Lua, no Spring dependency.
 --
---   plan   {oid, formed, open, corners, outline}: what there is to know about a field
+-- Coppices are laid out the same way, with markers for posts and no gate among the corners
+-- (production_woodland.lua), and may not overlap fields or each other. "Field" and "post" below
+-- mean either.
+--
+--   plan   {oid, kind, formed, open, corners, outline}: what there is to know about a field
+--            kind      "field" or "coppice". Left out: "field"
 --            corners   {x, z} of every post placed so far, built or not, gate included:
 --                      the middle of it, with gate = true
 --            outline   {x, z} all round the field as it stands, if it has formed. The gate
@@ -14,6 +19,7 @@
 --   plans  Array of them, in oid order
 --   chosen The oid of the field whose gate the post was chosen from, if it was: it goes to that
 --          one or none. Otherwise it is worked out: see Choose
+--   kind   of field that the post is for, as above
 --------------------------------------------------------------------------------
 
 local FieldShape = VFS.Include("LuaRules/Includes/fieldshape.lua", nil, VFS.ZIP)
@@ -61,6 +67,14 @@ function FieldPlan.Insert(corners, x, z)
 	return FieldShape.Insert(corners, x, z, function(new) return FieldPlan.Shape(new) ~= nil end)
 end
 
+local function KindOf(plan) return plan.kind or "field" end
+
+-- What to say when there is no field for a post, or the one there is is not open
+local NONE = {
+	field = "place a gate first (posts can only be added to a fallow field)",
+	coppice = "build a woodman's shelter first",
+}
+
 local function HasCorner(plan, x, z)
 	for _, c in ipairs(plan.corners) do
 		if c.x == x and c.z == z then return true end
@@ -71,9 +85,10 @@ end
 -- The field that a post at x, z joins: the latest that has not formed yet, or else the
 -- nearest that is open. joining: the post is there already, so not one that it belongs to; and
 -- if it belongs to the one that is being laid out, none at all, and returns why as well.
-function FieldPlan.Choose(plans, x, z, joining, chosen)
+function FieldPlan.Choose(plans, x, z, joining, chosen, kind)
+	kind = kind or "field"
 	for _, plan in ipairs(chosen and plans or {}) do
-		if plan.oid == chosen then
+		if plan.oid == chosen and KindOf(plan) == kind then
 			if not plan.open then
 				return nil, "there is a crop in this field (posts can only be added while it is fallow)"
 			elseif joining and HasCorner(plan, x, z) then
@@ -84,7 +99,7 @@ function FieldPlan.Choose(plans, x, z, joining, chosen)
 	end
 	local forming, nearest, nearestDistance
 	for _, plan in ipairs(plans) do
-		if plan.open then
+		if plan.open and KindOf(plan) == kind then
 			if not plan.formed then
 				forming = plan
 			elseif not (joining and HasCorner(plan, x, z)) then
@@ -109,15 +124,25 @@ end
 --            it is just the corners, and not closed
 --   index    which point of it is the post
 --   other    the shape of the field that is in the way, if that is the reason
-function FieldPlan.Try(plans, x, z, joining, chosen)
-	local plan, why = FieldPlan.Choose(plans, x, z, joining, chosen)
+function FieldPlan.Try(plans, x, z, joining, chosen, kind)
+	kind = kind or "field"
+	local plan, why = FieldPlan.Choose(plans, x, z, joining, chosen, kind)
 	if not plan then
 		return { ok = false, reason = why or joining and "place a gate first, for the field that is to share it"
-			or "place a gate first (posts can only be added to a fallow field)" }
+			or NONE[kind] }
 	end
 	local corners, index = FieldPlan.Insert(plan.corners, x, z)
 	if not corners then
-		return { ok = false, reason = "the field's edges would cross", plan = plan }
+		return { ok = false, reason = "the " .. kind .. "'s edges would cross", plan = plan }
+	end
+	-- Inside another, even if there are too few corners yet to overlap it. (Neighbouring fields
+	-- can share a fence, and a post on it may count as inside: those wait for the test below.)
+	for _, other in ipairs(plans) do
+		if other ~= plan and (kind ~= "field" or KindOf(other) ~= "field") and #other.outline >= 3
+			and FieldShape.Contains(other.outline, x, z) then
+			return { ok = false, reason = "that is inside " .. (KindOf(other) == kind and "another " or "a ") .. KindOf(other),
+				plan = plan, other = other.outline }
+		end
 	end
 	local shape, gateAt = corners, nil
 	if #corners >= 3 then
@@ -130,7 +155,7 @@ function FieldPlan.Try(plans, x, z, joining, chosen)
 				-- as it is now, and as it will be when the posts it is waiting for are up
 				for _, otherShape in ipairs({ other.outline, FieldPlan.Shape(other.corners) or {} }) do
 					if #otherShape >= 3 and FieldShape.Overlap(shape, otherShape) then
-						return { ok = false, reason = "it would overlap another field", plan = plan,
+						return { ok = false, reason = "it would overlap " .. (KindOf(other) == kind and "another " or "a ") .. KindOf(other), plan = plan,
 							shape = shape, index = index, other = otherShape }
 					end
 				end

@@ -13,6 +13,7 @@ State.ForEach(function(o) if o.type == "yard" then yard = o end end)
 local actions, read, active, aim, hover = {}, 0, nil, { 0, 0 }, nil
 local orders, messages, shift = 0, 0, false
 local lines, text, colour, strip -- what was drawn last
+local selected -- the unit that is selected
 local env = setmetatable({
 	gadget = {},
 	UnitDefNames = w.G.UnitDefNames,
@@ -59,6 +60,7 @@ local env = setmetatable({
 		GetModKeyState = function() return false, false, false, shift end,
 		SetActiveCommand = function(index) assert(index == nil); active = nil end,
 		GetUnitPosition = function(id) return w.G.Spring.GetUnitPosition(id) end,
+		IsUnitSelected = function(id) return id == selected end,
 		GetGroundHeight = function(x, z) return x / 100 end,
 	},
 	gadgetHandler = {
@@ -249,6 +251,30 @@ active = POST
 
 w.G.Spring.DestroyUnit(gate.unitID); step()
 draw(1360, 1100); check(text and text:find("place a gate first"), "fields that have gone are forgotten")
+
+-- a coppice's markers are previewed in the same way
+do
+	local MARKER = -w.def.coppice_marker.id
+	active = MARKER
+	draw(5000, 3000); check(text and text:find("woodman's shelter first"), "no shelter yet")
+	local shelter = State.classes.coppice:Begin("woodmans_shelter", 4900, 0, 3000, 0, true); step()
+	local function mark(x, z)
+		draw(x, z)
+		local allowed = not text
+		w.G.Spring.GiveOrderToUnit(yard.unitID, MARKER, { x, 0, z, 0 }, {}); step()
+		return allowed
+	end
+	check(mark(5000, 3000) and mark(5304, 3000) and #shelter.markers == 2, "two are placed")
+	draw(5304, 3304); check(green() == 2 and white() == 1 and not text, "the third closes it")
+	check(mark(5304, 3304) and shelter.formed, "and does")
+	active = nil
+	draw(0, 0); check(#lines == 0, "a coppice is not marked out all the time")
+	selected = shelter.unitID
+	draw(0, 0); check(planned() == 3, "but it is while its shelter is selected")
+	active = POST
+	local field = spawn("field_gate", 4800, 3100); step()
+	draw(5200, 3100); check(text and text:find("inside a coppice"), "a post can't go in it")
+end
 env.gadget:Shutdown()
 check(next(actions) == nil, "nothing left after a reload")
 

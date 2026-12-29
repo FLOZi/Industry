@@ -129,6 +129,13 @@ local Warehouse = State.NewClass("warehouse", Building)
 Warehouse.maxWorkers = 2
 Warehouse.luaPlaced = true -- solid, so the yard's engine builder would "assist" the site for free
 Warehouse.isWarehouse = true
+-- A save from before there was some kind of goods has no room for it
+Warehouse.OnLoad = function(self)
+	Building.OnLoad(self)
+	for goods, room in pairs(table.unserialize(UnitDefNames[self.defName].customParams.stores)) do
+		self.stores[goods] = self.stores[goods] or room
+	end
+end
 Warehouse.Offers = function(self, goods)
 	return self.finished and GG.Goods.Valid(goods)
 end

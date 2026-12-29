@@ -16,8 +16,8 @@ end
 --UNSYNCED
 
 --------------------------------------------------------------------------------
--- While a field post is being placed, draws the
--- outline of the field that it would join:
+-- While a field post is being placed, draws the outline of the field that it would join, and the
+-- same for a coppice's marker:
 --   white   the edges as they are
 --   grey    the edge that would be split
 --   green   the edges that would replace it
@@ -25,7 +25,8 @@ end
 --           of another field that is in the way)
 --
 -- Fields with posts still to be built are shown all the time: a faint line wherever their
--- fence will be and is not yet.
+-- fence will be and is not yet. A coppice has no fence: its outline is shown while its shelter
+-- is selected.
 --
 -- The field is the one whose gate the post was chosen from: production_sites.lua says which that
 -- is, as a game rules param.
@@ -35,9 +36,9 @@ end
 -- gives no order at all, so the click is taken here: see MousePress.)
 --
 -- production_fields.lua keeps it up to date:
---   FieldPlan      oid, formed, open, corners, outline, gateID   see fieldplan.lua. formed and open
+--   FieldPlan      oid, formed, open, corners, outline, gateID, kind   see fieldplan.lua. formed and open
 --                  are 0 or 1; corners and outline are text, "x z p x z p ...", with g for p at
---                  the gate; gateID is the gate's unit ID
+--                  the gate; gateID is the gate's unit ID (or the shelter's)
 --   FieldPlanGone  oid
 --------------------------------------------------------------------------------
 
@@ -54,6 +55,8 @@ local PLANNED = { 1, 0.95, 0.75, 0.35 }
 local RED   = { 1, 0.25, 0.2, 0.95 }
 
 local postDefID = UnitDefNames["field_post"].id
+-- What is placed at the corners, and of what
+local KIND = { [postDefID] = "field", [UnitDefNames["coppice_marker"].id] = "coppice" }
 
 local plans = {} -- in oid order. As fieldplan.lua has them, with planned = {{a, b}, ...}: see Planned
 
@@ -92,9 +95,9 @@ local function Planned(plan)
 	return edges
 end
 
-local function OnPlan(_, oid, formed, open, corners, outline, gateID)
+local function OnPlan(_, oid, formed, open, corners, outline, gateID, kind)
 	Drop(oid)
-	local plan = { oid = oid, gateID = gateID, formed = formed == 1, open = open == 1,
+	local plan = { oid = oid, gateID = gateID, kind = kind, formed = formed == 1, open = open == 1,
 		corners = Points(corners), outline = Points(outline) }
 	plan.planned = Planned(plan)
 	plans[#plans + 1] = plan
@@ -141,18 +144,19 @@ local function Aim()
 	local _, cmdID = Spring.GetActiveCommand()
 	if not cmdID then return nil end
 	local mx, my = Spring.GetMouseState()
-	if cmdID ~= -postDefID then return nil end
-	local unitID = PostAt(mx, my)
+	local kind = KIND[-cmdID]
+	if not kind then return nil end
+	local unitID = kind == "field" and PostAt(mx, my)
 	if unitID then
 		local x, _, z = Spring.GetUnitPosition(unitID)
 		x, z = Snap(x), Snap(z)
-		return x, z, FieldPlan.Try(plans, x, z, true, Chosen()), unitID
+		return x, z, FieldPlan.Try(plans, x, z, true, Chosen(), kind), unitID
 	else
 		local what, pos = Spring.TraceScreenRay(mx, my, true)
 		if what ~= "ground" then return nil end
 		local x, z = Snap(pos[1]), Snap(pos[3])
-		local result = FieldPlan.Try(plans, x, z, false, Chosen())
-		if result.ok and Spring.TestBuildOrder(postDefID, x, pos[2], z, 0) == 0 then
+		local result = FieldPlan.Try(plans, x, z, false, Chosen(), kind)
+		if result.ok and Spring.TestBuildOrder(-cmdID, x, pos[2], z, 0) == 0 then
 			result.ok, result.reason = false, "the ground is blocked"
 		end
 		return x, z, result
@@ -195,6 +199,9 @@ function gadget:DrawWorld()
 		if not (result and result.plan == plan) then -- the preview draws that one
 			for _, edge in ipairs(plan.planned) do
 				Edge(edge[1], edge[2], PLANNED, 2)
+			end
+			if plan.kind == "coppice" and plan.formed and Spring.IsUnitSelected(plan.gateID) then
+				Outline(plan.outline, PLANNED, 2)
 			end
 		end
 	end
@@ -242,7 +249,7 @@ function gadget:DrawScreen()
 		gl.Text("Join this post to the field", mx + 24, my - 24, 14, "o")
 	else
 		gl.Color(1, 0.4, 0.35, 1)
-		gl.Text((postID and "Can't join this post: " or "Can't place a post here: ") .. result.reason, mx + 24, my - 24, 14, "o")
+		gl.Text((postID and "Can't join this post: " or "Can't place that here: ") .. result.reason, mx + 24, my - 24, 14, "o")
 	end
 	gl.Color(1, 1, 1, 1)
 end

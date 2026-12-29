@@ -1,7 +1,7 @@
 function gadget:GetInfo()
 	return {
 		name = "Dev Commands",
-		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_sites, ind_roundtrip, ind_fields, ind_save, ind_load, ind_census, ind_arrive, ind_year",
+		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_sites, ind_roundtrip, ind_fields, ind_save, ind_load, ind_census, ind_arrive, ind_year, ind_trees",
 		author = "Industry",
 		date = "24 December 2026",
 		license = "GNU GPL v2",
@@ -42,6 +42,9 @@ end
 --   /luarules ind_fields                    list the fields made with posts, and draw their outlines
 --                                  and furrows as map marks (/clearmapmarks removes them)
 --
+--   /luarules ind_trees [grow]              which of the map's features are taken for trees, and how
+--                                  each coppice is doing; grow: whatever is growing in them is grown
+--
 -- To skip time, use the engine's own /setminspeed and /setmaxspeed.
 --
 -- The unsynced half only turns chat into a Lua message; the synced half does the work.
@@ -49,7 +52,7 @@ end
 
 local PREFIX = "industry "
 -- Every command, for the unsynced half to register. Each needs a commands.<name> below.
-local COMMANDS = {"give", "spawn", "workers", "eat", "dump", "sites", "roundtrip", "fields", "save", "load", "census", "arrive", "year"}
+local COMMANDS = {"give", "spawn", "workers", "eat", "dump", "sites", "roundtrip", "fields", "save", "load", "census", "arrive", "year", "trees"}
 
 if gadgetHandler:IsSyncedCode() then
 --SYNCED
@@ -322,6 +325,29 @@ commands.fields = function(playerID)
 		end
 	end)
 	if count == 0 then Reply(playerID, "there are no fields made with posts") end
+end
+
+commands.trees = function(playerID, words)
+	if words[1] == "grow" then GG.Woodland.GrowAll() end
+	local counts, names = {}, {}
+	for _, id in ipairs(Spring.GetAllFeatures()) do
+		local defID = Spring.GetFeatureDefID(id)
+		if not counts[defID] then names[#names + 1] = defID end
+		counts[defID] = (counts[defID] or 0) + 1
+	end
+	table.sort(names)
+	for _, defID in ipairs(names) do
+		local fd = FeatureDefs[defID]
+		Reply(playerID, (GG.Woodland.IsTree(fd) and "tree: " or "not a tree: ") .. fd.name .. " (" .. tostring(fd.tooltip) .. ") x "
+			.. counts[defID] .. ", metal " .. tostring(fd.metal) .. ", energy " .. tostring(fd.energy))
+	end
+	if #names == 0 then Reply(playerID, "there are no features on this map") end
+	State.ForEach(function(obj)
+		if obj.type == "coppice" then
+			Reply(playerID, "coppice " .. obj.oid .. ": " .. obj:InfoLines()[1] .. "; workers " .. obj.workerCount
+				.. ", logs " .. obj:Stock("logs") .. "/" .. obj:Capacity("logs"))
+		end
+	end)
 end
 
 commands.roundtrip = function(playerID)
