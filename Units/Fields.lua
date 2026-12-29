@@ -37,7 +37,9 @@ local field_post = FieldCorner:New{
 	description			= "Field Post",
 	objectName			= "building/field_post.s3o",
 	script				= "Field_Post.lua",
-	yardmap				= "o",
+	-- Folk can walk through, as they can through the fence on either side, and nothing can be built
+	-- on it. When it was solid ("o") they got caught on it.
+	yardmap				= "u",
 	buildingMask		= 0, -- can go on a field, where buildings can't: see production_fields.lua
 	buildTime			= 5,
 	customParams = {

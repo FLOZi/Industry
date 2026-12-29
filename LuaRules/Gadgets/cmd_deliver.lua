@@ -120,8 +120,70 @@ local function WayByGate(unitID, rec)
 	return nil
 end
 
+-- What is standing within `radius` of x, z, for the infolog
+local function WhatIsNear(unitID, x, z, radius)
+	local near = {}
+	for _, id in ipairs(GetUnitsInCylinder(x, z, radius) or {}) do
+		if id ~= unitID then
+			local ud = UnitDefs[GetUnitDefID(id)]
+			near[#near + 1] = (ud and ud.name or "?") .. "#" .. id
+		end
+	end
+	return #near > 0 and table.concat(near, ", ", 1, math.min(#near, 12)) or "nothing"
+end
+
+-- Someone who is caught on something, too far off to count as arrived, would stay there for good:
+-- the engine gives up on a move that gets nowhere, but only after some 8 seconds, and each repeat of
+-- the order (REISSUE_FRAMES) starts that count again, with the same path. So whoever has got nowhere
+-- for a while is sent to a spot to one side first, and then on their way from there.
+-- (STUCK_FRAMES has to be more than two of Arrived's windows, or this would keep someone who is
+-- held up close to the target from counting as arrived.)
+local STUCK_DIST, STUCK_FRAMES = 16, 240 -- not getting further than this in eight seconds
+local ASIDE_FRAMES = 240 -- and this long at most to get to that spot
+local ASIDE_NEAR = 10 -- near enough to it
+local ASIDE_DIST, ASIDE_MORE, ASIDE_MOST = 40, 16, 104 -- how far away it is: more at each try
+local ASIDE_ANGLES = { 90, -90, 135, -135, 180 } -- from the way they were going; the next one at each try
+
+local function StepAside(unitID, rec, x, z, frame)
+	local try = rec.asideTries or 0
+	rec.asideTries = try + 1
+	rec.direct = true -- if it was on the way to a field's gate, no more of that: see WayByGate
+	rec.goalX = nil -- whatever comes next, the order is given afresh
+	rec.hereX = nil
+	Spring.Echo(string.format("[industry] unit %d got nowhere at (%.0f, %.0f) on its way to (%.0f, %.0f), so it steps aside (try %d). Within 40 elmos: %s",
+		unitID, x, z, rec.x, rec.z, rec.asideTries, WhatIsNear(unitID, x, z, 40)))
+	local ahead = math.atan2(rec.x - x, rec.z - z)
+	local dist = math.min(ASIDE_DIST + try * ASIDE_MORE, ASIDE_MOST)
+	for i = 0, #ASIDE_ANGLES - 1 do
+		local angle = ahead + math.rad(ASIDE_ANGLES[(try + i) % #ASIDE_ANGLES + 1])
+		local ax, az = x + math.sin(angle) * dist, z + math.cos(angle) * dist
+		if ax >= 0 and az >= 0 and ax < Game.mapSizeX and az < Game.mapSizeZ
+			and Spring.TestMoveOrder(GetUnitDefID(unitID), ax, GetGroundHeight(ax, az), az) then
+			rec.asideX, rec.asideZ, rec.asideUntil = ax, az, frame + ASIDE_FRAMES
+			SetUnitMoveGoal(unitID, ax, 0, az, STOP_DIST)
+			return
+		end
+	end
+end
+
+-- Sees to anyone who is stuck. Returns true while they are stepping aside
+local function GettingUnstuck(unitID, rec, frame)
+	local x, _, z = GetUnitPosition(unitID)
+	if rec.asideUntil then
+		if frame < rec.asideUntil and (x - rec.asideX) ^ 2 + (z - rec.asideZ) ^ 2 > ASIDE_NEAR ^ 2 then return true end
+		rec.asideUntil = nil
+	end
+	if not rec.hereX or (x - rec.hereX) ^ 2 + (z - rec.hereZ) ^ 2 > STUCK_DIST ^ 2 then
+		rec.hereX, rec.hereZ, rec.hereFrame = x, z, frame
+	elseif frame - rec.hereFrame > STUCK_FRAMES then
+		StepAside(unitID, rec, x, z, frame)
+	end
+	return rec.asideUntil ~= nil
+end
+
 local function GoTo(unitID, rec)
 	local frame = Spring.GetGameFrame()
+	if GettingUnstuck(unitID, rec, frame) then return end
 	local radius = STOP_DIST
 	local x, z = WayByGate(unitID, rec)
 	if not x then
@@ -146,14 +208,7 @@ local function ReportIfSlow(unitID, delivery, x, z)
 		local _, _, _, speed = Spring.GetUnitVelocity(unitID)
 		local _, ny = Spring.GetGroundNormal(x, z)
 		local data = Spring.GetUnitMoveTypeData and Spring.GetUnitMoveTypeData(unitID)
-		local near = {}
-		for _, id in ipairs(Spring.GetUnitsInCylinder(x, z, 100) or {}) do
-			if id ~= unitID then
-				local ud = UnitDefs[Spring.GetUnitDefID(id)]
-				near[#near + 1] = (ud and ud.name or "?") .. "#" .. id
-			end
-		end
-		Spring.Echo("[industry]   near the stuck unit (100 elmos): " .. (#near > 0 and table.concat(near, ", ", 1, math.min(#near, 12)) or "nothing"))
+		Spring.Echo("[industry]   near the stuck unit (100 elmos): " .. WhatIsNear(unitID, x, z, 100))
 		Spring.Echo(string.format("[industry] slow delivery: unit %d (%s) for %d frames at (%.0f, %.0f); target at (%.0f, %.0f) half %d, %.0f from its edge; speed %.2f of max %s, ground normal y %.3f, ground height %.0f",
 			unitID, tostring(delivery.stage or "site"), frame - delivery.started, x, z, rec.x, rec.z, rec.half, math.sqrt(dx * dx + dz * dz),
 			speed or -1, data and tostring(data.maxSpeed) or "?", ny or -1, Spring.GetGroundHeight(x, z)))

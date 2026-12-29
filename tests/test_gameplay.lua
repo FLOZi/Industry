@@ -1167,6 +1167,67 @@ test("move orders are not repeated every frame", function()
 	truthy(calls > 0 and calls < 120, "move goals set " .. calls .. " times in 400 frames")
 end)
 
+-- A spot that holds anyone who comes to it for as long as they are trying to go on or back, as a post
+-- did, but not if they are sent off to one side
+local function snagged(freeSideways)
+	local w, State, yard = started({ capacity = 1 })
+	local site = placeSite(w, State, yard, "test", yard.xyz[1] + 1000, yard.xyz[3])
+	local snagX, snagZ = yard.xyz[1] + 500, yard.xyz[3]
+	local caught, asides, at = 0, 0, {}
+	local echo = w.G.Spring.Echo
+	w.G.Spring.Echo = function(text, ...)
+		if tostring(text):find("steps aside") then asides = asides + 1 end
+		return echo(text, ...)
+	end
+	local function step()
+		for id, u in pairs(w.units) do at[id] = { u.x, u.z } end
+		w.Step()
+		for id, u in pairs(w.units) do
+			local was, goal = at[id], u.goal
+			if goal and was and u.def.name:find("^folk_") and (was[1] - snagX) ^ 2 + (was[2] - snagZ) ^ 2 < 12 ^ 2
+				and not (freeSideways and math.abs(goal.x - was[1]) < math.abs(goal.z - was[2])) then
+				u.x, u.z = was[1], was[2]
+				caught = caught + 1
+			end
+		end
+	end
+	return step, site, yard, State, function() return caught, asides end
+end
+
+test("folk who get caught on something on the way step aside and carry on, there and back", function()
+	local step, site, yard, State, count = snagged(true)
+	for _ = 1, 30000 do
+		if site.finished then break end
+		step()
+	end
+	local caught, asides = count()
+	truthy(caught > 0, "they were caught")
+	truthy(asides > 0, "and stepped aside")
+	truthy(site.finished, "and the site was built all the same")
+	for _ = 1, 3000 do step() end
+	State.ForEach(function(o) if o.type == "worker" then truthy(o.idle, "worker " .. o.oid .. " is home again") end end)
+end)
+
+test("someone who can't be got out is tried again now and then, not all the time", function()
+	local step, _, _, _, count = snagged(false)
+	for _ = 1, 6000 do step() end
+	local _, asides = count()
+	truthy(asides > 4 and asides < 40, asides .. " tries in 6000 frames")
+end)
+
+test("nobody steps aside while all is well", function()
+	local w, State, yard = started({ capacity = 1 })
+	local asides, echo = 0, w.G.Spring.Echo
+	w.G.Spring.Echo = function(text, ...)
+		if tostring(text):find("steps aside") then asides = asides + 1 end
+		return echo(text, ...)
+	end
+	local site = placeSite(w, State, yard, "test", 1800, 1800)
+	w.StepUntil(function() return site.finished end, 20000, "built")
+	w.Step(1500)
+	eq(asides, 0)
+end)
+
 test("dev commands: sites lists what a site still needs", function()
 	local w, State, yard = started({ capacity = 1 })
 	local _, none = w.Command("sites")

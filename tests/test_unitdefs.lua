@@ -107,7 +107,7 @@ for _, name in ipairs({ "field_gate", "field_post" }) do
 	check(f and f:read("*a"):find("peg%z") and defs[name].shownanoframe == false, name .. " has a peg to mark the site")
 	if f then f:close() end
 end
-check(post.footprintx == 1 and post.footprintz == 1 and post.yardmap == "o", "a post is 1x1 and solid")
+check(post.footprintx == 1 and post.footprintz == 1 and post.yardmap == "u", "a post is 1x1 and can be walked through")
 check(gate.footprintx == 3 and gate.footprintz == 3 and gate.yardmap:gsub("%s", "") == ("u"):rep(9), "a gate is 3x3 and can be walked through")
 check(post.buildingmask == 0, "a post can go on a field")
 check(post.customparams.partof == "field_gate", "and is chosen from the gate's menu")
