@@ -1245,5 +1245,14 @@ test("dev commands refuse without cheats, and ignore other messages", function()
 	w.callAll("RecvLuaMsg", "something else entirely", 0) -- not ours: no reply, no error
 end)
 
+test("a unit placed finished that the engine returns as a site is completed", function()
+	local w, State = started()
+	w.createAsSite = true -- the engine makes every unit a building site
+	local yard = State.classes.yard:Begin("log_buildersyard", 3000, 0, 3000, 0, true)
+	w.createAsSite = nil
+	truthy(yard.finished)
+	truthy(not w.units[yard.unitID].building, "the unit stands finished")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
