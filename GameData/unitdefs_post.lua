@@ -24,6 +24,7 @@ end
 
 local BUILDYARD
 local OPTIONS = {}
+local PARTS = {} -- { part = unitdef name, anchor = unitdef name }
 -- Process ALL the units!
 for name, ud in pairs(UnitDefs) do
 	if name == "log_buildersyard" then 
@@ -39,6 +40,12 @@ for name, ud in pairs(UnitDefs) do
 		if cp.baseclass == "Building" and not cp.nobuild then
 			table.insert(OPTIONS, name)
 		end
+		-- A part of a composite site is offered by its anchor, which has to be a builder for the
+		-- engine to show its build options. The order is never carried out by it: the order is
+		-- refused after the site is placed (cmd_deliver.lua), and a yard builds the site.
+		if cp.partof then
+			PARTS[#PARTS + 1] = { part = name, anchor = cp.partof }
+		end
 		for k, v in pairs (cp) do
 			if type(v) == "table" or type(v) == "boolean" then
 				cp[k] = table.serialize(v)
@@ -52,3 +59,19 @@ for name, ud in pairs(UnitDefs) do
 	--table.insert(BUILDYARD["buildoptions"], name)
 end
 BUILDYARD["buildoptions"] = OPTIONS
+
+for _, p in ipairs(PARTS) do
+	local anchor = UnitDefs[p.anchor]
+	if anchor then
+		anchor.builder = true
+		anchor.builddistance = 9999999999999
+		anchor.canbeassisted = false
+		anchor.workertime = 1
+		anchor.buildoptions = anchor.buildoptions or {}
+		table.insert(anchor.buildoptions, p.part)
+		anchor.customparams = anchor.customparams or {}
+		anchor.customparams.anchor = "true"
+	else
+		Spring.Echo("unitdefs_post: " .. p.part .. " is a part of '" .. tostring(p.anchor) .. "', which there is no unitdef for")
+	end
+end

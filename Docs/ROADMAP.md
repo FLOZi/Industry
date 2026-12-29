@@ -232,6 +232,24 @@ Status: done, confirmed in the engine.
     chimney and so on are offered), not the yard's, so a part always belongs to the anchor it was
     chosen from and there is no ambiguity between two nearby mills. The yards still allocate
     builders to the construction in the usual way.
+- First slice, written (stub tests only, not yet seen in the engine): the windmill is an anchor
+  and the placeholder `Mill Shed` (test model) is its part.
+  - `unitdefs_post.lua` gives an anchor its parts as build options (any unit that names it in
+    `customParams.partof`) and makes it a builder, so selecting the mill shows the shed in the
+    build menu. Parts are `nobuild`, so they are not in the yard's menu.
+  - The order goes to the anchor and `cmd_deliver.lua` places it, the same path as the yard's
+    (`TestBuildOrder`, then the class's `Begin`, refused if it returns nil); the nearest finished
+    yard builds it and allocates builders as usual.
+  - The class is `sitepart` (`production_sites.lua`). Its `Begin` checks the rules with
+    `SiteRules.Try` (`LuaRules/Includes/siterules.lua`, pure Lua), which reads them from the part's
+    customParams: `partof`, `within` (squares from the middle of the anchor; the shed has 12). A
+    part chosen from an anchor belongs to that anchor; one placed another way (dev spawn, tests)
+    goes to the nearest anchor of its kind, or is refused.
+  - The anchor's oid is saved on the part. With the anchor gone the part stays but is not
+    `Working()`, and its info says so.
+  - Not yet: a red preview with the reason (the engine's preview shows green and the click is
+    refused, with the reason in the console), the mask for reserved ground, other rules
+    (`max`, `touches`), and a real part model.
 - New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a
   chimney) so the placement rules can be tested.
 - Worker allocation: the player can weight which buildings the labour pool fills first, or

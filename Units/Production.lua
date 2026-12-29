@@ -66,6 +66,28 @@ local mill = Building:New{
 	},
 }
 
+-- Something that belongs to the windmill (a composite site): offered when the windmill is
+-- selected, not in the yard's menu, and placed within 12 squares of it. A placeholder: it uses the
+-- test model until there is art for a real part.
+local mill_shed = Building:New{
+	description			= "Mill Shed",
+	objectName			= "building/test.s3o",
+	buildTime			= 30,
+	footprintX			= 3,
+	footprintZ			= 3,
+	yardmap				= SolidYardmap(3, 3),
+	customParams = {
+		object = "sitepart",
+		partof = "mill", -- its anchor (unitdefs_post.lua puts it in the mill's build options)
+		within = 12, -- squares from the middle of the mill (see siterules.lua)
+		nobuild = true, -- not in the yard's menu
+		costs = {
+			bricks = 10,
+			timber = 5,
+		},
+	},
+}
+
 -- The town's own oven, where everybody's bread is baked
 local bakehouse = Building:New{
 	description			= "Communal Bakehouse",
@@ -161,4 +183,5 @@ return lowerkeys({
 	["mill"] = mill,
 	["bakehouse"] = bakehouse,
 	["bakery"] = bakery,
+	["mill_shed"] = mill_shed,
 })

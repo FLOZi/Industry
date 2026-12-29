@@ -262,5 +262,26 @@ for name, def in pairs(dofile("Features/Fences.lua")) do
 	end
 end
 check(fences == 16, "a stake, and rails of every length from 4 to 32")
+-- A composite site's parts: the real unitdefs, and what unitdefs_post does with them
+do
+	local shed = defs.mill_shed
+	check(shed and shed.customparams.object == "sitepart" and shed.customparams.partof == "mill", "the mill shed is a part of the mill")
+	check(shed and tonumber(shed.customparams.within) == 12 and shed.customparams.nobuild, "with a range, and not in the yard's menu")
+	local post = {}
+	for name, def in pairs(defs) do post[name] = def end
+	local saved = { UnitDefs = UnitDefs }
+	UnitDefs = post
+	local ok, err = pcall(dofile, "GameData/unitdefs_post.lua")
+	check(ok, "unitdefs_post runs: " .. tostring(err))
+	UnitDefs = saved.UnitDefs
+	if ok then
+		local mill, yard = post.mill, post.log_buildersyard
+		local function has(list, name) for _, v in ipairs(list or {}) do if v == name then return true end end end
+		check(has(mill.buildoptions, "mill_shed") and #mill.buildoptions == 1, "the mill offers its part")
+		check(mill.builder == true and mill.customparams.anchor == "true", "so it is a builder, and an anchor")
+		check(has(yard.buildoptions, "mill") and not has(yard.buildoptions, "mill_shed"), "the yard does not offer the part")
+		check(post.bakehouse.buildoptions == nil and not post.bakehouse.builder, "and other buildings offer nothing")
+	end
+end
 print(failed == 0 and "unitdefs: ok" or (failed .. " failed"))
 os.exit(failed == 0 and 0 or 1)

@@ -9,6 +9,7 @@ Ours, by prefix (they load in filename order, so a file that extends another's c
 * cmd_deliver        fetch and deliver orders, arrival and stall handling
 * production         producers (mill, bakery) and warehouses
 * production_fields  fields: gate, posts, crops
+* production_sites    composite sites: parts of an anchor building, chosen from its build menu
 * settlement         homes, residents, hunger and the labour pool
 * settlement_arrivals  newcomers: drawn in by free beds and open jobs, they settle in homes
 * ui_goods_totals    stock totals for the goods panel

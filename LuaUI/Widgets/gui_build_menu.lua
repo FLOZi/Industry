@@ -62,7 +62,10 @@ local function BuildOptions()
 				table.sort(names)
 				for _, goods in ipairs(names) do
 					local text = Escape(goods .. " " .. costs[goods])
-					if (stock[goods] or 0) < costs[goods] then
+					-- (a part of a composite site is paid for from a yard's stock, not the anchor's, which is
+					-- what is selected, so there is nothing to compare it with)
+					local fromYard = ud.customParams and ud.customParams.partof
+					if not fromYard and (stock[goods] or 0) < costs[goods] then
 						short = true
 						text = '<span class="lack">' .. text .. '</span>' -- what is missing, in red
 					end
