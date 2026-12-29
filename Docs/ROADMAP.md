@@ -47,6 +47,15 @@ Building sites (`gfx_sites.lua`):
 - [ ] After a load, sites look as they did. For some 10 seconds a plate's soft edges may be a little stronger
 - [ ] Removing or destroying a site leaves nothing behind
 
+The timber yard's models, and folk at their stations:
+- [ ] The shelter and saw pit go up in four stages, stand right at all four facings, and have their ground
+- [ ] Logs and timber appear and go with the stock (and still do at the builder's yard, whose script changed)
+- [ ] Two sawyers: one on the baulk, one in the pit up to the chest, facing each other, hands on the saw and in
+      time with it. With one of them away, the other is on top
+- [ ] Called away, they step out beside the pit and walk off at once: not stuck, not sliding, not walking on the spot
+- [ ] Removing the pit with both in it leaves both alive and on the ground
+- [ ] Save and load while they saw: they come back beside it, and go in again
+
 Composite sites (Phase 7):
 - [x] Rotating a part with the usual keys, with a part that is not square (both test parts are
       square), in the rules and in the preview outline
@@ -385,7 +394,7 @@ art thread's.
   - Left for Phase 8: a part that must not be near a road (with the roads), and parts that need
     other parts.
 - The coppice, a second composite site (`production_woodland.lua`, `Units/Timber.lua`; stub tests
-  only, placeholder models):
+  only):
   - The anchor is a woodman's shelter (3 folk, holds 30 logs). Coppice markers, from its menu, are
     free and stand at once; three or more round some trees make the coppice, laid out by the same
     rules as a field (`FieldPlan.Try` with a `kind`). Coppices and fields may not overlap.
@@ -402,7 +411,7 @@ art thread's.
     have the button, by having a `TryRemove`). It is refused if the outline would then cross itself
     or overlap something. Young trees left outside are lost. A field's posts have the same button,
     while every field they belong to is fallow; the timber is lost. Stub tests only for the posts.
-  - Not yet: art (shelter, saw pit, stool, young trees), an axe to swing, ways of cutting (coppice or
+  - Not yet: art (stool, young trees), ways of cutting (coppice or
     clear), other goods than logs (firewood), and the rest of the design document's Timber Yard (log pond, drying
     shed, steam sawmill).
 - New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a

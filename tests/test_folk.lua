@@ -58,6 +58,8 @@ local function Unit(defName, names, unitID)
 			GetUnitPieceMap = function() return pieces end,
 			GetUnitVelocity = function() return 0, 0, u.speed, u.speed end,
 			GetUnitPosition = function() return u.x, 0, 0 end,
+			GetUnitTransporter = function() return u.on end,
+			GetGameFrame = function() return u.frame end,
 			SetUnitNanoPieces = function() end,
 		},
 	}, { __index = _G })
@@ -201,7 +203,7 @@ for defName, path in pairs(FILES) do
 			end
 			local n = 0
 			for _ in pairs(places) do n = n + 1 end
-			check(n >= 5 and n < 14, pose .. ": works, and the walk does not get in the way: " .. n)
+			check(n >= 5 and n < 18, pose .. ": works, and the walk does not get in the way: " .. n)
 			if moving then check(u.turns[u.pieces.lthigh .. "/1"] ~= 0, "the legs go on walking"); u.env.script.StopMoving() end
 			u.env.Carry(nil)
 			u.Run(100)
@@ -257,6 +259,23 @@ do
 		for _, s in ipairs(spots) do check((s[1] - x) ^ 2 + (s[2] - z) ^ 2 >= 16 ^ 2, "with room round them") end
 		spots[i] = { x, z }
 	end
+end
+
+-- Work with others: whenever each began, they are at the same pose at the same time. And someone who is
+-- attached to a building did not walk there
+do
+	local names = Model(FILES.folk_male)
+	local a, b = Unit("folk_male", names, 7), Unit("folk_male", names, 12)
+	a.Run(5); a.env.Carry("saw"); b.Run(31); b.env.Carry("saw"); a.Run(100); b.Run(74)
+	for _ = 1, 100 do
+		a.Run(1); b.Run(1)
+		check(a.frame == b.frame and a.turns[a.pieces.ruparm .. "/1"] == b.turns[b.pieces.ruparm .. "/1"], "in step at " .. a.frame)
+	end
+	local thigh = a.pieces.lthigh .. "/1"
+	local before = a.turns[thigh]
+	a.x, a.on = a.x + 40, 3; a.Run(20); check(a.turns[thigh] == before, "put in the pit, not walking")
+	a.x, a.on = a.x - 40, nil; a.Run(20); check(a.turns[thigh] == before, "nor when let out")
+	a.env.script.StartMoving(); a.Run(5); a.on = 3; a.Run(60); check(a.turns[thigh] == 0, "and stops if they were")
 end
 
 -- In the game: men and women, each with a look that is kept in a save

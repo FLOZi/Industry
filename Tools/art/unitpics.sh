@@ -9,6 +9,8 @@ pic bakehouse        communal_bakehouse --plate communal_bakehouse_plate.png 7 6
 pic cottage          res_cottage        --plate res_cottage_plate.png 8 6 --fill .92
 pic mill             post_mill          --plate post_mill_plate.png 9 14 --turn shaft x -14.56
 pic milestone        milestone          --plate milestone_plate.png 3 3
+pic woodmans_shelter woodmans_shelter   --plate woodmans_shelter_plate.png 9 5 --fill .96
+pic saw_pit          saw_pit            --plate saw_pit_plate.png 7 5
 # the yard's ground is a Lua decal (gfx_yard.lua), 144 elmos across
 pic log_buildersyard log_buildersyard   --plate yard_ground.png 9 9 --fill .96
 # these have none of their own: the scrub that grows along a fence

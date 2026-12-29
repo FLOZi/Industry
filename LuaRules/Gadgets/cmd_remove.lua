@@ -46,6 +46,7 @@ function gadget:RecvLuaMsg(msg, playerID)
 	if not (obj and obj.TryRemove) then return true end
 	local ok, why = obj:TryRemove()
 	if ok then
+		if GG.Stations then GG.Stations.Clear(obj) end -- let them out first
 		Spring.DestroyUnit(obj.unitID, false, true) -- (as if reclaimed: no explosion)
 	else
 		Spring.SendMessageToPlayer(playerID, "Can't remove that: " .. why)

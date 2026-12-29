@@ -155,6 +155,27 @@ have it with them but are not at it yet. It is put away by itself when the step 
 `work` in `folk_walk.lua`, from `work()` in `walk.py`: poses in turn, for the arms, body and head only, so that folk can
 walk at the same time. Tools for two hands hang from `carry` and are swung by turning the body.
 
+## Folk at work in a building
+
+A building can have **stations**: places where the folk who work there are seen at it (`LuaRules/Gadgets/production_stations.lua`,
+for producers). The saw pit has two. For each one:
+
+- an empty piece in the model, at their feet. The building's script turns it the way they face (or moves it: they go
+  with it). Someone who stands in a pit is sunk into the ground, and the ground hides the rest;
+- an entry in the unitdef's `customParams.stations`: `{ at = piece, pose = name }`, the first to be filled first. The unitdef
+  also needs `holdSteady = true` (they face as the piece does) and `releaseHeld = true` (they outlive the building);
+- the pose, in `carried.lua` and in `work()` in `walk.py`.
+
+They are the building's own workers, attached with `Spring.UnitAttach`. Called away on an errand, they step out to where they
+came in from. Work that must keep time with something in the building has a `cycle`: everyone takes their place in it
+from the game's frame, so nothing is sent between them (`Scripts/Saw_Pit.lua` and the poses `saw` and `pit`).
+
+## The timber yard
+
+`woodmans_shelter.s3o` (8 x 4 squares) and `saw_pit.s3o` (6 x 4) share one picture, `timber_works.png`, which has room for later parts
+(from y = 772 down). The logs and timber seen at them are what they have in store: `Scripts/Piles.lua`, which the
+builder's yard uses too. The ground can't have a hole in it, so the pit is a low wall round a dark floor.
+
 ## Not yet decided
 
 - Trees (timber) and non-rectangular fields are open design questions; no art is needed for

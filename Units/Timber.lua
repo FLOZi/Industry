@@ -1,18 +1,31 @@
 -- Timber: logs (coppice) -> timber (saw pit), a composite site. The woodman's shelter is the
 -- anchor: markers put round the trees say which are its to fell, and a saw pit beside it makes
 -- timber of the logs. See LuaRules/Gadgets/production_woodland.lua, and Production.lua for what
--- the customParams mean.
---
--- PLACEHOLDER MODELS: the shelter and the saw pit are the test model.
+-- the customParams mean. The two buildings share one picture, timber_works.png (Tools/art/timber).
+
+-- A yardmap with every square blocked, for a footprint of x by z squares
+local function SolidYardmap(x, z)
+	return string.rep("o", x * z)
+end
 
 local woodmans_shelter = Building:New{
 	description			= "Woodman's Shelter",
-	objectName			= "building/test.s3o",
+	objectName			= "building/woodmans_shelter.s3o",
+	script				= "Woodmans_Shelter.lua",
 	buildTime			= 30,
-	footprintX			= 3,
-	footprintZ			= 3,
-	yardmap				= string.rep("o", 9),
+	footprintX			= 8,
+	footprintZ			= 4,
+	yardmap				= SolidYardmap(8, 4),
+	collisionVolumeType		= "box",
+	collisionVolumeScales	= "128 36 64",
+	collisionVolumeOffsets	= "0 2 0", -- (from the model's middle, 13 up)
+	-- trodden earth, bark and chips
+	useBuildingGroundDecal		= true,
+	buildingGroundDecalType		= "woodmans_shelter_plate.png",
+	buildingGroundDecalSizeX	= 9, -- in footprint squares, centred on the footprint
+	buildingGroundDecalSizeY	= 5,
 	customParams = {
+		normaltex = "unittextures/timber_works_normal.png",
 		object = "coppice",
 		costs = {
 			timber = 8,
@@ -53,14 +66,32 @@ local coppice_marker = Building:New{
 
 local saw_pit = Building:New{
 	description			= "Saw Pit",
-	objectName			= "building/test.s3o",
+	objectName			= "building/saw_pit.s3o",
+	script				= "Saw_Pit.lua",
 	buildTime			= 40,
-	footprintX			= 3,
-	footprintZ			= 3,
-	yardmap				= string.rep("o", 9),
+	footprintX			= 6,
+	footprintZ			= 4,
+	yardmap				= SolidYardmap(6, 4),
+	collisionVolumeType		= "box",
+	collisionVolumeScales	= "96 36 64",
+	collisionVolumeOffsets	= "0 2 0", -- (from the model's middle, 13 up)
+	-- trodden earth and sawdust
+	useBuildingGroundDecal		= true,
+	buildingGroundDecalType		= "saw_pit_plate.png",
+	buildingGroundDecalSizeX	= 7, -- in footprint squares, centred on the footprint
+	buildingGroundDecalSizeY	= 5,
+	-- its sawyers stand in it (stations, below), turned as their pieces are, and outlive it
+	holdSteady			= true,
+	releaseHeld			= true,
 	buildingMask		= 0, -- it can go in among the trees
 	customParams = {
 		object = "workpart",
+		normaltex = "unittextures/timber_works_normal.png",
+		-- where the two who work here are seen at work, the first one first (production_stations.lua)
+		stations = {
+			{ at = "sawyer", pose = "saw" },
+			{ at = "pitman", pose = "pit" },
+		},
 		partof = "woodmans_shelter",
 		within = 12,
 		max = 2,

@@ -32,6 +32,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/ui_town_name.lua",
 	"LuaRules/Gadgets/production_fields.lua",
 	"LuaRules/Gadgets/production_sites.lua",
+	"LuaRules/Gadgets/production_stations.lua",
 	"LuaRules/Gadgets/production_woodland.lua",
 }
 
@@ -99,7 +100,8 @@ function H.New(opts)
 		{ name = "woodmans_shelter", xsize = 6, zsize = 6, buildTime = opts.buildTime or 5, customParams = { object = "coppice", costs = "{timber=2}", stores = "{logs=8}" } },
 		{ name = "coppice_marker", xsize = 2, zsize = 2, walkable = true, buildingMask = 0, buildTime = 0, customParams = { object = "coppicemarker", partof = "woodmans_shelter", within = "40", nobuild = "true" } },
 		{ name = "saw_pit", xsize = 6, zsize = 6, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "workpart", partof = "woodmans_shelter", within = "12", max = "2", costs = "{timber=1}",
-			stores = "{logs=4,timber=6}", recipe = "{inputs={logs=1},output='timber',amount=1,work=6}" } },
+			stores = "{logs=4,timber=6}", recipe = "{inputs={logs=1},output='timber',amount=1,work=6}",
+			stations = "{{at='sawyer',pose='saw'},{at='pitman',pose='pit'}}" } },
 		{ name = "mill_wheel", xsize = 4, zsize = 4, minWaterDepth = 5, maxWaterDepth = 40, buildTime = opts.buildTime or 5, customParams = { object = "sitepart", partof = "anchormill", within = "12", costs = "{bricks=2}" } },
 		{ name = "bigtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=25}" } },
 	}
@@ -163,6 +165,19 @@ function H.New(opts)
 		callAll("UnitDestroyed", id, u.defID, u.team)
 		units[id] = nil
 		freeIDs[#freeIDs + 1] = id
+	end
+	-- an attached unit is where its piece is (here: at the middle of the building), and can't walk
+	S.GetUnitPieceMap = function() return { sawyer = 11, pitman = 12 } end
+	S.UnitAttach = function(id, passenger, piece)
+		local u, b = assert(units[passenger]), assert(units[id])
+		assert(piece, "no such piece")
+		u.on, u.piece, u.x, u.y, u.z, u.goal = id, piece, b.x, -9, b.z, nil
+	end
+	S.UnitDetach = function(id) assert(units[id]); units[id].on, units[id].piece = nil, nil end
+	S.GetUnitTransporter = function(id) return units[id] and units[id].on end
+	S.SetUnitPosition = function(id, x, z)
+		assert(not units[id].on, "it would be put back on its piece")
+		units[id].x, units[id].y, units[id].z = x, 0, z
 	end
 	S.ValidUnitID = function(id) return units[id] ~= nil end
 	S.GetUnitIsDead = function(id) return units[id] == nil end
@@ -285,7 +300,7 @@ function H.New(opts)
 	end
 	S.TestMoveOrder = function() return true end
 	G.Game = { mapSizeX = 8192, mapSizeZ = 8192, mapName = opts.mapName or "Test Map" }
-	G.CMD = G.CMD or { MOVE = 10 }
+	G.CMD = G.CMD or { STOP = 0, MOVE = 10 }
 	S.InsertUnitCmdDesc = function() end
 	S.FindUnitCmdDesc = function() return nil end
 	world.markers = {}
@@ -306,6 +321,7 @@ function H.New(opts)
 	S.GiveOrderToUnit = function(id, cmdID, params, options)
 		local u = units[id]
 		if not u then return false end
+		if cmdID == G.CMD.STOP then u.order, u.goal = nil, nil return true end
 		params = { G.unpack(params or {}) }
 		-- The engine may drop a unit-target custom command that has more than one parameter
 		-- (it checks the count for that command type), without calling AllowCommand and
@@ -372,6 +388,7 @@ function H.New(opts)
 	end
 
 	local function stepUnit(u)
+		if u.on then assert(not u.order, "an order for someone who is attached") return end
 		-- move toward the goal that was set this frame
 		-- (a goal stays until it is reached or replaced, as in the engine)
 		local goal = u.goal

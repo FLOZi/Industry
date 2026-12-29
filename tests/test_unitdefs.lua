@@ -148,6 +148,32 @@ do
 	for name, def in pairs({ marker = marker, pit = pit }) do
 		check(def.customparams.partof == "woodmans_shelter" and def.customparams.nobuild, "the " .. name .. " is a part of it")
 	end
+	for name, def in pairs({ woodmans_shelter = shelter, saw_pit = pit }) do
+		local x, z = def.footprintx, def.footprintz
+		check(def.yardmap == ("o"):rep(x * z), name .. "'s yardmap fits its footprint")
+		check(def.buildinggrounddecalsizex >= x and def.buildinggrounddecalsizey >= z, name .. "'s ground goes all round it")
+		check(def.usebuildinggrounddecal, name .. " has a ground plate")
+		local f = assert(io.open("Objects3d/Building/" .. def.objectname:match("[^/]+$"), "rb"))
+		local data = f:read("*a")
+		f:close()
+		for _, file in ipairs({ "Scripts/" .. def.script, "UnitTextures/" .. def.buildinggrounddecaltype, "UnitPics/" .. name .. ".png",
+			"UnitTextures/timber_works.png", "UnitTextures/timber_works2.png", "UnitTextures/" .. def.customparams.normaltex:match("[^/]+$") }) do
+			local g = io.open(file, "rb")
+			check(g, file .. " exists")
+			if g then g:close() end
+		end
+		check(data:find("timber_works.png", 1, true), name .. " uses the timber yard's picture")
+		local pieces = { "1", "2", "3", "4", "log1", "log2", "log3" }
+		for _, more in ipairs(name == "saw_pit" and { "timber1", "timber4", "saw" } or { "log5" }) do pieces[#pieces + 1] = more end
+		for _, station in ipairs(def.customparams.stations or {}) do pieces[#pieces + 1] = station.at end
+		for _, piece in ipairs(pieces) do check(data:find(piece .. "%z"), name .. " has a piece " .. piece) end
+	end
+	check(#pit.customparams.stations == 2 and pit.holdsteady and pit.releaseheld, "two stand in the pit, facing as they should, and live if it goes")
+	check(#table.unserialize(serialize(pit.customparams).stations) == 2, "and the game can read where")
+	for _, station in ipairs(pit.customparams.stations) do
+		local thing = dofile("LuaRules/Configs/carried.lua")[station.pose]
+		check(thing and dofile("LuaRules/Configs/folk_walk.lua").folk_male.work[thing.pose], "there is a pose " .. station.pose)
+	end
 	check(not marker.customparams.costs, "a marker is free")
 	check(io.open("Scripts/" .. marker.script, "rb"), "and has a script")
 	local cp = serialize(pit.customparams)

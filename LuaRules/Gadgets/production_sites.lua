@@ -233,7 +233,11 @@ WorkPart.TakesWorkers = function(self)
 end
 
 WorkPart.Tick = function(self)
-	if self:Working() then Producer.Tick(self) end
+	if self:Working() then
+		Producer.Tick(self)
+	elseif self.finished then
+		self:ShowWorking(false) -- (its anchor may have gone in the middle of the work)
+	end
 end
 
 -- RESERVED GROUND

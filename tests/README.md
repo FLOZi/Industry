@@ -11,6 +11,7 @@ Plain Lua, no dependencies. Run from the repository root with any Lua 5.1+ inter
     texlua tests/test_labour.lua     # work allocation: priorities and "fill now"
     texlua tests/test_sites.lua      # composite sites: parts from an anchor, placed by rule
     texlua tests/test_woodland.lua   # coppices: felling, planting, regrowth, the saw pit, and loading
+    texlua tests/test_stations.lua   # folk seen at work in a building: the sawyers, and their saw
     texlua tests/test_porter.lua     # the yard's porter, who keeps it in bricks and timber
     texlua tests/test_saveload.lua   # saving, and making the world again from a save
     texlua tests/test_utilities.lua  # the shared helpers (include must be idempotent)

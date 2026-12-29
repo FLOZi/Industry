@@ -331,7 +331,7 @@ end
 -- A fetch's source and goods are not command parameters: the engine checks the number of
 -- parameters of a unit-target command and may drop an order with more than one. They go
 -- in GG.Deliver.pending[workerUnitID] for the length of the call, via GG.Deliver.Fetch.
-GG.Deliver = { result = {}, pending = {} }
+GG.Deliver = { result = {}, pending = {}, Place = Place }
 local AllowDeliveryCommand
 
 function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)

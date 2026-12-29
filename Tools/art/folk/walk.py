@@ -42,6 +42,14 @@ def reach(F, at, sides, up, fwd):
 # Work: poses in turn, for ever, as (frames to get there, turns about x, turns about y). The first has all that ever
 # moves, and is how the tool is held when it is not in use. Arms on a tool that hangs from the chest stay on it,
 # and it is swung by turning the body (minus is to their right)
+SAW = dict(cycle=48, steps=8, stroke=2.3)                              # as in Scripts/Saw_Pit.lua
+def saw(F, below):
+    """one stroke of the pit saw, up and down, for the one on top of the baulk or the one under it: hands on the handle all the way"""
+    T, c, ps = np.array(F.joints['torso'][1], float), np.array(F.joints['carry'][1], float), []
+    for i in range(1, SAW['steps'] + 1):
+        lift = SAW['stroke'] * np.sin(2 * np.pi * i / SAW['steps']); lean = 0. if below else 4 - 4 * lift; q = np.radians(lean); y, z = (10.9 if below else 9.6) + lift - T[1], (3.4 if below else 3.2) - T[2]        # the handle, above their feet and in front of them
+        a = reach(F, 'carry', 'lr', np.cos(q) * y + np.sin(q) * z + T[1] - c[1], np.cos(q) * z - np.sin(q) * y + T[2] - c[2]); ps.append((SAW['cycle'] // SAW['steps'], dict(**a, torso=lean, head=-22 if below else -.4 * lean), {}))
+    return ps
 def work(F):
     on = lambda side, up, fwd: reach(F, 'carry', side, up, fwd)
     return dict(
@@ -49,6 +57,7 @@ def work(F):
         scythe=[(20, {**on('l', -.85, .5), **on('r', -2.5, 1.5)}, dict(torso=-34, head=20)), (13, {}, dict(torso=36, head=-14)), (3, {}, {})],
         sow=[(13, {**on('l', -1.2, .2), **on('r', -.7, .3)}, dict(torso=6, head=0)), (3, {}, {}), (8, dict(ruparm=-58, rloarm=-22), dict(torso=-20, head=10)), (3, {}, {})],
         axe=[(18, {**on('l', -.8, .5), **on('r', -2.2, 1.1)}, dict(torso=-22, head=24)), (4, {}, {}), (6, {}, dict(torso=62, head=-34)), (7, {}, {})],
+        saw=saw(F, False), pit=saw(F, True),
         plant=[(16, dict(torso=34, head=-6, luparm=-46, lloarm=-30, ruparm=-40, rloarm=-42), {}), (8, dict(ruparm=-62, rloarm=-14, torso=40), {}), (8, dict(ruparm=-40, rloarm=-42), {}), (8, dict(luparm=-60, lloarm=-14), {})])
 def keys(kind, F): return [pose(kind, F, i / KEYS) for i in range(KEYS)]
 def between(ks, t):
@@ -73,7 +82,7 @@ if __name__ == '__main__':
             f.write('\t\t},\n\t\thold = { -- how the arms are when carrying: these stay as they are\n')
             for h in HOLD: f.write('\t\t\t%s = { %s },\n' % (h, ', '.join('%s = %.0f' % i for i in hold(figs[kind], h).items())))
             f.write('\t\t},\n\t\twork = { -- poses one after another, each taking so many frames; what is not named stays put\n')
-            for w, ps in work(figs[kind]).items(): f.write('\t\t\t%s = {\n' % w + ''.join('\t\t\t\t{ frames = %d, x = { %s }, y = { %s } },\n' % (n, *(', '.join('%s = %.0f' % i for i in d.items()) for d in (x, y))) for n, x, y in ps) + '\t\t\t},\n')
+            for w, ps in work(figs[kind]).items(): f.write('\t\t\t%s = {\n' % w + ('\t\t\t\tcycle = %d, -- all in step\n' % SAW['cycle'] if w in ('saw', 'pit') else '') + ''.join('\t\t\t\t{ frames = %d, x = { %s }, y = { %s } },\n' % (n, *(', '.join('%s = %.0f' % i for i in d.items()) for d in (x, y))) for n, x, y in ps) + '\t\t\t},\n')
             f.write('\t\t},\n\t},\n')
         f.write('}\n')
     if '--film' not in sys.argv: sys.exit()

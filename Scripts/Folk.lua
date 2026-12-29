@@ -109,6 +109,10 @@ local function WatchForPushes()
 		local x, _, z = Spring.GetUnitPosition(unitID)
 		local speed = fromX and math.sqrt((x - fromX) ^ 2 + (z - fromZ) ^ 2) / WATCH_FRAMES or 0
 		fromX, fromZ = x, z
+		if Spring.GetUnitTransporter(unitID) then -- at a station in a building: going there and back is no walk
+			if walking then script.StopMoving() end
+			speed, fromX = 0, nil
+		end
 		if pushed and speed < STILL then
 			script.StopMoving()
 		elseif pushed or (not walking and speed > PUSHED) then
@@ -126,6 +130,30 @@ local function Each(pose, fn)
 	end
 end
 
+-- Moves on to a pose of `work`, in this many frames, and stays in it
+local function Swing(pose, frames)
+	Each(pose, function(key, angle)
+		local change = math.abs(angle - (angles[key] or 0))
+		if change > 0 then TurnTo(key, angle, change * FPS / frames) end
+		angles[key], held[key] = angle, angle
+	end)
+	Sleep(frames * FRAME_MS)
+end
+
+-- Work with a `cycle` is done in step with others, or with something that moves in the building (the two
+-- sawyers and their saw): everyone goes by the game's frame, and the poses take `cycle` frames in all
+local function WorkInStep(work)
+	SetSignalMask(SIG_WORK)
+	while true do
+		local into, i = Spring.GetGameFrame() % work.cycle, 1
+		while into >= work[i].frames do
+			into = into - work[i].frames
+			i = i + 1
+		end
+		Swing(work[i], work[i].frames - into)
+	end
+end
+
 -- Goes through the poses for as long as the work lasts. They may be walking all the while
 local function Work(work)
 	SetSignalMask(SIG_WORK)
@@ -133,13 +161,7 @@ local function Work(work)
 	local i = 1
 	while true do
 		i = i % #work + 1
-		local pose = work[i]
-		Each(pose, function(key, angle)
-			local change = math.abs(angle - (angles[key] or 0))
-			if change > 0 then TurnTo(key, angle, change * FPS / pose.frames) end
-			angles[key], held[key] = angle, angle
-		end)
-		Sleep(pose.frames * FRAME_MS)
+		Swing(work[i], work[i].frames)
 	end
 end
 
@@ -167,7 +189,7 @@ function Carry(pose, still)
 			angles[key] = 0
 		end
 	end
-	if work and not still then StartThread(Work, work) end
+	if work and not still then StartThread(work.cycle and WorkInStep or Work, work) end
 end
 
 -- Shows the pieces that go with this look, and hides the rest

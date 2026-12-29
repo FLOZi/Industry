@@ -304,6 +304,7 @@ local function ClearSpot(x, z)
 	end
 	return x, z
 end
+GG.Folk.ClearSpot = ClearSpot
 
 Worker.Begin = function(cls, x, y, z)
 	if not x then x, y, z = Spring.GetTeamStartPosition(0) end
@@ -377,6 +378,10 @@ Worker.Dress = function(self)
 	end
 end
 
+-- Steps out of the building they are seen at work in, if they are: see production_stations.lua
+Worker.LeaveStation = function(self)
+end
+
 Worker.Assign = function(self, buildingOid)
 	self.workplaceOid = buildingOid
 	local home = State.Get(self.homeOid)
@@ -393,6 +398,7 @@ end
 Worker.SetIdle = function(self, idle)
 	--Spring.Echo("Worker", self.name, "is now idle")
 	self.idle = idle
+	if not idle then self:LeaveStation() end
 	self:Use(nil)
 	local building = State.Get(self.workplaceOid)
 	if building then
@@ -627,6 +633,8 @@ Building.UnassignWorker = function (self, workerOid)
 		--Spring.Echo("Building " .. self.oid .. " now has " .. self.workerCount .. " workers")
 		-- TODO: call Worker:SetIdle() to remove from idle queue?
 		self.idleWorkers[workerOid] = nil
+		local worker = State.Get(workerOid)
+		if worker then worker:LeaveStation() end
 		self:SendInfo()
 	else
 		Spring.Echo("Building " .. self.oid .. " tried to UnassignWorker but already has 0")
@@ -1025,6 +1033,7 @@ function gadget:UnitDestroyed(unitID)
 		if yard then
 			yard:RemoveSite(object.oid)
 		end
+		if GG.Stations then GG.Stations.Clear(object) end
 		object:OnDestroyed()
 		State.Remove(object.oid)
 		-- A worker that dies mid-task leaves a gap: free its place and give it to an idle worker

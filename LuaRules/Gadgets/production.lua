@@ -184,17 +184,19 @@ end
 
 -- Tells the unit's script, if it wants to know (the windmill's sails turn, the bakehouse's chimney smokes). Told every tick:
 -- the script ignores what it knows already, and one that was just loaded finds out at once.
-local function ShowWorking(self, working)
+-- And has its folk stand where they work, if there are places for that (production_stations.lua).
+Producer.ShowWorking = function(self, working)
 	local env = Spring.UnitScript.GetScriptEnv(self.unitID)
 	if env and env.SetWorking then
 		Spring.UnitScript.CallAsUnit(self.unitID, env.SetWorking, working)
 	end
+	if GG.Stations then GG.Stations.Update(self, working) end
 end
 
 Producer.Work = function(self)
 	local r = self.recipe
 	local could = self:CanWork()
-	ShowWorking(self, could and next(self.idleWorkers) ~= nil)
+	self:ShowWorking(could and next(self.idleWorkers) ~= nil)
 	if not could then
 		if self.lastInfoState ~= false then self.lastInfoState = false; self:SendInfo() end
 		return

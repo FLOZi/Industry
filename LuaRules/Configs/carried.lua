@@ -18,4 +18,7 @@ return {
 	seedlip = { at = "carry", pose = "sow", models = { "seedlip" } }, -- sowing
 	axe = { at = "carry", pose = "axe", models = { "axe" } }, -- felling
 	planting = { at = "carry", pose = "plant", models = {} }, -- a young tree, by hand
+	-- at a station (production_stations.lua): what they work with is part of the building
+	saw = { at = "carry", pose = "saw", models = {} }, -- on top of the baulk
+	pit = { at = "carry", pose = "pit", models = {} }, -- and under it
 }

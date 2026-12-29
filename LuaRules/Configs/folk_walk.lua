@@ -41,6 +41,28 @@ return {
 				{ frames = 6, x = {  }, y = { torso = 62, head = -34 } },
 				{ frames = 7, x = {  }, y = {  } },
 			},
+			saw = {
+				cycle = 48, -- all in step
+				{ frames = 6, x = { luparm = -40, lloarm = -79, ruparm = -40, rloarm = -79, torso = -3, head = 1 }, y = {  } },
+				{ frames = 6, x = { luparm = -54, lloarm = -70, ruparm = -54, rloarm = -70, torso = -5, head = 2 }, y = {  } },
+				{ frames = 6, x = { luparm = -40, lloarm = -79, ruparm = -40, rloarm = -79, torso = -3, head = 1 }, y = {  } },
+				{ frames = 6, x = { luparm = -17, lloarm = -81, ruparm = -17, rloarm = -81, torso = 4, head = -2 }, y = {  } },
+				{ frames = 6, x = { luparm = -13, lloarm = -59, ruparm = -13, rloarm = -59, torso = 11, head = -4 }, y = {  } },
+				{ frames = 6, x = { luparm = -18, lloarm = -43, ruparm = -18, rloarm = -43, torso = 13, head = -5 }, y = {  } },
+				{ frames = 6, x = { luparm = -13, lloarm = -59, ruparm = -13, rloarm = -59, torso = 11, head = -4 }, y = {  } },
+				{ frames = 6, x = { luparm = -17, lloarm = -81, ruparm = -17, rloarm = -81, torso = 4, head = -2 }, y = {  } },
+			},
+			pit = {
+				cycle = 48, -- all in step
+				{ frames = 6, x = { luparm = -70, lloarm = -67, ruparm = -70, rloarm = -67, torso = 0, head = -22 }, y = {  } },
+				{ frames = 6, x = { luparm = -86, lloarm = -55, ruparm = -86, rloarm = -55, torso = 0, head = -22 }, y = {  } },
+				{ frames = 6, x = { luparm = -70, lloarm = -67, ruparm = -70, rloarm = -67, torso = 0, head = -22 }, y = {  } },
+				{ frames = 6, x = { luparm = -38, lloarm = -78, ruparm = -38, rloarm = -78, torso = 0, head = -22 }, y = {  } },
+				{ frames = 6, x = { luparm = -22, lloarm = -63, ruparm = -22, rloarm = -63, torso = 0, head = -22 }, y = {  } },
+				{ frames = 6, x = { luparm = -21, lloarm = -51, ruparm = -21, rloarm = -51, torso = 0, head = -22 }, y = {  } },
+				{ frames = 6, x = { luparm = -22, lloarm = -63, ruparm = -22, rloarm = -63, torso = 0, head = -22 }, y = {  } },
+				{ frames = 6, x = { luparm = -38, lloarm = -78, ruparm = -38, rloarm = -78, torso = 0, head = -22 }, y = {  } },
+			},
 			plant = {
 				{ frames = 16, x = { torso = 34, head = -6, luparm = -46, lloarm = -30, ruparm = -40, rloarm = -42 }, y = {  } },
 				{ frames = 8, x = { ruparm = -62, rloarm = -14, torso = 40 }, y = {  } },
@@ -88,6 +110,28 @@ return {
 				{ frames = 4, x = {  }, y = {  } },
 				{ frames = 6, x = {  }, y = { torso = 62, head = -34 } },
 				{ frames = 7, x = {  }, y = {  } },
+			},
+			saw = {
+				cycle = 48, -- all in step
+				{ frames = 6, x = { luparm = -64, lloarm = -53, ruparm = -64, rloarm = -53, torso = -3, head = 1 }, y = {  } },
+				{ frames = 6, x = { luparm = -80, lloarm = -36, ruparm = -80, rloarm = -36, torso = -5, head = 2 }, y = {  } },
+				{ frames = 6, x = { luparm = -64, lloarm = -53, ruparm = -64, rloarm = -53, torso = -3, head = 1 }, y = {  } },
+				{ frames = 6, x = { luparm = -34, lloarm = -67, ruparm = -34, rloarm = -67, torso = 4, head = -2 }, y = {  } },
+				{ frames = 6, x = { luparm = -23, lloarm = -51, ruparm = -23, rloarm = -51, torso = 11, head = -4 }, y = {  } },
+				{ frames = 6, x = { luparm = -26, lloarm = -35, ruparm = -26, rloarm = -35, torso = 13, head = -5 }, y = {  } },
+				{ frames = 6, x = { luparm = -23, lloarm = -51, ruparm = -23, rloarm = -51, torso = 11, head = -4 }, y = {  } },
+				{ frames = 6, x = { luparm = -34, lloarm = -67, ruparm = -34, rloarm = -67, torso = 4, head = -2 }, y = {  } },
+			},
+			pit = {
+				cycle = 48, -- all in step
+				{ frames = 6, x = { luparm = -101, lloarm = -22, ruparm = -101, rloarm = -22, torso = 0, head = -22 }, y = {  } },
+				{ frames = 6, x = { luparm = -120, lloarm = 0, ruparm = -120, rloarm = 0, torso = 0, head = -22 }, y = {  } },
+				{ frames = 6, x = { luparm = -101, lloarm = -22, ruparm = -101, rloarm = -22, torso = 0, head = -22 }, y = {  } },
+				{ frames = 6, x = { luparm = -61, lloarm = -53, ruparm = -61, rloarm = -53, torso = 0, head = -22 }, y = {  } },
+				{ frames = 6, x = { luparm = -37, lloarm = -49, ruparm = -37, rloarm = -49, torso = 0, head = -22 }, y = {  } },
+				{ frames = 6, x = { luparm = -33, lloarm = -39, ruparm = -33, rloarm = -39, torso = 0, head = -22 }, y = {  } },
+				{ frames = 6, x = { luparm = -37, lloarm = -49, ruparm = -37, rloarm = -49, torso = 0, head = -22 }, y = {  } },
+				{ frames = 6, x = { luparm = -61, lloarm = -53, ruparm = -61, rloarm = -53, torso = 0, head = -22 }, y = {  } },
 			},
 			plant = {
 				{ frames = 16, x = { torso = 34, head = -6, luparm = -46, lloarm = -30, ruparm = -40, rloarm = -42 }, y = {  } },
