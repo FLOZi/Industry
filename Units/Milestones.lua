@@ -24,15 +24,17 @@ local milestone = Building:New{
 		-- Towns are named from these, one of each: the makings of real West Riding names
 		names = {
 			[1] = {
-				"Al", "Bat", "Bing", "Brad", "Brig", "Castle", "Cleck", "Dews", "El", "Far", "Feather",
-				"Gar", "Guise", "Ha", "Hali", "Heb", "Heckmond", "Hems", "Holm", "Horb", "Hudders", "Ilk",
-				"Keigh", "Kirk", "Knotting", "Liver", "Lud", "Mars", "Mir", "Mor", "Norman", "Oss", "Ot",
-				"Oul", "Ponte", "Rip", "Roth", "Ship", "Slaith", "Sower", "Stan", "Tod", "Wake", "Wether",
+				"Al", "Arm", "Auster", "Bat", "Bing", "Brad", "Brig", "Castle", "Cleck", "Dar", "Dews",
+				"El", "Far", "Feather", "Gar", "Guise", "Ha", "Hali", "Hare", "Hat", "Heb", "Heckmond",
+				"Hems", "Holm", "Horb", "Hors", "Hudders", "Ilk", "Keigh", "Kirk", "Knotting", "Liver",
+				"Lud", "Mars", "Mir", "Mor", "Nor", "Norman", "Oak", "Oss", "Ot", "Oul", "Out", "Polling",
+				"Ponte", "Rip", "Rossing", "Roth", "Ship", "Slaith", "Sower", "Stain", "Stan", "Stee",
+				"Swilling", "Tod", "Up", "Wake", "Wether", "Woodles",
 			},
 			[2] = {
 				"bury", "by", "dale", "den", "field", "firth", "ford", "forth", "gate", "heaton", "holme",
-				"house", "ley", "royd", "sedge", "shaw", "stone", "thwaite", "ton", "well", "wick", "wike",
-				"worth",
+				"house", "ley", "royd", "sedge", "shaw", "stone", "thorpe", "thwaite", "ton", "well",
+				"wick", "wike", "wood", "worth",
 			},
 		},
 		nobuild = true,
