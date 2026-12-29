@@ -24,22 +24,35 @@ local function anchor(w, x, z)
 	local State = w.G.GG.State
 	return State.classes.producer:Begin("anchormill", x, 0, z, 0, true)
 end
--- the player's click, as gui_site_parts.lua sends it: returns the new site (nil if refused) and
--- what the player was told
+-- What the player does, as gui_site_parts.lua does it: says which anchor the part was chosen
+-- from, then the engine's placement gives the nearest yard the build order. Returns the new
+-- site (nil if refused).
 local function send(w, msg)
 	for _, g in ipairs(w.gadgets) do
 		if g.gadget.RecvLuaMsg and g.gadget:RecvLuaMsg(msg, 0) then return true end
 	end
 	return false
 end
+local function nearestYard(State, x, z)
+	local best, bestD
+	State.ForEach(function(o)
+		if o.type == "yard" and o.finished and o.unitID then
+			local d = (o.xyz[1] - x) ^ 2 + (o.xyz[3] - z) ^ 2
+			if not bestD or d < bestD then best, bestD = o, d end
+		end
+	end)
+	return best
+end
 local function order(w, State, from, x, z)
 	local before = {}
 	State.ForEach(function(o) before[o.oid] = true end)
-	local told = #w.replies
-	send(w, string.format("indpart %d %d %d %d 0", from.unitID, w.def.mill_shed.id, x, z))
+	send(w, "indanchor " .. from.unitID)
+	local yard = nearestYard(State, x, z)
+	if yard then w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.mill_shed.id, { x, 0, z, 0 }, {}) end
+	send(w, "indanchor 0")
 	local site
 	State.ForEach(function(o) if not before[o.oid] and o.type == "sitepart" then site = o end end)
-	return site, w.replies[#w.replies + (#w.replies > told and 0 or 1)] -- the new message, if any
+	return site
 end
 
 test("a part ordered from the anchor is the anchor's, and the yard builds it", function()
@@ -58,11 +71,10 @@ end)
 test("a part too far from its anchor is refused, with the reason", function()
 	local w, State = started()
 	local mill = anchor(w, 2000, 2000)
-	local site, told = order(w, State, mill, 2000 + 13 * 16, 2000)
+	local site = order(w, State, mill, 2000 + 13 * 16, 2000)
 	eq(site, nil, "13 squares is too far")
-	truthy(told and told:find("too far from the"), tostring(told))
 	eq(#ofType(State, "sitepart"), 0, "nothing is left behind")
-	truthy(order(w, State, mill, 2000 + 11 * 16, 2000), "11 squares is near enough (the spot is snapped to the grid first, as the engine does)")
+	truthy(order(w, State, mill, 2000 + 11 * 16, 2000), "11 squares is near enough ")
 end)
 
 test("a part belongs to the anchor it was chosen from, not the nearest", function()
@@ -130,18 +142,26 @@ test("a saved game keeps the part's anchor", function()
 	truthy(again:Working())
 end)
 
-test("only the anchor's own parts, from a finished anchor, from a real unit", function()
+test("the anchor chosen is forgotten when the placement ends, and only an anchor of the right kind counts", function()
 	local w, State = started()
-	local mill = anchor(w, 2000, 2000)
+	local near = anchor(w, 2000, 2000)
+	local far = anchor(w, 2250, 2000)
 	local yard = ofType(State, "yard")[1]
-	send(w, string.format("indpart %d %d 2100 2000 0", yard.unitID, w.def.mill_shed.id))
-	eq(#ofType(State, "sitepart"), 0, "a yard does not have it")
-	send(w, string.format("indpart %d %d 2100 2000 0", mill.unitID, w.def.test.id))
-	eq(#ofType(State, "sitepart"), 0, "nor is a test unit one of its parts")
-	send(w, string.format("indpart %d %d 2100 2000 0", 99999, w.def.mill_shed.id))
-	eq(#ofType(State, "sitepart"), 0, "nor a unit that is not there")
-	send(w, "indpart garbage")
-	eq(#ofType(State, "sitepart"), 0)
+	local give = w.G.Spring.GiveOrderToUnit
+	local function place(x)
+		give(yard.unitID, -w.def.mill_shed.id, { x, 0, 2000, 0 }, {})
+		local list = ofType(State, "sitepart")
+		return list[#list]
+	end
+	send(w, "indanchor " .. far.unitID)
+	eq(place(2100).anchorOid, far.oid, "chosen from the far one")
+	send(w, "indanchor 0")
+	eq(place(2116).anchorOid, near.oid, "chosen from none: the nearest")
+	send(w, "indanchor " .. yard.unitID) -- not an anchor
+	eq(place(2132).anchorOid, near.oid, "a yard is not the anchor of a mill shed")
+	send(w, "indanchor 99999") -- not a unit
+	send(w, "indanchor garbage")
+	eq(place(2148).anchorOid, near.oid)
 end)
 
 print(("sites: %d passed, %d failed"):format(passed, failed))

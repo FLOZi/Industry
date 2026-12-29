@@ -262,8 +262,8 @@ for name, def in pairs(dofile("Features/Fences.lua")) do
 	end
 end
 check(fences == 16, "a stake, and rails of every length from 4 to 32")
--- A composite site's parts. They are not engine build options: an anchor has a yardmap, and a
--- building with a yardmap and build options is a factory to the engine
+-- A composite site's parts. The yard builds them: an anchor has a yardmap, and a building with
+-- a yardmap and build options is a factory to the engine, so it has none
 do
 	local shed = defs.mill_shed
 	check(shed and shed.customparams.object == "sitepart" and shed.customparams.partof == "mill", "the mill shed is a part of the mill")
@@ -279,7 +279,7 @@ do
 	if ok then
 		local function has(list, name) for _, v in ipairs(list or {}) do if v == name then return true end end end
 		check(post.mill.buildoptions == nil and not post.mill.builder, "the mill is not a builder: with a yardmap it would be a factory")
-		check(has(post.log_buildersyard.buildoptions, "mill") and not has(post.log_buildersyard.buildoptions, "mill_shed"), "the yard does not offer the part")
+		check(has(post.log_buildersyard.buildoptions, "mill") and has(post.log_buildersyard.buildoptions, "mill_shed"), "the yard builds the part (the build menu hides it there, and offers it from the anchor)")
 	end
 end
 print(failed == 0 and "unitdefs: ok" or (failed .. " failed"))

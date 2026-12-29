@@ -234,16 +234,17 @@ Status: done, confirmed in the engine.
     builders to the construction in the usual way.
 - First slice, written (stub tests only, not yet seen in the engine): the windmill is an anchor
   and the placeholder `Mill Shed` (test model) is its part.
-  - The parts are not engine build options. An anchor has a yardmap, and to the engine a
-    building with a yardmap and build options is a factory: choosing an option queues it there
-    and then, with no say in where (and `canMove` does not change that). So the build menu lists
-    the selected anchor's parts itself (any unit whose `customParams.partof` is the anchor), and
-    `gui_site_parts.lua` places them: its own preview (the footprint, green or red, the reason
-    by the pointer, and a ring for the range), a left click to place (shift keeps the part
-    ready), right click or escape to put it away. The click is `indpart <anchor> <part> <x> <z>
-    <facing>` to `production_sites.lua`, which places the site, checks the ground
-    (`TestBuildOrder`) and the rules again, and gives it to the nearest finished yard to
-    build, which allocates builders as usual. Parts are `nobuild`, so not in the yard's menu.
+  - An anchor has no engine build options: it has a yardmap, and to the engine a building with a
+    yardmap and build options is a factory (choosing an option queues it there and then, with no
+    say in where; `canMove` does not change that). Nor does our own click handling work, so the
+    YARD builds the parts and the engine places them. The yard has them as build options
+    (`unitdefs_post.lua`), the build menu hides them from the yard's list and offers them from
+    the selected anchor instead, and choosing one (`gui_site_parts.lua`) says which anchor
+    (`indanchor <unit>`), selects the nearest yard and starts the engine's placement for it;
+    afterwards it tells us it is done and selects the anchor again. The yard's build order
+    reaches `cmd_deliver.lua` as any yard's does, and `SitePart.Begin` checks the rules and
+    refuses (the order is dropped) if the part may not go there. The widget also draws a ring for
+    the range and a red outline with the reason where the rules refuse, over the engine's ghost.
   - The class is `sitepart` (`production_sites.lua`). Its `Begin` checks the rules with
     `SiteRules.Try` (`LuaRules/Includes/siterules.lua`, pure Lua), which reads them from the part's
     customParams: `partof`, `within` (squares from the middle of the anchor; the shed has 12). A

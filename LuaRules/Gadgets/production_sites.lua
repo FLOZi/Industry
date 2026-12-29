@@ -20,15 +20,18 @@ if (gadgetHandler:IsSyncedCode()) then
 -- say. The anchor is an ordinary building with a unitdef flag, and the parts are real units
 -- built by folk, as any building is. What is different:
 --
---   * The parts are in the ANCHOR's build menu, not the yard's. They are not the engine's build
---     options: an anchor has a yardmap, and a building with a yardmap and build options is a
---     factory to the engine, which queues what it is asked for with no say in where. So the menu
---     (gui_build_menu.lua) lists the parts of the selected anchor itself, gui_site_parts.lua
---     draws the preview and takes the click, and the click arrives here as
---         indpart <anchor's unit ID> <part's unitdef ID> <x> <z> <facing>
---     The site is placed (Place) and given to the nearest yard to build, which allocates
---     builders in the usual way. A part is always its anchor's: there is no guessing which of
---     two nearby mills it joins.
+--   * The parts are in the ANCHOR's build menu, but the YARD builds them, and the engine places
+--     them as it does any building (its ghost and grid). An anchor has a yardmap, and a building
+--     with a yardmap and build options is a factory to the engine, which queues what it is asked
+--     for with no say in where: so the anchor has no build options. Instead the yard has the
+--     parts as options (hidden from its own menu), and choosing one from the anchor's menu
+--     (gui_site_parts.lua) selects the nearest yard, starts the engine's placement for it, and
+--     tells us which anchor it was chosen from:
+--         indanchor <anchor's unit ID>     (0 when done)
+--     The yard's build order then reaches cmd_deliver.lua, which makes the site through
+--     SitePart.Begin, which checks the rules and refuses (the order is dropped) if it may not go
+--     there. A part is its anchor's by that choice: there is no guessing which of two nearby
+--     mills it joins.
 --   * The part's rules are data in its customParams (partof, within: see siterules.lua), and one
 --     function, SiteRules.Try, checks them, here when the site is placed.
 --   * If the anchor is lost the parts stay where they are but stop working (SitePart.Working).
@@ -75,13 +78,31 @@ local function NearestAnchor(partof, x, z)
 	return best
 end
 
+-- The anchor the player chose the part from (gui_site_parts.lua tells us before the yard's
+-- build order, as the order itself says only which yard), if it is one the part belongs to
+local chosenOid
+local function ChosenAnchor(partof)
+	local anchor = chosenOid and State.Get(chosenOid)
+	if anchor and anchor.defName == partof and anchor.finished and anchor.unitID then return anchor end
+end
+
+function gadget:RecvLuaMsg(msg, playerID)
+	local unitID = msg:match("^indanchor (%d+)$")
+	if not unitID then return false end
+	local _, _, spectator = Spring.GetPlayerInfo(playerID, false)
+	if spectator then return true end
+	local anchor = State.GetByUnit(tonumber(unitID))
+	chosenOid = anchor and anchor.oid or nil -- 0, or not a unit of ours: none
+	return true
+end
+
 -- Places a part. `anchorOid` is the building it was chosen from; without one it goes to the
 -- nearest anchor of the right kind. Returns nil (and says why) if it may not go there.
 SitePart.Begin = function(cls, defName, x, y, z, facing, noBuild, anchorOid)
 	if not x then return nil end
 	defName = UnitDefs[defName] and UnitDefs[defName].name or defName -- (a unitdef ID, from the build order)
 	local rules = RulesOf(defName)
-	local anchor = anchorOid and State.Get(anchorOid) or NearestAnchor(rules.partof, x, z)
+	local anchor = anchorOid and State.Get(anchorOid) or ChosenAnchor(rules.partof) or NearestAnchor(rules.partof, x, z)
 	if not anchor or anchor.defName ~= rules.partof or not anchor.unitID then
 		return Refuse("there is no " .. tostring(rules.anchorName) .. " for it to belong to")
 	end
@@ -90,54 +111,6 @@ SitePart.Begin = function(cls, defName, x, y, z, facing, noBuild, anchorOid)
 	local part = Building.Begin(cls, defName, x, y, z, facing, noBuild)
 	if part then part.anchorOid = anchor.oid end
 	return part
-end
-
--- The finished yard nearest to a place
-local function NearestYard(x, z)
-	local best, bestD
-	State.ForEach(function(o)
-		if o.type == "yard" and o.finished and o.unitID then
-			local d = (o.xyz[1] - x) ^ 2 + (o.xyz[3] - z) ^ 2
-			if not bestD or d < bestD then best, bestD = o, d end
-		end
-	end)
-	return best
-end
-
--- The player has chosen `defID` (a part of the anchor) and a place for it. Places the site and
--- gives it to the nearest yard. Returns the part, or nil and why not.
-local function Place(anchorUnitID, defID, x, z, facing)
-	local anchor = State.GetByUnit(anchorUnitID)
-	local ud = UnitDefs[defID]
-	if not (anchor and ud and anchor.finished and ud.customParams.partof == anchor.defName) then
-		return nil, "that is not one of its parts"
-	end
-	local y = Spring.GetGroundHeight(x, z)
-	if Spring.Pos2BuildPos then x, y, z = Spring.Pos2BuildPos(defID, x, y, z, facing) end -- snapped as the preview is
-	if Spring.TestBuildOrder(defID, x, y, z, facing) == 0 then
-		return nil, "the ground is blocked"
-	end
-	local yard = NearestYard(x, z)
-	if not yard then return nil, "there is no builder's yard to build it" end
-	lastRefusal = nil
-	local part = SitePart:Begin(defID, x, y, z, facing, false, anchor.oid)
-	if not part then return nil, lastRefusal or "it can't go there" end
-	part:SetYard(yard.oid)
-	yard:AddSite(part.oid)
-	return part
-end
-
--- From gui_site_parts.lua
-function gadget:RecvLuaMsg(msg, playerID)
-	local anchorID, defID, x, z, facing = msg:match("^indpart (%d+) (%d+) ([%-%d%.]+) ([%-%d%.]+) (%d)$")
-	if not anchorID then return false end
-	local _, _, spectator = Spring.GetPlayerInfo(playerID, false)
-	if spectator then return true end
-	local part, why = Place(tonumber(anchorID), tonumber(defID), tonumber(x), tonumber(z), tonumber(facing))
-	if not part and Spring.SendMessageToPlayer then
-		Spring.SendMessageToPlayer(playerID, "Can't place that: " .. why)
-	end
-	return true
 end
 
 -- The building this is a part of, while there is one
@@ -160,7 +133,6 @@ SitePart.InfoLines = function(self)
 end
 
 GG.SiteRules = SiteRules
-GG.Sites = { Place = Place }
 
 else
 -- UNSYNCED

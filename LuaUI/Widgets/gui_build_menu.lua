@@ -80,7 +80,9 @@ local function BuildOptions()
 	local builder = Spring.GetSelectedUnits()[1]
 	local stock = builder and WG.industry and WG.industry.resources[builder] or {}
 	for _, desc in ipairs(Spring.GetActiveCmdDescs() or {}) do
-		if type(desc) == "table" and type(desc.id) == "number" and desc.id < 0 and UnitDefs[-desc.id] then
+		-- (the parts of a composite site are the yard's options, but are offered by their anchor)
+		if type(desc) == "table" and type(desc.id) == "number" and desc.id < 0 and UnitDefs[-desc.id]
+			and not (WG.siteParts and WG.siteParts.IsPart(-desc.id)) then
 			options[#options + 1] = Option(-desc.id, stock, false)
 		end
 	end

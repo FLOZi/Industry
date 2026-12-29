@@ -36,7 +36,11 @@ for name, ud in pairs(UnitDefs) do
 	local cp = ud.customparams
 	-- convert all customparams subtables back into strings for Spring
 	if cp then
-		if cp.baseclass == "Building" and not cp.nobuild then
+		-- The yard builds the parts of composite sites too, so the engine places them (its ghost,
+		-- its grid) and the order goes to a yard. The build menu hides them from the yard's own
+		-- list and offers them from their anchor instead (gui_site_parts.lua); an anchor itself
+		-- has no build options, which with a yardmap would make it a factory to the engine.
+		if (cp.baseclass == "Building" and not cp.nobuild) or cp.partof then
 			table.insert(OPTIONS, name)
 		end
 		for k, v in pairs (cp) do

@@ -1,7 +1,7 @@
 function widget:GetInfo()
 	return {
 		name    = "Industry site parts",
-		desc    = "Placing the parts of a composite site: a preview with its range and the reason it is refused",
+		desc    = "Choosing the parts of a composite site from the anchor, and showing their range",
 		author  = "Industry",
 		date    = "29 December 2026",
 		license = "GNU GPL, v2 or later",
@@ -10,37 +10,30 @@ function widget:GetInfo()
 	}
 end
 
--- The parts of an anchor building (the windmill's shed) are in its build menu but are not
--- engine build options: see production_sites.lua. So placing one is done here. gui_build_menu.lua
--- calls WG.siteParts.Begin(unitDefID) when one is chosen; then:
---   * a preview follows the pointer: the footprint, green where the part may go and red where
---     it may not, with the reason by the pointer, and a ring round the anchor for its range
---   * a left click places it (indpart ... to production_sites.lua, which checks it again),
---     keeping the part ready with shift held; a right click or escape puts it away
--- The rules are LuaRules/Includes/siterules.lua, the same file the gadget uses.
+-- The parts of an anchor building (the windmill's shed) are in its build menu, but the YARD
+-- builds them and the engine places them: an anchor has a yardmap, and a building with a
+-- yardmap and build options is a factory to the engine (see production_sites.lua). So when
+-- gui_build_menu.lua calls WG.siteParts.Begin(unitDefID) with the anchor selected, this:
+--   1. tells production_sites.lua which anchor it was chosen from (indanchor <unit ID>)
+--   2. selects the nearest yard, which has the part as a build option
+--   3. makes the part the active command, so the engine's own placement takes over
+--   4. while it is active, draws a ring round the anchor for its range, and the reason by the
+--      pointer if the spot is refused (the same SiteRules the gadget checks again)
+--   5. when the placement ends (placed without shift held, or cancelled), says so
+--      (indanchor 0) and selects the anchor again
 
 local SiteRules = VFS.Include("LuaRules/Includes/siterules.lua", nil, VFS.ZIP)
 
 local SQUARE = 16
-local GREEN = { 0.3, 1, 0.3, 0.95 }
-local RED = { 1, 0.25, 0.2, 0.95 }
 local RING = { 1, 1, 1, 0.5 }
-local IGNORE_CLICK_SECONDS = 0.2 -- the click on the menu that chose the part is not a click on the map
+local WAIT_FRAMES = 30 -- how long to wait for the yard's commands to arrive after selecting it
 
-local placing -- { defID = unitDefID, anchorID = unit ID, rules = {...}, since = clock }
+local pending -- chosen, waiting for the yard's command list: { defID, anchorID, yardID, waited }
+local placing -- the engine's placement is on: { defID, anchorID, rules }
 
 local function DisplayName(ud)
 	if ud.tooltip and ud.tooltip ~= "" then return ud.tooltip end
 	return ud.humanName ~= "" and ud.humanName or ud.name
-end
-
-local function RulesOf(ud)
-	local cp = ud.customParams or {}
-	local anchorDef = cp.partof and UnitDefNames[cp.partof]
-	return {
-		within = tonumber(cp.within),
-		anchorName = anchorDef and DisplayName(anchorDef) or nil,
-	}
 end
 
 local function IsPart(unitDefID)
@@ -48,7 +41,7 @@ local function IsPart(unitDefID)
 	return ud and ud.customParams and ud.customParams.partof ~= nil
 end
 
--- The parts the selected unit offers: its unitdef is the `partof` of theirs
+-- The parts the unit offers: its unitdef is the `partof` of theirs
 local function Parts(unitID)
 	local parts = {}
 	local defID = unitID and Spring.GetUnitDefID(unitID)
@@ -61,51 +54,87 @@ local function Parts(unitID)
 	return parts
 end
 
+local function NearestYard(anchorID)
+	local yardDef = UnitDefNames.log_buildersyard
+	if not yardDef then return nil end
+	local ax, _, az = Spring.GetUnitPosition(anchorID)
+	local best, bestD
+	for _, id in ipairs(Spring.GetTeamUnitsByDefs(Spring.GetMyTeamID(), { yardDef.id }) or {}) do
+		local _, _, _, _, build = Spring.GetUnitHealth(id)
+		local x, _, z = Spring.GetUnitPosition(id)
+		if x and (build or 1) >= 1 then
+			local d = (x - ax) ^ 2 + (z - az) ^ 2
+			if not bestD or d < bestD then best, bestD = id, d end
+		end
+	end
+	return best
+end
+
+local function Finish()
+	if not (placing or pending) then return end
+	local anchorID = (placing or pending).anchorID
+	placing, pending = nil, nil
+	Spring.SendLuaRulesMsg("indanchor 0")
+	-- back to the anchor, if the yard is still what is selected
+	if Spring.GetUnitDefID(anchorID) then Spring.SelectUnitArray({ anchorID }) end
+end
+
 local function Begin(unitDefID)
 	local anchorID = Spring.GetSelectedUnits()[1]
 	if not (anchorID and IsPart(unitDefID)) then return end
-	Spring.SetActiveCommand(nil) -- not the engine's placement as well
-	placing = { defID = unitDefID, anchorID = anchorID, rules = RulesOf(UnitDefs[unitDefID]), since = os.clock() }
+	local yardID = NearestYard(anchorID)
+	if not yardID then
+		Spring.Echo("Can't build " .. DisplayName(UnitDefs[unitDefID]) .. ": there is no builder's yard to build it")
+		return
+	end
+	Spring.SendLuaRulesMsg("indanchor " .. anchorID)
+	Spring.SelectUnitArray({ yardID })
+	placing = nil
+	pending = { defID = unitDefID, anchorID = anchorID, yardID = yardID, waited = 0 }
 end
 
-local function Stop() placing = nil end
-
--- Is the pointer over some UI of ours, or the minimap? Then a click is the UI's.
-local function OverUI(mx, my)
-	if Spring.IsAboveMiniMap and Spring.IsAboveMiniMap(mx, my) then return true end
-	if not RmlUi then return false end
-	local context = RmlUi.GetContext and RmlUi.GetContext("industry")
-	if not context then return false end
-	local ok, interacting = pcall(function() return context:IsMouseInteracting() end)
-	if ok and interacting then return true end
-	local ok2, element = pcall(function() return context.hover_element end)
-	local tag = ok2 and element and element.tag_name
-	return (tag and tag ~= "" and tag ~= "body" and not tag:find("^#")) and true or false
-end
-
--- Where the part would go and what comes of it: x, y, z, result ({ok, reason}); nil if the
--- pointer is not on the ground
+-- Where the pointer is on the ground, snapped as the engine snaps it, and whether a part may go
+-- there by our rules: x, y, z, result
 local function Aim()
-	if not placing then return nil end
-	local ax, ay, az = Spring.GetUnitPosition(placing.anchorID)
+	local ax, _, az = Spring.GetUnitPosition(placing.anchorID)
 	if not ax then return nil end
 	local mx, my = Spring.GetMouseState()
 	local what, pos = Spring.TraceScreenRay(mx, my, true)
 	if what ~= "ground" then return nil end
 	local x, y, z = pos[1], pos[2], pos[3]
 	if Spring.Pos2BuildPos then x, y, z = Spring.Pos2BuildPos(placing.defID, x, y, z, 0) end
-	local result = SiteRules.Try(placing.rules, { ax, az }, x, z, SQUARE)
-	if result.ok and Spring.TestBuildOrder(placing.defID, x, y, z, 0) == 0 then
-		result = { ok = false, reason = "the ground is blocked" }
-	end
-	return x, y, z, result
+	return x, y, z, SiteRules.Try(placing.rules, { ax, az }, x, z, SQUARE)
 end
 
 function widget:Update()
-	if not placing then return end
-	-- the anchor has gone, or the player chose something of the engine's to place instead
-	if not Spring.GetUnitDefID(placing.anchorID) or Spring.GetActiveCommand() then
-		Stop()
+	if pending then
+		-- the yard's commands arrive a moment after it is selected
+		pending.waited = pending.waited + 1
+		for index, desc in ipairs(Spring.GetActiveCmdDescs() or {}) do
+			if type(desc) == "table" and desc.id == -pending.defID then
+				Spring.SetActiveCommand(index, 1, true, false, false, false, false, false)
+				local ud = UnitDefs[pending.defID]
+				local cp = ud.customParams
+				local anchorDef = cp.partof and UnitDefNames[cp.partof]
+				placing = {
+					defID = pending.defID,
+					anchorID = pending.anchorID,
+					rules = { within = tonumber(cp.within), anchorName = anchorDef and DisplayName(anchorDef) or nil },
+				}
+				pending = nil
+				return
+			end
+		end
+		if pending.waited > WAIT_FRAMES then
+			Spring.Echo("Can't build that: the builder's yard has no such option")
+			Finish()
+		end
+	elseif placing then
+		local _, cmdID = Spring.GetActiveCommand()
+		-- placed (without shift), cancelled, or the anchor is gone
+		if cmdID ~= -placing.defID or not Spring.GetUnitDefID(placing.anchorID) then
+			Finish()
+		end
 	end
 end
 
@@ -120,11 +149,10 @@ function widget:DrawWorld()
 		gl.DrawGroundCircle(ax, ay, az, placing.rules.within * SQUARE, 64)
 	end
 	local x, y, z, result = Aim()
-	if x then
+	if x and not result.ok then -- the engine's ghost is green: ours is red where the rules refuse
 		local ud = UnitDefs[placing.defID]
 		local hx, hz = ud.xsize * 4, ud.zsize * 4
-		local c = result.ok and GREEN or RED
-		gl.Color(c[1], c[2], c[3], c[4])
+		gl.Color(1, 0.25, 0.2, 0.95)
 		gl.LineWidth(3)
 		gl.BeginEnd(GL.LINE_LOOP, function()
 			for _, corner in ipairs({ { -hx, -hz }, { hx, -hz }, { hx, hz }, { -hx, hz } }) do
@@ -141,45 +169,12 @@ end
 function widget:DrawScreen()
 	if not placing then return end
 	local x, _, _, result = Aim()
-	local mx, my = Spring.GetMouseState()
-	local name = DisplayName(UnitDefs[placing.defID])
 	if x and not result.ok then
+		local mx, my = Spring.GetMouseState()
 		gl.Color(1, 0.4, 0.35, 1)
-		gl.Text("Can't place " .. name .. " here: " .. result.reason, mx + 24, my - 24, 14, "o")
-	else
-		gl.Color(0.5, 1, 0.5, 1)
-		gl.Text("Place " .. name .. " (right click to cancel)", mx + 24, my - 24, 14, "o")
+		gl.Text("Can't place " .. DisplayName(UnitDefs[placing.defID]) .. " here: " .. result.reason, mx + 24, my - 24, 14, "o")
+		gl.Color(1, 1, 1, 1)
 	end
-	gl.Color(1, 1, 1, 1)
-end
-
-function widget:MousePress(mx, my, button)
-	if not placing then return false end
-	if os.clock() - placing.since < IGNORE_CLICK_SECONDS or OverUI(mx, my) then return false end
-	if button == 3 then
-		Stop()
-		return true
-	elseif button == 1 then
-		local x, _, z, result = Aim()
-		if x and result.ok then
-			Spring.SendLuaRulesMsg(string.format("indpart %d %d %d %d 0", placing.anchorID, placing.defID, x, z))
-			local _, _, _, shift = Spring.GetModKeyState()
-			if not shift then Stop() end
-		end
-		return true
-	end
-	return false
-end
-
--- (a press this widget took is its to see the release of too)
-function widget:MouseRelease() return false end
-
-function widget:KeyPress(key)
-	if placing and key == 27 then -- escape
-		Stop()
-		return true
-	end
-	return false
 end
 
 function widget:Initialize()
@@ -187,5 +182,6 @@ function widget:Initialize()
 end
 
 function widget:Shutdown()
+	Finish()
 	WG.siteParts = nil
 end
