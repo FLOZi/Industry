@@ -5,6 +5,7 @@ local failed = 0
 local function check(cond, msg) if not cond then failed = failed + 1; print("FAIL " .. msg) end end
 
 local existing, sent, luamsgs = {}, {}, {}
+local restarted
 local model = {}
 local doc = { Show = function() end, Close = function() end }
 local ctx = {
@@ -32,6 +33,7 @@ local env = setmetatable({
 		SendLuaRulesMsg = function(m) luamsgs[#luamsgs + 1] = m end,
 		GetViewGeometry = function() return 1920, 1080 end,
 		Echo = function() end,
+		Restart = function(a, b) restarted = { a, b } end,
 	},
 }, { __index = _G })
 local path = "LuaUI/Widgets/gui_save_load.lua"
@@ -59,5 +61,15 @@ check(sent[1] == "save quicksave -y", "overwrite sends 'save quicksave -y', got 
 sent = {}
 widget.Save(); widget.CancelOverwrite()
 check(#sent == 0, "cancel sends nothing")
+
+-- loading an engine save: Spring.Restart ignores its first argument and an empty script means the
+-- menu, so the script itself must carry the save (doc/StartScriptFormat.txt: [GAME] { SaveFile=...; })
+widget.LoadEngineSave("quicksave")
+check(restarted ~= nil, "engine load calls Spring.Restart")
+check(restarted and restarted[2] == "[GAME]\n{\n\tSaveFile=Saves/quicksave.ssf;\n}\n",
+	"start script is a [GAME] section with SaveFile, got " .. tostring(restarted and restarted[2]))
+restarted = nil
+widget.LoadEngineSave("bad name; x")
+check(restarted == nil, "invalid names never reach the engine")
 
 print(failed == 0 and "gui_save_load: ok" or (failed .. " failed"))

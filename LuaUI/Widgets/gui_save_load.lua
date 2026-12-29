@@ -16,8 +16,8 @@ end
 --     chunks and the game puts itself back as it was. Instant, but only inside a game that is
 --     already running the same map and game version: for testing.
 --   * Saves/<name>.ssf: the engine's own /save. It carries the map and setup, so it loads from
---     anywhere, but loading means starting the engine on it (Spring.Restart), which is slower.
--- Not yet tried in the engine. Shares the "industry" RmlUi context with the other panels.
+--     anywhere, but loading means Spring.Restart with a start script holding SaveFile=, which is slower.
+-- The engine-save Load is not yet confirmed in the engine. Shares the "industry" RmlUi context with the other panels.
 
 local FONT = "fonts/FreeSansBold.otf"
 local DIR, EXT, ENGINE_EXT = "Saves/", ".isave", ".ssf"
@@ -226,19 +226,24 @@ function widget.LoadSave(a, b)
 	handle.open = false; shown.open = false
 end
 
--- (called from the document as widget:LoadEngineSave('name')): restarts the engine on the file
+-- The start script that loads an engine save. Spring.Restart ignores its first argument (the engine
+-- source: "same as Reload now, cl-args are always ignored") and with an empty script it drops back to
+-- the menu, which is what the old Spring.Restart(path, "") did. A script with SaveFile makes the
+-- engine continue that save (doc/StartScriptFormat.txt: "SaveFile=save.ssf;  // if set this game is
+-- a continuation of a saved game", in the [GAME] section, which the script must have). The file is
+-- found as "Saves/<name>.ssf" through the data directories, so no absolute path is needed.
+local function EngineSaveScript(name)
+	return "[GAME]\n{\n\tSaveFile=" .. DIR .. name .. ENGINE_EXT .. ";\n}\n"
+end
+widget.EngineSaveScript = EngineSaveScript
+
+-- (called from the document as widget:LoadEngineSave('name')): restarts the engine on the save
 function widget.LoadEngineSave(a, b)
 	local name = type(a) == "string" and a or b
 	if not ValidName(name) then return end
-	local path = DIR .. name .. ENGINE_EXT
-	-- the new engine may not start in the folder this one did, so give it the whole path if we can
-	if VFS.GetFileAbsolutePath then
-		local ok, absolute = pcall(VFS.GetFileAbsolutePath, path, VFS.RAW)
-		if ok and type(absolute) == "string" and absolute ~= "" then path = absolute end
-	end
-	Spring.Echo("[industry] restarting the engine on " .. path)
+	Spring.Echo("[industry] restarting the engine on " .. DIR .. name .. ENGINE_EXT)
 	Say("Restarting on '" .. name .. "'...")
-	local ok, err = pcall(Spring.Restart, path, "")
+	local ok, err = pcall(Spring.Restart, "", EngineSaveScript(name))
 	if not ok then
 		Say("Could not restart: " .. tostring(err))
 	end

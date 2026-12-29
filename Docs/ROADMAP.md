@@ -156,9 +156,10 @@ Status: done apart from loading an engine save from inside the game (`game_savel
 - Save panel (`gui_save_load.lua`): a name field and Save and Load. Save writes both
   `Saves/<name>.isave` (our own text, loaded back into the running game with no restart:
   same map and game only) and the engine's `Saves/<name>.ssf` (loads from any session), and asks
-  before overwriting. Load lists both. Loading an engine save from the panel uses
-  `Spring.Restart`, which drops to the engine's menu instead of loading; unsolved, and the
-  save has to be loaded by starting the engine on the file.
+  before overwriting. Load lists both. Loading an engine save from the panel calls
+  `Spring.Restart("", script)` with a start script `[GAME] { SaveFile=Saves/<name>.ssf; }`. (The
+  first attempt, `Spring.Restart(path, "")`, dropped to the menu: the engine ignores Restart's
+  command line and an empty script means menu.) Not yet confirmed in the engine.
 - Not saved: which way a unit faces (folk), anything a gadget keeps in local tables, and a
   worker's progress through a step (it starts the step again). A worker part-way through a
   field furrow is untested.

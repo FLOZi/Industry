@@ -29,7 +29,7 @@ end
 --
 --   /luarules ind_save [name]              keep the game in memory under a name (default "quick")
 --   /luarules ind_load [name]               put the game back as it was then: units, folk, tasks.
---                                  Lost when the game is closed; the engine's /save (load by starting the engine on the .ssf)
+--                                  Lost when the game is closed; the engine's /save (load by starting the engine on the .ssf, or the panel Load button)
 --                                  keep a file (see game_saveload.lua)
 --
 --   /luarules ind_census                    what draws newcomers: free beds and jobs, the folk waiting
