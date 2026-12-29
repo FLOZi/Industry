@@ -54,20 +54,25 @@ local function Parts(unitID)
 	return parts
 end
 
+-- The team's yard nearest to the anchor. (Not filtered by build progress: the yard's unit may
+-- report less than 1 though the game counts it as finished; the engine refuses an order to a
+-- yard that is still being built, and says so.)
 local function NearestYard(anchorID)
 	local yardDef = UnitDefNames.log_buildersyard
-	if not yardDef then return nil end
+	if not yardDef then return nil, "there is no unitdef log_buildersyard" end
 	local ax, _, az = Spring.GetUnitPosition(anchorID)
-	local best, bestD
-	for _, id in ipairs(Spring.GetTeamUnitsByDefs(Spring.GetMyTeamID(), { yardDef.id }) or {}) do
-		local _, _, _, _, build = Spring.GetUnitHealth(id)
-		local x, _, z = Spring.GetUnitPosition(id)
-		if x and (build or 1) >= 1 then
-			local d = (x - ax) ^ 2 + (z - az) ^ 2
-			if not bestD or d < bestD then best, bestD = id, d end
+	local best, bestD, seen = nil, nil, 0
+	for _, id in ipairs(Spring.GetTeamUnits(Spring.GetMyTeamID()) or {}) do
+		if Spring.GetUnitDefID(id) == yardDef.id then
+			seen = seen + 1
+			local x, _, z = Spring.GetUnitPosition(id)
+			if x then
+				local d = (x - ax) ^ 2 + (z - az) ^ 2
+				if not bestD or d < bestD then best, bestD = id, d end
+			end
 		end
 	end
-	return best
+	return best, "this team (" .. tostring(Spring.GetMyTeamID()) .. ") has " .. seen .. " yards"
 end
 
 local function Finish()
@@ -82,9 +87,9 @@ end
 local function Begin(unitDefID)
 	local anchorID = Spring.GetSelectedUnits()[1]
 	if not (anchorID and IsPart(unitDefID)) then return end
-	local yardID = NearestYard(anchorID)
+	local yardID, note = NearestYard(anchorID)
 	if not yardID then
-		Spring.Echo("Can't build " .. DisplayName(UnitDefs[unitDefID]) .. ": there is no builder's yard to build it")
+		Spring.Echo("Can't build " .. DisplayName(UnitDefs[unitDefID]) .. ": there is no builder's yard to build it with (" .. tostring(note) .. ")")
 		return
 	end
 	Spring.SendLuaRulesMsg("indanchor " .. anchorID)
