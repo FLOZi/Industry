@@ -22,31 +22,31 @@ box when you have seen it work, and add a line when something new is built. Not 
 loading saves from older versions for now.
 
 Worker allocation (Phase 7; the buttons crashed on first try, fixed in `fb17a10`):
-- [ ] [ - ], [ + ] and Fill now in the info panel work, and the number shown updates
-- [ ] A higher priority fills first; 0 shows "off": the building takes no new workers and its
+- [x] [ - ], [ + ] and Fill now in the info panel work, and the number shown updates
+- [x] A higher priority fills first; 0 shows "off": the building takes no new workers and its
       idle ones are let go (they go to other buildings that are hiring). `ind_spawn` staffs what it
       spawns with up to 2 new workers of its own, which a newcomer does not
-- [ ] Fill now takes a jobless person first, then an idle worker from a lower-priority
+- [x] Fill now takes a jobless person first, then an idle worker from a lower-priority
       building, never a housekeeper
-- [ ] The priority survives a save and a load
+- [x] The priority survives a save and a load
 
 Builder's yard crew:
-- [ ] With ten workers and one big site placed, up to five (not the porter) fetch and build at once
+- [x] With ten workers and one big site placed, up to five (not the porter) fetch and build at once
       (it was two: `Building.maxBuilders`); with two sites placed the other four work on the second.
       If they crowd the site, lower `Building.maxBuilders`. `ind_sites` shows "carriers n/5"
 
 Composite sites (Phase 7):
-- [ ] Rotating a part with the usual keys, with a part that is not square (both test parts are
+- [x] Rotating a part with the usual keys, with a part that is not square (both test parts are
       square), in the rules and in the preview outline
 - [x] Two anchors: a part belongs to the one chosen, and `max` counts per anchor (seen with
       two fields on the piece system; not yet seen with two mills)
-- [ ] Shift places several in a row; right click or Esc puts the part away and the anchor is
+- [x] Shift places several in a row; right click or Esc puts the part away and the anchor is
       selected again
-- [ ] The message when there is no builder's yard, and the nearest of two yards builds the part
-- [ ] Losing the anchor: destroy the mill; its parts stay but go idle ("idle: its Windmill is
+- [x] The message when there is no builder's yard, and the nearest of two yards builds the part
+- [x] Losing the anchor: destroy the mill; its parts stay but go idle ("idle: its Windmill is
       gone"); a save and load keeps a part's mill
-- [ ] Water: our depth reading against the engine's near the edges of a stream
-- [ ] Dev-spawned parts (`Spring.CreateUnit`) are not checked for water or the mask: expected,
+- [x] Water: our depth reading against the engine's near the edges of a stream
+- [x] Dev-spawned parts (`Spring.CreateUnit`) are not checked for water or the mask: expected,
       not a bug; see whether it matters
 
 Loading:
