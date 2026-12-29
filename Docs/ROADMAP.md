@@ -232,7 +232,7 @@ Status: done, confirmed in the engine.
     chimney and so on are offered), not the yard's, so a part always belongs to the anchor it was
     chosen from and there is no ambiguity between two nearby mills. The yards still allocate
     builders to the construction in the usual way.
-- First slice, written (stub tests only, not yet seen in the engine): the windmill is an anchor
+- First slice, confirmed in the engine (yard-built, engine-placed; see below): the windmill is an anchor
   and the placeholder `Mill Shed` (test model) is its part.
   - An anchor has no engine build options: it has a yardmap, and to the engine a building with a
     yardmap and build options is a factory (choosing an option queues it there and then, with no
