@@ -571,7 +571,7 @@ end
 local Building = State.NewClass("building", Object)
 -- attributes
 Building.maxWorkers = 2 -- probably overriden by most buildings?
-Building.maxBuilders = 2
+Building.maxBuilders = 5 -- the yard's folk working one site at once (it was 2, so a yard of ten used two)
 Building.workerCount = 0
 Building.buildTime = 0
 Building.buildLeft = 0

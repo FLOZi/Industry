@@ -21,6 +21,7 @@ local function started(opts)
 	local w = H.New(opts)
 	w.Start()
 	local State = w.G.GG.State
+	State.classes.building.maxBuilders = 2 -- these tests follow two builders; test_yardcrew.lua has the real cap
 	local yard
 	State.ForEach(function(o) if o.type == "yard" then yard = o end end)
 	return w, State, yard

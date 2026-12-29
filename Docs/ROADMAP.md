@@ -30,6 +30,11 @@ Worker allocation (Phase 7; the buttons crashed on first try, fixed in `fb17a10`
       building, never a housekeeper
 - [ ] The priority survives a save and a load
 
+Builder's yard crew:
+- [ ] With ten workers and one big site placed, up to five (not the porter) fetch and build at once
+      (it was two: `Building.maxBuilders`); with two sites placed the other four work on the second.
+      If they crowd the site, lower `Building.maxBuilders`. `ind_sites` shows "carriers n/5"
+
 Composite sites (Phase 7):
 - [ ] Rotating a part with the usual keys, with a part that is not square (both test parts are
       square), in the rules and in the preview outline
