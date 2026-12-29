@@ -49,15 +49,6 @@ Composite sites (Phase 7):
 - [ ] Dev-spawned parts (`Spring.CreateUnit`) are not checked for water or the mask: expected,
       not a bug; see whether it matters
 
-Folk at work:
-- [ ] Builders hammer, facing the site; sowers have a seed basket and mowers a scythe, while they walk;
-      woodmen have an axe, and stoop to plant. No scythe blade through the ground on a slope to speak of
-- [ ] The tool goes away when the job is done, and is not seen together with a load
-
-Hover tooltip:
-- [ ] No text over units in the world; the tooltip of a building or one of the folk lists what it
-      holds under its health, and changes while the pointer stays there. Near the bottom of the screen it opens above the pointer
-
 Loading:
 - [ ] After loading an engine save, the builder's yard (and every building) shows its goods and
       info again, and its build menu is not all dimmed (the UI heard nothing sent during the load;
@@ -73,7 +64,7 @@ Newcomers and the town:
 - [ ] The census's "jobs filled" counts the yard and housekeepers, "jobs empty" does not (a
       known quirk; decide whether it matters)
 
-Confirmed on 29 Dec 2026: Phase 6 (starting town and newcomers), the census panel, the town
+Confirmed on 29 Dec 2026: folk at work with their tools, stock in the hover tooltip, Phase 6 (starting town and newcomers), the census panel, the town
 name and its prompt, composite sites (placing from the mill's menu through the yard, the
 `within` and `max` rules, the reserved strip round the mill, the field refusal, the strip after a
 load, `touches`, the waterwheel in water and the reasons), overwriting saves, and loading an
@@ -151,7 +142,7 @@ Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, th
   0.6 elmos a frame (it was 1.6), so everything on foot takes 2.7 times as long as it did: rates have not
   been looked at since. See Folk in `ART.md`. Confirmed in the engine.
   What they carry is drawn on them (`gfx_carried.lua`), and their arms are held for it: confirmed. Tools and
-  the motions for them: not yet tried.
+  the motions for them: confirmed, and good enough for now (the scythe on slopes, and where the axe lands, are rough).
 - Every folk can have a `homeOid` (where they live and eat) and a `workplaceOid`. Hunger
   (0..3) belongs to the person; a home feeds all its residents each meal, whatever they do.
   A home's one worker is its housekeeper, who fetches the bread (until shops exist). The
