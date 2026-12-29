@@ -429,5 +429,22 @@ test("the widget can ask for everything again: 'indresync' sends each unit's goo
 	truthy(workers > 0, "and the info of the units that have some")
 end)
 
+test("a finished building the engine hands back as a site is completed on load", function()
+	local w, State, yard = started({ start = "town", residents = 4 })
+	w.Step(40)
+	local text = w.G.GG.SaveLoad.Capture()
+	w.createAsSite = true -- as if the engine made every unit a building site while the save loaded
+	truthy(w.G.GG.SaveLoad.Restore(text))
+	w.createAsSite = nil
+	local yards, sites = 0, 0
+	State.ForEach(function(o)
+		if o.type == "yard" then
+			yards = yards + 1
+			if w.units[o.unitID].building then sites = sites + 1 end
+		end
+	end)
+	eq(yards, 1); eq(sites, 0, "the yard stands finished")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -105,6 +105,13 @@ local function Respawn(obj)
 		return false
 	end
 	State.Bind(obj, unitID)
+	-- A finished building must stand finished. If the engine hands it back as a building site
+	-- (it has done, when units were made while a save was loading), its commands are all off and
+	-- the panel shows it "under construction": complete it, and say so.
+	if not site and Spring.GetUnitIsBeingBuilt and Spring.GetUnitIsBeingBuilt(unitID) then
+		Spring.Echo("[industry] load: " .. tostring(obj.defName) .. " (object " .. tostring(obj.oid) .. ") came back under construction though it was finished: completing it")
+		Spring.SetUnitHealth(unitID, { build = 1 })
+	end
 	if site and obj.buildTime and obj.buildTime > 0 then
 		Spring.SetUnitHealth(unitID, { build = math.max(1 - obj.buildLeft / obj.buildTime, 0) })
 	end
