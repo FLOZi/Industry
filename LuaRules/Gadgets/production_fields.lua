@@ -33,7 +33,7 @@ if (gadgetHandler:IsSyncedCode()) then
 --   one. It is refused if it would make the field overlap another: see
 --   LuaRules/Includes/fieldplan.lua. gui_fields.lua shows this before it is placed.
 -- * Neighbouring fields can share a post: "placing" a post on one that is there already adds
---   that one to the field, and so does the yard's "Join Post" command.
+--   that one to the field.
 --
 -- Sowing and harvesting are done on foot, at a walk. A worker claims a furrow, goes to its
 -- nearer end and walks it (CMD_WORK), then claims the next: the nearest one left in the
@@ -76,7 +76,6 @@ local Fence = VFS.Include("LuaRules/Includes/fence.lua", nil, VFS.ZIP)
 
 local Task = GG.Task
 
-local CMD_JOIN_POST = GG.CustomCommands.GetCmdID("CMD_JOIN_POST")
 local CMD_WORK = GG.CustomCommands.GetCmdID("CMD_WORK")
 
 local GRID = 16 -- elmos: a 1x1 footprint
@@ -981,27 +980,9 @@ FieldPost.Join = function(self)
 end
 
 
--- JOIN POST COMMAND, given to a builder's yard with a post as its target
-local joinPostDesc = {
-	id = CMD_JOIN_POST,
-	type = CMDTYPE.ICON_UNIT,
-	name = "Join\nPost",
-	action = "joinpost",
-	tooltip = "Join Post: make an existing post a corner of another field as well",
-}
-
-function gadget:UnitCreated(unitID, unitDefID)
-	if UnitDefs[unitDefID].name == "log_buildersyard" and not Spring.FindUnitCmdDesc(unitID, CMD_JOIN_POST) then
-		Spring.InsertUnitCmdDesc(unitID, joinPostDesc)
-	end
-end
-
 function gadget:Initialize()
 	Fence.RemoveStrays()
 	Spring.SetCustomCommandDrawData(CMD_WORK, "Working", {1,0.5,0,.8}, false)
-	for _, unitID in ipairs(Spring.GetAllUnits()) do
-		gadget:UnitCreated(unitID, Spring.GetUnitDefID(unitID))
-	end
 end
 
 local function JoinPost(postID)
@@ -1031,11 +1012,8 @@ function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOpt
 		local allowed = AllowWork(unitID, cmdParams[1])
 		GG.Deliver.result[unitID] = allowed and true or false -- an order IssueStep gives must be acknowledged: see cmd_deliver.lua
 		return allowed
-	elseif cmdID ~= CMD_JOIN_POST then
-		return true
 	end
-	if UnitDefs[unitDefID].name == "log_buildersyard" then JoinPost(cmdParams[1]) end
-	return false -- dealt with here: nothing for the engine to queue
+	return true
 end
 
 

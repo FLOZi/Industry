@@ -33,7 +33,9 @@ local function started()
 		return w.G.GG.ObjectFactory[defName == "field_gate" and "postfield" or "fieldpost"]:Begin(defName, x, 0, z, 0, true)
 	end
 	local function join(post)
-		w.G.Spring.GiveOrderToUnit(yard.unitID, w.G.GG.CustomCommands.GetCmdID("CMD_JOIN_POST"), { post.unitID }, {})
+		for _, g in ipairs(w.gadgets) do
+			if g.gadget.RecvLuaMsg and g.gadget:RecvLuaMsg("joinpost " .. post.unitID, 0) then return end
+		end
 	end
 	return w, State, yard, place, spawn, join
 end

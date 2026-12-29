@@ -16,7 +16,7 @@ end
 --UNSYNCED
 
 --------------------------------------------------------------------------------
--- While a field post is being placed, or Join Post is being aimed at one, draws the
+-- While a field post is being placed, draws the
 -- outline of the field that it would join:
 --   white   the edges as they are
 --   grey    the edge that would be split
@@ -141,14 +141,13 @@ local function Aim()
 	local _, cmdID = Spring.GetActiveCommand()
 	if not cmdID then return nil end
 	local mx, my = Spring.GetMouseState()
-	local joinCommand = cmdID == Spring.GetGameRulesParam("CMD_JOIN_POST")
-	if cmdID ~= -postDefID and not joinCommand then return nil end
+	if cmdID ~= -postDefID then return nil end
 	local unitID = PostAt(mx, my)
 	if unitID then
 		local x, _, z = Spring.GetUnitPosition(unitID)
 		x, z = Snap(x), Snap(z)
 		return x, z, FieldPlan.Try(plans, x, z, true, Chosen()), unitID
-	elseif not joinCommand then
+	else
 		local what, pos = Spring.TraceScreenRay(mx, my, true)
 		if what ~= "ground" then return nil end
 		local x, z = Snap(pos[1]), Snap(pos[3])
@@ -268,7 +267,7 @@ end
 local saidPlacing = false
 function gadget:Update()
 	local _, cmdID = Spring.GetActiveCommand()
-	local placing = cmdID ~= nil and (cmdID == -postDefID or cmdID == Spring.GetGameRulesParam("CMD_JOIN_POST"))
+	local placing = cmdID == -postDefID
 	if placing ~= saidPlacing then
 		saidPlacing = placing
 		Spring.SendLuaRulesMsg("placingposts " .. (placing and 1 or 0))

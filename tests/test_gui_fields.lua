@@ -9,7 +9,6 @@ local w = H.New({ capacity = 1 })
 w.Start()
 local State, yard = w.G.GG.State, nil
 State.ForEach(function(o) if o.type == "yard" then yard = o end end)
-local JOIN = w.G.GG.CustomCommands.GetCmdID("CMD_JOIN_POST")
 
 local actions, read, active, aim, hover = {}, 0, nil, { 0, 0 }, nil
 local orders, messages, shift = 0, 0, false
@@ -39,7 +38,7 @@ local env = setmetatable({
 			return "ground", { aim[1], 0, aim[2] }
 		end,
 		TestBuildOrder = function(...) return w.G.Spring.TestBuildOrder(...) end,
-		GetGameRulesParam = function(name) return name == "CMD_JOIN_POST" and JOIN or w.gameRules[name] end,
+		GetGameRulesParam = function(name) return w.gameRules[name] end,
 		GetUnitDefID = function(id) return w.units[id].def.id end,
 		GetUnitsInCylinder = function(x, z, r)
 			local list = {}
@@ -130,13 +129,11 @@ gate.state = 0; step()
 -- sharing posts, and overlapping
 local shared = State.GetByUnit(State.UnitOf(gate.posts[2]))
 local second = spawn("field_gate", 1840, 1200); step()
-active, hover = JOIN, shared.unitID
+active, hover = POST, shared.unitID
 draw(0, 0); check(green() == 1 and text:find("^Join"), "joining a post is previewed too")
 hover = second.unitID
-draw(0, 0); check(#lines == 0, "but only on a post")
+draw(1840, 1520); check(green() == 1 and not text, "but only on a post")
 hover = nil
-draw(0, 0); check(#lines == 0, "not on open ground")
-active = POST
 spawn("field_post", 1840, 1520); step()
 draw(1360, 1360)
 check(red() == 2 + 5 and green() == 0 and text and text:find("overlap"), "red, with the field that is in the way")
