@@ -52,8 +52,8 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
 - **Moving parts** (windmill sails): make them separate pieces so a script can spin them.
   They are cosmetic; nothing in the game logic needs them.
 - **Hiding pieces:** `Hide` leaves a piece's children in view. To hide or show them too, call
-  `GG.RecursiveHide(unitID, piece, true or false)` (`LuaRules/Gadgets/unit_script_utilities.lua`).
-  `GG.EmitSfxName(unitID, piece, effect)`, in the same file, lets out any effect (CEG) at a piece.
+  `GG.RecursiveHide(unitID, piece, true or false)` (`LuaRules/Gadgets/lus_helper.lua`),
+  or just `RecursiveHide(piece, true or false)` in a unit script.
 - **Poly budget:** up to about 1500 triangles for an ordinary building, more for a special one
   (the bakehouse has 1086, the builder's yard about 1350, the windmill 799). A town will have
   hundreds of buildings, so keep small and common things low: a field post has 88.
