@@ -28,8 +28,9 @@ local SPEED = 0.6
 
 -- The real script, on a unit with the model's pieces
 local function Unit(defName, names, unitID)
-	local u = { angle = {}, hidden = {}, speed = SPEED, frame = 0, takes = {}, drop = 0 }
+	local u = { angle = {}, hidden = {}, speed = SPEED, frame = 0, takes = {}, drop = 0, x = 0, push = 0 }
 	local pieces, threads = {}, {}
+	local current
 	for i, name in ipairs(names) do pieces[name] = i end
 	u.pieces = pieces
 	local env
@@ -45,29 +46,36 @@ local function Unit(defName, names, unitID)
 			u.turned = u.frame
 		end,
 		Move = function(p, axis, to, speed) assert(p == pieces.pelvis and axis == 2 and speed > 0); u.drop = to end,
-		SetSignalMask = function() end,
-		Signal = function() threads = {} end,
-		Sleep = function(ms) u.takes[#u.takes + 1] = math.floor(ms / 33); coroutine.yield(math.max(math.floor(ms / 33), 1)) end,
+		SetSignalMask = function(mask) current.mask = mask end,
+		Signal = function(mask) for _, t in ipairs(threads) do if t.mask == mask then t.co = nil end end end,
+		Sleep = function(ms)
+			if current.mask then u.takes[#u.takes + 1] = math.floor(ms / 33) end
+			 coroutine.yield(math.max(math.floor(ms / 33), 1))
+		end,
 		StartThread = function(fn) threads[#threads + 1] = { co = coroutine.create(fn), at = u.frame } end,
 		Spring = {
 			GetUnitPieceMap = function() return pieces end,
 			GetUnitVelocity = function() return 0, 0, u.speed, u.speed end,
+			GetUnitPosition = function() return u.x, 0, 0 end,
 			SetUnitNanoPieces = function() end,
 		},
 	}, { __index = _G })
 	if setfenv then setfenv(assert(loadfile("Scripts/Folk.lua")), env)() else assert(loadfile("Scripts/Folk.lua", "t", env))() end
 	u.env = env
-	env.script.Create()
+	env.StartThread(env.script.Create)
 	function u.Run(frames)
 		for _ = 1, frames do
 			for _, t in ipairs(threads) do
 				if t.co and t.at <= u.frame then
-					local ok, wait = coroutine.resume(t.co)
+					local co = t.co
+					current = t
+					local ok, wait = coroutine.resume(co)
 					assert(ok, wait)
-					if coroutine.status(t.co) == "dead" then t.co = nil else t.at = u.frame + wait end
+					if coroutine.status(co) == "dead" then t.co = nil else t.at = u.frame + wait end
 				end
 			end
 			u.frame = u.frame + 1
+			u.x = u.x + u.push
 		end
 	end
 	return u
@@ -148,6 +156,55 @@ for defName, path in pairs(FILES) do
 	u.env.script.StartMoving()
 	u.Run(200)
 	check(u.turned > last, "held up, it marks time")
+
+	-- an ordinary walk and stop, wherever the watch for pushes is in its round
+	for extra = 0, 7 do
+		u = Unit(defName, names)
+		u.Run(20)
+		u.push = SPEED
+		u.env.script.StartMoving()
+		u.Run(30 + extra)
+		u.push = 0
+		u.env.script.StopMoving()
+		local stopped = u.frame
+		u.Run(60)
+		check(u.turned <= stopped, "no false step after stopping")
+	end
+
+	-- pushed by others, which the engine does not tell the script
+	u = Unit(defName, names)
+	u.speed = 0
+	u.Run(60)
+	check(not u.turned, "nobody touches them: they stand still")
+	u.push = 0.4
+	u.Run(60)
+	check(u.turned and u.turned > 100, "pushed along, they take steps")
+	u.push = 0
+	u.Run(60)
+	last = u.turned
+	u.Run(60)
+	check(u.turned == last and u.drop == 0, "and stop when it does")
+	for _, angle in pairs(u.angle) do check(angle == 0, "standing straight again") end
+end
+
+-- Nobody is made on top of somebody else
+do
+	local w = H.New({})
+	local spots = {}
+	w.G.Spring.GetUnitsInCylinder = function(x, z, r)
+		local ids = {}
+		for id, s in pairs(spots) do if (s[1] - x) ^ 2 + (s[2] - z) ^ 2 < r * r then ids[#ids + 1] = id end end
+		return ids
+	end
+	w.G.Spring.TestMoveOrder = function(_, x) return x > 490 end -- a wall on one side
+	for i = 1, 10 do
+		local worker = w.G.GG.State.classes.worker:Begin(500, 0, 500)
+		local x, z = worker.xyz[1], worker.xyz[3]
+		check(i > 1 or (x == 500 and z == 500), "the first is where they were put")
+		check(x > 490 and math.abs(x - 500) < 60 and math.abs(z - 500) < 60, "near by, and not in the wall")
+		for _, s in ipairs(spots) do check((s[1] - x) ^ 2 + (s[2] - z) ^ 2 >= 16 ^ 2, "with room round them") end
+		spots[i] = { x, z }
+	end
 end
 
 -- In the game: men and women, each with a look that is kept in a save

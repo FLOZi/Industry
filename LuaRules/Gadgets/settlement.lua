@@ -32,7 +32,7 @@ local State = GG.State
 local Building = State.classes.building
 
 local MAX_HUNGER = 3
-local SLOW_PER_LEVEL = 0.2 -- each level of hunger takes this much off walking speed
+local SLOW_PER_LEVEL = 0.1 -- each level of hunger takes this much off walking speed
 local FOOD = "bread"
 
 local baseSpeed = {} -- unitID -> its normal speed, read the first time it is changed

@@ -267,7 +267,30 @@ Worker.SetName = function(self, newName)
 	--Spring.Echo("Hello, my name is " .. newName)
 end
 
+-- Folk made on top of one another are pushed apart by the engine, at up to walking speed and without
+-- a word to their scripts. So: x, z if nobody is standing there, or else the nearest place that is
+-- clear and can be walked to.
+local ELBOW_ROOM, FURTHEST_RING = 18, 3 -- elmos (they are 16 across); rings of places to try
+local function ClearSpot(x, z)
+	local folkDefID = UnitDefNames[SEXES[1]].id
+	for ring = 0, FURTHEST_RING do
+		local places = math.max(ring * 6, 1)
+		for i = 1, places do
+			local angle = 2 * math.pi * i / places
+			local px, pz = x + ring * ELBOW_ROOM * math.sin(angle), z + ring * ELBOW_ROOM * math.cos(angle)
+			if #Spring.GetUnitsInCylinder(px, pz, ELBOW_ROOM - 1) == 0
+				and Spring.TestMoveOrder(folkDefID, px, Spring.GetGroundHeight(px, pz), pz) then
+				return px, pz
+			end
+		end
+	end
+	return x, z
+end
+
 Worker.Begin = function(cls, x, y, z)
+	if not x then x, y, z = Spring.GetTeamStartPosition(0) end
+	local px, pz = ClearSpot(x, z)
+	if px ~= x or pz ~= z then x, y, z = px, Spring.GetGroundHeight(px, pz), pz end
 	local worker = Object.Begin(cls, SEXES[math.random(1, #SEXES)], x,y,z)
 	if not worker then
 		return nil

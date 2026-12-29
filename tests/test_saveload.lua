@@ -255,7 +255,7 @@ test("hunger and walking speed survive a load", function()
 	truthy(w.G.GG.SaveLoad.Restore(text))
 	resident = State.Get(resident.oid)
 	eq(resident.hunger, 2)
-	truthy(math.abs(w.units[resident.unitID].maxSpeed - 1.6 * 0.6) < 1e-6, "slowed again: " .. tostring(w.units[resident.unitID].maxSpeed))
+	truthy(math.abs(w.units[resident.unitID].maxSpeed - 1.6 * 0.8) < 1e-6, "slowed again: " .. tostring(w.units[resident.unitID].maxSpeed))
 	eq(State.Get(resident.homeOid).residents[resident.oid], true)
 end)
 

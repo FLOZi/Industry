@@ -747,9 +747,9 @@ test("home: no bread means hunger and slower walking, per person; food brings th
 	local r = residents(State, home)[2]
 	eq(speedOf(w, r), 1.6, "normal pace")
 	w.Step(110); eq(r.hunger, 1)
-	truthy(math.abs(speedOf(w, r) - 1.6 * 0.8) < 1e-6, "slower when hungry")
+	truthy(math.abs(speedOf(w, r) - 1.6 * 0.9) < 1e-6, "slower when hungry")
 	w.Step(500); eq(r.hunger, 3, "hunger stops rising at the maximum")
-	truthy(math.abs(speedOf(w, r) - 1.6 * 0.4) < 1e-6)
+	truthy(math.abs(speedOf(w, r) - 1.6 * 0.7) < 1e-6)
 	home.resources.bread = 6
 	w.Step(110); eq(r.hunger, 2, "a meal helps one level at a time")
 	w.Step(250); eq(r.hunger, 0)
@@ -1100,7 +1100,7 @@ test("dev commands: dump lists each resident's hunger and speed", function()
 	local _, replies = w.Command("dump")
 	local lines = 0
 	for _, r in ipairs(replies) do
-		if r:find("resident") and r:find("hunger 1/3") and r:find("max speed 1.3 of") then lines = lines + 1 end
+		if r:find("resident") and r:find("hunger 1/3") and r:find("max speed 1.4 of") then lines = lines + 1 end
 	end
 	eq(lines, home:ResidentCount(), "one line per resident, showing the slowed speed")
 end)

@@ -76,12 +76,13 @@ save/load until Phase 5, and a producer whose workplace is destroyed strands its
 Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, the labour pool).
 - `cottage` (2 residents) and `terrace` (4) in `Units/Housing.lua`; residents are folk
   assigned to the home. Every 250 ticks each resident eats 1 bread; a missed meal raises the
-  home's hunger (0..3), each level taking 20% off its residents' walking speed.
+  home's hunger (0..3), each level taking 10% off its residents' walking speed (it was 20% when
+  they walked faster).
 - Homes pull bread like producers do (`GG.SupplyInputs`), from a bakehouse or a warehouse. The
   `CanFetchFrom` hook lets a building restrict its sources (later: shops only).
 - Folk are men and women, half and half, who do the same work for now; no children yet. They walk at
   0.6 elmos a frame (it was 1.6), so everything on foot takes 2.7 times as long as it did: rates have not
-  been looked at since. See Folk in `ART.md`. Not yet tried in the engine.
+  been looked at since. See Folk in `ART.md`. Confirmed in the engine.
 - Every folk can have a `homeOid` (where they live and eat) and a `workplaceOid`. Hunger
   (0..3) belongs to the person; a home feeds all its residents each meal, whatever they do.
   A home's one worker is its housekeeper, who fetches the bread (until shops exist). The

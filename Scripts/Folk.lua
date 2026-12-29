@@ -13,6 +13,8 @@ local SIG_WALK = 1
 local FPS = 30
 local FRAME_MS = 1000 / FPS
 local USUAL_SPEED = unitDef.speed / FPS -- elmos a frame
+local PUSHED, STILL = 0.1, 0.03 -- elmos a frame: moved by others at least this fast they take steps, until under this
+local WATCH_FRAMES = 6
 local SLOWEST = 0.2 -- elmos a frame: jostled or held up by less than this, they mark time
 local SETTLE_TURN, SETTLE_MOVE = math.rad(200), 4 -- per second: coming to a stand
 
@@ -29,6 +31,8 @@ end
 local STEP = walk.cycle / #poses -- elmos from one pose to the next
 
 local walking = false
+local pushed -- how fast someone else is moving them, or nil
+local fromX, fromZ -- where they were when last looked at; nil just after a stop (see WatchForPushes)
 local at = unitID % #poses + 1 -- the pose they are in, or stopped in (so that a crowd is not in step)
 local angles = {} -- angles[piece] = where it was last sent
 local dropped = 0
@@ -55,7 +59,7 @@ local function Walk()
 		owed = math.max(due - frames, -1)
 		Take(poses[at], frames / FPS)
 		Sleep(frames * FRAME_MS)
-		speed = select(4, Spring.GetUnitVelocity(unitID)) or USUAL_SPEED
+		speed = pushed or select(4, Spring.GetUnitVelocity(unitID)) or USUAL_SPEED
 	end
 end
 
@@ -74,6 +78,7 @@ local function Stand()
 end
 
 function script.StartMoving()
+	pushed = nil
 	if walking then return end
 	walking = true
 	Signal(SIG_WALK)
@@ -81,9 +86,28 @@ function script.StartMoving()
 end
 
 function script.StopMoving()
+	pushed = nil
+	fromX = nil -- or the end of this walk would be taken for a push
 	walking = false
 	Signal(SIG_WALK)
 	Stand()
+end
+
+-- The engine says StartMoving when a unit sets off by itself, but not when others push it (to get by, or
+-- because they were made in the same place), and it would slide about standing up. So we look.
+local function WatchForPushes()
+	while true do
+		local x, _, z = Spring.GetUnitPosition(unitID)
+		local speed = fromX and math.sqrt((x - fromX) ^ 2 + (z - fromZ) ^ 2) / WATCH_FRAMES or 0
+		fromX, fromZ = x, z
+		if pushed and speed < STILL then
+			script.StopMoving()
+		elseif pushed or (not walking and speed > PUSHED) then
+			script.StartMoving()
+			pushed = speed
+		end
+		Sleep(WATCH_FRAMES * FRAME_MS)
+	end
 end
 
 -- Shows the pieces that go with this look, and hides the rest
@@ -99,6 +123,7 @@ end
 function script.Create()
 	Dress() -- until someone says otherwise: see Worker.Dress in manager_workers.lua
 	Spring.SetUnitNanoPieces(unitID, {pelvis})
+	WatchForPushes()
 end
 
 function script.StartBuilding(heading, pitch)
