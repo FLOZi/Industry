@@ -225,6 +225,13 @@ Status: done, confirmed in the engine.
     in customParams (`partOf`, `within`, `touches`, `max`); decide what happens to parts when
     the anchor goes; use the mask only to reserve empty ground, and yardmap squares for ground
     inside one building's own footprint (walkable, not buildable, as on the windmill).
+- Decided for composite sites:
+  - Anchor loss: if the anchor building goes, its parts stop working (no production) but stay
+    where they are. A "demolish site" option may come later; it is not needed now.
+  - Site choice: the parts are in the build menu of the anchor unit (select the mill, and its wheel,
+    chimney and so on are offered), not the yard's, so a part always belongs to the anchor it was
+    chosen from and there is no ambiguity between two nearby mills. The yards still allocate
+    builders to the construction in the usual way.
 - New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a
   chimney) so the placement rules can be tested.
 - Worker allocation: the player can weight which buildings the labour pool fills first, or
