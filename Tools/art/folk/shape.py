@@ -55,7 +55,7 @@ def boots(F, ankle, hipx, k=1.):
     def one(s, side):
         x = s * hipx; j = side + 'foot'
         F.loft(j + '_boot', j, 'boot', [ring(-.98 * k, .02, .02, 0, -.2), ring(-.92 * k, .46, .54, 0, 0, .5), ring(.15, .56, .5, 0, 0, .5), ring(1.1 * k, .6, .1, 0, 0, .5), ring(1.75 * k, .02, .02, 0, -.3)], 6, square=.7, v=(0, .62), turn=(ALONG_Z, (x, .5, -.1)))
-        F.loft(j + '_boot', j, 'boot', [ring(.5, .48, .52, x, -.3), ring(1.45, .42, .42, x, -.18)], 5, v=(.64, 1))
+        F.loft(j + '_boot', j, 'boot', [ring(.5, .48, .52, x, -.3), ring(1.1, .34, .32, x, -.12)], 5, v=(.64, 1))
     both(one)
 
 def hand(F, piece, joint, s, wrist, k=1.):

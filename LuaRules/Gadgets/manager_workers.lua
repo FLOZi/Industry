@@ -248,6 +248,7 @@ GG.Object = Object
 GG.Folk = {
 	looks = VFS.Include("LuaRules/Configs/folk_looks.lua"),
 	walk = VFS.Include("LuaRules/Configs/folk_walk.lua"),
+	carried = VFS.Include("LuaRules/Configs/carried.lua"),
 }
 local SEXES = { "folk_male", "folk_female" } -- as many of one as of the other, and they do the same work
 
@@ -314,6 +315,32 @@ Worker.SetStores = function(self)
 	end
 end
 
+-- What they carry is seen: their arms are held for it (Scripts/Folk.lua), and gfx_carried.lua draws it
+Worker.ShowLoad = function(self)
+	local load, amount
+	for _, goods in ipairs(GG.Goods.List()) do
+		if self:Stock(goods) > 0 and GG.Folk.carried[goods] then
+			load, amount = goods, self:Stock(goods)
+			break
+		end
+	end
+	local env = Spring.UnitScript.GetScriptEnv(self.unitID)
+	if env and env.Carry then
+		Spring.UnitScript.CallAsUnit(self.unitID, env.Carry, load and GG.Folk.carried[load].pose)
+	end
+	SendToUnsynced("FolkCarry", self.unitID, load, amount)
+end
+Worker.ReceiveResource = function(self, ...)
+	local taken = Object.ReceiveResource(self, ...)
+	if taken then self:ShowLoad() end
+	return taken
+end
+Worker.TransferResource = function(self, ...)
+	local given = Object.TransferResource(self, ...)
+	if given then self:ShowLoad() end
+	return given
+end
+
 -- Puts on the unit what worker.look says. Call it again if that changes
 Worker.Dress = function(self)
 	local env = Spring.UnitScript.GetScriptEnv(self.unitID)
@@ -333,6 +360,7 @@ Worker.OnLoad = function(self)
 	self:SetStores() -- (there may be goods now that there were not when it was saved)
 	self.look = self.look or GG.Folk.looks.Random(self.defName) -- (a save from before folk had looks)
 	self:Dress()
+	self:ShowLoad()
 end
 Worker.SetIdle = function(self, idle)
 	--Spring.Echo("Worker", self.name, "is now idle")

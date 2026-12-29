@@ -27,6 +27,16 @@ def pose(kind, F, t):
     c = np.cos(2 * np.pi * t); turns['pelvis'] = ('y', -g['sway'] * c); turns['torso'] = ('y', 1.9 * g['sway'] * c); turns['head'] = ('y', -.9 * g['sway'] * c)
     if kind == 'woman': turns['skirt'] = ('y', -1.2 * g['sway'] * np.cos(2 * np.pi * (t - .08)))
     return turns, drop
+# where the hands are when something is carried: from the piece it is on, up and forward. One hand (r) or both
+HOLD = dict(hod=('rshoulder', 'r', -2.7, 1.2), shoulder=('rshoulder', 'r', -.05, 2.3), sack=('rshoulder', 'r', .1, 1.9), arms=('carry', 'lr', -.85, .15))
+def hold(F, name):
+    """turns of the arms (degrees about x) that put the hand, or both, there: tried one by one"""
+    at, sides, up, fwd = HOLD[name]; J = {k: np.array(v[1], float)[1:] for k, v in F.joints.items()}; goal = J[at] + [up, fwd]; out = {}
+    for d in sides:
+        S, E, W = J[d + 'uparm'], J[d + 'loarm'], J[d + 'hand']; a, b = np.meshgrid(np.radians(np.arange(-120, 61.)), np.radians(np.arange(-150, 1.)), indexing='ij')
+        t = lambda v, k: (np.cos(k) * v[0] - np.sin(k) * v[1], np.sin(k) * v[0] + np.cos(k) * v[1]); e, w = t(E - S, a), t(W - E, a + b); miss = np.hypot(S[0] + e[0] + w[0] - goal[0], S[1] + e[1] + w[1] - goal[1]) + .002 * np.abs(np.degrees(a)); i = np.unravel_index(miss.argmin(), miss.shape)
+        out[d + 'uparm'], out[d + 'loarm'] = np.degrees(a[i]), np.degrees(b[i])
+    return out
 def keys(kind, F): return [pose(kind, F, i / KEYS) for i in range(KEYS)]
 def between(ks, t):
     i = int(t % 1 * KEYS); f = t % 1 * KEYS - i; (a, da), (b, db) = ks[i], ks[(i + 1) % KEYS]; return {n: (a[n][0], a[n][1] * (1 - f) + b[n][1] * f) for n in a}, da * (1 - f) + db * f
@@ -34,7 +44,7 @@ if __name__ == '__main__':
     import subprocess, cv2
     from multiprocessing import Pool
     from PIL import ImageDraw, ImageFont
-    from sheet import *
+    from folk_sheet import *
     figs = {'man': shape.man(), 'woman': shape.woman()}; ks = {k: keys(k, F) for k, F in figs.items()}; SPEEDS = (.6, .8, 1.); FRAMES = 150
     # how far a foot that is flat on the ground slides, with the straight turns between the keys
     for kind, F in figs.items():
@@ -47,6 +57,8 @@ if __name__ == '__main__':
         for kind, name in (('man', 'folk_male'), ('woman', 'folk_female')):
             f.write('\t%s = {\n\t\tcycle = %.4g,\n\t\tposes = {\n' % (name, GAIT[kind]['cycle']))
             for tu, d in ks[kind]: f.write('\t\t\t{ drop = %.2f, x = { %s }, y = { %s } },\n' % (d, ', '.join('%s = %.1f' % (n, v) for n, (a, v) in tu.items() if a == 'x'), ', '.join('%s = %.1f' % (n, v) for n, (a, v) in tu.items() if a == 'y')))
+            f.write('\t\t},\n\t\thold = { -- how the arms are when carrying: these stay as they are\n')
+            for h in HOLD: f.write('\t\t\t%s = { %s },\n' % (h, ', '.join('%s = %.0f' % i for i in hold(figs[kind], h).items())))
             f.write('\t\t},\n\t},\n')
         f.write('}\n')
     if '--film' not in sys.argv: sys.exit()

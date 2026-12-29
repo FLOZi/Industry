@@ -157,6 +157,21 @@ for defName, path in pairs(FILES) do
 	u.Run(200)
 	check(u.turned > last, "held up, it marks time")
 
+	-- arms that hold something do not swing, and drop when it is put down
+	for pose, arms in pairs(walk.hold) do
+		u = Unit(defName, names)
+		u.env.Carry(pose)
+		local function Held() for name, a in pairs(arms) do if math.abs(u.angle[u.pieces[name]] - math.rad(a)) > 1e-9 then return false end end return true end
+		check(Held(), defName .. " holds: " .. pose)
+		u.env.script.StartMoving()
+		for _ = 1, 40 do u.Run(1); if not Held() then check(false, "still held on the way") break end end
+		check(math.abs(u.angle[u.pieces.lthigh]) > 0 or math.abs(u.angle[u.pieces.rthigh]) > 0, "walking")
+		u.env.script.StopMoving()
+		check(Held(), "and after")
+		u.env.Carry(nil)
+		for name in pairs(arms) do check(u.angle[u.pieces[name]] == 0, "put down") end
+	end
+
 	-- an ordinary walk and stop, wherever the watch for pushes is in its round
 	for extra = 0, 7 do
 		u = Unit(defName, names)

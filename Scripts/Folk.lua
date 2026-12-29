@@ -2,6 +2,7 @@
 -- The walk is in LuaRules/Configs/folk_walk.lua: poses, one after another. How long each takes depends on
 -- how fast the unit is really going, so that a foot on the ground stays where it is, and the
 -- hungry (who are slower) take slower steps. The clothes are in LuaRules/Configs/folk_looks.lua.
+-- What they carry is not in the model: LuaRules/Gadgets/gfx_carried.lua draws it, and Carry sets their arms.
 -- Pieces lhand, rhand, lshoulder, rshoulder, carry (at the chest) and back are empty: places to
 -- draw goods and tools at.
 
@@ -36,12 +37,14 @@ local fromX, fromZ -- where they were when last looked at; nil just after a stop
 local at = unitID % #poses + 1 -- the pose they are in, or stopped in (so that a crowd is not in step)
 local angles = {} -- angles[piece] = where it was last sent
 local dropped = 0
+local held = {} -- held[piece] = the angle of an arm that is holding something, whatever the walk says
 
 local function Take(pose, seconds)
 	for _, t in ipairs(pose.turns) do
-		local change = math.abs(t.angle - (angles[t.piece] or 0))
-		if change > 0 then Turn(t.piece, t.axis, t.angle, change / seconds) end
-		angles[t.piece] = t.angle
+		local angle = held[t.piece] or t.angle
+		local change = math.abs(angle - (angles[t.piece] or 0))
+		if change > 0 then Turn(t.piece, t.axis, angle, change / seconds) end
+		angles[t.piece] = angle
 	end
 	local change = math.abs(pose.drop - dropped)
 	if change > 0 then Move(pelvis, y_axis, pose.drop, change / seconds) end
@@ -65,12 +68,13 @@ end
 
 local function Stand()
 	for p, angle in pairs(angles) do
-		if angle ~= 0 then
+		local rest = held[p] or 0
+		if angle ~= rest then
 			-- (the hips, torso, head and skirt turn about y, everything else about x)
 			for _, t in ipairs(poses[1].turns) do
-				if t.piece == p then Turn(p, t.axis, 0, SETTLE_TURN) end
+				if t.piece == p then Turn(p, t.axis, rest, SETTLE_TURN) end
 			end
-			angles[p] = 0
+			angles[p] = rest
 		end
 	end
 	Move(pelvis, y_axis, 0, SETTLE_MOVE)
@@ -107,6 +111,21 @@ local function WatchForPushes()
 			pushed = speed
 		end
 		Sleep(WATCH_FRAMES * FRAME_MS)
+	end
+end
+
+-- Holds the arms for carrying something: pose is one of `hold` in folk_walk.lua, or nil for empty hands
+function Carry(pose)
+	held = {}
+	for name, degrees in pairs(pose and walk.hold[pose] or {}) do
+		held[pieces[name]] = math.rad(degrees)
+	end
+	for _, name in ipairs({ "luparm", "lloarm", "ruparm", "rloarm" }) do
+		local p = pieces[name]
+		if held[p] or not walking then -- (or the next step of the walk will see to it)
+			Turn(p, x_axis, held[p] or 0, SETTLE_TURN)
+			angles[p] = held[p] or 0
+		end
 	end
 end
 

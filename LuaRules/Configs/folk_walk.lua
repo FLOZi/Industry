@@ -11,6 +11,12 @@ return {
 			{ drop = -0.38, x = { lthigh = -0.4, lleg = 50.0, lfoot = -45.6, luparm = -10.0, lloarm = -30.3, rthigh = -26.8, rleg = 28.8, rfoot = -2.0, ruparm = 14.0, rloarm = -13.7 }, y = { pelvis = 2.0, torso = -3.8, head = 1.8 } },
 			{ drop = -0.31, x = { lthigh = -46.8, lleg = 53.8, lfoot = -6.9, luparm = 14.0, lloarm = -13.7, rthigh = -7.1, rleg = 28.2, rfoot = -21.1, ruparm = -10.0, rloarm = -30.3 }, y = { pelvis = -2.0, torso = 3.8, head = -1.8 } },
 		},
+		hold = { -- how the arms are when carrying: these stay as they are
+			hod = { ruparm = 37, rloarm = -103 },
+			shoulder = { ruparm = -30, rloarm = -108 },
+			sack = { ruparm = -29, rloarm = -117 },
+			arms = { luparm = 13, lloarm = -80, ruparm = 13, rloarm = -80 },
+		},
 	},
 	folk_female = {
 		cycle = 8.8,
@@ -21,6 +27,12 @@ return {
 			{ drop = -0.42, x = { lthigh = 13.2, lleg = 12.2, lfoot = -4.8, luparm = -13.0, lloarm = -24.5, rthigh = -28.5, rleg = 5.5, rfoot = 6.9, ruparm = 17.0, rloarm = -3.5 }, y = { pelvis = 5.0, torso = -9.5, head = 4.5, skirt = 5.3 } },
 			{ drop = -0.27, x = { lthigh = 1.7, lleg = 39.1, lfoot = -33.2, luparm = -5.5, lloarm = -19.3, rthigh = -22.5, rleg = 23.8, rfoot = -1.3, ruparm = 9.5, rloarm = -8.7 }, y = { pelvis = 2.5, torso = -4.8, head = 2.3, skirt = 5.1 } },
 			{ drop = -0.22, x = { lthigh = -37.9, lleg = 47.9, lfoot = -9.9, luparm = 9.5, lloarm = -8.7, rthigh = -7.7, rleg = 24.3, rfoot = -16.6, ruparm = -5.5, rloarm = -19.3 }, y = { pelvis = -2.5, torso = 4.8, head = -2.3, skirt = -0.1 } },
+		},
+		hold = { -- how the arms are when carrying: these stay as they are
+			hod = { ruparm = 30, rloarm = -85 },
+			shoulder = { ruparm = -35, rloarm = -92 },
+			sack = { ruparm = -33, rloarm = -103 },
+			arms = { luparm = 5, lloarm = -63, ruparm = 5, rloarm = -63 },
 		},
 	},
 }

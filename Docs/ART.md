@@ -123,7 +123,22 @@ clearer how well Recoil does them. 700 to 940 triangles are seen at once.
 - **The walk** is six poses in `LuaRules/Configs/folk_walk.lua`, made by `Tools/art/folk/walk.py`. Each lasts as
   long as the unit takes to cover its share of the stride, so feet do not slide at any speed.
 - **Goods and tools** are not in the models, as there will be too many. `lhand`, `rhand`, `lshoulder`,
-  `rshoulder`, `carry` (at the chest) and `back` are empty pieces to draw them at.
+  `rshoulder`, `carry` (at the chest) and `back` are empty pieces to draw them at: see below.
+
+## What folk carry
+
+`LuaRules/Gadgets/gfx_carried.lua` draws goods on a piece of whoever has them. No units or features are made.
+`Worker.ShowLoad` tells it when a load is taken up or put down, and has the arms held for it (`Carry` in
+`Scripts/Folk.lua`). They are lit by the sun, but cast no shadows and none fall on them.
+
+- `LuaRules/Configs/carried.lua`: for each goods, the piece it is on, the pose, and the shapes.
+- `LuaRules/Configs/carried_models.lua` and `carried.png`: the shapes and their picture, made by
+  `Tools/art/carried/build.py`. A shape is in the space of its piece. 36 to 330 triangles each.
+- The poses are `hold` in `folk_walk.lua`: `HOLD` in `Tools/art/folk/walk.py` says where the hands go, and it
+  works out the arms.
+
+For a new goods: a shape in `build.py`, an entry in `carried.lua`, and a pose if none will do. Tools can go
+the same way, with something else than a load to say when they are in hand.
 
 ## Not yet decided
 

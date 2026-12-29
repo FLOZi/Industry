@@ -1,0 +1,99 @@
+"""What folk carry: LuaRules/Configs/carried_models.lua (the shapes) and UnitTextures/carried.png, which they share.
+They are not models for the engine: LuaRules/Gadgets/gfx_carried.lua draws them on a piece of whoever has them,
+so each shape is in the space of that piece (see carried.lua): x to their left, y up, z forward, in elmos.
+Then sheet.py, to see them carried."""
+import os, sys; sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), p) for p in ('.', '../folk', '../artlib')]
+from paths import *
+import numpy as np, cv2
+from PIL import Image
+from shape import Figure, ring, ALONG_Z
+A = 512; R = np.random.default_rng(1851)
+UV = dict(plank=(0, 0, 512, 60), bark=(0, 64, 250, 90), wood_end=(254, 64, 64, 64), brick=(322, 64, 100, 48), brick_end=(426, 64, 60, 48), straw=(0, 158, 250, 120), ears=(254, 132, 60, 140), sack=(318, 116, 190, 156), wicker=(0, 282, 250, 70), crust=(254, 282, 100, 70), old=(0, 356, 512, 50))
+# ---- paint
+G = lambda a, s, t=None: cv2.GaussianBlur(a.astype(np.float32), (0, 0), s, sigmaY=t or s, borderType=cv2.BORDER_REFLECT)
+def noise(h, w, sx, sy=None): n = G(R.normal(size=(h, w)), sx, sy); return (n - n.mean()) / n.std()
+def grid(c): x, y, w, h = UV[c]; return np.meshgrid((np.arange(w) + .5) / w, 1 - (np.arange(h) + .5) / h)
+img = np.zeros((A, A, 3), np.float32)
+def put(c, col, f): x, y, w, h = UV[c]; img[y:y + h, x:x + w] = np.float32(col) * np.exp(f)[..., None]
+for c, col in (('plank', (186, 150, 104)), ('old', (124, 104, 80))):
+    u, v = grid(c); h, w = u.shape; put(c, col, .10 * noise(h, w, 60, 1.6) + .07 * noise(h, w, 22, .8) + .04 * noise(h, w, 90, 9) - .5 * np.clip(noise(h, w, 30, .7) - 2.1, 0, 1))
+u, v = grid('bark'); h, w = u.shape; put('bark', (104, 88, 70), .22 * noise(h, w, 13, 1.7) + .15 * noise(h, w, 4, 2) - .5 * np.clip(noise(h, w, 14, 1.5) - 1.2, 0, 1))
+u, v = grid('wood_end'); h, w = u.shape; r = np.hypot(u - .5, v - .5); put('wood_end', (190, 154, 108), .10 * np.cos(r * 90 + noise(h, w, 8)) + .04 * noise(h, w, 1) - .9 * np.clip((r - .44) * 30, 0, 1))
+for c in ('brick', 'brick_end'): u, v = grid(c); h, w = u.shape; e = np.minimum(np.minimum(u, 1 - u) * w, np.minimum(v, 1 - v) * h); put(c, (156, 82, 58), .10 * noise(h, w, 5) + .08 * noise(h, w, 1) - .45 * np.clip(1 - e / 3, 0, 1))
+u, v = grid('straw'); h, w = u.shape; put('straw', (194, 166, 104), .20 * noise(h, w, .9, 26) + .13 * noise(h, w, 2.4, 40) - .9 * np.exp(-((v - .47) / .035) ** 2) * (.7 + .3 * np.cos(u * 400)))
+u, v = grid('ears'); h, w = u.shape; put('ears', (186, 150, 86), .22 * np.cos(v * 2 * np.pi * 9 + np.abs(u - .5) * 9) + .1 * noise(h, w, 1))
+u, v = grid('sack'); h, w = u.shape; put('sack', (196, 180, 148), .045 * np.cos(u * w * 2.1) + .045 * np.cos(v * h * 2.1) + .08 * noise(h, w, 7, 20) + .07 * noise(h, w, 24) - .5 * np.exp(-((v - .9) / .02) ** 2)); x, y, w, h = UV['sack']; img[y:y + h, x:x + w] += 26 * np.clip(noise(h, w, 16) - .3, 0, 1)[..., None]   # floury
+u, v = grid('wicker'); h, w = u.shape; put('wicker', (150, 112, 66), .26 * np.cos(v * h * .9) * np.sign(np.cos(u * 2 * np.pi * 21)) + .16 * np.abs(np.cos(u * 2 * np.pi * 21)) - .2 + .08 * noise(h, w, 2))
+u, v = grid('crust'); h, w = u.shape; put('crust', (168, 114, 66), .12 * noise(h, w, 8) + .05 * noise(h, w, 1)); x, y, w, h = UV['crust']; k = np.clip(noise(h, w, 9) - .6, 0, 1)[..., None] * .5; img[y:y + h, x:x + w] = img[y:y + h, x:x + w] * (1 - k) + np.float32((226, 190, 136)) * k
+# ---- shapes
+F = Figure({}); TAU = 2 * np.pi
+def rot(ax, d): c, s = np.cos(np.radians(d)), np.sin(np.radians(d)); return np.array({'x': [[1, 0, 0], [0, c, -s], [0, s, c]], 'y': [[c, 0, s], [0, 1, 0], [-s, 0, c]], 'z': [[c, -s, 0], [s, c, 0], [0, 0, 1]]}[ax])
+def box(piece, middle, size, M=np.eye(3), side='plank', end='wood_end', scale=30.):
+    """size: x, y, z; the grain runs along the longest"""
+    S = np.array(size, float) / 2; long_ = int(np.argmax(S)); o = F.tris.setdefault(piece, [])
+    for ax in range(3):
+        for sg in (-1, 1):
+            a, b = [i for i in range(3) if i != ax]
+            if b == long_: a, b = b, a
+            ch = end if ax == long_ else side; x, y, w, h = UV[ch]; du, dv = min(2 * S[a] * scale / w, 1), min(2 * S[b] * scale / h, 1)
+            if ch.startswith('brick'): du = dv = 1
+            u0, v0 = R.uniform(0, 1 - du) if du < 1 else 0, R.uniform(0, 1 - dv) if dv < 1 else 0; P, T = [], []
+            for i, j in ((0, 0), (1, 0), (1, 1), (0, 1)): p = np.zeros(3); p[ax] = sg * S[ax]; p[a] = (2 * i - 1) * S[a]; p[b] = (2 * j - 1) * S[b]; P.append(M @ p + middle); T.append((u0 + i * du, v0 + j * dv))
+            n = np.zeros(3); n[ax] = sg; n = M @ n
+            q = [0, 1, 2, 3] if np.cross(P[1] - P[0], P[2] - P[0]) @ n > 0 else [0, 3, 2, 1]
+            for t in ((0, 1, 2), (0, 2, 3)): k = [q[i] for i in t]; o.append((ch, np.array([P[i] for i in k]), np.array([T[i] for i in k]), np.tile(n, (3, 1))))
+def stick(piece, p, q, r, side='old'):
+    p, q = np.array(p, float), np.array(q, float); d = q - p; L = np.linalg.norm(d); d /= L; a = np.cross(d, [1., 0, 0]); a /= np.linalg.norm(a); box(piece, (p + q) / 2, (L, 2 * r, 2 * r), np.stack([d, a, np.cross(d, a)], 1), side, side)
+# a hod of bricks, on the right shoulder: a trough on a pole. V is its corner
+V = np.array([-1.3, .8, -.35])
+for s in (-1, 1): box('hod', V + [s * .78, .78, 0], (.12, 2.2, 3.7), rot('z', -s * 45), 'old', 'old')
+box('hod', V + [0, .72, -1.8], (1.45, 1.45, .1), rot('z', 45), 'old', 'old'); stick('hod', V + [0, .1, -.1], (-1.15, -4.7, 2.0), .16)
+M = rot('z', 45)
+for a in range(2):
+    for b in range(3):
+        for c in range(2):
+            if (a, b) == (1, 2) or (b == 2 and c == 1): continue
+            box('hod', V + M @ np.array([.12 + .44 + a * .9, .1 + .27 + b * .55, 0]) + [0, 0, -.86 + c * 1.78 + R.uniform(-.06, .06)], (.82, .5, 1.72), M @ rot('y', R.uniform(-3, 3)), 'brick', 'brick_end')
+# planks, and a log
+for i, (x, y, l, t) in enumerate(((-.55, .28, 17., 0), (-.6, .6, 16., 1.2), (-.48, .92, 16.6, -.8))): box('planks', (x, y + .15, .3 + i * .3), (1.15, .26, l), rot('x', -3) @ rot('y', t))
+LZ = np.array(ALONG_Z, float)
+def log(r0, r1, l): F.loft('log', '', 'bark', [ring(-l / 2, r0, r0), ring(0, (r0 + r1) / 2 + .04, (r0 + r1) / 2), ring(l / 2, r1, r1)], 8, turn=(rot('x', -4) @ LZ, (-.6, .95, .2)))
+log(.86, .7, 12.)
+for s, r in ((-1, .86), (1, .7)):       # its sawn ends
+    M = rot('x', -4) @ LZ; k = [(np.cos(t), np.sin(t)) for t in np.arange(8) * TAU / 8]
+    for i in range(1, 7):
+        q = [0, i, i + 1] if s < 0 else [0, i + 1, i]; P = np.array([M @ np.array([k[j][0] * r, s * 6., k[j][1] * r]) + (-.6, .95, .2) for j in q]); n = M @ np.array([0, s, 0.])
+        if np.cross(P[1] - P[0], P[2] - P[0]) @ n < 0: P = P[::-1]; q = q[::-1]
+        F.tris['log'].append(('wood_end', P, np.array([(.5 + k[j][0] * .46, .5 + k[j][1] * .46) for j in q]), np.tile(n, (3, 1))))
+# a sack of flour, on the shoulder, sagging over it
+F.loft('sack', '', 'sack', [ring(-2.7, .02, .02, 0, .1), ring(-2.45, .8, .6, 0, .1), ring(-1.2, 1.12, .98, 0, .32), ring(.4, 1.12, .95, 0, .4), ring(1.7, .92, .8, 0, .12), ring(2.15, .34, .3, 0, 0), ring(2.6, .5, .3, 0, -.05), ring(2.62, .02, .02, 0, -.05)], 9, turn=(LZ, (-.95, .78, .1)), square=.85)
+# a sheaf of wheat, across the arms: butts to their left, ears to their right
+ACROSS = rot('z', 66) @ rot('y', 20); at = (.1, .1, .1)
+F.loft('sheaf', '', 'straw', [ring(-3.4, .02, .02), ring(-3.35, 1.0, .95), ring(-.2, .62, .62), ring(.2, .62, .62), ring(2.4, 1.15, 1.1), ring(3.0, .02, .02)], 9, turn=(ACROSS, at))
+for i in range(16):
+    t = i * TAU * .381966 * 1.; r = 1.12 * np.sqrt((i + .5) / 16); d = np.array([np.cos(t) * r, 0, np.sin(t) * r]); p = ACROSS @ (d * .9 + [0, 2.3 + .4 * (1 - r), 0]) + at; q = ACROSS @ (d * 1.45 + [0, 4.1 + R.uniform(-.25, .25) - .3 * r, 0]) + at; stick('sheaf', p, q, .12, 'ears')
+# a basket, and up to five loaves in it
+F.loft('basket', '', 'wicker', [ring(-1.0, 1.25, .85), ring(.35, 1.7, 1.12)], 10, u=(0, 1), two=True); F.loft('basket', '', 'wicker', [ring(-1.0, 1.25, .85), ring(-.99, .02, .02)], 10, v=(0, .3), two=True)
+F.loft('basket', '', 'wicker', [ring(.25, 1.68, 1.1), ring(.42, 1.84, 1.24), ring(.52, 1.66, 1.08)], 10, v=(0, .2))
+for i, (x, y, z, a) in enumerate(((-.72, .22, .22, 10), (.74, .22, .2, -14), (0, .3, -.3, 80), (-.42, .85, 0, -25), (.48, .9, .1, 30))):
+    F.loft('loaf_%d' % (i + 1), '', 'crust', [ring(-.42, .44, .34), ring(.05, .68, .5), ring(.38, .46, .34), ring(.5, .02, .02)], 7, turn=(rot('y', a), (x, y, z)))
+# ---- out
+os.makedirs(ART_OUT + 'LuaRules/Configs', exist_ok=True)
+Image.fromarray(np.dstack([img.clip(0, 255), np.full((A, A), 255.)]).round().astype(np.uint8), 'RGBA').save(ART_TEX + 'carried.png')
+def flat():
+    """model: rows of place, normal, texture; three to a triangle"""
+    out = {}
+    for name, T in F.tris.items():
+        rows = []
+        for ch, P, uv, N in T:
+            x, y, w, h = UV[ch]
+            for p, t, n in zip(P, uv, N): rows.append((*p, *n, (x + 1 + np.clip(t[0], 0, 1) * (w - 2)) / A, (y + 1 + (1 - np.clip(t[1], 0, 1)) * (h - 2)) / A))
+        out[name] = np.array(rows)
+    return out
+if __name__ == '__main__':
+    M = flat(); g = lambda v, d: ('%.*f' % (d, v)).rstrip('0').rstrip('.') if '.' in '%.*f' % (d, v) else '%.*f' % (d, v)
+    with open(ART_OUT + 'LuaRules/Configs/carried_models.lua', 'w') as f:
+        f.write('-- Made by Tools/art/carried/build.py: change them there. Each is a list of corners, three to a triangle, and each\n-- corner is x, y, z, nx, ny, nz, s, t: where it is on the piece it is drawn at, which way it faces, and on carried.png.\nreturn {\n')
+        for name, rows in M.items(): f.write('\t%s = {\n' % name + ''.join('\t\t' + ','.join(g(v, 2 if i < 6 else 4) for i, v in enumerate(r)) + ',\n' for r in rows) + '\t},\n')
+        f.write('}\n')
+    print({k: len(v) // 3 for k, v in M.items()}, os.path.getsize(ART_OUT + 'LuaRules/Configs/carried_models.lua'), 'bytes')
