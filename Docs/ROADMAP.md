@@ -384,7 +384,8 @@ art thread's.
     after a load.
   - A marker is taken away with Remove in the info panel (`cmd_remove.lua`: any class of object can
     have the button, by having a `TryRemove`). It is refused if the outline would then cross itself
-    or overlap something. Young trees left outside are lost.
+    or overlap something. Young trees left outside are lost. A field's posts have the same button,
+    while every field they belong to is fallow; the timber is lost. Stub tests only for the posts.
   - Not yet: art (shelter, saw pit, stool, young trees), an axe to swing, ways of cutting (coppice or
     clear), other goods than logs (firewood), and the rest of the design document's Timber Yard (log pond, drying
     shed, steam sawmill).

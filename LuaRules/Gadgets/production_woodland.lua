@@ -597,7 +597,7 @@ end
 
 -- For the Remove button: see cmd_remove.lua
 Marker.TryRemove = function(self)
-	local result = FieldPlan.TryRemove(GG.FieldPlans(), self.coppiceOid, self.xyz[1], self.xyz[3])
+	local result = FieldPlan.TryRemove(GG.FieldPlans(), { self.coppiceOid }, self.xyz[1], self.xyz[3])
 	return result.ok, result.reason
 end
 

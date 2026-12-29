@@ -34,6 +34,8 @@ if (gadgetHandler:IsSyncedCode()) then
 --   LuaRules/Includes/fieldplan.lua. gui_fields.lua shows this before it is placed.
 -- * Neighbouring fields can share a post: "placing" a post on one that is there already adds
 --   that one to the field.
+-- * A post can be taken away while every field it belongs to is fallow (the Remove button:
+--   cmd_remove.lua). Its timber is lost.
 --
 -- Sowing and harvesting are done on foot, at a walk. A worker claims a furrow, goes to its
 -- nearer end and walks it (CMD_WORK), then claims the next: the nearest one left in the
@@ -190,17 +192,31 @@ PostField.AddPost = function(self, post)
 	if not index then return false end
 	table.insert(self.posts, index, post.oid)
 	table.insert(post.fieldOids, self.oid)
+	post:SendInfo() -- (it says which gate it belongs to)
 	self:TryForm()
 	return true
 end
 
+-- Is there a post at x, z in the outline as it stands?
+PostField.HasCorner = function(self, x, z)
+	for _, c in ipairs(self.outline) do
+		if c.x == x and c.z == z then return true end
+	end
+	return false
+end
+
 -- A post is gone. The field re-forms without it if it still can.
 PostField.RemovePost = function(self, postOid)
+	local xyz = State.Get(postOid).xyz
+	-- One that was still to be added to a formed field: that stays as it is, even if there are
+	-- others it is waiting for
+	local keep = self.formed and not self:HasCorner(xyz[1], xyz[3])
 	Remove(self.posts, postOid)
 	-- Leaving out a corner can make edges cross. If so, go round again from the gate; a
 	-- post that no longer fits anywhere is left standing on its own.
 	if #self.posts >= 3 and not FieldPlan.Shape(self:Corners()) then
 		local old = self.posts
+		keep = false
 		self.posts = {}
 		for _, oid in ipairs(old) do
 			local post = State.Get(oid)
@@ -209,17 +225,20 @@ PostField.RemovePost = function(self, postOid)
 				table.insert(self.posts, index, oid)
 			elseif post.fieldOids then
 				Remove(post.fieldOids, self.oid)
+				post:SendInfo()
 			end
 		end
 	end
-	if self.formed then
+	if self.formed and not keep then
 		self.formed = false
 		self.outline, self.furrows, self.verge, self.ragged = {}, {}, {}, {}
 		self.stores.wheat = nil
 	end
-	if not self:TryForm() then -- no longer a field: whatever was growing is lost
+	if not self:TryForm() and not keep then -- no longer a field: whatever was growing is lost
 		self.state, self.yield, self.growth = FALLOW, 0, 0
 		self:Protect()
+		self.infoKey = nil -- (so that the crop bar comes back when it forms again)
+		self:SendInfo()
 	end
 end
 
@@ -518,6 +537,7 @@ PostField.OnDestroyed = function(self)
 		local post = State.Get(oid)
 		if post and post.fieldOids then
 			Remove(post.fieldOids, self.oid)
+			post:SendInfo() -- (it may have another gate to belong to)
 		end
 	end
 end
@@ -965,6 +985,18 @@ FieldPost.OnBuilt = function(self)
 	for _, oid in ipairs(self.fieldOids) do
 		State.Get(oid):TryForm()
 	end
+end
+
+-- For the info panel's Remove button: see cmd_remove.lua. Of several fields, the first one's gate
+-- is what is selected afterwards
+FieldPost.SendInfo = function(self)
+	Building.SendInfo(self)
+	GG.Removable.Tell(self, State.Get(self.fieldOids[1]))
+end
+
+FieldPost.TryRemove = function(self)
+	local result = FieldPlan.TryRemove(Plans(), self.fieldOids, self.xyz[1], self.xyz[3])
+	return result.ok, result.reason
 end
 
 FieldPost.OnDestroyed = function(self)

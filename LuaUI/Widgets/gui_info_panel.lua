@@ -75,7 +75,7 @@ function widget.Priority(a, b)
 	if unitID then Spring.SendLuaRulesMsg("indprio " .. unitID .. " " .. action) end
 end
 
--- The button for something that can be taken away again: a coppice's marker. The gadget
+-- The button for something that can be taken away again: a coppice's marker, a field's post. The gadget
 -- (cmd_remove.lua) says what can be, and has the last word.
 local function RemoveControl(unitID)
 	if Spring.GetUnitRulesParam(unitID, "removable") ~= 1 then return nil end
@@ -98,7 +98,7 @@ local function AfterRemoving()
 	if selected and selected ~= removing.unitID then
 		removing = nil
 	elseif not Spring.ValidUnitID(removing.unitID) or Spring.GetUnitIsDead(removing.unitID) then
-		if removing.anchorID and Spring.ValidUnitID(removing.anchorID) then
+		if removing.anchorID and removing.anchorID >= 0 and Spring.ValidUnitID(removing.anchorID) then
 			Spring.SelectUnitArray({ removing.anchorID })
 		end
 		removing = nil

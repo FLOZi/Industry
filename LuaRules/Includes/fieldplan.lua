@@ -174,21 +174,38 @@ function FieldPlan.Try(plans, x, z, joining, chosen, kind)
 	return { ok = true, plan = plan, shape = shape, index = index }
 end
 
--- Could the field with this oid do without its post at x, z? Where the outline goes in at the
--- post, taking it away makes the field bigger. Returns a table: ok, and reason if not. With fewer
--- than three left there is no outline, and so nothing in the way.
-function FieldPlan.TryRemove(plans, oid, x, z)
-	for _, plan in ipairs(plans) do
-		if plan.oid == oid then
-			local corners = {}
-			for _, c in ipairs(plan.corners) do
-				if c.x ~= x or c.z ~= z then corners[#corners + 1] = c end
+-- Could these fields (a list of oids) do without their post at x, z? A post can belong to several,
+-- and then they all change at once: each new shape has to fit with the others' new shapes, not
+-- those they have now. Where the outline goes in at the post, taking it away makes the field
+-- bigger. Returns a table: ok, and reason if not. With fewer than three corners left there is no
+-- outline, and so nothing in the way.
+function FieldPlan.TryRemove(plans, oids, x, z)
+	local leaving = {}
+	for _, oid in ipairs(oids) do leaving[oid] = true end
+	local after, changed = {}, {} -- the plans as they would be, and those of them that are not as now
+	for i, plan in ipairs(plans) do
+		after[i] = plan
+		if leaving[plan.oid] then
+			if not plan.open then
+				return { ok = false, reason = "there is a crop in the field (posts can only be removed while it is fallow)" }
 			end
-			if #corners < 3 then return { ok = true } end
-			local shape = FieldPlan.Shape(corners)
+			local new = { oid = plan.oid, kind = plan.kind, corners = {}, outline = plan.outline }
+			for _, c in ipairs(plan.corners) do
+				if c.x ~= x or c.z ~= z then new.corners[#new.corners + 1] = c end
+			end
+			for _, c in ipairs(plan.outline) do
+				if c.x == x and c.z == z then new.outline = {} end -- (else the post is still to be added to it)
+			end
+			after[i] = new
+			changed[#changed + 1] = new
+		end
+	end
+	for _, plan in ipairs(changed) do
+		if #plan.corners >= 3 then
+			local shape = FieldPlan.Shape(plan.corners)
 			if not shape then return { ok = false, reason = "the " .. KindOf(plan) .. "'s edges would cross" } end
-			local reason = Overlapped(plans, plan, shape)
-			return { ok = not reason, reason = reason }
+			local reason = Overlapped(after, plan, shape)
+			if reason then return { ok = false, reason = reason } end
 		end
 	end
 	return { ok = true }

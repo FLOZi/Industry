@@ -21,7 +21,7 @@ if (gadgetHandler:IsSyncedCode()) then
 --
 -- Public unit rules params, for gui_info_panel.lua:
 --   removable    1
---   anchorUnit   the unit it is a part of, which is selected once it has gone (as the parts of a
+--   anchorUnit   the unit it is a part of (-1: none), which is selected once it has gone (as the parts of a
 --                composite site have: production_sites.lua)
 --------------------------------------------------------------------------------
 
@@ -31,9 +31,8 @@ GG.Removable = {
 	Tell = function(obj, anchor)
 		if not obj.unitID then return end
 		Spring.SetUnitRulesParam(obj.unitID, "removable", 1, { public = true })
-		if anchor and anchor.unitID then
-			Spring.SetUnitRulesParam(obj.unitID, "anchorUnit", anchor.unitID, { public = true })
-		end
+		-- (said even if there is none: its anchor may have gone, and the ID be reused)
+		Spring.SetUnitRulesParam(obj.unitID, "anchorUnit", anchor and anchor.unitID or -1, { public = true })
 	end,
 }
 

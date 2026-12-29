@@ -281,6 +281,111 @@ test("a crop is lost only if the field is", function()
 	eq(gate.formed, false); eq(gate.state, 0); eq(gate.yield, 0)
 end)
 
+-- As the info panel's Remove button does; returns what the player is told, if it is refused
+local function remove(w, post)
+	local before = #w.replies
+	w.callAll("RecvLuaMsg", "indremove " .. post.unitID, 0)
+	return w.replies[before + 1]
+end
+local function param(w, obj, name) return w.G.Spring.GetUnitRulesParam(obj.unitID, name) end
+
+test("the Remove button takes a post away, but only from a fallow field", function()
+	local w, State, yard, place, spawn = started()
+	local gate, a, b = square(spawn, 1200, 1200)
+	eq(param(w, a, "removable"), 1); eq(param(w, a, "anchorUnit"), gate.unitID, "selected afterwards")
+	eq(param(w, gate, "removable"), nil, "the gate has no button")
+	remove(w, gate); truthy(State.Get(gate.oid))
+	for state = 1, 3 do
+		gate.state = state
+		truthy((remove(w, a) or ""):find("there is a crop in the field")); eq(#gate.posts, 4)
+	end
+	gate.state = 0
+	truthy(w.G.GG.SaveLoad.Restore(w.G.GG.SaveLoad.Capture()))
+	gate, a, b = State.Get(gate.oid), State.Get(a.oid), State.Get(b.oid)
+	eq(param(w, a, "removable"), 1, "still there after a load"); eq(param(w, a, "anchorUnit"), gate.unitID)
+	w.Step(400)
+	yard = State.Get(yard.oid)
+	local timber = yard.resources.timber
+	eq(remove(w, a), nil); eq(State.Get(a.oid), nil); truthy(gate.formed); eq(#gate.outline, 3 + 1)
+	-- too few corners: no field, and nothing left of it
+	eq(remove(w, b), nil); eq(gate.formed, false); eq(#gate.posts, 2); eq(#gate.furrows, 0)
+	w.Step(400)
+	eq(yard.resources.timber, timber, "no refund")
+	eq(next(w.features), nil, "no fence"); for _, mask in pairs(w.masks) do eq(mask, 1) end
+	local info
+	for _, m in ipairs(w.unsynced) do if m[1] == "SetUnitInfoEvent" and m[2] == gate.unitID then info = m[3] end end
+	truthy(not info:find("~bar"), "nor of its crop bar")
+	truthy(place("field_post", 1520, 1360)); w.StepUntil(function() return gate.formed end, 8000, "formed again")
+end)
+
+test("removing a post that would leave a mess is refused", function()
+	local w, State, yard, place, spawn = started()
+	-- the gate, a notch in the bottom side, and another field reaching up into it
+	local gate = spawn("field_gate", 1200, 1200)
+	spawn("field_post", 1520, 1200); spawn("field_post", 1520, 1520); spawn("field_post", 1200, 1520)
+	local notch = spawn("field_post", 1360, 1400)
+	eq(#gate.posts, 5)
+	local other = spawn("field_gate", 1300, 1700)
+	spawn("field_post", 1420, 1700); truthy(spawn("field_post", 1360, 1450)); truthy(other.formed)
+	truthy((remove(w, notch) or ""):find("it would overlap another field")); eq(#gate.posts, 5)
+	-- a post that keeps two edges apart
+	w, State, yard, place, spawn = started()
+	gate = spawn("field_gate", 1200, 1200)
+	local top = spawn("field_post", 1520, 1200)
+	spawn("field_post", 1520, 1520)
+	local inner = spawn("field_post", 1360, 1300) -- on the same side as `top` of a line from the gate to the last
+	spawn("field_post", 1250, 1560)
+	eq(#gate.posts, 5); truthy(gate.formed)
+	truthy((remove(w, top) or ""):find("the field's edges would cross")); eq(#gate.posts, 5)
+	eq(remove(w, inner), nil); eq(#gate.posts, 4)
+	eq(remove(w, top), nil, "nothing for it to cross now"); eq(#gate.outline, 3 + 1)
+end)
+
+test("a post that fields share goes from all of them at once, if they all allow it", function()
+	local w, State, yard, place, spawn, join = started()
+	-- side by side, sharing a fence with a kink in it that goes into the first
+	local one = spawn("field_gate", 1200, 1200)
+	local top, bottom = spawn("field_post", 1520, 1200), spawn("field_post", 1520, 1520)
+	spawn("field_post", 1200, 1520)
+	local kink = spawn("field_post", 1440, 1360)
+	local two = spawn("field_gate", 1840, 1360)
+	join(top); join(kink); join(bottom)
+	truthy(one.formed and two.formed); eq(#kink.fieldOids, 2); eq(#two.posts, 4)
+	eq(param(w, kink, "anchorUnit"), one.unitID, "the first of them")
+	two.state = 2
+	truthy((remove(w, kink) or ""):find("there is a crop in the field"), "either's crop will do")
+	two.state = 0
+	eq(remove(w, kink), nil, "the first grows only into what the second gives up")
+	eq(#one.outline, 4 + 1); eq(#two.outline, 3 + 1)
+	truthy(not dofile("LuaRules/Includes/fieldshape.lua").Overlap(one.outline, two.outline))
+	-- with the first gate gone the shared posts belong to the second, and the others to nobody
+	local loose = State.Get(one.posts[4])
+	w.G.Spring.DestroyUnit(one.unitID)
+	eq(param(w, top, "anchorUnit"), two.unitID); eq(param(w, loose, "anchorUnit"), -1, "none")
+	eq(remove(w, loose), nil); eq(State.Get(loose.oid), nil, "and can still be tidied away")
+end)
+
+test("a post can be removed while it is being built, and the field stays as it was", function()
+	local w, State, yard, place, spawn = started()
+	local gate = square(spawn, 1200, 1200); w.Step(400)
+	local fence = 0; for _ in pairs(w.features) do fence = fence + 1 end
+	local timber = yard.resources.timber
+	local first, second = place("field_post", 1360, 1100), place("field_post", 1620, 1360)
+	truthy(first and second); eq(param(w, first, "removable"), 1)
+	w.StepUntil(function() return first.readyToBuild end, 8000, "its timber")
+	truthy(not first.finished and not second.finished)
+	local outline = gate.outline
+	eq(remove(w, first), nil)
+	truthy(gate.formed, "still a field while it waits for the other"); eq(gate.outline, outline); eq(#gate.posts, 5)
+	local now = 0; for _ in pairs(w.features) do now = now + 1 end
+	eq(now, fence, "the fence is not touched")
+	w.StepUntil(function() return second.finished end, 8000, "the other"); eq(#gate.outline, 5 + 1)
+	w.Step(600)
+	eq(count(State, "task"), 0); eq(#yard.sites, 0)
+	eq(yard.resources.timber, timber - 2, "its timber is lost")
+	State.ForEach(function(o) if o.type == "worker" then eq(o:Stock("timber"), 0); truthy(o.idle) end end)
+end)
+
 -- A formed field with n workers, about to be sown
 local function lastBar(w, gate)
 	local text
