@@ -424,6 +424,16 @@ test("the masks are right after a load, and after the gadgets are reloaded", fun
 	eq(blocked(w), 0)
 end)
 
+test("a field that a load takes away leaves the claims of others alone, even with its old oid", function()
+	local w, State, yard, place, spawn = started()
+	local before = State.Serialize()
+	local gate = square(spawn, 1200, 1200)
+	truthy(State.Deserialize(before))
+	w.G.GG.BuildingMask.Claim("site " .. gate.oid, { 5 }, { 5 }, { bars = { "normal" } })
+	w.Step(60)
+	eq(blocked(w), 1, "the field's are gone, and the other is not")
+end)
+
 test("furrows leave room around trees and rocks, but not what doesn't block", function()
 	local w, State, yard, place, spawn = started()
 	local function field(features)

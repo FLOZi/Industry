@@ -386,58 +386,30 @@ local function SendPlans()
 	end
 end
 
--- BUILDING MASK
--- The engine lets a unit be placed on a map square only if the square's mask has every bit
--- of the unitdef's buildingMask. Squares start as 1. A unit with 0 can go anywhere: posts.
--- (Something with 2 could be built only on fields.) NOTE: there is no way to read a mask
--- back, so if anything else comes to set them, it will have to share this code.
-local MASK_NORMAL, MASK_FIELD = 1, 2
-local MASK_SQUARE = 16
+-- KEEPING BUILDINGS OFF
+-- Each field claims the map squares it covers (api_building_mask.lua): no ordinary building can go
+-- there. A unit whose buildingMask is 0 can go anywhere: posts. (Something with 2 could be built
+-- only on fields.)
+local FIELD_CLAIM = { bars = { "normal" }, gives = { "field" } }
 
--- Runtime only, and not reset by loading a game: covered[oid] = {outline, xs, zs}, and how
--- many fields cover each square, as neighbours overlap along a shared edge.
+-- covered[oid] = the outline that field's claim was made for. Runtime only, and not reset by
+-- loading a game
 local covered = {}
-local coverCount = {}
 
--- (The engine's Lua numbers are 32-bit floats, exact only up to 2^24: no bigger multiplier)
-local function SquareKey(x, z)
-	return x * 4096 + z
-end
+local function ClaimName(oid) return "field " .. oid end
 
 local function Uncover(oid)
-	local cover = covered[oid]
-	if not cover then return end
 	covered[oid] = nil
-	for i, x in ipairs(cover.xs) do
-		local z = cover.zs[i]
-		local key = SquareKey(x, z)
-		coverCount[key] = coverCount[key] - 1
-		if coverCount[key] == 0 then
-			coverCount[key] = nil
-			Spring.SetSquareBuildingMask(x, z, MASK_NORMAL)
-		end
-	end
+	GG.BuildingMask.Release(ClaimName(oid))
 end
 
 -- Keeps buildings off the field as it is now (or lets them back, if it has no outline), and
 -- fences it. justFormed: the fence goes up bit by bit; otherwise (after a load) all at once
 PostField.Protect = function(self, justFormed)
-	if covered[self.oid] and covered[self.oid].outline == self.outline then return end
-	Uncover(self.oid)
-	local cover = { outline = self.outline, xs = {}, zs = {} }
-	local xs, zs = FieldShape.Squares(self.outline, MASK_SQUARE)
-	for i, x in ipairs(xs) do
-		local z = zs[i]
-		if x >= 0 and z >= 0 and x < Game.mapSizeX / MASK_SQUARE and z < Game.mapSizeZ / MASK_SQUARE then
-			cover.xs[#cover.xs + 1], cover.zs[#cover.zs + 1] = x, z
-			local key = SquareKey(x, z)
-			coverCount[key] = (coverCount[key] or 0) + 1
-			if coverCount[key] == 1 then
-				Spring.SetSquareBuildingMask(x, z, MASK_FIELD)
-			end
-		end
-	end
-	covered[self.oid] = cover
+	if covered[self.oid] == self.outline then return end
+	covered[self.oid] = self.outline
+	local xs, zs = FieldShape.Squares(self.outline, GG.BuildingMask.SQUARE)
+	GG.BuildingMask.Claim(ClaimName(self.oid), xs, zs, FIELD_CLAIM)
 	Fence.Set(self.oid, self.outline, self:GateEdge(), justFormed)
 	self:FaceOut()
 end
@@ -901,7 +873,7 @@ function gadget:GameFrame(n)
 	for oid in pairs(covered) do
 		local field = State.Get(oid)
 		-- (or it has not formed in the loaded game: it may not tick, to see to this itself)
-		if not field or field.type ~= "postfield" or (#covered[oid].outline > 0 and not field.formed) then gone[#gone + 1] = oid end
+		if not field or field.type ~= "postfield" or (#covered[oid] > 0 and not field.formed) then gone[#gone + 1] = oid end
 	end
 	table.sort(gone)
 	for _, oid in ipairs(gone) do
@@ -912,7 +884,7 @@ function gadget:GameFrame(n)
 	end
 end
 
--- The engine remembers the masks when the gadgets are reloaded; the fields are forgotten
+-- When the gadgets are reloaded, fields and all, their fences would be left standing
 function gadget:Shutdown()
 	local oids = {}
 	for oid in pairs(covered) do oids[#oids + 1] = oid end

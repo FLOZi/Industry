@@ -14,6 +14,7 @@ Plain Lua, no dependencies. Run from the repository root with any Lua 5.1+ inter
     texlua tests/test_fields.lua     # gates, posts and field forming, against the stub engine
     texlua tests/test_unitdefs.lua   # the real unitdefs, run through the class system
     texlua tests/test_goods.lua      # the goods definitions
+    texlua tests/test_building_mask.lua # who may build on which ground
     texlua tests/test_gate_script.lua # the gate opening and shutting
     texlua tests/test_gui_fields.lua # the field post preview
     texlua tests/test_gfx_fields.lua # the furrow decals

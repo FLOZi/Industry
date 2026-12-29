@@ -12,6 +12,7 @@ local H = {}
 
 local GADGETS = {
 	"LuaRules/Gadgets/0_api_commands.lua",
+	"LuaRules/Gadgets/api_building_mask.lua",
 	"LuaRules/Gadgets/api_delay.lua",
 	"LuaRules/Gadgets/api_goods.lua",
 	"LuaRules/Gadgets/api_priorityQueue.lua",

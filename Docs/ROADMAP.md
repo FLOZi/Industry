@@ -197,7 +197,7 @@ Status: done, confirmed in the engine.
 
 - Placement rules for multi-part industrial sites. Decide first between `buildingMask` and
   Lua-side placement validation. (Fields now use the mask to keep buildings off, see
-  `production_fields.lua`: it is per map square, and Lua can set but not read it.)
+  `api_building_mask.lua`: it is per map square, and Lua can set but not read it.)
 - Design notes from the fields thread (its recommendations, not yet agreed). Fields already use
   both the mask and Lua (commits c65e05e, 3f45605):
   - Split: the mask answers "may this kind of building stand on this ground?" (field squares
@@ -208,10 +208,11 @@ Status: done, confirmed in the engine.
   - Limits: Lua can set the mask but not read it; it is per 16-elmo square and 16 bits; a unit's
     mask is fixed in its unitdef; `Spring.CreateUnit` ignores it (the starting town, loading and
     `ind_spawn` bypass it).
-  - Keeping them in step: one owner of the mask (move `Protect`, `Uncover` and `coverCount` out of
-    `production_fields.lua` into a shared module that counts each owner's claims and combines
-    their bits, before Phase 7 sets any); the mask is derived, never saved, and rebuilt from the
-    saved objects (cleared at the start of a load and in `Shutdown`); one pure rule function
+  - Keeping them in step: one owner of the mask (done: `api_building_mask.lua`. `GG.BuildingMask.Claim(owner,
+    xs, zs, { bars = {...}, gives = {...} })` and `Release(owner)` count the claims on each square
+    and combine them; fields use it, and a new kind of building is a line in its `BITS`); claims
+    are derived, never saved, so whoever makes one makes it again after a load and releases any
+    that are not in the loaded game (fields: `Protect` and the check in `GameFrame`); one pure rule function
     (`FieldPlan.Try`, in `LuaRules/Includes`) for both preview and order, with the position
     snapped the same way and facing included; the synced check has the final say.
   - Enforcement: the class's `Begin` returns nil to refuse (the yard's `AllowCommand` in
