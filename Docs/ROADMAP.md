@@ -121,17 +121,13 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
-- [ ] Builders cross a field without sticking at its posts or fence (the collision volumes now fit the
-      models; before, a rail had a sphere of up to 36 elmos)
-- [ ] Posts, gates and coppice markers are still easy to click on (`selectionVolume...`)
-- [ ] What folk carry is seen after an engine load (it was only drawn after a quick load)
-- [ ] A field with no workers stays fallow, and so its posts can be removed
-- [ ] When a field gets smaller or goes, nothing of its old furrows is still seen
 - [ ] Bricks and timber taken to a warehouse that the yard built are added to its stock (not urgent)
 
 Confirmed on 30 Dec 2026: a save made partway through felling and one made with goods in hand (quick and
 engine), a post that two fields share going from both, no building on a field after a load, the
-bakehouse's smoke, date stone and decal, and the mile marker.
+bakehouse's smoke, date stone and decal, the mile marker, builders crossing fields without sticking,
+clicking on posts and markers, carried goods seen after an engine load, a field with no workers staying
+fallow, and nothing left of a field's old shape.
 
 Confirmed on 29 Dec 2026: posts from the gate's menu (from a peg, the further of two gates, sharing a
 post), coppice markers and their Remove button, felling and planting, which features are trees, the
