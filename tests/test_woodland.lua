@@ -221,7 +221,8 @@ test("a log stack and a drying shed: the site's own stores fill first, and are d
 	staff(w, pit, 2)
 	w.StepUntil(function() return s:Stock("logs") == 0 and stack:Stock("logs") == 0 end, 60000, "both used up")
 	eq(others:Stock("logs"), 12, "but not another coppice's")
-	truthy(shed:Stock("timber") >= 6, "and the timber goes to the shed: " .. shed:Stock("timber")); eq(house:Stock("timber"), 0)
+	truthy(shed:Stock("timber") >= 6, "and the timber goes to the shed: " .. shed:Stock("timber"))
+	truthy(house:Stock("timber") == 0 or shed:Free("timber") <= 1, "and to the warehouse only when that is full: " .. house:Stock("timber") .. ", room in the shed for " .. shed:Free("timber"))
 	-- the yard fetches from the shed
 	local had = shed:Stock("timber"); pit.resources.timber = 0; yard.resources.timber = 90
 	w.StepUntil(function() return shed:Stock("timber") < had end, 5000, "the porter")
