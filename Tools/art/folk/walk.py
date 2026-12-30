@@ -13,14 +13,14 @@ def leg(F, side, y, z):
     ang = lambda v: np.arctan2(-v[1], -v[0])                       # 0 is straight down, plus is behind
     hip = np.arctan2(-z, -y) - np.arccos(np.clip((la * la + d * d - lb * lb) / (2 * la * d), -1, 1)); bend = np.pi - np.arccos(np.clip((la * la + lb * lb - d * d) / (2 * la * lb), -1, 1))
     t = hip - ang(a); return np.degrees(t), np.degrees(hip + bend - ang(b) - t)
-def pose(kind, F, t):
+def pose(kind, F, t, gait=None):
     """(turns, how far the hips drop) at t, 0 to 1, of the cycle"""
-    g = GAIT[kind]; J = F.joints; turns = {}; drop = -.42 - .16 * np.cos(4 * np.pi * (t - .02)) if kind == 'man' else -.3 - .12 * np.cos(4 * np.pi * (t - .02)); half = g['cycle'] * g['down'] / 2
+    g = gait or GAIT[kind]; J = F.joints; turns = {}; drop = -.42 - .16 * np.cos(4 * np.pi * (t - .02)) if kind == 'man' else -.3 - .12 * np.cos(4 * np.pi * (t - .02)); half = g['cycle'] * g['down'] / 2; drop -= g.get('low', 0); back = g.get('back', 0)
     for side, off in (('l', 0.), ('r', .5)):
         p = (t + off) % 1; hy, hz = J[side + 'thigh'][1][1:]; ay, az = J[side + 'foot'][1][1:]; L = sum(np.linalg.norm(np.subtract(J[side + a][1], J[side + b][1])[1:]) for a, b in (('thigh', 'leg'), ('leg', 'foot')))
         if p < g['down']: z = half * (1 - 2 * p / g['down']); y = 0.
         else: q = (p - g['down']) / (1 - g['down']); z = half * -np.cos(np.pi * q) - .5 * np.sin(2 * np.pi * q) * (half * .28); y = g['lift'] * np.sin(np.pi * q) ** .8 * (1.15 - .5 * q)
-        up = hy + drop - ay; reach = np.sqrt(max((L * .995) ** 2 - z * z, .1)); y = max(y, up - reach)        # on its toes, or its heel, if it can't reach
+        z -= back; up = hy + drop - ay; reach = np.sqrt(max((L * .995) ** 2 - z * z, .1)); y = max(y, up - reach)        # on its toes, or its heel, if it can't reach
         hip, knee = leg(F, side, -(up - y), z + (az - hz) * .0); pitch = (28 * np.clip((p - .36) / (g['down'] - .36), 0, 1) if p < g['down'] else 28 * np.clip(1 - (p - g['down']) / .16, 0, 1) - 16 * np.clip((p - .84) / .16, 0, 1)) - (16 * np.clip(1 - p / .07, 0, 1) if p < .07 else 0)
         turns[side + 'thigh'] = ('x', hip); turns[side + 'leg'] = ('x', knee); turns[side + 'foot'] = ('x', pitch - hip - knee)
         s = np.cos(2 * np.pi * p); turns[side + 'uparm'] = ('x', g['arm'] * s + 2); turns[side + 'loarm'] = ('x', -g['elbow'] * (1 - .75 * s))        # an arm goes with the other leg
@@ -59,6 +59,23 @@ def work(F):
         axe=[(18, {**on('l', -.8, .5), **on('r', -2.2, 1.1)}, dict(torso=-22, head=24)), (4, {}, {}), (6, {}, dict(torso=62, head=-34)), (7, {}, {})],
         saw=saw(F, False), pit=saw(F, True),
         plant=[(16, dict(torso=34, head=-6, luparm=-46, lloarm=-30, ruparm=-40, rloarm=-42), {}), (8, dict(ruparm=-62, rloarm=-14, torso=40), {}), (8, dict(ruparm=-40, rloarm=-42), {}), (8, dict(luparm=-60, lloarm=-14), {})])
+# Pushing: a walk bent to something heavy, both hands on it all the while. The only one is the windmill's tailpole, on
+# the ground behind it: how far from the post they walk, how high the middle of the pole is there, how much
+# higher an elmo nearer the post, how far in front of their feet it is, and half its width.
+# ../windmill/pushers.py puts the pieces they stand at in the model by these numbers, and checks them against it
+POLE = dict(out=103., high=9.28, slope=.26, ahead=6.4, half=.88)
+# low: how far the hips are let down; back: how far behind them the feet are; lean: of the body, and tilt: of the skirt, in degrees
+PUSH = dict(man=dict(cycle=8.6, down=.6, lift=.7, arm=0, elbow=0, sway=0, low=.55, back=1.5, lean=33), woman=dict(cycle=7.6, down=.6, lift=.6, arm=0, elbow=0, sway=0, low=.5, back=1.3, lean=30, tilt=9))
+def push(kind, F, left):
+    """the poses of one cycle, as (turns about x, how far the hips drop). left: 1 with the post on their left, -1 on their right"""
+    g = PUSH[kind]; J = {k: np.array(v[1], float) for k, v in F.joints.items()}; q = np.radians(g['lean']); ps = []
+    for i in range(KEYS):
+        turns, drop = pose(kind, F, i / KEYS, g); x = {n: v for n, (_, v) in turns.items() if n[1:] in ('thigh', 'leg', 'foot')}
+        for d, s in (('l', 1), ('r', -1)):
+            y, z = POLE['high'] + POLE['slope'] * s * left * J[d + 'hand'][0] * s - drop - J['torso'][1], POLE['ahead'] - POLE['half'] - J['torso'][2]
+            x.update(reach(F, 'torso', d, np.cos(q) * y + np.sin(q) * z, np.cos(q) * z - np.sin(q) * y))
+        x.update(torso=g['lean'], head=-.6 * g['lean'], **({'skirt': g['tilt']} if 'tilt' in g else {})); ps.append((x, drop))
+    return ps
 def keys(kind, F): return [pose(kind, F, i / KEYS) for i in range(KEYS)]
 def between(ks, t):
     i = int(t % 1 * KEYS); f = t % 1 * KEYS - i; (a, da), (b, db) = ks[i], ks[(i + 1) % KEYS]; return {n: (a[n][0], a[n][1] * (1 - f) + b[n][1] * f) for n in a}, da * (1 - f) + db * f
@@ -83,6 +100,8 @@ if __name__ == '__main__':
             for h in HOLD: f.write('\t\t\t%s = { %s },\n' % (h, ', '.join('%s = %.0f' % i for i in hold(figs[kind], h).items())))
             f.write('\t\t},\n\t\twork = { -- poses one after another, each taking so many frames; what is not named stays put\n')
             for w, ps in work(figs[kind]).items(): f.write('\t\t\t%s = {\n' % w + ('\t\t\t\tcycle = %d, -- all in step\n' % SAW['cycle'] if w in ('saw', 'pit') else '') + ''.join('\t\t\t\t{ frames = %d, x = { %s }, y = { %s } },\n' % (n, *(', '.join('%s = %.0f' % i for i in d.items()) for d in (x, y))) for n, x, y in ps) + '\t\t\t},\n')
+            f.write('\t\t},\n\t\tpush = { -- walking bent to a load: as the walk itself, with the hands on it\n')
+            for name, left in (('push_west', 1), ('push_east', -1)): f.write('\t\t\t%s = {\n\t\t\t\tcycle = %.4g,\n' % (name, PUSH[kind]['cycle']) + ''.join('\t\t\t\t{ drop = %.2f, x = { %s }, y = {} },\n' % (d, ', '.join('%s = %.1f' % i for i in x.items())) for x, d in push(kind, figs[kind], left)) + '\t\t\t},\n')
             f.write('\t\t},\n\t},\n')
         f.write('}\n')
     if '--film' not in sys.argv: sys.exit()

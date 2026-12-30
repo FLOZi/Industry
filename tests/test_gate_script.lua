@@ -170,14 +170,15 @@ u = Unit("Building.lua", four, { build = 0, name = "cottage" }); u.Run(100)
 check(u.build == 0.01, "a new site starts at 1%")
 
 -- Post_Mill.lua: the sails lean back, and turn while it works
-local mill = { base = 1, ["1"] = 2, ["2"] = 3, ["3"] = 4, ["4"] = 5, ["5"] = 6, buck = 7, shaft = 8 }
+local mill = { base = 1, ["1"] = 2, ["2"] = 3, ["3"] = 4, ["4"] = 5, ["5"] = 6, buck = 7, shaft = 8, push_west = 9, push_east = 10 }
 u = Unit("Post_Mill.lua", mill, { build = 1, name = "mill" })
 u.env.x_axis, u.env.z_axis = 1, 3
-u.env.Turn = function(p, axis, angle) u.lean = { p, axis, angle } end
+u.env.Turn = function(p, axis, angle) u.leans = u.leans or {}; u.leans[p] = { p, axis, angle }; u.lean = u.leans[8] end
 u.env.Spin = function(p, axis, speed) assert(p == 6 and axis == 3); u.spin = speed end
 u.env.StopSpin = function(p, axis) assert(p == 6 and axis == 3); u.spin = 0 end
 u.Run(100)
 check(u.lean and u.lean[1] == 8 and u.lean[2] == 1 and u.lean[3] < 0, "the shaft is tilted up at the front")
+check(u.leans[9][3] < -1.5 and u.leans[10][3] > 1.5 and u.leans[9][2] == 2, "whoever pushes faces the way the tail goes")
 check(not u.spin, "still, to begin with")
 u.env.SetWorking(false); u.Run(5000); check(not u.spin, "and while there is nothing to grind")
 u.env.SetWorking(true); check(u.spin and u.spin > 0, "turns when it grinds")
@@ -186,7 +187,7 @@ u.env.SetWorking(true); u.Run(3000); check(u.spin > 0, "back at work before the 
 u.env.SetWorking(false); u.Run(3000); check(u.spin > 0, "each break is counted from its own start")
 u.Run(2000); check(u.spin == 0, "stops in a long one")
 
--- and its body turns into the wind
+-- and its body turns into the wind, with someone to push it (test_tailpole.lua has the whole of that)
 local BUCK = 7
 local function Near(a, b) return math.abs((a - b + math.pi) % (2 * math.pi) - math.pi) < 1e-3 end
 local function Mill(facing, build)
@@ -198,6 +199,9 @@ local function Mill(facing, build)
 		u.angle[p] = angle
 		u.turns[#u.turns + 1] = { angle = angle, speed = speed }
 	end
+	u.env.Spring.UnitScript = { GetPieceRotation = function(p) return 0, (u.angle[p] or 0) % (2 * math.pi), 0 end }
+	-- someone is always there, and strong: it is where it is sent at once
+	function u.Push() u.env.OnCall(u.env.OnCall(nil)) end
 	u.env.Spin = function(_, _, speed) u.spin = speed end
 	u.env.StopSpin = function() u.spin = 0 end
 	-- What the engine does (CUnit::UpdateWind) when the wind comes from `from`, an angle from +z
@@ -205,6 +209,7 @@ local function Mill(facing, build)
 	function u.Blow(from)
 		local heading = ({ [0] = 0, 16384, 32767, -16384 })[facing] * math.pi / 32768
 		u.env.script.WindChanged((math.atan2 or math.atan)(math.sin(from), math.cos(from)) - heading, 0.001)
+		if u.build >= 1 then u.Push() end
 	end
 	-- which way the sails look, in the world
 	function u.Looks() return facing * math.pi / 2 + (u.angle[BUCK] or 0) end

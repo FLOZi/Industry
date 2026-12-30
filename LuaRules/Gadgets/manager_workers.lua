@@ -287,16 +287,17 @@ end
 
 -- Folk made on top of one another are pushed apart by the engine, at up to walking speed and without
 -- a word to their scripts. So: x, z if nobody is standing there, or else the nearest place that is
--- clear and can be walked to.
+-- clear and can be walked to. (self: a unit who may be standing there: their own is not in their way)
 local ELBOW_ROOM, FURTHEST_RING = 18, 3 -- elmos (they are 16 across); rings of places to try
-local function ClearSpot(x, z)
+local function ClearSpot(x, z, self)
 	local folkDefID = UnitDefNames[SEXES[1]].id
 	for ring = 0, FURTHEST_RING do
 		local places = math.max(ring * 6, 1)
 		for i = 1, places do
 			local angle = 2 * math.pi * i / places
 			local px, pz = x + ring * ELBOW_ROOM * math.sin(angle), z + ring * ELBOW_ROOM * math.cos(angle)
-			if #Spring.GetUnitsInCylinder(px, pz, ELBOW_ROOM - 1) == 0
+			local near = Spring.GetUnitsInCylinder(px, pz, ELBOW_ROOM - 1)
+			if (#near == 0 or (#near == 1 and near[1] == self))
 				and Spring.TestMoveOrder(folkDefID, px, Spring.GetGroundHeight(px, pz), pz) then
 				return px, pz
 			end
@@ -941,6 +942,7 @@ local function HelperRank(yard, worker)
 	local place = State.Get(worker.workplaceOid)
 	if not place or not place.finished or not place.idleWorkers[worker.oid] or place.porterOid == worker.oid then return nil end
 	if place == yard then return #yard.sites == 0 and 1 or nil end
+	if GG.Stations and GG.Stations.Busy(worker) then return nil end -- (pushing a windmill round)
 	if place.type == "home" then return nil end -- housekeepers are a kind of porter: of the home's food only
 	if place.priority < yard.priority then return 3 end
 	return nil

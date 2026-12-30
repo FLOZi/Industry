@@ -1,6 +1,6 @@
 -- How folk hold things. For each goods, or tool:
 --   at      the piece of their model it is drawn at: rshoulder, lshoulder, rhand, lhand, carry or back
---   pose    how they hold their arms (`hold` in folk_walk.lua), or for a tool, how they use it (`work` there)
+--   pose    how they hold their arms (`hold` in folk_walk.lua), or for a tool, how they use it (`work` or `push` there)
 --   models  shapes from carried_models.lua (made by Tools/art/carried/build.py)
 --   each    a shape for each one they have as well: loaf_1, loaf_2... up to however many there are
 -- Goods without an entry can be carried, but are not seen.
@@ -21,4 +21,6 @@ return {
 	-- at a station (production_stations.lua): what they work with is part of the building
 	saw = { at = "carry", pose = "saw", models = {} }, -- on top of the baulk
 	pit = { at = "carry", pose = "pit", models = {} }, -- and under it
+	push_west = { at = "carry", pose = "push_west", models = {} }, -- the windmill's tail, with the mill on their left
+	push_east = { at = "carry", pose = "push_east", models = {} }, -- and on their right
 }

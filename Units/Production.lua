@@ -39,6 +39,9 @@ local mill = Building:New{
 	collisionVolumeType		= "cylY",
 	collisionVolumeScales	= "60 93 60",
 	collisionVolumeOffsets	= "0 0 40",
+	-- whoever pushes it round (stations, below) is turned as their piece is, and outlives it
+	holdSteady			= true,
+	releaseHeld			= true,
 	-- worn ground: the cart apron at the door (+x), the way to the steps, and the arc behind it
 	-- where the tailpole is walked round
 	useBuildingGroundDecal		= true,
@@ -50,6 +53,12 @@ local mill = Building:New{
 		reserve = 1, -- squares kept clear round it for its parts (see production_sites.lua)
 		-- the roundhouse, in elmos from the middle of the footprint: where folk go to be at the mill
 		solid = { x = 0, z = 40, size = 64 },
+		-- when the wind changes one of its folk pushes the tail round, to the west or to the east (of a mill that
+		-- faces south): Post_Mill.lua says when, and production_stations.lua sees to it
+		stations = {
+			{ at = "push_west", pose = "push_west", called = true },
+			{ at = "push_east", pose = "push_east", called = true },
+		},
 		normaltex = "unittextures/post_mill_normal.png",
 		costs = {
 			bricks = 30,

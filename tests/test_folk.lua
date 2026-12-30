@@ -211,6 +211,15 @@ for defName, path in pairs(FILES) do
 		end
 	end
 
+	-- pushing is a walk too: all the same joints in every pose (test_tailpole.lua has them do it)
+	for pose, push in pairs(walk.push) do
+		check(push.cycle > 0 and #push == 6, pose .. ": as many poses as the walk")
+		for _, p in ipairs(push) do
+			for name in pairs(p.x) do check(has[name] and not seen[name] and push[1].x[name], defName .. " turns a joint: " .. name) end
+			for name in pairs(push[1].x) do check(p.x[name], pose .. ": in every pose: " .. name) end
+		end
+	end
+
 	-- an ordinary walk and stop, wherever the watch for pushes is in its round
 	for extra = 0, 7 do
 		u = Unit(defName, names)

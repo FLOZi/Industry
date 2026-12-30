@@ -84,6 +84,19 @@ The timber yard's models, and folk at their stations:
 - [x] Removing the pit with both in it leaves both alive and on the ground
 - [ ] Save and load while they saw: they come back beside it, and go in again
 
+The windmill is pushed round into the wind by one of its folk:
+- [ ] When the wind changes (looked at every 15 s; a change of less than 5 degrees in the mill is let be), one of the two walks to
+      the end of the tail and pushes it round, hands on the pole, facing the way it goes. The mill does not move before
+      they are there. Look at it both ways round, and with the mill at all four facings
+- [ ] Their feet do not slide, sink or float (it is level under the tail; on a steep slope look at the very ends of the arc),
+      and the legs stop with the tail. Too fast or too slow? (`TURN_SPEED` in `Scripts/Post_Mill.lua`: both go by it)
+- [ ] Done, they are let go where they stand and walk back to the mill: not stuck, not jumping, no steps on the spot
+- [ ] The other goes on working, and the sails turn as before. With both out fetching, or none, the mill waits
+- [ ] Nobody gets stuck on the way to the tail or behind the steps
+- [ ] Removing the mill in the middle of a push leaves them alive and on the ground
+- [ ] Save and load in the middle of a push: they are beside the tail and go on with it. Other mills are turned at once
+- [ ] The saw pit is as it was
+
 Composite sites (Phase 7). The windmill's only part, the Waterwheel, is disabled (not returned by
 `Units/Production.lua`) while the user is satisfied with composites; anything below that needs a part
 in the game waits for one to be enabled (add it back to the return table):

@@ -73,11 +73,19 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
 
 `post_mill.s3o`, after Stevington Windmill, is an example of moving parts and cut-outs:
 
-- Pieces: `base` > `1`, `2` and `buck` (empty) > `3`, `4` and `shaft` (empty) > `5`, the sails.
+- Pieces: `base` > `1`, `2` and `buck` (empty) > `3`, `4`, `shaft` (empty) > `5`, the sails, and
+  `push_west` and `push_east` (empty), where someone stands to push the tail round.
   They are upright in the model, so that they spin about z, and `Scripts/Post_Mill.lua` leans the
   shaft back. Turning `buck` turns the body with its steps, tailpole and sails.
 - The body turns slowly towards the wind once it is built (`script.WindChanged`), up to 35 degrees
   each way. The engine calls that only for units with a `windGenerator` in their unitdef.
+- It only turns while one of its own folk is there to push the tail (a station on call: see "Folk at work in a
+  building"). With nobody free it waits. One placed ready built, or loaded, is turned at once with nobody.
+- `TURN_SPEED` in `Scripts/Post_Mill.lua` (4 degrees a second: the end of the tail goes at 0.24 elmos a frame, where
+  folk walk at 0.6) is the only number for how fast: whoever pushes goes by how fast they are really taken.
+- `Tools/art/windmill/pushers.py` adds the two pieces to the model, without the Rhino file. Where they are, and how
+  high the pole is there, is `POLE` in `Tools/art/folk/walk.py`. If the tailpole changes, `pushers.py` says so.
+  `sheet.py` there draws them at it (`--film` too).
 - The footprint, 8 x 9, has room for the tail to swing: its end is 109 elmos from the post. So the
   post is not in the middle of the footprint but 40 elmos forward of it (the offsets of `1`, `2`
   and `buck`). Only the 4 x 4 under the roundhouse is solid. Folk can walk on the rest, and nothing
@@ -172,6 +180,15 @@ for producers). The saw pit has two. For each one:
 They are the building's own workers, attached with `Spring.UnitAttach`. Called away on an errand, they step out to where they
 came in from. Work that must keep time with something in the building has a `cycle`: everyone takes their place in it
 from the game's frame, so nothing is sent between them (`Scripts/Saw_Pit.lua` and the poses `saw` and `pit`).
+
+A station with `called = true` is **on call**: only wanted now and then, when the building's script says so (`OnCall` in
+`Scripts/Post_Mill.lua`; `production_stations.lua` says what the script has to have). It is on open ground, and whoever is
+nearest of the idle workers walks to it, is attached there, and is let go where they are when it is done. It is not a
+place at the work itself, so it makes no difference to how many can work there. (Keys in a unitdef's tables reach
+the game in small letters: `called`, not `onCall`.)
+
+Pushing is a walk of its own, `push` in `folk_walk.lua` (from `push()` in `walk.py`): the body bent, the hands on the thing,
+and the legs going by how far they are taken, so that the feet do not slide and stop when it does.
 
 ## The timber yard
 

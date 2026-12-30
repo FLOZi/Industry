@@ -41,13 +41,17 @@ local SUPPLY_TASK_NAME = "supply"
 
 
 -- The idle worker to send out next: one who is not at a station if there is one (production_stations.lua),
--- or else whoever has the last of them. Then the lowest oid, so the choice never depends on table order
+-- or else whoever has the last of them, and last of all one on the way to a station on call. Not one who is at
+-- such a station. Then the lowest oid, so the choice never depends on table order
 local function FirstIdleWorker(building)
 	local best, bestStation
 	for oid in pairs(building.idleWorkers) do
 		local worker = State.Get(oid)
 		local station = worker and worker._station and worker._station.index or math.huge
-		if not best or station > bestStation or (station == bestStation and oid < best) then
+		if building._sent and building._sent.oid == oid then station = 0 end
+		if worker and GG.Stations and GG.Stations.Busy(worker) then
+			-- leave them to it
+		elseif not best or station > bestStation or (station == bestStation and oid < best) then
 			best, bestStation = oid, station
 		end
 	end
@@ -161,6 +165,7 @@ end
 Producer.OnLoad = function(self)
 	Building.OnLoad(self)
 	self:SetPlaces()
+	if GG.Stations then GG.Stations.Resume(self) end
 end
 
 Producer.Begin = function(cls, defName, ...)
@@ -211,7 +216,7 @@ Producer.ShowWorking = function(self, working)
 end
 
 -- How many can be at the work itself: one for each station, if it has them (it takes two to a saw, and a
--- third has nothing to hold). Anyone more is there to fetch and carry
+-- third has nothing to hold). Anyone more is there to fetch and carry. (Stations on call are not among these)
 Producer.Hands = function(self)
 	local stations = GG.Stations and GG.Stations.Of(self)
 	return stations and #stations or math.huge

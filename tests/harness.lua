@@ -80,6 +80,10 @@ function H.New(opts)
 		-- only part of its footprint is solid, as the real windmill's
 		{ name = "tailmill", xsize = 16, zsize = 18, buildTime = opts.buildTime or 5, customParams = { object = "producer", costs = "{bricks=4}",
 			stores = "{wheat=6,flour=6}", recipe = "{inputs={wheat=2},output='flour',amount=1,work=6}", solid = "{x=0,z=40,size=64}" } },
+		-- and one whose tail is pushed round, over ground that can be walked on (test_tailpole.lua)
+		{ name = "pushmill", xsize = 16, zsize = 18, solidPart = { x = 0, z = 40, half = 32 }, buildTime = opts.buildTime or 5, customParams = { object = "producer", costs = "{bricks=4}",
+			stores = "{wheat=6,flour=6}", recipe = "{inputs={wheat=2},output='flour',amount=1,work=6}", solid = "{x=0,z=40,size=64}",
+			stations = "{{at='push_west',pose='push_west',called=true},{at='push_east',pose='push_east',called=true}}" } },
 		{ name = "bakery", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "producer", costs = "{bricks=4}",
 			stores = "{flour=6,bread=6}", recipe = "{inputs={flour=1},output='bread',amount=2,work=6}" } },
 		{ name = "bakehouse", xsize = 10, zsize = 6, buildTime = opts.buildTime or 5, customParams = { object = "producer", costs = "{bricks=4}",
@@ -169,12 +173,18 @@ function H.New(opts)
 		units[id] = nil
 		freeIDs[#freeIDs + 1] = id
 	end
-	-- an attached unit is where its piece is (here: at the middle of the building), and can't walk
-	S.GetUnitPieceMap = function() return { sawyer = 11, pitman = 12 } end
+	-- an attached unit is where its piece is (here: at the middle of the building, unless world.PiecePos says where:
+	-- (unitID, piece) -> x, y, z), and can't walk
+	S.GetUnitPieceMap = function() return { sawyer = 11, pitman = 12, push_west = 13, push_east = 14 } end
+	S.GetUnitPiecePosDir = function(id, piece) return world.PiecePos(id, piece) end
+	local function Hold(u)
+		if world.PiecePos and units[u.on] then u.x, u.y, u.z = world.PiecePos(u.on, u.piece) end
+	end
 	S.UnitAttach = function(id, passenger, piece)
 		local u, b = assert(units[passenger]), assert(units[id])
 		assert(piece, "no such piece")
 		u.on, u.piece, u.x, u.y, u.z, u.goal = id, piece, b.x, -9, b.z, nil
+		Hold(u)
 	end
 	S.UnitDetach = function(id) assert(units[id]); units[id].on, units[id].piece = nil, nil end
 	S.GetUnitTransporter = function(id) return units[id] and units[id].on end
@@ -320,7 +330,12 @@ function H.New(opts)
 	S.GetUnitMoveTypeData = function(id) return units[id] and { maxSpeed = units[id].maxSpeed or 1.6 } end
 	S.MoveCtrl = { SetRotation = function() end, SetRotationVelocity = function() end,
 		SetGroundMoveTypeData = function(id, key, value) if units[id] and key == "maxSpeed" then units[id].maxSpeed = value end end }
-	S.UnitScript = { GetScriptEnv = function() return nil end, CallAsUnit = function() end }
+	-- world.scripts[unitID] = the environment of its script, for tests that run some
+	world.scripts = {}
+	S.UnitScript = {
+		GetScriptEnv = function(id) return world.scripts[id] end,
+		CallAsUnit = function(id, fn, ...) if world.scripts[id] then return fn(...) end end,
+	}
 	S.GiveOrderToUnit = function(id, cmdID, params, options)
 		local u = units[id]
 		if not u then return false end
@@ -378,7 +393,12 @@ function H.New(opts)
 	-- Buildings block movement: a unit cannot step into another building's footprint
 	-- (it can leave one it already stands in), so it stops at the edge, as in the engine.
 	local function inFootprint(b, x, z)
-		local half = b.def.xsize * 4
+		local half, part = b.def.xsize * 4, b.def.solidPart
+		if part then
+			local dx, dz = part.x, part.z
+			for _ = 1, b.facing do dx, dz = dz, -dx end
+			return math.abs(x - b.x - dx) < part.half and math.abs(z - b.z - dz) < part.half
+		end
 		return math.abs(x - b.x) < half and math.abs(z - b.z) < half
 	end
 	local function blocked(u, x, z)
@@ -391,7 +411,12 @@ function H.New(opts)
 	end
 
 	local function stepUnit(u)
-		if u.on then assert(not u.order, "an order for someone who is attached") return end
+		if u.on then
+			assert(not u.order, "an order for someone who is attached")
+			assert(not u.goal, "sent somewhere while attached")
+			Hold(u)
+			return
+		end
 		-- move toward the goal that was set this frame
 		-- (a goal stays until it is reached or replaced, as in the engine)
 		local goal = u.goal

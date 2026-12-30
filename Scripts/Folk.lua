@@ -130,13 +130,21 @@ local function Each(pose, fn)
 	end
 end
 
--- Moves on to a pose of `work`, in this many frames, and stays in it
-local function Swing(pose, frames)
+-- Moves on to a pose of `work` or `push`, in this many frames, and stays in it
+local function Bend(pose, frames)
 	Each(pose, function(key, angle)
 		local change = math.abs(angle - (angles[key] or 0))
 		if change > 0 then TurnTo(key, angle, change * FPS / frames) end
 		angles[key], held[key] = angle, angle
 	end)
+	local change = math.abs((pose.drop or dropped) - dropped)
+	if change > 0 then
+		Move(pelvis, y_axis, pose.drop, change * FPS / frames)
+		dropped = pose.drop
+	end
+end
+local function Swing(pose, frames)
+	Bend(pose, frames)
 	Sleep(frames * FRAME_MS)
 end
 
@@ -154,6 +162,29 @@ local function WorkInStep(work)
 	end
 end
 
+-- Walking bent to something heavy that moves (the windmill's tail). They are attached to it, so the legs go by how
+-- far they are really taken: looked at in the last frame of each pose. If it stands still, so do they
+local function Push(push)
+	SetSignalMask(SIG_WORK)
+	local step = push.cycle / #push
+	local i, owed = 1, 0
+	Sleep(2 * FRAME_MS) -- (the engine puts them in their place first)
+	while true do
+		local x, _, z = Spring.GetUnitPosition(unitID)
+		Sleep(FRAME_MS)
+		local nx, _, nz = Spring.GetUnitPosition(unitID)
+		local speed = math.sqrt((nx - x) ^ 2 + (nz - z) ^ 2)
+		if speed > STILL then
+			i = i % #push + 1
+			local due = step / speed + owed -- whole frames, as in Walk
+			local frames = math.max(math.floor(due + 0.5), 2)
+			owed = math.max(due - frames, -1)
+			Bend(push[i], frames)
+			Sleep((frames - 1) * FRAME_MS)
+		end
+	end
+end
+
 -- Goes through the poses for as long as the work lasts. They may be walking all the while
 local function Work(work)
 	SetSignalMask(SIG_WORK)
@@ -165,13 +196,14 @@ local function Work(work)
 	end
 end
 
--- For what is in their hands: pose is one of `hold` in folk_walk.lua, or of `work` there, or nil for nothing.
+-- For what is in their hands: pose is one of `hold` in folk_walk.lua, or of `work` or `push` there, or nil for nothing.
 -- still: they have the tool, but are not at work with it yet
 function Carry(pose, still)
 	Signal(SIG_WORK)
 	local before = held
 	held = {}
-	local work = pose and walk.work[pose]
+	local push = pose and walk.push[pose]
+	local work = push or pose and walk.work[pose]
 	if work then
 		Each(work[1], function(key, angle) held[key] = angle end)
 	else
@@ -189,7 +221,11 @@ function Carry(pose, still)
 			angles[key] = 0
 		end
 	end
-	if work and not still then StartThread(work.cycle and WorkInStep or Work, work) end
+	if dropped ~= 0 and not push and not walking then
+		Move(pelvis, y_axis, 0, SETTLE_MOVE)
+		dropped = 0
+	end
+	if work and not still then StartThread(push and Push or work.cycle and WorkInStep or Work, work) end
 end
 
 -- Shows the pieces that go with this look, and hides the rest

@@ -255,6 +255,14 @@ do
 		check(t ~= nil, texture .. " exists")
 		if t then t:close() end
 	end
+	-- whoever pushes it round has a place on each side of the tail, and a way of doing it
+	check(defs.mill.holdsteady and defs.mill.releaseheld, "they face as they should, and live if it goes")
+	local stations = table.unserialize(serialize(defs.mill.customparams).stations)
+	check(#stations == 2 and not defs.mill.customparams.maxworkers, "two places, and still two workers")
+	for _, station in ipairs(stations) do
+		check(station.called == true and data:find(station.at .. "%z"), "wanted only now and then, at a piece it has: " .. station.at)
+		for who, walk in pairs(dofile("LuaRules/Configs/folk_walk.lua")) do check(walk.push[dofile("LuaRules/Configs/carried.lua")[station.pose].pose], who .. " can " .. station.pose) end
+	end
 	-- its solid part is where the roundhouse is, and its yardmap says the same
 	local x, z, map = defs.mill.footprintx, defs.mill.footprintz, defs.mill.yardmap
 	check(#map == x * z, "the mill's yardmap fits its footprint")

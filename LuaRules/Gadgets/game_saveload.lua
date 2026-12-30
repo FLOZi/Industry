@@ -89,7 +89,7 @@ function SaveLoad.Capture()
 		if obj.type == "worker" and obj.unitID then
 			local x, y, z = Spring.GetUnitPosition(obj.unitID)
 			if obj._station then -- inside a building: where they will step out to
-				x, z = obj._station.x, obj._station.z
+				x, z = obj:StepsOutAt()
 				y = Spring.GetGroundHeight(x, z)
 			end
 			if x then
