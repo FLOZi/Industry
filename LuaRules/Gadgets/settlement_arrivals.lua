@@ -129,7 +129,7 @@ local function Census()
 		elseif o.finished and o.unitID then
 			if o.type == "home" then
 				c.beds = c.beds + math.max(o.residentCount - o:ResidentCount(), 0)
-			elseif o.AssignWorker and o.type ~= "yard" and o.priority ~= 0 then -- (not hiring: no job on offer)
+			elseif o.TakesWorkers and o:TakesWorkers() and o.type ~= "yard" and o.priority ~= 0 then -- (not hiring: no job on offer)
 				c.jobs = c.jobs + math.max(o.maxWorkers - o.workerCount, 0)
 			end
 		end

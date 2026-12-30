@@ -21,7 +21,9 @@ if (gadgetHandler:IsSyncedCode()) then
 --   folk     everyone in the town
 --   beds     free places in finished homes
 --   filled   folk who have a workplace (a housekeeper's is her home)
---   empty    vacancies in finished workplaces (not the yard, see settlement_arrivals.lua)
+--   empty    every other place there is: in finished workplaces, the yard and those that are switched off
+--            (priority 0) included, and for a housekeeper in each home. So filled and empty are all the
+--            jobs in town. (Not all of them draw newcomers: see settlement_arrivals.lua)
 
 local State = GG.State
 local CHECK_FRAMES = 30
@@ -31,7 +33,7 @@ local last
 
 local function Report()
 	local c = GG.Arrivals.Census()
-	local folk, filled = 0, 0
+	local folk, filled, empty = 0, 0, 0
 	local byBuilding = {}
 	State.ForEach(function(o)
 		if o.type == "worker" and o.unitID then
@@ -41,6 +43,8 @@ local function Report()
 				filled = filled + 1
 				byBuilding[building.defName] = (byBuilding[building.defName] or 0) + 1
 			end
+		elseif o.TakesWorkers and (o:TakesWorkers() or o.type == "home" and o.finished and o.unitID) then
+			empty = empty + math.max(o.maxWorkers - o.workerCount, 0)
 		end
 	end)
 	-- jobless as Fill now counts them (homed, no workplace, no errand), not the pull's raw count
@@ -51,7 +55,7 @@ local function Report()
 	local jobs = {}
 	for _, name in ipairs(names) do jobs[#jobs + 1] = name .. "=" .. byBuilding[name] end
 	return string.format("folk=%d;beds=%d;filled=%d;empty=%d;jobless=%d;homeless=%d|%s",
-		folk, c.beds, filled, c.jobs, #free, c.homeless, table.concat(jobs, ";"))
+		folk, c.beds, filled, empty, #free, c.homeless, table.concat(jobs, ";"))
 end
 
 GG.TownReport = Report

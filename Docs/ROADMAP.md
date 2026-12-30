@@ -29,21 +29,21 @@ Worker allocation (Phase 7; the buttons crashed on first try, fixed in `fb17a10`
 - [x] Fill now takes a jobless person first, then an idle worker from a lower-priority
       building, never a housekeeper
 - [x] The priority survives a save and a load
-- [ ] Raising a building's priority also rebalances the existing workforce: with no one jobless,
+- [x] Raising a building's priority also rebalances the existing workforce: with no one jobless,
       a building with places empty draws idle workers (two per building every 3 seconds) from
       buildings of lower priority, without having to switch them off. Not a worker in the
       middle of a job, nor the porter; nothing moves between equal priorities
-- [ ] The census's "Jobless" and Fill now agree: the census counts only homed folk with no workplace
+- [x] The census's "Jobless" and Fill now agree: the census counts only homed folk with no workplace
       and no errand (the homeless are shown apart), and when the rest are out on a housekeeping
       errand Fill now says so
 
 New folk:
-- [ ] Finishing a cottage brings nobody: the folk who live in it are the starting town's and then
+- [x] Finishing a cottage brings nobody: the folk who live in it are the starting town's and then
       newcomers who walk in from the mile marker (`settlement_arrivals.lua`) and take a free bed.
       `ind_spawn cottage` still places one with its residents (a dev shortcut)
 
 Builder's yard crew:
-- [ ] How many work one site at once is the site's own (`Building:BuilderLimit()`): from its footprint,
+- [x] How many work one site at once is the site's own (`Building:BuilderLimit()`): from its footprint,
       ceil(sqrt(squares)) from 1 (a field post) to 9 (a big site, all but the porter): a cottage five, a
       windmill nine; `customParams.maxBuilders` in a unitdef overrides it. With ten workers and one
       big site, nine (not the porter) fetch and build at once. If they crowd it, set its `maxBuilders`.
@@ -53,15 +53,15 @@ Builder's yard crew:
       the yard's own idle folk when no site is waiting, then idle folk of a building of lower
       priority than the yard. Never a housekeeper (a kind of porter of the home's food only). They
       go home after, the porter stays the porter, and the rebalancing does not take them mid-trip.
-- [ ] Selecting a person shows "Occupation: works at <building> / housekeeper at <home> / jobless" and
+- [x] Selecting a person shows "Occupation: works at <building> / housekeeper at <home> / jobless" and
       "Residence: lives at <home> / homeless", and updates when they are hired, let go or rehoused
 - [ ] Housekeeping: with the housekeeper out, a jobless resident fetches the home's bread (one
       errand at a time) and is jobless again after; the labour pool does not hire them mid-errand
 
 Building sites (`gfx_sites.lua`):
-- [ ] A white outline of the footprint as soon as a building is placed, at all four facings, on a slope
+- [x] A white outline of the footprint as soon as a building is placed, at all four facings, on a slope
       too, and it does not flicker. Is it too strong next to a field's faint one? (`GroundLine.WHITE`)
-- [ ] A peg at three corners and a ranging rod with a flag at the fourth (the front left, seen from the south),
+- [x] A peg at three corners and a ranging rod with a flag at the fourth (the front left, seen from the south),
       lit, until the first delivery. Is the rod too thin from far off? (`Tools/art/sitemarks/build.py`)
 - [x] The rod's flag waves, more towards its free end, and light moves on it; seen from both sides. It flies
       downwind (the way chimney smoke drifts) and turns slowly when the wind changes, without a jump. Two sites'
@@ -76,13 +76,13 @@ Building sites (`gfx_sites.lua`):
 
 The timber yard's models, and folk at their stations:
 - [x] The shelter and saw pit go up in four stages, stand right at all four facings, and have their ground
-- [ ] Logs and timber appear and go with the stock (and still do at the builder's yard, whose script changed)
+- [x] Logs and timber appear and go with the stock (and still do at the builder's yard, whose script changed)
 - [x] Two sawyers: one on the baulk, one in the pit up to the chest, facing each other, hands on the saw and in
       time with it. (The pit has a third worker, who does the fetching and carrying, so that both are at the
       saw nearly all the time.) With one of them away, the other is on top
 - [x] Called away, they step out beside the pit and walk off at once: not stuck, not sliding, not walking on the spot
 - [x] Removing the pit with both in it leaves both alive and on the ground
-- [ ] Save and load while they saw: they come back beside it, and go in again
+- [x] Save and load while they saw: they come back beside it, and go in again
 
 The windmill is pushed round into the wind by one of its folk:
 - [ ] When the wind changes (looked at every 15 s; a change of less than 5 degrees in the mill is let be), one of the two walks to
@@ -123,9 +123,9 @@ Loading:
 - [ ] `ind_spawn` of a second yard: it has no goods (`ind_give` goes to the first yard), as expected
 
 Newcomers and the town:
-- [ ] Newcomers on a map other than Moro River arrive at the nearest map edge to the team start
-- [ ] The census's "jobs filled" counts the yard and housekeepers, "jobs empty" does not (a
-      known quirk; decide whether it matters)
+- [x] Newcomers on a map other than Moro River arrive at the nearest map edge to the team start
+- [ ] The census's "Jobs filled" and "Jobs empty" are every place in town between them: the yard, housekeepers
+      and buildings that are switched off count in both. (What draws newcomers is as it was: not those.)
 
 Confirmed on 29 Dec 2026: folk at work with their tools, stock in the hover tooltip, Phase 6 (starting town and newcomers), the census panel, the town
 name and its prompt, composite sites (placing from the mill's menu through the yard, the

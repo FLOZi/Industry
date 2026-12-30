@@ -193,11 +193,19 @@ test("the UI is told: folk, beds, jobs filled and empty, and who works where", f
 	w.Step(60)
 	local text
 	for _, m in ipairs(w.unsynced) do if m[1] == "SetTownCensusEvent" then text = m[2] end end
-	eq(text, "folk=12;beds=0;filled=12;empty=3;jobless=0;homeless=0|cottage=3;field_gate=4;log_buildersyard=3;mill=2")
+	eq(text, "folk=12;beds=0;filled=12;empty=10;jobless=0;homeless=0|cottage=3;field_gate=4;log_buildersyard=3;mill=2")
 	placeBuilding(w, "cottage", 1800, 1800)
 	w.Step(60)
 	for _, m in ipairs(w.unsynced) do if m[1] == "SetTownCensusEvent" then text = m[2] end end
 	truthy(text:find("beds=4"), text)
+	truthy(text:find("filled=12;empty=11;"), "a place for a housekeeper as well: " .. text)
+	-- every place is one or the other, whether or not the building is hiring
+	State.ForEach(function(o) if o.type == "yard" then o:SetPriority(0) end end)
+	truthy(w.G.GG.TownReport():find("empty=11;"), "switched off, but still empty")
+	local pull = Arrivals.Census().jobs
+	State.classes.coppice:Begin("woodmans_shelter", 2600, 0, 2600, 0, true)
+	truthy(w.G.GG.TownReport():find("empty=11;"), "no work at a shelter with no trees marked out")
+	eq(Arrivals.Census().jobs, pull, "nor does it draw anyone")
 end)
 
 print(("arrivals: %d passed, %d failed"):format(passed, failed))
