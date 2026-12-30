@@ -246,5 +246,31 @@ test("rebalancing never takes the housekeeper or porter, nor from a building of 
 	truthy(higher.workerCount >= had, "an equal priority is not taken from")
 end)
 
+test("the census's jobless are the folk Fill now can take; errands and the homeless are told apart", function()
+	local w, State = town(true)
+	busy(State)
+	local field = ofType(State, "postfield")[1]
+	field:SetPriority(5)
+	local function jobless() return tonumber(w.G.GG.TownReport():match("jobless=(%d+)")) end
+	local base = jobless()
+	-- a newcomer with no bed is homeless, not jobless: not shown, not hired
+	local newcomer = State.classes.worker:Begin(1500, 0, 1500)
+	eq(jobless(), base, "a homeless newcomer is not in the jobless count")
+	truthy(w.G.GG.TownReport():find("homeless=%d"), "report has homeless")
+	-- one with a bed and no work is jobless, and Fill now takes them
+	local home = rehouse(w, State, 0)
+	home:AddResident(newcomer)
+	eq(jobless(), base + 1)
+	-- the same, out on an errand: neither counted nor taken, and Fill now says why
+	newcomer.taskOid = 999999
+	eq(jobless(), base)
+	local ok, why = w.G.GG.Labour.FillNow(field)
+	if not ok then truthy(why:find("errand") or why:find("no one"), "a reason: " .. tostring(why)) end
+	newcomer.taskOid = nil
+	eq(jobless(), base + 1)
+	local free = w.G.GG.Labour.Jobless()
+	eq(#free, jobless(), "census and Fill now count the same folk")
+end)
+
 print(("labour: %d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

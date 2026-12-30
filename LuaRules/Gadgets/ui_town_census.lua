@@ -43,13 +43,15 @@ local function Report()
 			end
 		end
 	end)
+	-- jobless as Fill now counts them (homed, no workplace, no errand), not the pull's raw count
+	local free = GG.Labour and GG.Labour.Jobless() or {}
 	local names = {}
 	for name in pairs(byBuilding) do names[#names + 1] = name end
 	table.sort(names)
 	local jobs = {}
 	for _, name in ipairs(names) do jobs[#jobs + 1] = name .. "=" .. byBuilding[name] end
 	return string.format("folk=%d;beds=%d;filled=%d;empty=%d;jobless=%d;homeless=%d|%s",
-		folk, c.beds, filled, c.jobs, c.jobless, c.homeless, table.concat(jobs, ";"))
+		folk, c.beds, filled, c.jobs, #free, c.homeless, table.concat(jobs, ";"))
 end
 
 GG.TownReport = Report

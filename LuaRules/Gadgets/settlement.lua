@@ -231,13 +231,18 @@ local function Distance2(unitA, unitB)
 	return (ax - bx) ^ 2 + (az - bz) ^ 2
 end
 
+-- Folk with a home, no workplace and no errand: the ones Fill now and Employ can hire, and what
+-- the town census shows as jobless (the homeless are counted apart: they do not work until they
+-- have a bed). `errands` is how many more homed folk have no workplace but are out on an errand.
 local function Jobless()
-	local jobless = {}
+	local jobless, errands = {}, 0
 	State.ForEach(function(o)
-		if o.type == "worker" and o.homeOid and not o.workplaceOid and not o.taskOid and o.unitID then jobless[#jobless + 1] = o end
+		if o.type == "worker" and o.homeOid and not o.workplaceOid and o.unitID then
+			if o.taskOid then errands = errands + 1 else jobless[#jobless + 1] = o end
+		end
 	end)
 	table.sort(jobless, function(a, b) return a.oid < b.oid end)
-	return jobless
+	return jobless, errands
 end
 
 -- Priority 0 also lets go the workers a building has that are doing nothing (not one with a job
@@ -334,7 +339,8 @@ local function FillNow(building)
 	if not building.AssignWorker or not building:TakesWorkers() then return false, "that building takes no workers" end
 	if building.workerCount >= building.maxWorkers then return false, "it has all its workers" end
 	local best, bestD
-	for _, w in ipairs(Jobless()) do
+	local free, errands = Jobless()
+	for _, w in ipairs(free) do
 		local d = Distance2(w.unitID, building.unitID)
 		if not bestD or d < bestD then best, bestD = w, d end
 	end
@@ -344,12 +350,17 @@ local function FillNow(building)
 	end
 	-- no one is out of work: an idle worker from somewhere that matters less
 	local donor = Donor(building)
-	if not donor then return false, "no one is free to take on" end
+	if not donor then
+		if errands > 0 then
+			return false, ("the %d jobless %s out on an errand just now; try again in a moment"):format(errands, errands == 1 and "is" or "are")
+		end
+		return false, "no one is free to take on (no one is jobless, and no idle worker is at a building that matters less)"
+	end
 	TakeFrom(donor, building)
 	return true
 end
 
-GG.Labour = { Employ = Employ, FillNow = FillNow, Release = Release }
+GG.Labour = { Jobless = Jobless, Employ = Employ, FillNow = FillNow, Release = Release }
 
 -- From gui_info_panel.lua:  indprio <unitID> up | down | fill
 function gadget:RecvLuaMsg(msg, playerID)
