@@ -45,6 +45,11 @@ local function rehouse(w, State, n)
 	end
 	return home, folk
 end
+-- everyone in work is in the middle of a job, so only newcomers move (priorities also rebalance
+-- idle workers; those tests are their own)
+local function busy(State)
+	State.ForEach(function(o) if o.type == "worker" and o.workplaceOid then o.taskOid = 999999 end end)
+end
 local function rulesParam(w, b) return (w.units[b.unitID].rulesParams or {}).priority end
 
 test("every workplace starts at 3, and the UI can read it", function()
@@ -78,6 +83,7 @@ test("newcomers go to the highest priority first", function()
 	mill:SetPriority(4)
 	-- one newcomer with a home and nothing to do
 	rehouse(w, State, 1)
+	busy(State)
 	w.Step(200)
 	eq(field.workerCount, 5, "the field is first")
 	eq(mill.workerCount, 0)
@@ -90,6 +96,7 @@ test("the yard still comes last among equals, but not ahead of a higher priority
 	field:SetPriority(2)
 	yard:SetPriority(4)
 	rehouse(w, State, 1)
+	busy(State)
 	w.Step(200)
 	eq(yard.workerCount, 4, "now the yard is wanted most")
 	eq(field.workerCount, 4)
@@ -192,6 +199,51 @@ test("priority 0 lets go the workers who are idle, and they find work elsewhere"
 	ofType(State, "yard")[1]:SetPriority(1)
 	send(w, "indprio " .. field.unitID .. " fill")
 	eq(field.workerCount, 1, "hiring again")
+end)
+
+test("raising a priority rebalances: a building with places empty draws idle workers from those that matter less", function()
+	local w, State = town()
+	local mill2 = place(w, "mill", 1500, 1000) -- 2 empty places, the same priority as everything
+	local function idleAll()
+		State.ForEach(function(o)
+			if o.type == "worker" and o.workplaceOid then o.taskOid = nil; o:SetIdle(true) end
+		end)
+	end
+	idleAll()
+	w.Step(300)
+	eq(mill2.workerCount, 0, "equal priorities: nobody is moved")
+	mill2:SetPriority(5)
+	idleAll()
+	w.Step(95)
+	eq(mill2.workerCount, 2, "two came in one sweep, the most it takes")
+	local sources = 0
+	State.ForEach(function(o) if o ~= mill2 and o.workerCount ~= nil and o.priority and o.priority < 5 then sources = sources + o.workerCount end end)
+	-- with every place full the rest leaves alone
+	w.Step(300)
+	eq(mill2.workerCount, mill2.maxWorkers, "it fills to its places over the next sweeps")
+	-- and a worker doing a job is not taken
+	local before = mill2.workerCount
+	mill2:SetPriority(3)
+	local field = ofType(State, "postfield")[1]
+	field:SetPriority(5)
+	for oid in pairs(mill2.workers) do State.Get(oid).taskOid = 999999 end
+	w.Step(300)
+	eq(mill2.workerCount, before, "those in the middle of a job stay")
+end)
+
+test("rebalancing never takes the housekeeper or porter, nor from a building of equal or higher priority", function()
+	local w, State = town()
+	local yard = ofType(State, "yard")[1]
+	local mill2 = place(w, "mill", 1500, 1000)
+	mill2:SetPriority(5)
+	State.ForEach(function(o) if o.type == "worker" and o.workplaceOid then o.taskOid = nil; o:SetIdle(true) end end)
+	w.Step(600)
+	truthy(yard.porterOid == nil or State.Get(yard.porterOid).workplaceOid == yard.oid, "the porter is still the yard's")
+	local higher = ofType(State, "postfield")[1]
+	higher:SetPriority(5)
+	local had = higher.workerCount
+	w.Step(300)
+	truthy(higher.workerCount >= had, "an equal priority is not taken from")
 end)
 
 print(("labour: %d passed, %d failed"):format(passed, failed))

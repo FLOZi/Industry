@@ -190,7 +190,8 @@ end
 -- Building.priority): the highest first, the yard last among equals (it has room for ten, so
 -- would take everyone before the rest had a hand), then in the order they were made. Priority 0
 -- is "no workers": no new ones, it is not a job on offer (so it draws no newcomers), and the idle
--- ones it has are let go.
+-- ones it has are let go. A building with places empty that matters more than another draws that
+-- one's idle workers, two at a time each sweep (Employ), so the workforce follows the priorities.
 -- "Fill now" takes someone for a place at once: a jobless person if there is one, else an idle
 -- worker from a building of lower priority.
 
@@ -236,12 +237,32 @@ local function Release(building)
 	end
 end
 
-local function Employ()
-	for _, o in ipairs(Workplaces()) do
-		if o.priority == 0 and o.workerCount > 0 then Release(o) end
+-- An idle worker from a building that matters less than `building` (strictly lower priority),
+-- the nearest to it, or nil. Not one in the middle of a job, nor the porter.
+local function Donor(building)
+	local best, bestD
+	for _, other in ipairs(Workplaces()) do
+		if other ~= building and other.priority < building.priority then
+			for oid in pairs(other.idleWorkers) do
+				local w = State.Get(oid)
+				if w and w.unitID and not w.taskOid and oid ~= other.porterOid then
+					local d = Distance2(w.unitID, building.unitID)
+					if not bestD or d < bestD then best, bestD = w, d end
+				end
+			end
+		end
 	end
-	local jobless = Jobless()
-	if #jobless == 0 then return end
+	return best
+end
+
+local function TakeFrom(donor, building)
+	State.Get(donor.workplaceOid):UnassignWorker(donor.oid)
+	donor.workplaceOid = nil
+	building:AssignWorker(donor)
+end
+
+-- Buildings that are hiring, the most important first (the yard after the rest of its priority)
+local function Hiring()
 	local vacancies = {}
 	for _, o in ipairs(Workplaces()) do
 		if o.workerCount < o.maxWorkers and o.priority ~= 0 then vacancies[#vacancies + 1] = o end
@@ -252,16 +273,41 @@ local function Employ()
 		if ay ~= by then return by end
 		return a.oid < b.oid
 	end)
-	for _, building in ipairs(vacancies) do
-		while building.workerCount < building.maxWorkers and #jobless > 0 do
-			local best, bestD
-			for i, w in ipairs(jobless) do
-				local d = Distance2(w.unitID, building.unitID)
-				if not bestD or d < bestD then best, bestD = i, d end
+	return vacancies
+end
+
+local MOVES_PER_SWEEP = 2 -- how many a building that matters more draws from those that matter less, each time
+
+local function Employ()
+	for _, o in ipairs(Workplaces()) do
+		if o.priority == 0 and o.workerCount > 0 then Release(o) end
+	end
+	-- people out of work first, to the most important buildings
+	local jobless = Jobless()
+	if #jobless > 0 then
+		for _, building in ipairs(Hiring()) do
+			while building.workerCount < building.maxWorkers and #jobless > 0 do
+				local best, bestD
+				for i, w in ipairs(jobless) do
+					local d = Distance2(w.unitID, building.unitID)
+					if not bestD or d < bestD then best, bestD = i, d end
+				end
+				building:AssignWorker(table.remove(jobless, best))
 			end
-			building:AssignWorker(table.remove(jobless, best))
+			if #jobless == 0 then break end
 		end
-		if #jobless == 0 then return end
+	end
+	-- then, with no one left out of work, the places still empty in the most important buildings
+	-- draw idle workers from those that matter less, a few at a time, so that the workforce
+	-- follows the priorities without anything having to be switched off
+	for _, building in ipairs(Hiring()) do
+		local moved = 0
+		while moved < MOVES_PER_SWEEP and building.workerCount < building.maxWorkers do
+			local donor = Donor(building)
+			if not donor then break end
+			TakeFrom(donor, building)
+			moved = moved + 1
+		end
 	end
 end
 
@@ -274,26 +320,14 @@ local function FillNow(building)
 		local d = Distance2(w.unitID, building.unitID)
 		if not bestD or d < bestD then best, bestD = w, d end
 	end
-	if not best then
-		-- no one is out of work: an idle worker from somewhere that matters less
-		for _, other in ipairs(Workplaces()) do
-			if other ~= building and other.priority < building.priority then
-				for oid in pairs(other.idleWorkers) do
-					local w = State.Get(oid)
-					if w and w.unitID and not w.taskOid and oid ~= other.porterOid then
-						local d = Distance2(w.unitID, building.unitID)
-						if not bestD or d < bestD then best, bestD = w, d end
-					end
-				end
-			end
-		end
-		if best then
-			State.Get(best.workplaceOid):UnassignWorker(best.oid)
-			best.workplaceOid = nil
-		end
+	if best then
+		building:AssignWorker(best)
+		return true
 	end
-	if not best then return false, "no one is free to take on" end
-	building:AssignWorker(best)
+	-- no one is out of work: an idle worker from somewhere that matters less
+	local donor = Donor(building)
+	if not donor then return false, "no one is free to take on" end
+	TakeFrom(donor, building)
 	return true
 end
 
