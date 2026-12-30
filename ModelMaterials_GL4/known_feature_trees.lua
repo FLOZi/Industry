@@ -458,6 +458,11 @@ local knowntrees = {
 	treetype15 = 'tree',
 }
 
+-- (Industry: the Finnish pines, some 1700 of them on Moro River. A few of these names are guesses at the rest of the set)
+for _, which in ipairs({ "1", "2", "3", "big", "medium", "small", "tall", "old", "young", "var1", "var2", "var3", "weird1", "weird2", "weird3" }) do
+	knowntrees["finpine" .. which .. "hi"] = 'treePine'
+end
+
 -- Some sets come in two versions, artMapleBasicHi and artMapleBasicLo, and only the first are listed above.
 -- (Industry: Moro River has the others as well)
 local others = {}

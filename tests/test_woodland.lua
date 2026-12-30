@@ -65,7 +65,8 @@ local function count(coppice, state) return coppice:Count()[state] end
 test("which features are trees: those on the shaders' list, and nothing by guesswork", function()
 	local w = started()
 	local Is = w.G.GG.Woodland.IsTree
-	for _, name in ipairs({ "treetype3", "artMapleBasicLo", "artoakoldlo", "btreeblo-1", "ad0_aleppo_2", "AD0_Aleppo_2", "artoakbighi", "palmetto_1", "coppice_tree", "tree_oak_mature_1", "tree_hazel_pole_2" }) do truthy(Is(name), name) end
+	for _, name in ipairs({ "treetype3", "artMapleBasicLo", "finPine1Lo", "finPine2Lo", "finPineBigHi", "finPineMediumHi", "finPineSmallHi", "finPineTallHi", "finPineVar1Hi", "finPineVar1Lo", "finPineVar2Hi", "finPineVar2Lo",
+		"finPineWeird1Hi", "finPineWeird1Lo", "finPineWeird2Hi", "finPineWeird2Lo", "finPineWeird3Hi", "finPineWeird3Lo", "artoakoldlo", "btreeblo-1", "ad0_aleppo_2", "AD0_Aleppo_2", "artoakbighi", "palmetto_1", "coppice_tree", "tree_oak_mature_1", "tree_hazel_pole_2" }) do truthy(Is(name), name) end
 	for _, name in ipairs({ "rock3", "farmhouse", "pine_farmhouse", "ad0_bush_2_l", "ad0_bushes_l_1", "artbush1hi", "artBush1Lo", "fence_stake", "tree_oak_sapling_1", "tree_oak_felled", "tree_oak_growing_1", "tree_elm_mature_1" }) do
 		truthy(not Is(name), name)
 	end
@@ -368,7 +369,7 @@ test("a mixture of kinds: pine only for conifers, alder only by water", function
 		for k in pairs(n) do n[k] = n[k] / all end
 		return n
 	end
-	local plain, conifers = Wood("treetype0"), Wood("ad0_aleppo_2")
+	local plain, conifers = Wood("treetype0"), Wood("finpinebighi")
 	for kind, share in pairs({ oak = 0.38, birch = 0.25, ash = 0.14, hazel = 0.13, rowan = 0.10 }) do
 		truthy(math.abs(plain[kind] - share) < 0.08, kind .. " " .. plain[kind])
 	end
