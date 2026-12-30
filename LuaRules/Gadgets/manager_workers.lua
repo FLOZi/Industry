@@ -386,6 +386,25 @@ Worker.Assign = function(self, buildingOid)
 	self.workplaceOid = buildingOid
 	local home = State.Get(self.homeOid)
 	if home then home:SendInfo() end -- it lists where its residents work
+	self:SendInfo()
+end
+
+-- What a selected person shows under their name: where they work and where they live
+local function PlaceName(oid)
+	local place = State.Get(oid)
+	if not place then return nil end
+	local ud = UnitDefNames[place.defName]
+	return ud and ((ud.humanName and ud.humanName ~= "") and ud.humanName or ud.name) or place.defName
+end
+Worker.InfoLines = function(self)
+	local work, home = PlaceName(self.workplaceOid), PlaceName(self.homeOid)
+	local job = work and ((State.Get(self.workplaceOid).type == "home") and "housekeeper at " .. work or "works at " .. work)
+	return { "Occupation: " .. (job or "jobless"), "Residence: " .. (home and ("lives at " .. home) or "homeless") }
+end
+-- A person's place of work was let go: say so (the building has already sent its own list)
+Worker.Dismissed = function(self)
+	self.workplaceOid = nil
+	self:SendInfo()
 end
 -- Called when a loaded game has made this worker's unit again
 Worker.OnLoad = function(self)

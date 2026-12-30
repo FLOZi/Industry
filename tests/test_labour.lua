@@ -272,5 +272,31 @@ test("the census's jobless are the folk Fill now can take; errands and the homel
 	eq(#free, jobless(), "census and Fill now count the same folk")
 end)
 
+test("a person's info: occupation and residence, or jobless and homeless", function()
+	local w, State = town(true)
+	local function shown(worker)
+		local text
+		for _, m in ipairs(w.unsynced) do if m[1] == "SetUnitInfoEvent" and m[2] == worker.unitID then text = m[3] end end
+		return text
+	end
+	local lines = State.classes.worker:Begin(1000, 0, 1000):InfoLines()
+	eq(lines[1], "Occupation: jobless")
+	eq(lines[2], "Residence: homeless")
+	local home = ofType(State, "home")[4]
+	local person = State.classes.worker:Begin(1800, 0, 1800)
+	home:AddResident(person) -- (the home's housekeeper's place may be free: then they keep house)
+	truthy(shown(person):find("Residence: lives at", 1, true), shown(person))
+	local mill = ofType(State, "producer")[1]
+	local other = State.classes.worker:Begin(1800, 0, 1800)
+	home:AddResident(other)
+	if other.workplaceOid then State.Get(other.workplaceOid):UnassignWorker(other.oid); other:Dismissed() end
+	truthy(shown(other):find("Occupation: jobless", 1, true), shown(other))
+	mill.maxWorkers = mill.workerCount + 1
+	mill:AssignWorker(other)
+	truthy(shown(other):find("Occupation: works at", 1, true), shown(other))
+	mill:UnassignWorker(other.oid); other:Dismissed()
+	truthy(shown(other):find("Occupation: jobless", 1, true), shown(other))
+end)
+
 print(("labour: %d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

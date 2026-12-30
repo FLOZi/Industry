@@ -86,6 +86,7 @@ end
 -- others are free to take work wherever there is a vacancy.
 Home.AddResident = function(self, worker)
 	worker.homeOid = self.oid
+	worker:SendInfo()
 	self.residents[worker.oid] = true
 	if self.workerCount < self.maxWorkers and not worker.workplaceOid then
 		self:AssignWorker(worker)
@@ -255,7 +256,7 @@ local function Release(building)
 		local w = State.Get(oid)
 		if w and not w.taskOid and oid ~= building.porterOid then
 			building:UnassignWorker(oid)
-			w.workplaceOid = nil
+			w:Dismissed()
 		end
 	end
 end
@@ -280,7 +281,7 @@ end
 
 local function TakeFrom(donor, building)
 	State.Get(donor.workplaceOid):UnassignWorker(donor.oid)
-	donor.workplaceOid = nil
+	donor:Dismissed()
 	building:AssignWorker(donor)
 end
 

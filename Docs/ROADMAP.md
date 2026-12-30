@@ -53,6 +53,8 @@ Builder's yard crew:
       the yard's own idle folk when no site is waiting, then idle folk of a building of lower
       priority than the yard. Never a housekeeper (a kind of porter of the home's food only). They
       go home after, the porter stays the porter, and the rebalancing does not take them mid-trip.
+- [ ] Selecting a person shows "Occupation: works at <building> / housekeeper at <home> / jobless" and
+      "Residence: lives at <home> / homeless", and updates when they are hired, let go or rehoused
 - [ ] Housekeeping: with the housekeeper out, a jobless resident fetches the home's bread (one
       errand at a time) and is jobless again after; the labour pool does not hire them mid-errand
 
