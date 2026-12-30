@@ -594,7 +594,9 @@ end
 local Building = State.NewClass("building", Object)
 -- attributes
 Building.maxWorkers = 2 -- probably overriden by most buildings?
-Building.maxBuilders = 5 -- the yard's folk working one site at once (it was 2, so a yard of ten used two)
+-- How many of the yard's folk work one site at once belongs to the site: Building.BuilderLimit.
+-- maxBuilders is only an override (nil: not set), read before the unitdef's customParams.maxBuilders
+Building.maxBuilders = nil
 Building.workerCount = 0
 Building.buildTime = 0
 Building.buildLeft = 0
@@ -714,6 +716,25 @@ Building.ShowSite = function(self, again)
 	end
 end
 
+-- How many folk the yard puts on this site at once: a number of its own, not the yard's.
+--   1. self.maxBuilders, if set (an override on a class or object; tests use it)
+--   2. the unitdef's customParams.maxBuilders
+--   3. from the footprint: ceil(sqrt(area)) in 16-elmo squares, from 1 (a 1x1 field post) to
+--      MAX_BUILDERS = 9 (a yard of ten less the porter). 1x1 gets 1, 1x3 2, 2x2 2, 3x3 3, a 5x3
+--      bakehouse 4, a 6x3 cottage 5, an 8x9 windmill 9 (anything over 64 squares).
+-- Footprint area is xsize * zsize / 4: the unitdef's xsize and zsize are in 8-elmo squares.
+Building.MAX_BUILDERS = 9
+Building.BuilderLimit = function(self)
+	local limit = self.maxBuilders
+	local ud = UnitDefNames[self.defName]
+	if not limit and ud and ud.customParams then limit = tonumber(ud.customParams.maxBuilders) end
+	if not limit then
+		local area = ud and ud.xsize and ud.zsize and ud.xsize * ud.zsize / 4 or 1
+		limit = math.ceil(math.sqrt(area))
+	end
+	return math.max(1, math.min(math.floor(limit), self.MAX_BUILDERS))
+end
+
 -- Building site construction methods
 Building.BuildStep = function(self, amount)
 	local env = Spring.UnitScript.GetScriptEnv(self.unitID)
@@ -802,15 +823,15 @@ Yard.AddSite = function(self, siteOid)
 	local costsTask = Task:Create({
 		{cmd = "CMD_RETURN"}, -- first: loads are picked up at the yard, and an idle worker may be elsewhere
 		{cmd = "CMD_DELIVER", targetOid = siteOid},
-	}, site.maxBuilders, "costs")
+	}, site:BuilderLimit(), "costs")
 	costsTask.yardOid = self.oid
 	costsTask.siteOid = siteOid
 	site.costsTaskOid = costsTask.oid
-	AllocateIdleWorkers(self, costsTask, site.maxBuilders)
+	AllocateIdleWorkers(self, costsTask, site:BuilderLimit())
 
 	local buildTask = Task:Create({
 		{cmd = "CMD_BUILD", targetOid = siteOid},
-	}, site.maxBuilders, "build")
+	}, site:BuilderLimit(), "build")
 	buildTask.yardOid = self.oid
 	buildTask.siteOid = siteOid
 	site.buildTaskOid = buildTask.oid
@@ -863,21 +884,99 @@ Yard.Wanted = function(self, goods)
 	return math.min(wanted, self:Capacity(goods))
 end
 
--- Sends the porter for whatever the yard is shortest of, of what there is to be had. (A yard with
--- one worker sends him, when he has nothing to build.)
-Yard.Supply = function(self)
-	local porterOid = self.porterOid or (self.workerCount == 1 and #self.sites == 0 and next(self.idleWorkers)) or nil
-	if not porterOid or not self.idleWorkers[porterOid] or not GG.FindSource then return end
-	local best, bestShare, bestSource
+-- Goods the yard is short of that can be had, shortest first: { { goods, share, source }, ... }
+local function Shortages(yard)
+	local list = {}
 	for _, goods in ipairs(GG.Goods.List()) do
-		local wanted = self:Wanted(goods)
-		local share = wanted > 0 and (self:Stock(goods) + self:Incoming(goods)) / wanted or 1
-		if share < 1 and (not best or share < bestShare) then
-			local source = GG.FindSource(self, goods)
-			if source then best, bestShare, bestSource = goods, share, source end
+		local wanted = yard:Wanted(goods)
+		local share = wanted > 0 and (yard:Stock(goods) + yard:Incoming(goods)) / wanted or 1
+		if share < 1 then
+			local source = GG.FindSource(yard, goods)
+			if source then list[#list + 1] = { goods = goods, share = share, source = source } end
 		end
 	end
-	if best then GG.StartHaul(self, porterOid, self.oid, bestSource.oid, best) end
+	table.sort(list, function(a, b)
+		if a.share ~= b.share then return a.share < b.share end
+		return a.goods < b.goods
+	end)
+	return list
+end
+
+-- Temporary porters: while the porter is out, a yard badly short of something (below HELP_BELOW of
+-- what it wants) borrows a worker who has nothing to do, for one errand; they go home after (their
+-- task is the usual one-off haul, so taskOid is set and the labour pool's Donor leaves them be).
+-- At most one errand a goods, and HELPERS at once. Who, in order: the yard's own idle folk when no
+-- site is waiting for hands; the housekeepers, who have nothing else to do; idle folk of a building
+-- that matters less than the yard (a lower priority: the others are at work, idle is how a producer
+-- or a field works). Never the porter (the yard's or a home's), nor anyone with a task, nor the jobless.
+local HELP_BELOW = 0.5
+local HELPERS = 2
+
+local function HelperRank(yard, worker)
+	if worker.oid == yard.porterOid or worker.taskOid or not worker.idle or not worker.unitID then return nil end
+	local place = State.Get(worker.workplaceOid)
+	if not place or not place.finished or not place.idleWorkers[worker.oid] or place.porterOid == worker.oid then return nil end
+	if place == yard then return #yard.sites == 0 and 1 or nil end
+	if place.type == "home" then return 2 end
+	if place.priority < yard.priority then return 3 end
+	return nil
+end
+
+-- The best idle worker to borrow, or nil
+Yard.FindHelper = function(self)
+	local best, bestKey
+	State.ForEach(function(o)
+		if o.type == "worker" then
+			local rank = HelperRank(self, o)
+			if rank then
+				local x, _, z = Spring.GetUnitPosition(o.unitID)
+				local dx, dz = x - self.xyz[1], z - self.xyz[3]
+				local key = { rank, dx * dx + dz * dz, o.oid }
+				if not bestKey or key[1] < bestKey[1] or (key[1] == bestKey[1] and (key[2] < bestKey[2]
+					or (key[2] == bestKey[2] and key[3] < bestKey[3]))) then
+					best, bestKey = o, key
+				end
+			end
+		end
+	end)
+	return best
+end
+
+-- The borrowed errands in hand: { [goods] = true }, and how many
+local function HelperErrands(yard)
+	local goods, n = {}, 0
+	State.ForEach(function(o)
+		if o.type == "task" and o.helpsYardOid == yard.oid and not o.finished then
+			goods[o.helpsGoods] = true
+			n = n + 1
+		end
+	end)
+	return goods, n
+end
+
+-- Sends the porter for whatever the yard is shortest of, of what there is to be had. (A yard with
+-- one worker sends him, when he has nothing to build.) With the porter busy and a goods well short,
+-- an idle worker from elsewhere is borrowed for one trip (see above).
+Yard.Supply = function(self)
+	if not GG.FindSource then return end
+	local porterOid = self.porterOid or (self.workerCount == 1 and #self.sites == 0 and next(self.idleWorkers)) or nil
+	local short = Shortages(self)
+	if #short == 0 then return end
+	if porterOid and self.idleWorkers[porterOid] then
+		GG.StartHaul(self, porterOid, self.oid, short[1].source.oid, short[1].goods)
+		return
+	end
+	local busyGoods, n = HelperErrands(self)
+	if n >= HELPERS then return end
+	for _, entry in ipairs(short) do
+		if entry.share < HELP_BELOW and not busyGoods[entry.goods] then
+			local helper = self:FindHelper()
+			if not helper then return end
+			local task = GG.StartHaul(self, helper.oid, self.oid, entry.source.oid, entry.goods)
+			task.helpsYardOid, task.helpsGoods = self.oid, entry.goods
+			return
+		end
+	end
 end
 
 Yard.InfoLines = function(self)

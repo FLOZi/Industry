@@ -103,6 +103,9 @@ function H.New(opts)
 			stores = "{logs=4,timber=6}", recipe = "{inputs={logs=1},output='timber',amount=1,work=6}",
 			stations = "{{at='sawyer',pose='saw'},{at='pitman',pose='pit'}}" } },
 		{ name = "mill_wheel", xsize = 4, zsize = 4, minWaterDepth = 5, maxWaterDepth = 40, buildTime = opts.buildTime or 5, customParams = { object = "sitepart", partof = "anchormill", within = "12", costs = "{bricks=2}" } },
+		-- sites of other sizes, for how many builders each gets (test_yardcrew.lua)
+		{ name = "bigsite", xsize = 18, zsize = 18, buildTime = 600, customParams = { object = "building", costs = "{bricks=4}" } },
+		{ name = "crewsite", xsize = 4, zsize = 4, buildTime = 600, customParams = { object = "building", costs = "{bricks=4}", maxBuilders = "3" } },
 		{ name = "bigtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=25}" } },
 	}
 	G.UnitDefs, G.UnitDefNames = {}, {}

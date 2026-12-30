@@ -123,5 +123,81 @@ test("saved and loaded in the middle of a trip", function()
 	w.StepUntil(function() return yard:Stock("bricks") >= 100 end, 30000, "stocked")
 end)
 
+-- a cottage with its two residents; the housekeeper is the one with a workplace
+local function cottage(w, State, x, z)
+	local home = w.G.GG.ObjectFactory["home"]:Begin("cottage", x, 0, z, 0, true)
+	home:MoveIn()
+	local keeper
+	for oid in pairs(home.residents) do if State.Get(oid).workplaceOid == home.oid then keeper = State.Get(oid) end end
+	return home, keeper
+end
+local function helpTasks(State, yard)
+	local n = 0
+	State.ForEach(function(o) if o.type == "task" and o.helpsYardOid == yard.oid and not o.finished then n = n + 1 end end)
+	return n
+end
+
+test("temporary porters: with the porter out and the yard nearly bare, a housekeeper helps, then goes home", function()
+	local w, State, yard = started(2, 0, 0) -- the porter, and one idle man of the yard's own (borrowed first, for one goods)
+	local home, keeper = cottage(w, State, 1600, 1100)
+	w.Step(30)
+	local porter = yard.porterOid
+	truthy(porter, "a porter")
+	local helped
+	for _ = 1, 400 do
+		w.Step(10)
+		local t = State.Get(keeper.taskOid)
+		if t then helped = t; break end
+	end
+	truthy(helped and helped.name == "supply" and helped.helpsYardOid == yard.oid, "the housekeeper was borrowed for an errand")
+	eq(keeper.workplaceOid, home.oid, "and is still the housekeeper")
+	eq(yard.porterOid, porter, "the porter stays the porter")
+	w.StepUntil(function() return keeper.taskOid == nil and keeper.idle end, 4000, "back and idle")
+	truthy(home.idleWorkers[keeper.oid], "idle at home again")
+	truthy(yard.workers[porter] and not yard.workers[keeper.oid], "never joined the yard")
+end)
+
+test("temporary porters: never the porter, never one with a job in hand, one errand a goods", function()
+	local w, State, yard = started(3, 0, 0)
+	cottage(w, State, 1600, 1100); cottage(w, State, 1700, 1200); cottage(w, State, 1800, 1300)
+	w.Step(30)
+	local peak = 0
+	for _ = 1, 200 do
+		w.Step(10)
+		peak = math.max(peak, helpTasks(State, yard))
+		local t = State.Get(State.Get(yard.porterOid).taskOid)
+		truthy(not t or not t.helpsYardOid, "the porter's own errands are not helper errands")
+	end
+	truthy(peak >= 1 and peak <= 2, "helper errands at once: " .. peak)
+end)
+
+test("temporary porters: a worker on an errand is not taken by the labour pool's rebalancing", function()
+	local w, State, yard = started(1, 0, 0) -- his one man hauls; nobody else of the yard's is free
+	local mill = w.G.GG.ObjectFactory["producer"]:Begin("mill", 1300, 0, 1300, 0, true)
+	mill:SetPriority(1) -- matters less than the yard (3): its idle man may be borrowed
+	local man = State.classes.worker:Begin(1310, 0, 1310)
+	mill:AssignWorker(man)
+	local rival = w.G.GG.ObjectFactory["producer"]:Begin("mill", 1500, 0, 1500, 0, true)
+	rival:SetPriority(5)
+	w.StepUntil(function() return man.taskOid ~= nil end, 4000, "the mill's man is borrowed")
+	truthy(State.Get(man.taskOid).helpsYardOid == yard.oid)
+	for _ = 1, 10 do w.G.GG.Labour.Employ(); w.Step(5) end
+	eq(man.workplaceOid, mill.oid, "not drawn off to the rival while on the errand")
+	w.StepUntil(function() return man.taskOid == nil end, 8000, "errand over")
+end)
+
+test("temporary porters: saved and loaded in the middle of an errand, they finish it and go home", function()
+	local w, State, yard = started(2, 0, 0)
+	local home, keeper = cottage(w, State, 1600, 1100)
+	w.Step(30)
+	w.StepUntil(function() return keeper.taskOid ~= nil end, 4000, "borrowed")
+	local oid = keeper.oid
+	truthy(w.G.GG.SaveLoad.Restore(w.G.GG.SaveLoad.Capture()))
+	keeper = State.Get(oid)
+	w.StepUntil(function() return keeper.taskOid == nil and keeper.idle end, 8000, "errand finished after the load")
+	eq(keeper.workplaceOid, State.Get(keeper.homeOid).oid)
+	truthy(State.Get(keeper.homeOid).idleWorkers[oid], "idle at home")
+end)
+
 print(("porter: %d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

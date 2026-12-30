@@ -40,9 +40,17 @@ New folk:
       `ind_spawn cottage` still places one with its residents (a dev shortcut)
 
 Builder's yard crew:
-- [x] With ten workers and one big site placed, up to five (not the porter) fetch and build at once
-      (it was two: `Building.maxBuilders`); with two sites placed the other four work on the second.
-      If they crowd the site, lower `Building.maxBuilders`. `ind_sites` shows "carriers n/5"
+- [ ] How many work one site at once is the site's own (`Building:BuilderLimit()`): from its footprint,
+      ceil(sqrt(squares)) from 1 (a field post) to 9 (a big site, all but the porter): a cottage five, a
+      windmill nine; `customParams.maxBuilders` in a unitdef overrides it. With ten workers and one
+      big site, nine (not the porter) fetch and build at once. If they crowd it, set its `maxBuilders`.
+      `ind_sites` shows "carriers n/limit"
+- [ ] Temporary porters: with the porter out on a trip and the yard under half of a goods it wants
+      (and a source for it), an idle worker is borrowed for one trip (at most two at once, one a goods):
+      the yard's own idle folk when no site is waiting, then housekeepers, then idle folk of a
+      building of lower priority than the yard. They go home after, the porter stays the porter, and
+      the rebalancing does not take them mid-trip. Is the pace right? Does it look odd, a housekeeper
+      carrying bricks?
 
 Building sites (`gfx_sites.lua`):
 - [ ] A white outline of the footprint as soon as a building is placed, at all four facings, on a slope
