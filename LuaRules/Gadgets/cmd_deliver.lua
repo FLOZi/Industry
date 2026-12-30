@@ -126,7 +126,8 @@ local function WhatIsNear(unitID, x, z, radius)
 	for _, id in ipairs(GetUnitsInCylinder(x, z, radius) or {}) do
 		if id ~= unitID then
 			local ud = UnitDefs[GetUnitDefID(id)]
-			near[#near + 1] = (ud and ud.name or "?") .. "#" .. id
+			local ux, _, uz = GetUnitPosition(id)
+		near[#near + 1] = string.format("%s#%d at (%.0f, %.0f)", ud and ud.name or "?", id, ux or -1, uz or -1)
 		end
 	end
 	return #near > 0 and table.concat(near, ", ", 1, math.min(#near, 12)) or "nothing"

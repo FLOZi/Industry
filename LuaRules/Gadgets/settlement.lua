@@ -111,11 +111,17 @@ Home.AddResident = function(self, worker)
 end
 
 -- The residents it comes with turn up just outside it: the middle of a solid building is no
--- place to start
+-- place to start. South of it, clear of its footprint as it is turned (a cottage turned east or west is
+-- twice as deep as one turned north or south, and used to leave them 8 elmos from its wall: crowded
+-- there, they were pushed into it and could not path out), and spread along it, not stacked.
+local MOVE_IN_MARGIN, MOVE_IN_SPACING = 28, 20
 Home.MoveIn = function(self)
 	local ud = UnitDefNames[self.defName]
-	local x, z = self.xyz[1], self.xyz[3] + math.max(ud.xsize, ud.zsize) * 4 + 8
-	for _ = 1, self.residentCount do
+	local halfZ = ((self.facing or 0) % 2 == 1 and ud.xsize or ud.zsize) * 4
+	local n = self.residentCount
+	for i = 1, n do
+		local x = self.xyz[1] + (i - (n + 1) / 2) * MOVE_IN_SPACING
+		local z = self.xyz[3] + halfZ + MOVE_IN_MARGIN
 		local worker = State.classes.worker:Begin(x, Spring.GetGroundHeight(x, z), z)
 		if not worker then break end
 		self:AddResident(worker)

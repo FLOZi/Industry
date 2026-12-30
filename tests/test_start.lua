@@ -110,6 +110,23 @@ test("no building stands on another", function()
 	end
 end)
 
+test("residents start clear of their cottage, however it is turned, and not stacked", function()
+	local w, State = town()
+	for _, home in ipairs(ofType(State, "home")) do
+		local hx, hz = 48, 24
+		if home.facing % 2 == 1 then hx, hz = hz, hx end
+		local seen = {}
+		for oid in pairs(home.residents) do
+			local f = State.Get(oid)
+			local x, z = f.xyz[1], f.xyz[3]
+			truthy(math.abs(x - home.xyz[1]) >= hx + 16 or math.abs(z - home.xyz[3]) >= hz + 16,
+				"folk " .. oid .. " is 16 elmos or more from the walls of the cottage turned " .. home.facing)
+			truthy(not seen[x .. "," .. z], "not on the same spot as another")
+			seen[x .. "," .. z] = true
+		end
+	end
+end)
+
 test("the field is formed (a rectangle, not a square), and nothing is owed to any building", function()
 	local w, State = town()
 	local gate = ofType(State, "postfield")[1]
