@@ -321,6 +321,7 @@ Worker.Begin = function(cls, x, y, z)
 	Spring.SetUnitTooltip(worker.unitID, worker.name)
 	worker.look = GG.Folk.looks.Random(worker.defName)
 	worker:Dress()
+	worker:SendInfo() -- (so even someone with no work and no home says so)
 	return worker
 end
 
@@ -394,7 +395,11 @@ local function PlaceName(oid)
 	local place = State.Get(oid)
 	if not place then return nil end
 	local ud = UnitDefNames[place.defName]
-	return ud and ((ud.humanName and ud.humanName ~= "") and ud.humanName or ud.name) or place.defName
+	if not ud then return place.defName end
+	-- as the panel names a unit: its description ("Windmill"), else its human name, else its own name
+	if ud.tooltip and ud.tooltip ~= "" then return ud.tooltip end
+	if ud.humanName and ud.humanName ~= "" then return ud.humanName end
+	return ud.name
 end
 Worker.InfoLines = function(self)
 	local work, home = PlaceName(self.workplaceOid), PlaceName(self.homeOid)

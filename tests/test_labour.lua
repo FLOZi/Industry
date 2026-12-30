@@ -279,7 +279,9 @@ test("a person's info: occupation and residence, or jobless and homeless", funct
 		for _, m in ipairs(w.unsynced) do if m[1] == "SetUnitInfoEvent" and m[2] == worker.unitID then text = m[3] end end
 		return text
 	end
-	local lines = State.classes.worker:Begin(1000, 0, 1000):InfoLines()
+	local newcomer = State.classes.worker:Begin(1000, 0, 1000)
+	truthy(shown(newcomer) and shown(newcomer):find("Occupation: jobless", 1, true), "sent as soon as they exist")
+	local lines = newcomer:InfoLines()
 	eq(lines[1], "Occupation: jobless")
 	eq(lines[2], "Residence: homeless")
 	local home = ofType(State, "home")[4]
