@@ -112,7 +112,7 @@ check(gate.footprintx == 3 and gate.footprintz == 3 and gate.yardmap:gsub("%s", 
 check(post.buildingmask == 0, "a post can go on a field")
 check(post.customparams.partof == "field_gate", "and is chosen from the gate's menu")
 for name, def in pairs(defs) do
-	check(name == "field_post" or name == "mill_waterwheel" or name == "saw_pit" -- (which SitePart.Begin keeps off fields)
+	check(name == "field_post" or name == "saw_pit" -- (which SitePart.Begin keeps off fields)
 		or name == "coppice_marker" -- (FieldPlan.Try does)
 		or (def.buildingmask or 1) == 1, name .. " can't be built on a field")
 end
@@ -367,11 +367,16 @@ check(fences == 16, "a stake, and rails of every length from 4 to 32")
 -- A composite site's parts. The yard builds them: an anchor has a yardmap, and a building with
 -- a yardmap and build options is a factory to the engine, so it has none
 do
-	local shed = defs.mill_waterwheel
-	check(shed and shed.customparams.object == "sitepart" and shed.customparams.partof == "mill", "the waterwheel is a part of the mill")
-	check(shed and tonumber(shed.customparams.within) == 12 and shed.customparams.nobuild, "with a range, and not in the yard's menu")
-	check(shed and shed.minwaterdepth == 5 and shed.maxwaterdepth == 40 and not shed.customparams.touches, "in a stream, not against the mill")
-	check(defs[shed and shed.customparams.partof], "and its anchor is a unitdef")
+	-- The windmill's test part, mill_waterwheel, is disabled (Units/Production.lua does not return
+	-- it), so there are no checks of its rules here; add them back with it. Any part that is
+	-- in the game still has to belong to a unitdef that is there, and be kept out of the yard's menu.
+	check(defs.mill_waterwheel == nil, "the waterwheel is disabled: it is not in the game")
+	for name, def in pairs(defs) do
+		if def.customparams and def.customparams.object == "sitepart" then
+			check(defs[def.customparams.partof], name .. "'s anchor is a unitdef")
+			check(def.customparams.nobuild, name .. " is not in the yard's menu")
+		end
+	end
 	local post = {}
 	for name, def in pairs(defs) do post[name] = def end
 	local saved = UnitDefs
@@ -382,7 +387,12 @@ do
 	if ok then
 		local function has(list, name) for _, v in ipairs(list or {}) do if v == name then return true end end end
 		check(post.mill.buildoptions == nil and not post.mill.builder, "the mill is not a builder: with a yardmap it would be a factory")
-		check(has(post.log_buildersyard.buildoptions, "mill") and has(post.log_buildersyard.buildoptions, "mill_waterwheel"), "the yard builds the part (the build menu hides it there, and offers it from the anchor)")
+		check(has(post.log_buildersyard.buildoptions, "mill") and not has(post.log_buildersyard.buildoptions, "mill_waterwheel"), "the yard builds the mill, and no part of it while the waterwheel is disabled")
+		for name, def in pairs(post) do
+			if def.customparams and def.customparams.object == "sitepart" then
+				check(has(post.log_buildersyard.buildoptions, name), "the yard builds the part " .. name .. " (the build menu hides it there, and offers it from the anchor)")
+			end
+		end
 	end
 end
 

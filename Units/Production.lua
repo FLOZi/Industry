@@ -71,13 +71,17 @@ local mill = Building:New{
 -- selected, not in the yard's menu, and placed within 12 squares of it. It has to stand in the
 -- water, a stream a few elmos deep (the unitdef's own depth tags, which the engine checks). A
 -- placeholder: it uses the test model until there is art for a real part.
+--
+-- DISABLED: a test part, defined here but not in the table returned at the end of the file, so
+-- it is not in the game and the windmill has no part. To re-enable it, add it back to that table:
+--   ["mill_waterwheel"] = mill_waterwheel,
 local mill_waterwheel = Building:New{
 	description			= "Waterwheel",
 	objectName			= "building/test.s3o",
 	buildTime			= 30,
 	footprintX			= 1,
 	footprintZ			= 3,
-	yardmap				= SolidYardmap(3, 3),
+	yardmap				= SolidYardmap(1, 3), -- footprintX x footprintZ
 	buildingMask		= 0, -- can go on the ground the mill reserves (production_sites.lua)
 	--minWaterDepth		= 5, -- in water at least this deep, but a stream, not the deep
 	--maxWaterDepth		= 40,
@@ -190,5 +194,5 @@ return lowerkeys({
 	["mill"] = mill,
 	["bakehouse"] = bakehouse,
 	["bakery"] = bakery,
-	["mill_waterwheel"] = mill_waterwheel,
+	-- ["mill_waterwheel"] = mill_waterwheel, -- disabled test part (see above)
 })

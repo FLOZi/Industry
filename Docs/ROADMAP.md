@@ -7,7 +7,7 @@ the stable-ID / state-table refactor; reorder freely.
 
 Playable: the builder's yard, fields (gate and posts), a windmill, bakehouse, warehouse, cottage
 and terrace, and folk who fetch, build, produce, eat and get hungry. A HUD (info panel, build
-menu, goods totals) and save/load work in the engine. Phases 0-7 are done (some of Phase 7 is still being ticked off in "To confirm in the engine").
+menu, goods totals) and save/load work in the engine. Phases 0-6 are done. Phase 7 is nearly done: composites are working, and worker allocation now also rebalances the existing workforce (to confirm in the engine).
 
 Placeholder art: the warehouse uses `test.s3o`; the terrace has an
 untextured model; their build pictures are name-text images. See `Docs/ART.md`.
@@ -29,6 +29,10 @@ Worker allocation (Phase 7; the buttons crashed on first try, fixed in `fb17a10`
 - [x] Fill now takes a jobless person first, then an idle worker from a lower-priority
       building, never a housekeeper
 - [x] The priority survives a save and a load
+- [ ] Raising a building's priority also rebalances the existing workforce: with no one jobless,
+      a building with places empty draws idle workers (two per building every 3 seconds) from
+      buildings of lower priority, without having to switch them off. Not a worker in the
+      middle of a job, nor the porter; nothing moves between equal priorities
 
 Builder's yard crew:
 - [x] With ten workers and one big site placed, up to five (not the porter) fetch and build at once
@@ -56,7 +60,9 @@ The timber yard's models, and folk at their stations:
 - [ ] Removing the pit with both in it leaves both alive and on the ground
 - [ ] Save and load while they saw: they come back beside it, and go in again
 
-Composite sites (Phase 7):
+Composite sites (Phase 7). The windmill's only part, the Waterwheel, is disabled (not returned by
+`Units/Production.lua`) while the user is satisfied with composites; anything below that needs a part
+in the game waits for one to be enabled (add it back to the return table):
 - [x] Rotating a part with the usual keys, with a part that is not square (both test parts are
       square), in the rules and in the preview outline
 - [x] Two anchors: a part belongs to the one chosen, and `max` counts per anchor (seen with
@@ -296,11 +302,12 @@ Status: done, confirmed in the engine.
 - Not in this phase: starvation, disease, folk leaving, and the player weighting or
   enforcing who works where.
 
-## Phase 7: composite sites and worker allocation (done 29 Dec 2026)
+## Phase 7: composite sites and worker allocation (reopened 30 Dec 2026)
 
-Closed with these decisions: the priority buttons and Fill now are enough control over who works
-where (no per-worker assignment); a part that must not be near a road, and parts that need other
-parts, wait for Phase 8 (roads); the waterwheel keeps its test model, and the coppice's art is the
+Composites are done. Worker allocation is open again: priorities must also rebalance the existing
+workforce (done in stub tests, to confirm in the engine). Decisions: Fill now and the priority buttons
+are the control over who works where (no per-worker assignment); a part that must not be near a road, and parts that need other
+parts, wait for Phase 8 (roads); the waterwheel (disabled for now) keeps its test model, and the coppice's art is the
 art thread's.
 
 - Placement rules for multi-part industrial sites. Decide first between `buildingMask` and
@@ -341,7 +348,7 @@ art thread's.
     chosen from and there is no ambiguity between two nearby mills. The yards still allocate
     builders to the construction in the usual way.
 - First slice, confirmed in the engine (yard-built, engine-placed; see below): the windmill is an anchor
-  and the placeholder `Waterwheel` (test model) is its part.
+  and the placeholder `Waterwheel` (test model) was its part (disabled now: see below).
   - An anchor has no engine build options: it has a yardmap, and to the engine a building with a
     yardmap and build options is a factory (choosing an option queues it there and then, with no
     say in where; `canMove` does not change that). Nor does our own click handling work, so the
@@ -375,6 +382,12 @@ art thread's.
     post joins the field of the gate it was chosen from. Posts are not `sitepart`s: a post can
     belong to several fields (`fieldOids`), and `FieldPlan.Try` has their rules. They use only the
     menu, `GG.Sites.Chosen` and the `siteAnchor` rules param. Stub tests only.
+  - DISABLED: the Waterwheel is not in the game for now: the user is satisfied that composite sites
+    work well enough. Its definition stays in `Units/Production.lua` (now a 1 x 3 footprint with a
+    matching yardmap and the water depths commented out, as edited for a rotation test) but is not in
+    the table the file returns; add it back there to re-enable it. The windmill has no part while
+    it is off, and the unitdef tests skip its checks (the stub tests have their own parts). What
+    follows describes it as it was.
   - The Waterwheel (`mill_waterwheel`, once the Mill Shed) is a made-up part for testing the
     rules, not the GDD's steam engine (that needs a goods chain that is a long way off), so it
     keeps its test model. It has to stand in a stream, 5 to 40 elmos deep (`minWaterDepth`,
