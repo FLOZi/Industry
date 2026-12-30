@@ -47,10 +47,11 @@ Builder's yard crew:
       `ind_sites` shows "carriers n/limit"
 - [ ] Temporary porters: with the porter out on a trip and the yard under half of a goods it wants
       (and a source for it), an idle worker is borrowed for one trip (at most two at once, one a goods):
-      the yard's own idle folk when no site is waiting, then housekeepers, then idle folk of a
-      building of lower priority than the yard. They go home after, the porter stays the porter, and
-      the rebalancing does not take them mid-trip. Is the pace right? Does it look odd, a housekeeper
-      carrying bricks?
+      the yard's own idle folk when no site is waiting, then idle folk of a building of lower
+      priority than the yard. Never a housekeeper (a kind of porter of the home's food only). They
+      go home after, the porter stays the porter, and the rebalancing does not take them mid-trip.
+- [ ] Housekeeping: with the housekeeper out, a jobless resident fetches the home's bread (one
+      errand at a time) and is jobless again after; the labour pool does not hire them mid-errand
 
 Building sites (`gfx_sites.lua`):
 - [ ] A white outline of the footprint as soon as a building is placed, at all four facings, on a slope

@@ -906,9 +906,10 @@ end
 -- what it wants) borrows a worker who has nothing to do, for one errand; they go home after (their
 -- task is the usual one-off haul, so taskOid is set and the labour pool's Donor leaves them be).
 -- At most one errand a goods, and HELPERS at once. Who, in order: the yard's own idle folk when no
--- site is waiting for hands; the housekeepers, who have nothing else to do; idle folk of a building
+-- site is waiting for hands; idle folk of a building
 -- that matters less than the yard (a lower priority: the others are at work, idle is how a producer
--- or a field works). Never the porter (the yard's or a home's), nor anyone with a task, nor the jobless.
+-- or a field works). Never the porter, nor anyone with a task, nor the jobless, nor a housekeeper (a
+-- kind of porter, who fetches the food of the home and nothing else).
 local HELP_BELOW = 0.5
 local HELPERS = 2
 
@@ -917,7 +918,7 @@ local function HelperRank(yard, worker)
 	local place = State.Get(worker.workplaceOid)
 	if not place or not place.finished or not place.idleWorkers[worker.oid] or place.porterOid == worker.oid then return nil end
 	if place == yard then return #yard.sites == 0 and 1 or nil end
-	if place.type == "home" then return 2 end
+	if place.type == "home" then return nil end -- housekeepers are a kind of porter: of the home's food only
 	if place.priority < yard.priority then return 3 end
 	return nil
 end

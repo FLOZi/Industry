@@ -184,6 +184,21 @@ Home.Tick = function(self)
 		self:SendInfo()
 	end
 	GG.SupplyInputs(self, { [FOOD] = 1 }, false)
+	self:Housekeep()
+end
+
+-- Anyone at home with nothing to do can keep house: with the housekeeper out (or none), a jobless
+-- resident goes to fetch the food, one errand at a time. (They are porters of the home's food only.)
+Home.Housekeep = function(self)
+	if not self.finished or self:Free(FOOD) <= 0 or next(self.idleWorkers) or not GG.FindSource then return end
+	local source = GG.FindSource(self, FOOD)
+	if not source then return end
+	local best
+	for oid in pairs(self.residents) do
+		local w = State.Get(oid)
+		if w and w.unitID and not w.workplaceOid and not w.taskOid and (not best or oid < best.oid) then best = w end
+	end
+	if best then GG.StartHaul(self, best.oid, self.oid, source.oid, FOOD) end
 end
 
 --------------------------------------------------------------------------------
@@ -219,7 +234,7 @@ end
 local function Jobless()
 	local jobless = {}
 	State.ForEach(function(o)
-		if o.type == "worker" and o.homeOid and not o.workplaceOid and o.unitID then jobless[#jobless + 1] = o end
+		if o.type == "worker" and o.homeOid and not o.workplaceOid and not o.taskOid and o.unitID then jobless[#jobless + 1] = o end
 	end)
 	table.sort(jobless, function(a, b) return a.oid < b.oid end)
 	return jobless

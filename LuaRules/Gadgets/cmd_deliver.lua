@@ -428,13 +428,15 @@ AllowDeliveryCommand = function(unitID, unitDefID, teamID, cmdID, cmdParams, cmd
 	elseif cmdID == CMD_RETURN then
 		--Spring.Echo("CMD_RETURN issued to", unitID)
 		local worker = GG.GetObjectFromID(unitID)
-		local base = GG.State.UnitOf(worker.workplaceOid) --GG.Workers.GetWorkerBase(unitID)
+		-- (the jobless, who fetch the food of their home, go back to it)
+		local baseOid = worker.workplaceOid or worker.homeOid
+		local base = GG.State.UnitOf(baseOid) --GG.Workers.GetWorkerBase(unitID)
 		if not base then
 			return false -- nowhere to go home to
 		end
 		local x, z, half = Place(base)
 		local params = {}
-		params.targetOid = worker.workplaceOid
+		params.targetOid = baseOid
 		params.x = x
 		params.z = z
 		params.half = half
