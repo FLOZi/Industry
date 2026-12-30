@@ -210,5 +210,24 @@ def drying_shed():
                     if k == N - 1: quad(n, [(x0, y2, b), (x1, y2, b), (x1, y2, a), (x0, y2, a)], patch('sawn', L, w))
                 y = y2
     return out
+# ------------------------------------------------------------------ firewood at the shelter: thirty faggots, as many as it holds, and a piece for each
+FAGGOTS = (8, 7, 6, 5, 4)
+def faggots(parts):
+    """adds faggot1 to faggot30 to the shelter: bundles of coppice poles, tied twice with a twisted hazel rod, their ends to the
+    front, to the right of the logs. A little bigger than the one folk carry. (Own dice, so that nothing else changes)"""
+    global out, R
+    out, kept, R = parts, R, np.random.default_rng(1855); r, step = 1.22, 2.62; x0, z = 42.2, 20.6; i = 0
+    for x in (x0 - .4, x0 + FAGGOTS[0] * step + .2):                          # stakes to hold the ends in, always there
+        for q in (-3.6, 3.6): log('4', (x, -.5, z + q), (x + R.uniform(-.2, .2), 6.4 + R.uniform(-.7, .7), z + q), .42, .34, n=5)
+    for k, n in enumerate(FAGGOTS):
+        for j in range(n):
+            i += 1; N_ = 'faggot%d' % i; c = V(x0 + (j + .5 + k / 2) * step, r + .15 + k * step * .84, z + R.uniform(-.5, .5)); turn = R.uniform(0, 6.3); yaw = R.uniform(-.04, .04); a = V(np.sin(yaw), R.uniform(-.015, .015), np.cos(yaw)); side = V(np.cos(yaw), 0, -np.sin(yaw))
+            sticks = [(0., 0., .5)] + [(r * .66, turn + q * 2 * np.pi / 7 + R.uniform(-.14, .14), R.uniform(.34, .5)) for q in range(7)]
+            for d, t, w in sticks:
+                p = c + side * np.cos(t) * d + V(0, 1, 0) * np.sin(t) * d; splay = (side * np.cos(t) + V(0, 1, 0) * np.sin(t)) * R.uniform(-.05, .14); f, b = R.uniform(4.3, 5.5, 2)
+                log(N_, p + a * f + splay, p - a * b + splay, w, w * R.uniform(.75, .95), n=5)
+            for q in (-2.5, 2.5): round_(N_, c + a * (q - .2), c + a * (q + .2), r * .98, r * .98, 7, 'sawn')
+    R = kept; return out
 MODELS = dict(woodmans_shelter=(shelter(), 72., 40., {}), saw_pit=(sawpit(), 58., 40., dict(sawyer=(SAW['x'] - 3.2, SAW['top'], PIT['z'] + .15), pitman=(SAW["x"] + 3.4, -8.9, PIT['z'] + .15))),
               log_stack=(log_stack(), 36., 18., {}), drying_shed=(drying_shed(), 60., 40., {}))
+faggots(MODELS['woodmans_shelter'][0])

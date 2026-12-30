@@ -288,6 +288,20 @@ for _ = 1, 5 do u.env.SetWorking(false); u.Run(2000); u.env.SetWorking(true); u.
 check(u.puffs - before > 50 and u.puffs - before < 100, "through short breaks, and no thicker for them: " .. u.puffs - before)
 u.env.SetWorking(false); u.Run(9000); before = u.puffs; u.Run(5000); check(u.puffs == before, "stops when the fire is out")
 
+-- Woodmans_Shelter.lua: a faggot for each bundle of firewood
+do
+	local names, stock = { base = 1, ["1"] = 2, ["2"] = 3, ["3"] = 4, ["4"] = 5 }, { logs = 0, firewood = 0 }
+	for i = 1, 5 do names["log" .. i] = 10 + i end
+	for i = 1, 30 do names["faggot" .. i] = 100 + i end
+	local s = Unit("Woodmans_Shelter.lua", names, { build = 1, name = "woodmans_shelter" })
+	s.env.GG = { GetObjectFromID = function() return { Stock = function(_, goods) return stock[goods] end } end }
+	local function seen() local n = 0; for i = 1, 30 do if not s.hidden[100 + i] then n = n + 1 end end return n end
+	for _, n in ipairs({ 0, 1, 17, 30, 4 }) do stock.firewood = n; s.Run(1500); check(seen() == n, n .. " bundles: " .. seen() .. " seen") end
+	check(s.hidden[11], "and no logs for them")
+	local f = assert(io.open("Objects3d/Building/woodmans_shelter.s3o", "rb")); local d = f:read("*a"); f:close()
+	for i = 1, 30 do check(d:find("faggot" .. i .. "\0", 1, true), "the shelter has a piece faggot" .. i) end
+end
+
 -- Cottage.lua: one chimney smokes while there is a fire
 local cottage = { base = 1, ["1"] = 2, ["2"] = 3, ["3"] = 4, ["4"] = 5, smoke1 = 6, smoke2 = 7, smoke3 = 8, smoke4 = 9 }
 local function Cottage(x)

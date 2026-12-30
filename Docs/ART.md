@@ -215,4 +215,4 @@ like the last grown older.
 
 ## Not yet decided
 
-- How the firewood a shelter or a warehouse holds is to be seen (it is not yet).
+- How the firewood a warehouse holds is to be seen (it is not yet). At the shelter there is a faggot for each bundle, `faggot1` to `faggot30`.
