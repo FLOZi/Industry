@@ -61,7 +61,7 @@ Building sites (`gfx_sites.lua`):
       too, and it does not flicker. Is it too strong next to a field's faint one? (`GroundLine.WHITE`)
 - [ ] A peg at three corners and a ranging rod with a flag at the fourth (the front left, seen from the south),
       lit, until the first delivery. Is the rod too thin from far off? (`Tools/art/sitemarks/build.py`)
-- [ ] The rod's flag waves, more towards its free end, and light moves on it; seen from both sides. It flies
+- [x] The rod's flag waves, more towards its free end, and light moves on it; seen from both sides. It flies
       downwind (the way chimney smoke drifts) and turns slowly when the wind changes, without a jump. Two sites'
       flags do not keep step. It stops when paused. No "does not move" line in the infolog. Too lively, or
       not enough? (`STRONG_WIND`, `SLOW_WAVES` and `FAST_WAVES` in `gfx_sites.lua`)
@@ -75,11 +75,11 @@ Building sites (`gfx_sites.lua`):
 The timber yard's models, and folk at their stations:
 - [ ] The shelter and saw pit go up in four stages, stand right at all four facings, and have their ground
 - [ ] Logs and timber appear and go with the stock (and still do at the builder's yard, whose script changed)
-- [ ] Two sawyers: one on the baulk, one in the pit up to the chest, facing each other, hands on the saw and in
-      time with it. (One alone has been seen. The pit now has a third worker, who does the fetching and carrying,
-      so that both are at the saw nearly all the time.) With one of them away, the other is on top
+- [x] Two sawyers: one on the baulk, one in the pit up to the chest, facing each other, hands on the saw and in
+      time with it. (The pit has a third worker, who does the fetching and carrying, so that both are at the
+      saw nearly all the time.) With one of them away, the other is on top
 - [x] Called away, they step out beside the pit and walk off at once: not stuck, not sliding, not walking on the spot
-- [ ] Removing the pit with both in it leaves both alive and on the ground (seen with one)
+- [x] Removing the pit with both in it leaves both alive and on the ground
 - [ ] Save and load while they saw: they come back beside it, and go in again
 
 Composite sites (Phase 7). The windmill's only part, the Waterwheel, is disabled (not returned by
