@@ -416,14 +416,17 @@ end)
 test("the widget can ask for everything again: 'indresync' sends each unit's goods and info", function()
 	local w, State, yard = started({ start = "town", residents = 4 })
 	yard.resources.timber = 7
+	local carrier = State.Get((next(yard.workers)))
+	carrier.resources = { bricks = 1 }
 	w.unsynced = {} -- what was sent before the widget was listening
 	truthy(send(w, "indresync"))
-	local stock, info = {}, {}
+	local stock, info, load = {}, {}, nil
 	for _, m in ipairs(w.unsynced) do
+		if m[1] == "FolkCarry" and m[2] == carrier.unitID then load = m[3] end
 		if m[1] == "SetUnitResourceEvent" and m[2] == yard.unitID then stock[m[3]] = m[4] end
 		if m[1] == "SetUnitInfoEvent" then info[m[2]] = true end
 	end
-	eq(stock.timber, 7, "the yard's stock")
+	eq(stock.timber, 7, "the yard's stock"); eq(load, "bricks", "what folk are seen to carry")
 	local workers = 0
 	for _ in pairs(info) do workers = workers + 1 end
 	truthy(workers > 0, "and the info of the units that have some")

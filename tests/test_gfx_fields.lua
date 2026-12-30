@@ -19,7 +19,10 @@ local function Unsynced(world, opts)
 			u.decals[nextID] = {}
 			return nextID
 		end,
-		DestroyGroundDecal = function(id) get(id); u.decals[id] = nil end,
+		-- (as Recoil's can: one that was showing goes on being shown)
+		DestroyGroundDecal = function(id) if (get(id).alpha or 0) == 0 then u.decals[id] = nil end end,
+		GetAllGroundDecals = function() local ids = {}; for id in pairs(u.decals) do ids[#ids + 1] = id end; return ids end,
+		GetGroundDecalTexture = function(id) return get(id).texture end,
 		SetGroundDecalTexture = function(id, name, main)
 			get(id).texture = name
 			get(id).id = id
@@ -189,7 +192,6 @@ check(Covered(u, ripe) == 0 and #u.Visible() == Pieces(gate.furrows), "all stubb
 local count = 0
 for _ in pairs(u.decals) do count = count + 1 end
 check(count == 2 * Pieces(gate.furrows) + Pieces(gate.verge) + 1, "no decals left behind by redrawing")
-u.decals = setmetatable({}, { __index = function() return {} end })
 check(w.Command("roundtrip"):find("round trip ok"), "loads")
 w.Step(10); u.Sync()
 gate = w.G.GG.State.Get(gate.oid)
@@ -198,7 +200,7 @@ local posts = { gate.posts[2], gate.posts[3], gate.posts[4] }
 for i, oid in ipairs(posts) do
 	w.G.Spring.DestroyUnit(w.G.GG.State.UnitOf(oid))
 	w.Step(10); u.Sync()
-	check((#u.Visible() > 0) == gate.formed, "drawn only while it is a field, " .. i)
+	check(#u.Visible() == (gate.formed and Pieces(gate.furrows) or 0), "as it is now, with nothing left of its old shape, " .. i)
 end
 local other = Field(w, { { 2200, 1200 }, { 2520, 1200 }, { 2200, 1520 } }, 0)
 w.Step(10); u.Sync()
@@ -237,7 +239,14 @@ for _, d in ipairs(patches) do
 end
 for _, d in ipairs(u.Visible()) do for _, p in ipairs(patches) do check(d.id < p.id, "over the furrows") end end
 w.G.Spring.DestroyUnit(bank.unitID); u.Sync()
-check(next(u.decals) == nil, "all gone with the field")
+for _, texture in ipairs({ "maindecal_1", "maindecal_2", "maindecal_3", "maindecal_4" }) do
+	check(#u.Visible(nil, texture) == 0, "all gone with the field: " .. texture)
+end
+-- the engine brings back a drawing that was there when it saved: nobody's now
+u.decals[9999] = { alpha = 1, texture = "maindecal_1" }
+u.decals[9998] = { alpha = 1, texture = "maindecal_5" }
+w.callAll("RecvLuaMsg", "indresync", 0); u.Sync()
+check(u.decals[9999].alpha == 0 and u.decals[9998].alpha == 1, "ours is hidden, and not the yard's")
 
 -- decals turned off: no errors, one message
 w = H.New(); w.Start()

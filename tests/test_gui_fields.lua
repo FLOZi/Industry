@@ -208,6 +208,7 @@ do
 	step(); check(two.formed and one.formed and #two.posts == 3, "and the new field shares a side with the old")
 	hover = nil
 
+	for _, f in ipairs({ one, two }) do f:AssignWorker(State.classes.worker:Begin(f.xyz[1] + 20, 0, f.xyz[3] + 20)) end
 	-- nothing is sown while there is a post to place
 	active = POST
 	env.gadget:Update(); local said = messages; env.gadget:Update()

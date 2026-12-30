@@ -146,6 +146,7 @@ end)
 test("only the field that posts are being chosen for waits to be sown", function()
 	local w, State, yard, place, spawn = started()
 	local a, b = square(spawn, 1200, 1200), square(spawn, 2200, 1200)
+	for _, f in ipairs({ a, b }) do f:AssignWorker(State.classes.worker:Begin(f.xyz[1] + 20, 0, f.xyz[3] + 20)) end
 	for _, g in ipairs(w.gadgets) do if g.gadget.RecvLuaMsg then g.gadget:RecvLuaMsg("placingposts 1", 0) end end
 	choose(w, a)
 	w.Step(2000)
@@ -749,9 +750,28 @@ end)
 
 test("no workers, no sowing", function()
 	local w, State, yard, place, spawn = started()
-	local gate = staffed(spawn, w, State, 1200, 1200, 0)
+	local gate = square(spawn, 1200, 1200)
 	w.Step(3000)
-	eq(gate.state, 1); eq(gate.yield, 0)
+	eq(gate.state, 0, "it stays fallow"); eq(gate.yield, 0)
+	truthy(gate:CanChange(), "and can be reshaped")
+	gate:AssignWorker(State.classes.worker:Begin(1220, 0, 1220))
+	w.Step(20); eq(gate.state, 1, "until there is someone to sow it")
+	for oid in pairs(gate.workers) do w.G.Spring.DestroyUnit(State.UnitOf(oid)) end
+	w.Step(20); eq(gate.state, 0, "or if they leave before any is sown")
+	gate:AssignWorker(State.classes.worker:Begin(1220, 0, 1220))
+	w.StepUntil(function() return gate.yield > 0 end, 3000, "some sown")
+	for oid in pairs(gate.workers) do w.G.Spring.DestroyUnit(State.UnitOf(oid)) end
+	w.Step(20); eq(gate.state, 1, "but what is sown is a crop")
+end)
+
+test("fences that the engine brings back with a saved game are taken away, and only those", function()
+	local w, State, yard, place, spawn = started()
+	square(spawn, 1200, 1200); w.Step(400)
+	local function fences() local n = 0; for _, f in pairs(w.features) do if w.G.FeatureDefs[f.def].name:find("^fence") then n = n + 1 end end; return n end
+	local before = fences(); truthy(before > 10)
+	w.G.Spring.CreateFeature("fence_stake", 1300, 0, 1200, 0, -1)
+	w.callAll("RecvLuaMsg", "indresync", 0)
+	eq(fences(), before)
 end)
 
 test("a furrow is finished by someone else if its worker dies", function()
@@ -807,6 +827,7 @@ test("furrows across a river with no way over are left out", function()
 	for _, f in ipairs(gate.furrows) do truthy(f.x1 < 1340 and f.x2 < 1340, "only the gate's side") end
 	truthy(gate:Capacity("wheat") < 200, "and the field holds only what grows there")
 	-- a bridge: found when it is next sown
+	gate:AssignWorker(State.classes.worker:Begin(1220, 0, 1220))
 	w.G.Spring.TestMoveOrder = function(_, x, _, z) return dry(x) or z < 1100 end
 	gate.fallowTicks = 1000
 	w.Step(20)

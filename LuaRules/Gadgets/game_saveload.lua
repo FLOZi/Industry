@@ -129,6 +129,7 @@ end
 -- widget, which only hears it as it changes). The engine loads a save before the widgets are
 -- listening, so what Restore sent then is lost: the widget asks again when it starts ("indresync").
 function SaveLoad.Resend()
+	if GG.Fields then GG.Fields.Afresh() end
 	for _, obj in ipairs(Objects()) do
 		if obj.unitID then
 			local goods = {}
@@ -137,6 +138,7 @@ function SaveLoad.Resend()
 				SendToUnsynced("SetUnitResourceEvent", obj.unitID, name, obj.resources[name])
 			end
 			obj:SendInfo()
+			if obj.ShowLoad then obj:ShowLoad() end -- what folk are seen to carry: gfx_carried.lua
 			obj:ShowSite(true) -- the outlines and ground plates of building sites: gfx_sites.lua
 		end
 	end

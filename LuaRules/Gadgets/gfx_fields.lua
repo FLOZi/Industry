@@ -36,6 +36,7 @@ end
 --   FieldWorked   oid, furrow, part, fromStart, skipped
 --   FieldGrowth   oid, growth
 --   FieldGone     oid
+--   FieldsAfresh  forget them all: they are about to be sent again (a game was loaded)
 --
 -- The textures are unittextures/furrow.png, scrub.png, gateway.png and scrub_patch.png. Decals can only use what is in the engine's decal
 -- atlas; graphics.decals in gamedata/resources.lua is what puts it there.
@@ -91,8 +92,18 @@ local function Colours(field, strip)
 	end
 end
 
+-- Decals that are done with are hidden and used again, not destroyed: Recoil can go on showing one after
+-- DestroyGroundDecal (its issue 1349), so that a field that had shrunk was still seen at its old size.
+-- They are drawn in order of ID, and a field is made from the bottom up, so the lowest goes first.
+local spare = {} -- decal IDs
+local sorted = true -- highest first?
+
 local function NewDecal(texture)
-	local id = Spring.CreateGroundDecal()
+	if not sorted then
+		table.sort(spare, function(a, b) return a > b end)
+		sorted = true
+	end
+	local id = table.remove(spare) or Spring.CreateGroundDecal()
 	if not id then return nil end -- ground decals are turned off
 	if not Spring.SetGroundDecalTexture(id, texture or TEXTURE, true) then
 		Spring.DestroyGroundDecal(id)
@@ -208,7 +219,11 @@ local function Draw(field, strip)
 end
 
 local function Destroy(ids)
-	for _, id in ipairs(ids or {}) do Spring.DestroyGroundDecal(id) end
+	for _, id in ipairs(ids or {}) do
+		Spring.SetGroundDecalAlpha(id, 0, 0)
+		spare[#spare + 1] = id
+		sorted = false
+	end
 end
 
 local function Remove(oid)
@@ -299,7 +314,21 @@ local function FieldGone(_, oid)
 	Remove(oid)
 end
 
+-- The engine may bring back the decals that were there when it saved a game, and they are nobody's now
+local OURS = { [TEXTURE] = true, [SCRUB_TEXTURE] = true, [GATEWAY_TEXTURE] = true, [PATCH_TEXTURE] = true }
+local function FieldsAfresh()
+	local oids = {}
+	for oid in pairs(fields) do oids[#oids + 1] = oid end
+	for _, oid in ipairs(oids) do Remove(oid) end
+	local known = {}
+	for _, id in ipairs(spare) do known[id] = true end
+	for _, id in ipairs(Spring.GetAllGroundDecals and Spring.GetAllGroundDecals() or {}) do
+		if not known[id] and OURS[Spring.GetGroundDecalTexture(id, true) or ""] then Destroy({ id }) end
+	end
+end
+
 function gadget:Initialize()
+	gadgetHandler:AddSyncAction("FieldsAfresh", FieldsAfresh)
 	gadgetHandler:AddSyncAction("FieldFurrows", FieldFurrows)
 	gadgetHandler:AddSyncAction("FieldWorked", FieldWorked)
 	gadgetHandler:AddSyncAction("FieldGrowth", FieldGrowth)
@@ -310,7 +339,8 @@ function gadget:Shutdown()
 	local oids = {}
 	for oid in pairs(fields) do oids[#oids + 1] = oid end
 	for _, oid in ipairs(oids) do Remove(oid) end
-	for _, name in ipairs({ "FieldFurrows", "FieldWorked", "FieldGrowth", "FieldGone" }) do
+	for _, id in ipairs(spare) do Spring.DestroyGroundDecal(id) end
+	for _, name in ipairs({ "FieldsAfresh", "FieldFurrows", "FieldWorked", "FieldGrowth", "FieldGone" }) do
 		gadgetHandler:RemoveSyncAction(name)
 	end
 end

@@ -706,7 +706,8 @@ PostField.Tick = function(self)
 	if self.state == FALLOW then
 		self.fallowTicks = self.fallowTicks + 1
 		if placing and (Chosen() or self) == self then self.fallowTicks = math.min(self.fallowTicks, FALLOW_TICKS - PLACING_GRACE) end
-		if self.fallowTicks >= FALLOW_TICKS and self:AllBuilt() then
+		-- (with nobody to sow it, it stays fallow, and so can still be reshaped)
+		if self.fallowTicks >= FALLOW_TICKS and self:AllBuilt() and self.workerCount > 0 then
 			self:LayFurrows()
 			self.yield = 0
 			self.state = SOWING
@@ -715,6 +716,8 @@ PostField.Tick = function(self)
 		if self:AllDone() then
 			self.growth = 0
 			self.state = GROWING
+		elseif self.workerCount == 0 and FurrowsDone(self) == 0 then
+			self.state = FALLOW -- they left before they had sown any
 		end
 	elseif self.state == GROWING then
 		self.growth = self.growth + crop.growthRate
@@ -1017,6 +1020,16 @@ FieldPost.Join = function(self)
 	return field
 end
 
+
+-- After a game is loaded (game_saveload.lua): has every field drawn again. An engine load brings back
+-- the old fences and may bring back the old drawings, and they are nobody's
+GG.Fields = {
+	Afresh = function()
+		Fence.RemoveStrays()
+		shown = {}
+		SendToUnsynced("FieldsAfresh")
+	end,
+}
 
 function gadget:Initialize()
 	Fence.RemoveStrays()

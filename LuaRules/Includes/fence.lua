@@ -142,11 +142,16 @@ function Fence.Clear(owner)
 	Fence.Set(owner, {})
 end
 
--- Removes any left behind by something that did not clear up after itself
+-- Removes any that are not part of a fence here: left behind by something that did not clear up after
+-- itself, or brought back by the engine with a game it saved
 function Fence.RemoveStrays()
+	local ours = {}
+	for _, edge in pairs(edges) do
+		for _, id in ipairs(edge.features) do ours[id] = true end
+	end
 	for _, id in ipairs(Spring.GetAllFeatures()) do
 		local fd = FeatureDefs[Spring.GetFeatureDefID(id)]
-		if fd and fd.customParams and fd.customParams.fence then Spring.DestroyFeature(id) end
+		if not ours[id] and fd and fd.customParams and fd.customParams.fence then Spring.DestroyFeature(id) end
 	end
 end
 
