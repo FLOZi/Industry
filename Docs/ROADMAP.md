@@ -148,7 +148,7 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
-- [ ] Log stack and drying shed are in the shelter's menu, one of each; the shelter's logs go to
+- [x] Log stack and drying shed are in the shelter's menu, one of each; the shelter's logs go to
       the stack once it is three quarters full, the pit's third worker takes timber to the shed, the pit fetches
       from the stack too, and the porter from the shed
 - [x] They have their models: right at all four facings, with their ground. The stack has a log for each one in it, and
