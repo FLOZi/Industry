@@ -414,6 +414,8 @@ function gadget:Initialize()
 	})
 	if S.SetTerrainTypeData and S.GetGroundInfo and S.SetMapSquareTerrainType then
 		Paint.DefineTypes()
+		local step = Paint.DetectCell(Game.mapSizeX / 2, Game.mapSizeZ / 2)
+		Spring.Echo(string.format("[industry] road spike: typemap cell taken as %d elmos (%s of them read the road type)", step, tostring(Paint.cellRun)))
 	else
 		Spring.Echo("[industry] road spike: the terrain-type functions are missing here: it will not work")
 	end

@@ -323,7 +323,7 @@ function H.New(opts)
 	-- (as newer engines do); opts.groundInfoOrder = "last" gives it Zero-K's way round (name, ..., index) and
 	-- "name" the old one (name, ..., receiveTracks: no index).
 	world.terrain, world.terrainSpeeds = {}, { [0] = { 1, 1, 1, 1 }, [1] = { 1, 1, 1, 1 } }
-	local function cell(x, z) return math.floor(z / 8) * 4096 + math.floor(x / 8) end
+	local function cell(x, z) local c = world.terrainCell or 8 return math.floor(z / c) * 4096 + math.floor(x / c) end
 	S.SetMapSquareTerrainType = function(x, z, t)
 		local k = cell(x, z)
 		local old = world.terrain[k] or 0

@@ -24,13 +24,13 @@
 
 local RoadPaint = {}
 
-RoadPaint.ROAD_STEP = 8        -- elmos: the typemap's cell, as Zero-K steps it (to be confirmed: ind_road_probe)
+RoadPaint.ROAD_STEP = 8        -- elmos: the typemap's cell. Set by P.DetectCell at start (8, 16 or 32): painting
+                               -- two 8-elmo steps of one bigger cell would remember the road itself as the "old" type
 RoadPaint.ROAD_TYPE = 200      -- a dirt track: 1.5 x
 RoadPaint.ROAD_TYPE_FAST = 201 -- 2.5 x
 RoadPaint.SPEEDS = { [200] = 1.5, [201] = 2.5 }
 RoadPaint.MAX_TYPE = 255
 
-local STEP = RoadPaint.ROAD_STEP
 local ROW = 4096 -- key = iz * ROW + ix (maps up to 32768 elmos)
 
 local function Pack(...) return { n = select("#", ...), ... } end
@@ -64,16 +64,16 @@ end
 -- Squares (list of {ix, iz}) whose centre is within `width`/2 of the polyline. At least half a
 -- diagonal of a square, so a thin strip leaves no gaps on a diagonal.
 function RoadPaint.StripCells(points, width)
-	local reach = math.max((width or STEP) / 2, STEP * 0.71)
+	local reach = math.max((width or RoadPaint.ROAD_STEP) / 2, RoadPaint.ROAD_STEP * 0.71)
 	local minx, maxx, minz, maxz = math.huge, -math.huge, math.huge, -math.huge
 	for _, p in ipairs(points) do
 		minx, maxx = math.min(minx, p[1]), math.max(maxx, p[1])
 		minz, maxz = math.min(minz, p[2]), math.max(maxz, p[2])
 	end
 	local cells = {}
-	for iz = math.max(math.floor((minz - reach) / STEP), 0), math.floor((maxz + reach) / STEP) do
-		for ix = math.max(math.floor((minx - reach) / STEP), 0), math.floor((maxx + reach) / STEP) do
-			local cx, cz = ix * STEP + STEP / 2, iz * STEP + STEP / 2
+	for iz = math.max(math.floor((minz - reach) / RoadPaint.ROAD_STEP), 0), math.floor((maxz + reach) / RoadPaint.ROAD_STEP) do
+		for ix = math.max(math.floor((minx - reach) / RoadPaint.ROAD_STEP), 0), math.floor((maxx + reach) / RoadPaint.ROAD_STEP) do
+			local cx, cz = ix * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2, iz * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2
 			local near = false
 			if #points == 1 then
 				near = DistToSegment(cx, cz, points[1][1], points[1][2], points[1][1], points[1][2]) <= reach
@@ -93,12 +93,12 @@ end
 function RoadPaint.RectCells(x1, z1, x2, z2)
 	local cells = {}
 	local ax, bx, az, bz = math.min(x1, x2), math.max(x1, x2), math.min(z1, z2), math.max(z1, z2)
-	for iz = math.max(math.floor(az / STEP), 0), math.floor((bz - 0.001) / STEP) do
-		for ix = math.max(math.floor(ax / STEP), 0), math.floor((bx - 0.001) / STEP) do
+	for iz = math.max(math.floor(az / RoadPaint.ROAD_STEP), 0), math.floor((bz - 0.001) / RoadPaint.ROAD_STEP) do
+		for ix = math.max(math.floor(ax / RoadPaint.ROAD_STEP), 0), math.floor((bx - 0.001) / RoadPaint.ROAD_STEP) do
 			cells[#cells + 1] = { ix, iz }
 		end
 	end
-	if #cells == 0 then cells[1] = { math.max(math.floor(ax / STEP), 0), math.max(math.floor(az / STEP), 0) } end
+	if #cells == 0 then cells[1] = { math.max(math.floor(ax / RoadPaint.ROAD_STEP), 0), math.max(math.floor(az / RoadPaint.ROAD_STEP), 0) } end
 	return cells
 end
 
@@ -159,6 +159,24 @@ function RoadPaint.New(api)
 		return index, mode
 	end
 
+	-- How big is one typemap cell here? Paint one point, see how many elmos around it read the road
+	-- type, put it back. Only before anything is painted.
+	function P.DetectCell(x, z)
+		if next(painted) then return RoadPaint.ROAD_STEP end
+		local bx, bz = math.floor(x / 64) * 64 + 1, math.floor(z / 64) * 64 + 1
+		local old = api.SetMapSquareTerrainType(bx, bz, RoadPaint.ROAD_TYPE)
+		if type(old) ~= "number" then old = P.ReadType(bx, bz) end
+		local run = 0
+		for off = -32, 63 do
+			if P.ReadType(bx + off, bz) == RoadPaint.ROAD_TYPE then run = run + 1 end
+		end
+		if type(old) == "number" then api.SetMapSquareTerrainType(bx, bz, old) end
+		local step = (run >= 24 and 32) or (run >= 12 and 16) or 8
+		RoadPaint.ROAD_STEP = step
+		P.cellRun = run
+		return step
+	end
+
 	function P.DefineTypes()
 		for index, speed in pairs(RoadPaint.SPEEDS) do
 			-- all four speedModClasses (tank, kbot, hover, ship), so it works whichever folk use
@@ -170,7 +188,7 @@ function RoadPaint.New(api)
 		local ix, iz = cell[1], cell[2]
 		local key = iz * ROW + ix
 		local c = painted[key]
-		local cx, cz = ix * STEP + STEP / 2, iz * STEP + STEP / 2
+		local cx, cz = ix * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2, iz * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2
 		if not c then
 			local seen = P.ReadType(cx, cz)
 			local old = api.SetMapSquareTerrainType(cx, cz, type_)
@@ -191,7 +209,7 @@ function RoadPaint.New(api)
 		if not c then return end
 		c.refs = c.refs - 1
 		if c.refs <= 0 then
-			api.SetMapSquareTerrainType(c.ix * STEP + STEP / 2, c.iz * STEP + STEP / 2, c.old)
+			api.SetMapSquareTerrainType(c.ix * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2, c.iz * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2, c.old)
 			painted[key] = nil
 			count = count - 1
 		end
@@ -246,7 +264,7 @@ function RoadPaint.New(api)
 	function P.RestoreAll()
 		local n = 0
 		for key, c in pairs(painted) do
-			api.SetMapSquareTerrainType(c.ix * STEP + STEP / 2, c.iz * STEP + STEP / 2, c.old)
+			api.SetMapSquareTerrainType(c.ix * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2, c.iz * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2, c.old)
 			painted[key] = nil
 			n = n + 1
 		end

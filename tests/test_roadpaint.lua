@@ -277,5 +277,19 @@ test("race with no coordinates: scans the whole map and says where it chose", fu
 	w.Step(600)
 end)
 
+test("a 16-elmo typemap: roads paint and restore cleanly (the engine's cell was bigger than the step)", function()
+	local w = H.New()
+	w.Start()
+	w.terrainCell = 16
+	local RP = w.G.GG.Roads.Paint
+	local step = RP.DetectCell(2048, 2048)
+	eq(step, 16, "cell detected")
+	local id = RP.AddRoad({ { 1000, 1000 }, { 1600, 1100 } }, 24)
+	local id2 = RP.AddRoad({ { 1000, 1010 }, { 1600, 1110 } }, 24)
+	RP.RemoveRoad(id)
+	RP.RemoveRoad(id2)
+	for _, t in pairs(w.terrain) do eq(t, 0, "restored") end
+end)
+
 print(string.format("road paint: %d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

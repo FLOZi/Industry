@@ -168,8 +168,13 @@ and paste the chat/infolog lines back:
       own types ("N types differ from type 0": do any have speeds other than 1?); (3) the folk movedef's
       speedModClass (the repo gives `folk` none; the probe prints `moveDef.*` and `Game.speedModClasses`); and the raw
       return order of GetGroundInfo / GetTerrainTypeData, and that types 200 and 201 read 1.5 and 2.5
-- [ ] `/luarules ind_road_race` (or with `x1 z1 x2 z2`): (4) does a painted strip change walking speed? Ratio strip/off
-- [ ] `/luarules ind_road_midwalk` (and `... across`): (5) a folk already en route, a strip painted ahead of it: "reacted"
+- [x] `/luarules ind_road_race` (or with `x1 z1 x2 z2`): (4) does a painted strip change walking speed? YES, run on Moro
+      30 Dec: strip 873 frames vs 1312 off it, ratio 0.67 = 1/1.5, peak 0.90 vs 0.60 (maxSpeed 18); type 200 works
+- [ ] REDO `ind_road_midwalk` after the cell-size fix below, with `ind_road_clear` first: the 30 Dec run is not
+      trustworthy, the test folk was already fast before the strip went down (arrival 873 as in the race): the race's
+      strip had not been put back. Cause: the engine's typemap cell is probably bigger than the 8-elmo step, so the second
+      8-elmo step of a cell remembered the road as its "old" type. Fixed: the cell is now measured at start (log line
+      "typemap cell taken as N elmos"); paste that line. `ind_road_midwalk` (and `... across`): (5) a folk already en route, a strip painted ahead of it: "reacted"
       (sped up) or "ignored"; the side deviation says whether it re-pathed
 - [ ] `/luarules ind_road_paint x1 z1 x2 z2 [width] [fast]`, then `/luarules ind_road_clear`: (6) the squares come back
       (probe again: "reads type ... again"), and with a road painted, `ind_save` then `ind_load` (and the engine's
