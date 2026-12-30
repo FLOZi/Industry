@@ -176,6 +176,12 @@ and paste the chat/infolog lines back:
       1295 vs 1312. Speed on newly painted squares changes at once for a folk already on its way; side deviation 2 elmos,
       so it did not re-path (the strip lay on its line). NOT yet tested: does the pathfinder PREFER roads (a detour
       that is quicker on a road), which is what makes roads useful
+- [ ] `/luarules ind_road_detour [ratio=1.25] [x z | x1 z1 x2 z2]`: (7) does the pathfinder PREFER faster ground? One folk
+      is ordered A -> B over a dog-leg road A-C-B (ratio x as long as AB, type 200, 32 wide), then again over bare ground.
+      Run it as is (1.25: the road is quicker, 0.83 of straight) and with `ratio=1.6` (slower: straight is right). Paste back
+      the "detour over / with road / control / expected / detour verdict" lines. Read: FOLLOWED THE ROAD = it came within 40
+      of C, folk are drawn to roads; WENT STRAIGHT = roads only speed walking, we must route folk by waypoints; PARTLY = it
+      cut the corner (max drift towards C is given as % of the offset). Compare arrival frames with the "expected" times
 - [ ] `/luarules ind_road_paint x1 z1 x2 z2 [width] [fast]`, then `/luarules ind_road_clear`: (6) the squares come back
       (probe again: "reads type ... again"), and with a road painted, `ind_save` then `ind_load` (and the engine's
       /save and a load) repaints it from the saved polylines (the engine does not keep typemap changes)

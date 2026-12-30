@@ -291,5 +291,69 @@ test("a 16-elmo typemap: roads paint and restore cleanly (the engine's cell was 
 	for _, t in pairs(w.terrain) do eq(t, 0, "restored") end
 end)
 
+test("DogLeg: the dog-leg has the requested length ratio, C over the midpoint, either side", function()
+	for _, ratio in ipairs({ 1.1, 1.25, 1.6, 2 }) do
+		for _, side in ipairs({ 1, -1 }) do
+			local g = RoadPaint.DogLeg({ 100, 200 }, { 700, 500 }, ratio, side)
+			eq(math.floor(g.len + 0.5), 671)
+			truthy(math.abs(g.path / g.len - ratio) < 1e-9, "ratio " .. g.path / g.len)
+			local mx, mz = 400, 350
+			truthy(math.abs((g.c[1] - mx) * (700 - 100) + (g.c[2] - mz) * (500 - 200)) < 1e-6, "C is over the midpoint")
+			truthy(math.abs(math.sqrt((g.c[1] - mx) ^ 2 + (g.c[2] - mz) ^ 2) - g.h) < 1e-9)
+			eq(RoadPaint.DistToPath(g.c[1], g.c[2], { { 100, 200 }, g.c, { 700, 500 } }), 0)
+		end
+	end
+	eq(RoadPaint.DogLeg({ 0, 0 }, { 10, 0 }, 1), nil)
+	eq(RoadPaint.DogLeg({ 0, 0 }, { 0, 0 }, 1.5), nil)
+	-- the experiment's arithmetic: road at 1.5 beats straight at 1 for 1.25, not for 1.6
+	truthy(1.25 / 1.5 < 1 and 1.6 / 1.5 > 1)
+	truthy(math.abs(RoadPaint.Frames(600, 18, 1) - 1000) < 1e-9)
+end)
+
+test("DetourVerdict", function()
+	eq(RoadPaint.DetourVerdict(true, 0, 0), "followed")
+	eq(RoadPaint.DetourVerdict(false, 3, 2), "straight")
+	eq(RoadPaint.DetourVerdict(false, 40, 2), "partly")
+	eq(RoadPaint.DetourVerdict(false, 40, 35), "straight") -- the control wiggled as much
+end)
+
+for _, cmd in ipairs({ "detour", "detour ratio=1.6", "detour ratio 1.25 1000 2000", "detour 1000 2000 1600 2000" }) do
+	test(cmd .. ": both phases run, one verdict, everything restored", function()
+		local w, base = Run(cmd)
+		local text = table.concat(w.replies, "\n")
+		truthy(text:find("detour: ratio"), text)
+		local mid = 0
+		for _, t in pairs(w.terrain) do if t == 200 then mid = mid + 1 end end
+		truthy(mid > 50, "road painted in phase 1: " .. mid)
+		eq(Fresh(w, base), 1)
+		local n = 0
+		while n < 3000 and not table.concat(w.replies, "\n"):find("detour verdict") do w.Step(10) n = n + 10 end
+		text = table.concat(w.replies, "\n")
+		truthy(text:find("road run done"), "phase 2 started: " .. text)
+		truthy(text:find("detour over"), text)
+		truthy(text:find("detour verdict: WENT STRAIGHT"), text) -- the stub walks straight
+		truthy(text:find("expected: straight at 1.0"), text)
+		eq(Fresh(w, base), 0, "folk removed")
+		for _, t in pairs(w.terrain) do eq(t, 0, "road not restored") end
+		-- another can start after this one
+		w.replies = {}
+		w.callAll("RecvLuaMsg", "industry_road detour", 0)
+		truthy(not table.concat(w.replies, "\n"):find("still running"))
+	end)
+end
+
+test("detour: a bad ratio is refused, and nothing is painted", function()
+	local w = Run("detour ratio=0.9")
+	truthy(table.concat(w.replies, "\n"):find("usage"), table.concat(w.replies, "\n"))
+	for _, t in pairs(w.terrain) do eq(t, 0) end
+end)
+
+test("detour: a second command while one runs is refused", function()
+	local w = Run("detour")
+	w.replies = {}
+	w.callAll("RecvLuaMsg", "industry_road detour", 0)
+	truthy(table.concat(w.replies, "\n"):find("still running"))
+end)
+
 print(string.format("road paint: %d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

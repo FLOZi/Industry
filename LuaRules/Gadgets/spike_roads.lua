@@ -1,7 +1,7 @@
 function gadget:GetInfo()
 	return {
 		name = "Spike: roads",
-		desc = "Phase 8 spike: does a painted terrain-type strip make folk walk faster? /luarules ind_road_probe, ind_road_paint, ind_road_clear, ind_road_race, ind_road_midwalk (need /cheat)",
+		desc = "Phase 8 spike: does a painted terrain-type strip make folk walk faster? /luarules ind_road_probe, ind_road_paint, ind_road_clear, ind_road_race, ind_road_midwalk, ind_road_detour (need /cheat)",
 		author = "Industry",
 		date = "30 December 2026",
 		license = "GNU GPL v2",
@@ -22,11 +22,13 @@ end
 --   /luarules ind_road_race [x1 z1 x2 z2]     two folk walk the same distance, one along a strip, one beside
 --   /luarules ind_road_midwalk [along|across] [x1 z1 x2 z2]   a strip is painted in front of a folk
 --                                             already walking, against a control folk
+--   /luarules ind_road_detour [ratio=1.25] [x z | x1 z1 x2 z2]   does the pathfinder prefer a quicker road that is
+--                                             longer? A -> B ordered over a dog-leg road A-C-B (ratio x as long), then again with no road
 -- Replies go to chat and to the infolog ("[industry] road ...").
 --------------------------------------------------------------------------------
 
 local PREFIX = "industry_road "
-local COMMANDS = {"probe", "paint", "clear", "race", "midwalk"}
+local COMMANDS = {"probe", "paint", "clear", "race", "midwalk", "detour"}
 
 if gadgetHandler:IsSyncedCode() then
 --SYNCED
@@ -38,6 +40,10 @@ local WALK = 800        -- elmos each folk walks
 local APART = 100       -- elmos between the strip's line and the other folk's
 local ARRIVED = 24      -- elmos from the goal: there
 local TIMEOUT = 12000   -- frames
+local LEG = 600         -- elmos: the detour experiment's straight line A -> B
+local SAMPLE = 15       -- frames between the detour folk's position samples
+local NEAR_C = 40       -- elmos from the dog-leg's corner: it followed the road
+local ROAD_WIDTH = 32   -- elmos (two 16-elmo cells)
 local Paint             -- the RoadPaint object, made in Initialize
 
 local function Reply(playerID, text)
@@ -243,6 +249,84 @@ local function ChooseLine(words)
 	return nil, "no flat, dry, clear ground found anywhere: give coordinates (ind_road_race x1 z1 x2 z2)"
 end
 
+-- A flat, dry, clear patch for the detour: the triangle A, B, C (C over the midpoint of AB, offset
+-- by the dog-leg's height for `ratio`), AB about `leg` long. Same filtering as ChooseLine: the height
+-- range everywhere (cheap), then TestMoveOrder and no units near for the flattest few.
+-- words: 4 numbers = A and B given; 2 numbers = A given, the direction scanned; none = whole map.
+-- Returns { a =, b =, geom = RoadPaint.DogLeg(...) }, note   (or nil, reason)
+local function ChooseArea(n, ratio)
+	local folkDef = UnitDefNames[FOLK]
+	local function Dry(px, pz, h)
+		return h >= -4 and px >= 64 and pz >= 64 and px <= Game.mapSizeX - 64 and pz <= Game.mapSizeZ - 64
+	end
+	-- sample points over the triangle (its edges included)
+	local function Points(a, b, c, k)
+		local pts = {}
+		for i = 0, k do
+			for j = 0, k - i do
+				local u, v = i / k, j / k
+				pts[#pts + 1] = { a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * v, a[2] + (b[2] - a[2]) * u + (c[2] - a[2]) * v }
+			end
+		end
+		return pts
+	end
+	local function Geometry(a, b)
+		local geom = RoadPaint.DogLeg(a, b, ratio, 1)
+		return geom
+	end
+	if #n >= 4 then
+		local a, b = { n[1], n[2] }, { n[3], n[4] }
+		local geom = Geometry(a, b)
+		if not geom then return nil, "bad ratio or A = B" end
+		return { a = a, b = b, geom = geom }, "given"
+	end
+	local yx, yz = YardPosition()
+	for _, leg in ipairs({ LEG, 450, 300 }) do
+		local starts = {}
+		if #n >= 2 then
+			starts[1] = { n[1], n[2] }
+		else
+			for sx = 128, Game.mapSizeX - 128, 128 do
+				for sz = 128, Game.mapSizeZ - 128, 128 do starts[#starts + 1] = { sx, sz } end
+			end
+		end
+		local candidates = {}
+		for _, s in ipairs(starts) do
+			for deg = 0, 337, 22.5 do
+				local a = { s[1], s[2] }
+				local b = { s[1] + math.cos(math.rad(deg)) * leg, s[2] + math.sin(math.rad(deg)) * leg }
+				local geom = Geometry(a, b)
+				if geom then
+					local lo, hi, ok = math.huge, -math.huge, true
+					for _, p in ipairs(Points(a, b, geom.c, 6)) do
+						local h = Spring.GetGroundHeight(p[1], p[2])
+						if not Dry(p[1], p[2], h) then ok = false break end
+						lo, hi = math.min(lo, h), math.max(hi, h)
+					end
+					if ok then
+						local far = math.sqrt((s[1] - yx) ^ 2 + (s[2] - yz) ^ 2)
+						candidates[#candidates + 1] = { a = a, b = b, geom = geom, range = hi - lo, score = (hi - lo) + far * 0.002 }
+					end
+				end
+			end
+		end
+		table.sort(candidates, function(p, q) return p.score < q.score end)
+		for i = 1, math.min(#candidates, 300) do
+			local cand, ok = candidates[i], true
+			for k, p in ipairs(Points(cand.a, cand.b, cand.geom.c, 10)) do
+				local h = Spring.GetGroundHeight(p[1], p[2])
+				if folkDef and Spring.TestMoveOrder and not Spring.TestMoveOrder(folkDef.id, p[1], h, p[2]) then ok = false break end
+				if k % 3 == 0 and Spring.GetUnitsInCylinder and #Spring.GetUnitsInCylinder(p[1], p[2], 48) > 0 then ok = false break end
+			end
+			if ok then
+				return cand, string.format("scanned the map: %.0f elmos of height range over the triangle; A (%.0f, %.0f) B (%.0f, %.0f) C (%.0f, %.0f)",
+					cand.range, cand.a[1], cand.a[2], cand.b[1], cand.b[2], cand.geom.c[1], cand.geom.c[2])
+			end
+		end
+	end
+	return nil, "no flat, dry, clear ground found: give coordinates (ind_road_detour x1 z1 x2 z2)"
+end
+
 local active = {} -- running experiments
 
 local function Spawn(x, z)
@@ -292,7 +376,88 @@ local function SpeedOf(f)
 	return data and data.maxSpeed
 end
 
+-- detour: one folk at a time, A -> B, first over the dog-leg road, then (road removed) over bare ground
+local function DetourPhaseStart(e, phase)
+	e.phase, e.phaseStart = phase, Spring.GetGameFrame()
+	if phase == "road" then
+		e.roadId, e.squares = Paint.AddRoad({ e.a, e.geom.c, e.b }, ROAD_WIDTH, RoadPaint.ROAD_TYPE)
+	end
+	local f = NewFolk(phase, e.a, e.b)
+	if not f then return false end
+	f.samples, f.maxSide, f.maxFromAB, f.maxFromPath, f.minToC = 0, 0, 0, 0, math.huge
+	e.folk = { f }
+	e.cur = f
+	return true
+end
+
+local function DetourSample(e, f)
+	local x, _, z = Spring.GetUnitPosition(f.id)
+	if not x then return end
+	local g = e.geom
+	f.samples = f.samples + 1
+	local side = (x - e.a[1]) * g.n[1] + (z - e.a[2]) * g.n[2] -- towards C is positive
+	f.maxSide = math.max(f.maxSide, side)
+	f.maxFromAB = math.max(f.maxFromAB, RoadPaint.DistToSegment(x, z, e.a[1], e.a[2], e.b[1], e.b[2]))
+	f.maxFromPath = math.max(f.maxFromPath, RoadPaint.DistToPath(x, z, { e.a, g.c, e.b }))
+	f.minToC = math.min(f.minToC, math.sqrt((x - g.c[1]) ^ 2 + (z - g.c[2]) ^ 2))
+end
+
+local function TickDetour(e, frame)
+	local f = e.cur
+	local t = frame - e.phaseStart
+	if f.id and Spring.ValidUnitID(f.id) then
+		if t % SAMPLE == 0 then DetourSample(e, f) end
+		local x, _, z = Spring.GetUnitPosition(f.id)
+		if x and not f.arrived and math.sqrt((x - e.b[1]) ^ 2 + (z - e.b[2]) ^ 2) <= ARRIVED then
+			DetourSample(e, f)
+			f.arrived = t
+		end
+	elseif f.arrived == nil then
+		f.arrived = false
+	end
+	if f.arrived == nil and t < TIMEOUT then return end
+
+	e.results[e.phase] = f
+	-- clean up this phase: the folk, and the road
+	if f.id and Spring.ValidUnitID(f.id) then Spring.DestroyUnit(f.id, false, true) end
+	if e.roadId then Paint.RemoveRoad(e.roadId) e.roadId = nil end
+	if e.phase == "road" then
+		if not DetourPhaseStart(e, "control") then
+			Reply(e.playerID, "detour: could not create the control folk")
+			e.folk = {}
+			return Finish(e)
+		end
+		Reply(e.playerID, string.format("detour: road run done (%s frames); road removed, control folk walking the same line over bare ground", Fmt(f.arrived)))
+		return
+	end
+
+	local r, c, g = e.results.road, e.results.control, e.geom
+	local pct = function(x) return g.h > 0 and x.maxSide / g.h * 100 or 0 end
+	local nearC = r.minToC <= NEAR_C
+	local verdict = RoadPaint.DetourVerdict(nearC, pct(r), pct(c))
+	Reply(e.playerID, string.format("detour over: with road arrived %s frames, bare-ground control %s frames (AB %.0f elmos, dog-leg %.0f = %.2f x, C offset %.0f)",
+		Fmt(r.arrived), Fmt(c.arrived), g.len, g.path, g.path / g.len, g.h))
+	Reply(e.playerID, string.format("  with road: max side drift towards C %.0f elmos = %.0f%% of the offset, max from AB %.0f, max from the dog-leg %.0f, closest to C %.0f (%s)",
+		r.maxSide, pct(r), r.maxFromAB, r.maxFromPath, r.minToC, nearC and "within " .. NEAR_C .. ", on the road" or "never near the corner"))
+	Reply(e.playerID, string.format("  control: max side drift %.0f elmos = %.0f%%, max from AB %.0f, closest to C %.0f; %d + %d samples every %d frames",
+		c.maxSide, pct(c), c.maxFromAB, c.minToC, r.samples, c.samples, SAMPLE))
+	local v = e.maxSpeed
+	local function When(dist, mod) -- in frames if the folk's speed is known, and always in units of AB at speed 1
+		return string.format("%.2f L%s", dist / g.len / mod, v and string.format(" (%.0f frames)", RoadPaint.Frames(dist, v, mod)) or "")
+	end
+	Reply(e.playerID, string.format("  expected: straight at 1.0 = %s; straight at 1.5 = %s; dog-leg at 1.0 = %s; dog-leg at 1.5 = %s (the road is %s than straight on bare ground if followed)",
+		When(g.len, 1), When(g.len, 1.5), When(g.path, 1), When(g.path, 1.5), g.path / 1.5 < g.len and "quicker" or "slower"))
+	local text = {
+		followed = "FOLLOWED THE ROAD (the pathfinder prefers faster ground)",
+		straight = "WENT STRAIGHT (pathfinder ignores the speed bonus: roads only make walking faster, they do not attract folk; we would have to route folk along roads ourselves with waypoints)",
+		partly = "PARTLY (cut corners)",
+	}
+	Reply(e.playerID, "detour verdict: " .. text[verdict])
+	Finish(e)
+end
+
 local function Tick(e, frame)
+	if e.kind == "detour" then return TickDetour(e, frame) end
 	local t = frame - e.start
 	for _, f in ipairs(e.folk) do
 		if f.id and Spring.ValidUnitID(f.id) then
@@ -394,6 +559,28 @@ commands.midwalk = function(playerID, words)
 	local mode = "along"
 	for _, w in ipairs(words) do if w == "across" then mode = "across" end end
 	Begin(playerID, "midwalk", words, mode)
+end
+
+commands.detour = function(playerID, words)
+	if #active > 0 then return Reply(playerID, "an experiment is still running") end
+	local n, ratio = {}, 1.25
+	for i, w in ipairs(words) do
+		local r = w:match("^ratio=([%d%.]+)$") or (words[i - 1] == "ratio" and w)
+		if r then ratio = tonumber(r) or ratio
+		elseif tonumber(w) and words[i - 1] ~= "ratio" then n[#n + 1] = tonumber(w) end
+	end
+	if ratio <= 1 or ratio > 3 then return Reply(playerID, "usage: ind_road_detour [ratio=1.25 (1 < ratio <= 3)] [x z | x1 z1 x2 z2]") end
+	local area, note = ChooseArea(n, ratio)
+	if not area then return Reply(playerID, note) end
+	local e = { kind = "detour", playerID = playerID, a = area.a, b = area.b, geom = area.geom, results = {}, folk = {}, start = Spring.GetGameFrame() }
+	if not DetourPhaseStart(e, "road") then
+		if e.roadId then Paint.RemoveRoad(e.roadId) end
+		return Reply(playerID, "could not create the folk")
+	end
+	e.maxSpeed = SpeedOf(e.cur)
+	Reply(playerID, string.format("detour: ratio %.2f, AB %.0f elmos, dog-leg via C (%.0f, %.0f) %.0f elmos long, offset %.0f; road of %d squares (type %d, width %d) painted A-C-B; folk ordered A -> B. Then the same with no road. %s",
+		ratio, e.geom.len, e.geom.c[1], e.geom.c[2], e.geom.path, e.geom.h, e.squares, RoadPaint.ROAD_TYPE, ROAD_WIDTH, note or ""))
+	active[#active + 1] = e
 end
 
 -- the engine's side ---------------------------------------------------------------------------------

@@ -112,6 +112,45 @@ function RoadPaint.Interpret(testFrames, controlFrames)
 	return "unclear", ratio
 end
 
+RoadPaint.DistToSegment = DistToSegment
+
+-- Distance from a point to a polyline { {x,z}, ... }
+function RoadPaint.DistToPath(px, pz, points)
+	local best = math.huge
+	for i = 1, #points - 1 do
+		best = math.min(best, DistToSegment(px, pz, points[i][1], points[i][2], points[i + 1][1], points[i + 1][2]))
+	end
+	return best
+end
+
+-- The dog-leg A -> C -> B for the detour experiment: C stands over the midpoint of AB, `h` to the
+-- side (left of A->B when `side` is 1, right when -1), so that |AC| + |CB| = ratio x |AB| (ratio > 1).
+-- Returns { c = {x, z}, h =, len =, path =, n = {nx, nz} } (n: unit vector from the line towards C), or nil.
+function RoadPaint.DogLeg(a, b, ratio, side)
+	local dx, dz = b[1] - a[1], b[2] - a[2]
+	local len = math.sqrt(dx * dx + dz * dz)
+	if len <= 0 or not ratio or ratio <= 1 then return nil end
+	local h = len / 2 * math.sqrt(ratio * ratio - 1)
+	local nx, nz = -dz / len * (side or 1), dx / len * (side or 1)
+	local c = { (a[1] + b[1]) / 2 + nx * h, (a[2] + b[2]) / 2 + nz * h }
+	local path = math.sqrt((c[1] - a[1]) ^ 2 + (c[2] - a[2]) ^ 2) + math.sqrt((b[1] - c[1]) ^ 2 + (b[2] - c[2]) ^ 2)
+	return { c = c, h = h, len = len, path = path, n = { nx, nz } }
+end
+
+-- Frames to walk `dist` elmos at `perSecond` elmos/s (the unit's maxSpeed) on ground of speed `mod`
+function RoadPaint.Frames(dist, perSecond, mod)
+	return dist / (perSecond / 30 * mod)
+end
+
+-- What the detour run makes of itself. nearC: the folk came within reach of the dog-leg's corner;
+-- sidePct: its furthest drift towards C, as % of C's offset; controlPct: the same for the run with
+-- no road (the pathfinder's own wiggle). Returns "followed", "straight" or "partly".
+function RoadPaint.DetourVerdict(nearC, sidePct, controlPct)
+	if nearC then return "followed" end
+	if sidePct >= math.max(15, (controlPct or 0) + 10) then return "partly" end
+	return "straight"
+end
+
 function RoadPaint.New(api)
 	local P = {}
 	local painted = {}   -- key -> { ix =, iz =, old = type before any paint, refs = holders }
