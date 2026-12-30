@@ -155,6 +155,19 @@ Fields and coppices (the fields thread's list):
       the shed's boards rise with the timber. Empty, there are the stakes, and the bearers
 - ~~Bricks and timber taken to a warehouse that the yard built are added to its stock~~ (dropped)
 
+Road speed spike (Phase 8; `spike_roads.lua`, `roadpaint.lua`; not yet run in the engine). With /cheat, in this order,
+and paste the chat/infolog lines back:
+- [ ] `/luarules ind_road_probe`: (1) the typemap's cell size ("cell along x/z": a run of 8 = 8 elmos); (2) the map's
+      own types ("N types differ from type 0": do any have speeds other than 1?); (3) the folk movedef's
+      speedModClass (the repo gives `folk` none; the probe prints `moveDef.*` and `Game.speedModClasses`); and the raw
+      return order of GetGroundInfo / GetTerrainTypeData, and that types 200 and 201 read 1.5 and 2.5
+- [ ] `/luarules ind_road_race` (or with `x1 z1 x2 z2`): (4) does a painted strip change walking speed? Ratio strip/off
+- [ ] `/luarules ind_road_midwalk` (and `... across`): (5) a folk already en route, a strip painted ahead of it: "reacted"
+      (sped up) or "ignored"; the side deviation says whether it re-pathed
+- [ ] `/luarules ind_road_paint x1 z1 x2 z2 [width] [fast]`, then `/luarules ind_road_clear`: (6) the squares come back
+      (probe again: "reads type ... again"), and with a road painted, `ind_save` then `ind_load` (and the engine's
+      /save and a load) repaints it from the saved polylines (the engine does not keep typemap changes)
+
 Confirmed on 30 Dec 2026: a save made partway through felling and one made with goods in hand (quick and
 engine), a post that two fields share going from both, no building on a field after a load, the
 bakehouse's smoke, date stone and decal, the mile marker, builders crossing fields without sticking,
@@ -497,6 +510,10 @@ art thread's.
 
 ## Phase 8: transport
 
+- Spike: speed (30 Dec 2026). Roads would be terrain types 200 (dirt track, 1.5 x) and 201 (2.5 x), set for all four
+  speedModClasses and painted over the typemap by `LuaRules/Includes/roadpaint.lua` (remembers each square's old type,
+  restores it, serialises the polylines: they are in the save and repainted on a load). `spike_roads.lua` has the
+  commands (see "To confirm in the engine"). Tested against the stub only: whether the strip speeds folk is for the engine.
 - Roads first. Spike how a road changes folk speed before committing to a design. A site rule
   for a part that must not be near a road (see Phase 7's rules, `siterules.lua`) comes with them.
 - Then canals and boats, then rail.

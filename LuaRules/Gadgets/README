@@ -19,3 +19,4 @@ Ours, by prefix (they load in filename order, so a file that extends another's c
 * gui_fields, gfx_fields  field placement preview and furrow drawing
 * dev_commands       /luarules ind_... test commands (need /cheat), see the file's header
 * game_trains, game_distribution, game_spawn  older prototypes and spawning
+* spike_roads        Phase 8 speed spike: paints terrain types so folk walk faster (see roadpaint.lua), dev commands ind_road_*

@@ -35,6 +35,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/production_sites.lua",
 	"LuaRules/Gadgets/production_stations.lua",
 	"LuaRules/Gadgets/production_woodland.lua",
+	"LuaRules/Gadgets/spike_roads.lua",
 }
 
 local MOVE_SPEED = 8 -- elmos per frame
@@ -315,6 +316,30 @@ function H.New(opts)
 		return 2
 	end
 	S.TestMoveOrder = function() return true end
+	-- Typemap, as far as the road spike needs: cells of 8 elmos, type 0 unless set. world.terrain[iz*4096+ix] = type;
+	-- world.terrainSpeeds[type] = {tank, kbot, hover, ship}. GetGroundInfo returns the index first, then the name
+	-- (as newer engines do); opts.groundInfoOrder = "last" gives it Zero-K's way round (name, ..., index) and
+	-- "name" the old one (name, ..., receiveTracks: no index).
+	world.terrain, world.terrainSpeeds = {}, { [0] = { 1, 1, 1, 1 }, [1] = { 1, 1, 1, 1 } }
+	local function cell(x, z) return math.floor(z / 8) * 4096 + math.floor(x / 8) end
+	S.SetMapSquareTerrainType = function(x, z, t)
+		local k = cell(x, z)
+		local old = world.terrain[k] or 0
+		world.terrain[k] = t
+		return old
+	end
+	S.SetTerrainTypeData = function(i, tank, kbot, hover, ship) world.terrainSpeeds[i] = { tank, kbot, hover, ship } end
+	S.GetTerrainTypeData = function(i)
+		local sp = world.terrainSpeeds[i] or { 1, 1, 1, 1 }
+		return "type" .. i, 0.5, sp[1], sp[2], sp[3], sp[4], true
+	end
+	S.GetGroundInfo = function(x, z)
+		local t = world.terrain[cell(x, z)] or 0
+		local order = opts.groundInfoOrder
+		if order == "last" then return "type" .. t, 0, 0.5, 1, 1, 1, 1, true, t end
+		if order == "name" then return "type" .. t, 0, 0.5, 1, 1, 1, 1, true end
+		return t, "type" .. t, 0, 0.5, 1, 1, 1, 1, true
+	end
 	G.Game = { mapSizeX = 8192, mapSizeZ = 8192, mapName = opts.mapName or "Test Map" }
 	G.CMD = G.CMD or { STOP = 0, MOVE = 10 }
 	S.InsertUnitCmdDesc = function() end
