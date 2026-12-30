@@ -164,7 +164,7 @@ Fields and coppices (the fields thread's list):
 
 Road speed spike (Phase 8; `spike_roads.lua`, `roadpaint.lua`; not yet run in the engine). With /cheat, in this order,
 and paste the chat/infolog lines back:
-- [ ] `/luarules ind_road_probe`: (1) the typemap's cell size ("cell along x/z": a run of 8 = 8 elmos); (2) the map's
+- [ ] `/luarules ind_road_probe`: (1) the typemap's cell size: CONFIRMED 16 elmos on Moro (startup log 30 Dec: "typemap cell taken as 16 elmos"), roads are 16-elmo cells, so a narrow road is one cell wide at best; ("cell along x/z": a run of 8 = 8 elmos); (2) the map's
       own types ("N types differ from type 0": do any have speeds other than 1?); (3) the folk movedef's
       speedModClass (the repo gives `folk` none; the probe prints `moveDef.*` and `Game.speedModClasses`); and the raw
       return order of GetGroundInfo / GetTerrainTypeData, and that types 200 and 201 read 1.5 and 2.5
