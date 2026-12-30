@@ -506,7 +506,7 @@ art thread's.
     have the button, by having a `TryRemove`). It is refused if the outline would then cross itself
     or overlap something. Young trees left outside are lost. A field's posts have the same button,
     while every field they belong to is fallow; the timber is lost. Stub tests only for the posts.
-  - A log stack (60 logs) and a drying shed (60 timber), one of each to a shelter, hold more than the
+  - A log stack (60 logs), a wood store (90 bundles of firewood) and a drying shed (60 timber), one of each to a shelter, hold more than the
     shelter and pits have room for: `storepart` in `production_sites.lua`, for any composite site to use. The
     site's folk fill them before a warehouse, and never a neighbour's; nobody works at them. The log stack is
     the design document's log pond (that was for docks, not a small inland yard). Drying is only for show.

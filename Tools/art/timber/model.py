@@ -211,23 +211,56 @@ def drying_shed():
                 y = y2
     return out
 # ------------------------------------------------------------------ firewood at the shelter: thirty faggots, as many as it holds, and a piece for each
-FAGGOTS = (8, 7, 6, 5, 4)
+FAGGOTS = (8, 7, 6, 5, 4); FAGGOT, STEP = 1.22, 2.62                          # half as thick as one is, and how far apart they lie
+def faggot(name, c, turn, yaw, tilt):
+    """a bundle of coppice poles, tied twice with a twisted hazel rod, its ends to the front. A little bigger than the one folk carry"""
+    r = FAGGOT; a = V(np.sin(yaw), tilt, np.cos(yaw)); side = V(np.cos(yaw), 0, -np.sin(yaw))
+    sticks = [(0., 0., .5)] + [(r * .66, turn + q * 2 * np.pi / 7 + R.uniform(-.14, .14), R.uniform(.34, .5)) for q in range(7)]
+    for d, t, w in sticks:
+        p = c + side * np.cos(t) * d + V(0, 1, 0) * np.sin(t) * d; splay = (side * np.cos(t) + V(0, 1, 0) * np.sin(t)) * R.uniform(-.05, .14); f, b = R.uniform(4.3, 5.5, 2)
+        log(name, p + a * f + splay, p - a * b + splay, w, w * R.uniform(.75, .95), n=5)
+    for q in (-2.5, 2.5): round_(name, c + a * (q - .2), c + a * (q + .2), r * .98, r * .98, 7, 'sawn')
 def faggots(parts):
-    """adds faggot1 to faggot30 to the shelter: bundles of coppice poles, tied twice with a twisted hazel rod, their ends to the
-    front, to the right of the logs. A little bigger than the one folk carry. (Own dice, so that nothing else changes)"""
+    """adds faggot1 to faggot30 to the shelter, to the right of the logs. (Own dice, so that nothing else changes)"""
     global out, R
-    out, kept, R = parts, R, np.random.default_rng(1855); r, step = 1.22, 2.62; x0, z = 42.2, 20.6; i = 0
+    out, kept, R = parts, R, np.random.default_rng(1855); r, step = FAGGOT, STEP; x0, z = 42.2, 20.6; i = 0
     for x in (x0 - .4, x0 + FAGGOTS[0] * step + .2):                          # stakes to hold the ends in, always there
         for q in (-3.6, 3.6): log('4', (x, -.5, z + q), (x + R.uniform(-.2, .2), 6.4 + R.uniform(-.7, .7), z + q), .42, .34, n=5)
     for k, n in enumerate(FAGGOTS):
-        for j in range(n):
-            i += 1; N_ = 'faggot%d' % i; c = V(x0 + (j + .5 + k / 2) * step, r + .15 + k * step * .84, z + R.uniform(-.5, .5)); turn = R.uniform(0, 6.3); yaw = R.uniform(-.04, .04); a = V(np.sin(yaw), R.uniform(-.015, .015), np.cos(yaw)); side = V(np.cos(yaw), 0, -np.sin(yaw))
-            sticks = [(0., 0., .5)] + [(r * .66, turn + q * 2 * np.pi / 7 + R.uniform(-.14, .14), R.uniform(.34, .5)) for q in range(7)]
-            for d, t, w in sticks:
-                p = c + side * np.cos(t) * d + V(0, 1, 0) * np.sin(t) * d; splay = (side * np.cos(t) + V(0, 1, 0) * np.sin(t)) * R.uniform(-.05, .14); f, b = R.uniform(4.3, 5.5, 2)
-                log(N_, p + a * f + splay, p - a * b + splay, w, w * R.uniform(.75, .95), n=5)
-            for q in (-2.5, 2.5): round_(N_, c + a * (q - .2), c + a * (q + .2), r * .98, r * .98, 7, 'sawn')
+        for j in range(n): i += 1; c = V(x0 + (j + .5 + k / 2) * step, r + .15 + k * step * .84, z + R.uniform(-.5, .5)); turn = R.uniform(0, 6.3); yaw = R.uniform(-.04, .04); faggot('faggot%d' % i, c, turn, yaw, R.uniform(-.015, .015))
+    R = kept; return out
+# ------------------------------------------------------------------ the wood store: 4 x 2 squares, 64 x 32
+def wood_store():
+    """a lean-to for ninety faggots, high and open at the front so that they are seen, with slatted ends for the wind. A piece for
+    each, faggot1 to faggot90: two bays, nine to a layer and five layers, filled a layer at a time"""
+    global out, R
+    out, kept, R = {}, R, np.random.default_rng(1859); X0, X1, Z0, Z1 = -29.5, 29.5, -13., 2.4; hb, hf = 14.6, 21.6; K = (hf - hb) / (Z1 - Z0); bays = np.linspace(X0 + 1, X1 - 1, 3); hi = lambda z: hb + (z - Z0) * K
+    for x in bays:                                                          # 1: posts on stones, and the beams along
+        for z in (Z0 + 1, Z1 - 1): post('1', x, z, hi(z) - 1.6); box('1', (x, 0, z), (3.4, 1.1, 3.4), R_y(R.uniform(-.2, .2)), side='rubble', top='rubble')
+    for z in (Z0 + 1, Z1 - 1): box('1', (0, hi(z) - 1.9, z), (X1 - X0, 2., 1.9), end='plank', skip='')
+    for x in bays: beam('2', (x, hi(Z0 - 1.6) - .1, Z0 - 1.6), (x, hi(Z1 + 1.6) - .1, Z1 + 1.6), 1.4, 1.6, caps=True)     # 2: rafters and braces
+    for x in (bays[:-1] + bays[1:]) / 2: beam('2', (x, hi(Z0 - 1.6) + .2, Z0 - 1.6), (x, hi(Z1 + 1.6) + .2, Z1 + 1.6), 1., 1.1, caps=True)
+    for i, x in enumerate(bays):
+        for s in (-1, 1):
+            if 0 <= i + s < 3: E = hi(Z1 - 1); m = V(x + s * 2.6, E - 4.4, Z1 - 1); beam('2', (x + s * .8, E - 7.4, Z1 - 1), m, 1., 1.2); beam('2', m, (x + s * 6., E - 1.6, Z1 - 1), 1., 1.2)
+    xa, xb, za, zb = X0 - 2.2, X1 + 2.2, Z0 - 2.8, Z1 + 2.8; up = 1.7            # 3: slates, all falling to the back
+    slope('3', ((xb, hi(za) + up, za), (xa, hi(za) + up, za)), (0, K, 1), ((xa, hi(zb) + up, zb), (xb, hi(zb) + up, zb)), 21)
+    box('3', ((xa + xb) / 2, hi(zb) - .3, zb + .3), (xb - xa, 2.2, .7), end='plank', skip='')
+    for x in (xa + .2, xb - .2): beam('3', (x, hi(za) + .55, za), (x, hi(zb) + .55, zb), .7, 2., caps=True)
+    pl = 2.2; wall('4', (X1, Z0), (X0, Z0), pl, hb - .6); wall('4', (X1, Z0), (X0, Z0), 0, pl, 'rubble', 'rubble')              # 4: the back, the slats, and what the wood lies on
+    for x in (X0 + .1, X1 - .1):
+        for y in np.arange(1.6, 17., 3.3): z0 = max(Z0 + .4, Z0 + (y + 3.2 - hb) / K); w = y + 1.1 + R.uniform(-.2, .2); beam('4', (x, w, z0), (x, w, Z1 - .4), .7, 2.1, caps=True)
+    for z in (-9.2, -2.2):
+        for a, b in ((X0 + 1, -.4), (.4, X1 - 1)): beam('4', (a, .7, z), (b, .7, z), 1.6, 1.3, caps=True)
+    log('4', (22, 0, 10.6), (22, 4.6, 10.6), 2.2, 2., end='logend', n=9)                                                                  # a block, an axe, and poles still to be tied
+    beam('4', (22.4, 5.2, 10.8), (26.9, 9., 11.8), .42, .46, 'sawn'); box('4', (22.2, 4.2, 10.7), (1.7, 1.4, .36), rot('z', -.8), 'steel', skip='')
+    for k in range(7): x, z, t = -17 + R.uniform(-1.5, 1.5), 10.6 + k * .55 - 1.6, R.uniform(-.13, .13); d = V(np.cos(t), 0, np.sin(t)) * R.uniform(5.5, 7.5); w = R.uniform(.34, .5); log('4', V(x, w + (.7 if k % 3 == 1 else 0), z) - d, V(x, w * .9 + (.7 if k % 3 == 1 else 0), z) + d, w, w * .75, n=5)
+    i = 0
+    for k in range(5):
+        for b in range(2):
+            mid = (bays[b] + bays[b + 1]) / 2
+            for j in range(9): i += 1; faggot('faggot%d' % i, V(mid + (j - 4 + (.25 if k % 2 else -.25)) * STEP, 1.35 + FAGGOT + k * STEP * .86, -5.7 + R.uniform(-.5, .5)), R.uniform(0, 6.3), R.uniform(-.04, .04), R.uniform(-.015, .015))
     R = kept; return out
 MODELS = dict(woodmans_shelter=(shelter(), 72., 40., {}), saw_pit=(sawpit(), 58., 40., dict(sawyer=(SAW['x'] - 3.2, SAW['top'], PIT['z'] + .15), pitman=(SAW["x"] + 3.4, -8.9, PIT['z'] + .15))),
               log_stack=(log_stack(), 36., 18., {}), drying_shed=(drying_shed(), 60., 40., {}))
-faggots(MODELS['woodmans_shelter'][0])
+faggots(MODELS['woodmans_shelter'][0]); MODELS['wood_store'] = (wood_store(), 40., 23., {})

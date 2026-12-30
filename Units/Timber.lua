@@ -117,7 +117,7 @@ local saw_pit = Building:New{
 }
 
 -- Stores for the site, over and above what the shelter and the pit hold (StorePart in
--- production_sites.lua). One of each: it is a small yard, for local needs. What is in them is seen: Log_Stack.lua, Drying_Shed.lua.
+-- production_sites.lua). One of each: it is a small yard, for local needs. What is in them is seen: Log_Stack.lua, Drying_Shed.lua, Wood_Store.lua.
 -- height: of the model, which has its middle a third of the way up. Its ground is a square wider than it is, each way
 local function Store(description, name, script, x, z, height, buildTime, timber, stores)
 	return Building:New{
@@ -153,8 +153,10 @@ end
 
 local log_stack = Store("Log Stack", "log_stack", "Log_Stack.lua", 4, 2, 18, 10, 2, { logs = 60 })
 local drying_shed = Store("Drying Shed", "drying_shed", "Drying_Shed.lua", 6, 4, 40, 30, 10, { timber = 60 })
+local wood_store = Store("Wood Store", "wood_store", "Wood_Store.lua", 4, 2, 24, 30, 10, { firewood = 90 })
 
 return lowerkeys({
+	["wood_store"] = wood_store,
 	["log_stack"] = log_stack,
 	["drying_shed"] = drying_shed,
 	["woodmans_shelter"] = woodmans_shelter,

@@ -112,7 +112,7 @@ check(gate.footprintx == 3 and gate.footprintz == 3 and gate.yardmap:gsub("%s", 
 check(post.buildingmask == 0, "a post can go on a field")
 check(post.customparams.partof == "field_gate", "and is chosen from the gate's menu")
 for name, def in pairs(defs) do
-	check(name == "field_post" or name == "saw_pit" or name == "log_stack" or name == "drying_shed" -- (which SitePart.Begin keeps off fields)
+	check(name == "field_post" or name == "saw_pit" or name == "log_stack" or name == "wood_store" or name == "drying_shed" -- (which SitePart.Begin keeps off fields)
 		or name == "coppice_marker" -- (FieldPlan.Try does)
 		or (def.buildingmask or 1) == 1, name .. " can't be built on a field")
 end
@@ -168,12 +168,13 @@ do
 		for _, station in ipairs(def.customparams.stations or {}) do pieces[#pieces + 1] = station.at end
 		for _, piece in ipairs(pieces) do check(data:find(piece .. "%z"), name .. " has a piece " .. piece) end
 	end
-	for name, goods in pairs({ log_stack = "logs", drying_shed = "timber" }) do
+	for name, goods in pairs({ log_stack = "logs", wood_store = "firewood", drying_shed = "timber" }) do
 		local def = defs[name]
 		local cp = serialize(def.customparams)
 		check(cp.object == "storepart" and cp.partof == "woodmans_shelter" and cp.nobuild, "the " .. name .. " is a store of the shelter's")
 		check(def.yardmap == ("o"):rep(def.footprintx * def.footprintz), name .. "'s yardmap fits its footprint")
-		local maker = goods == "logs" and shelter or pit
+		local each = goods ~= "timber" -- there is a piece for each one
+		local maker = each and shelter or pit
 		check(table.unserialize(cp.stores)[goods] > table.unserialize(serialize(maker.customparams).stores)[goods], name .. " holds more than where they are made")
 		check(def.usebuildinggrounddecal and def.buildinggrounddecalsizex > def.footprintx and def.buildinggrounddecalsizey > def.footprintz, name .. "'s ground goes all round it")
 		for _, file in ipairs({ "UnitPics/" .. name .. ".png", "Scripts/" .. def.script, "UnitTextures/" .. def.buildinggrounddecaltype }) do
@@ -186,7 +187,9 @@ do
 		f:close()
 		check(data:find("timber_works.png", 1, true), name .. " uses the timber yard's picture")
 		-- what is in it is seen: run the script with this much in stock, and see what shows
-		local holds, count = table.unserialize(cp.stores)[goods], goods == "logs" and 60 or 12
+		local holds, count = table.unserialize(cp.stores)[goods], 12
+		if each then count = holds end
+		local pieceName = ({ logs = "log", firewood = "faggot", timber = "timber" })[goods]
 		local function Seen(stock)
 			local hidden, all = {}, 0
 			local env
@@ -202,11 +205,11 @@ do
 			env.include(def.script)
 			local co = coroutine.create(env.script.Create)
 			for _ = 1, 4 do assert(coroutine.resume(co)) end
-			for i = 1, count do if not hidden[(goods == "logs" and "log" or "timber") .. i] then all = all + 1 end end
+			for i = 1, count do if not hidden[pieceName .. i] then all = all + 1 end end
 			return all
 		end
-		check(Seen(0) == 0 and Seen(1) == 1 and Seen(holds - (goods == "logs" and 1 or 5)) == count - 1 and Seen(holds) == count, name .. " shows how much is in it")
-		if goods == "logs" then for n = 0, holds do check(Seen(n) == n, "a log for each log: " .. n) end end
+		check(Seen(0) == 0 and Seen(1) == 1 and Seen(holds - (each and 1 or 5)) == count - 1 and Seen(holds) == count, name .. " shows how much is in it")
+		if each then for n = 0, holds do check(Seen(n) == n, name .. ", a piece for each one: " .. n) end end
 	end
 	check(pit.customparams.maxworkers == 3, "two at the saw, and one to fetch and carry")
 	check(#pit.customparams.stations == 2 and pit.holdsteady and pit.releaseheld, "two stand in the pit, facing as they should, and live if it goes")

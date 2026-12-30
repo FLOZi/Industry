@@ -13,6 +13,7 @@ pic woodmans_shelter woodmans_shelter   --plate woodmans_shelter_plate.png 9 5 -
 pic saw_pit          saw_pit            --plate saw_pit_plate.png 7 5
 pic log_stack        log_stack          --plate log_stack_plate.png 5 3
 pic drying_shed      drying_shed        --plate drying_shed_plate.png 7 5
+pic wood_store       wood_store         --plate wood_store_plate.png 5 3
 # the yard's ground is a Lua decal (gfx_yard.lua), 144 elmos across
 pic log_buildersyard log_buildersyard   --plate yard_ground.png 9 9 --fill .96
 # these have none of their own: the scrub that grows along a fence
