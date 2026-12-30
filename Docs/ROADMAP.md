@@ -34,6 +34,11 @@ Worker allocation (Phase 7; the buttons crashed on first try, fixed in `fb17a10`
       buildings of lower priority, without having to switch them off. Not a worker in the
       middle of a job, nor the porter; nothing moves between equal priorities
 
+New folk:
+- [ ] Finishing a cottage brings nobody: the folk who live in it are the starting town's and then
+      newcomers who walk in from the mile marker (`settlement_arrivals.lua`) and take a free bed.
+      `ind_spawn cottage` still places one with its residents (a dev shortcut)
+
 Builder's yard crew:
 - [x] With ten workers and one big site placed, up to five (not the porter) fetch and build at once
       (it was two: `Building.maxBuilders`); with two sites placed the other four work on the second.

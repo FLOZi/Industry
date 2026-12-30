@@ -942,14 +942,22 @@ test("a home's info has a meal timer bar that fills up and starts again at each 
 	truthy(seen["0.00"] and seen["0.95"], "the bar went from empty to nearly full")
 end)
 
-test("a cottage built at the yard fills with residents when it is finished", function()
+test("a cottage built at the yard brings no one: it makes no new folk, only arrivals do", function()
 	local w, State, yard = started({ capacity = 1 })
+	local before = countType(State, "worker")
 	assert(w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.cottage.id, { 1400, 0, 1200, 0 }, {}), "yard refused the site")
 	local site
 	State.ForEach(function(o) if o.type == "home" then site = o end end)
 	truthy(site, "a home site exists")
 	w.StepUntil(function() return site.finished end, 8000, "cottage built")
-	eq(site:ResidentCount(), 2)
+	w.Step(300)
+	eq(countType(State, "worker"), before, "no new folk are made when it is finished")
+	-- (the yard's ten have no home, so two of them settle in: that is the arrivals' Settle, not the cottage)
+	truthy(site:ResidentCount() <= 2)
+	-- a newcomer (settlement_arrivals) is the only way for the town to grow
+	local newcomer = w.G.GG.Arrivals.Arrive()
+	truthy(newcomer, "a newcomer arrived")
+	eq(countType(State, "worker"), before + 1)
 end)
 
 test("a resident who dies leaves the home's books", function()

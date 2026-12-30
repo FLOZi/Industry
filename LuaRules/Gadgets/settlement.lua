@@ -16,7 +16,8 @@ if (gadgetHandler:IsSyncedCode()) then
 --------------------------------------------------------------------------------
 -- NOTE: named to load AFTER manager_workers.lua and production.lua, which it builds on.
 --
--- A home is where folk live and eat. Residents come with it (customParams.residents). One of
+-- A home is where folk live and eat. It has beds for customParams.residents, filled by the
+-- starting town and then by newcomers (settlement_arrivals.lua); building one brings nobody. One of
 -- them is its housekeeper (its one worker, who fetches the bread); the rest have no job until
 -- a building has a vacancy, when they are taken on automatically.
 -- Its customParams: residents = n, stores = { bread = capacity }.
@@ -104,7 +105,9 @@ Home.MoveIn = function(self)
 		self:AddResident(worker)
 	end
 end
-Home.OnBuilt = Home.MoveIn
+-- Finishing a home does NOT call MoveIn: new folk come only through settlement_arrivals.lua (the
+-- newcomers who walk in from the map edge and take a free bed). MoveIn is for the starting town
+-- (game_setup.lua) and the ind_spawn dev command, which place homes finished.
 
 -- A loaded game has made the units again: their walking speed is not saved, hunger is
 Home.OnLoad = function(self)
