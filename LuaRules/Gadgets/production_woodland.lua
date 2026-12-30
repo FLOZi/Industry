@@ -27,7 +27,7 @@ if (gadgetHandler:IsSyncedCode()) then
 --   GAP       nothing there: room for a tree, to be planted
 --   GROWING   planted or felled, growing for tree.needs ticks
 --   STANDING  can be felled
---   LYING     felled: tree.logs still to be carried away. Then it grows again from the stool
+--   LYING     felled: tree.logs still to be carried away. Then another comes up beside the stump
 -- They start as the map's own trees (LuaRules/Includes/trees.lua says what is one) and as gaps
 -- wherever there is room between them. Regrowth is staggered: trees are felled one by one, and
 -- each takes a time of its own.
@@ -37,11 +37,15 @@ if (gadgetHandler:IsSyncedCode()) then
 -- instead, or any job if there is no tree to fell or no room for the logs.
 --
 -- A tree has:
---   x, z, def, heading   where, the name of its feature def, and which way it faces
+--   x, z, def, heading   where, the name of its feature def when it is grown, and which way it faces
+--   cut                  true: there was another here before it, and it comes up beside the stump
 --   state, grown, needs, logs, work (frames spent on the job in hand)
 --   workerOid            who has claimed it. Only counts while they say the same: see ClaimedBy
 --   skip                 ticks for which nobody goes to it, as someone could not get there
 --   lost                 nothing will grow here again: there is a building
+--
+-- What a growing tree looks like, and what grows where, is in LuaRules/Includes/trees.lua. The map's own trees have been
+-- replaced with ours (map_trees.lua) by the time this sees them.
 --
 -- THE MAP'S TREES are features, which are not in our saves, so the trees above are what counts
 -- and the features are made to match: see THE FEATURES.
@@ -82,9 +86,6 @@ local REACHED = 26 -- and this near will do
 local STUCK_DIST, STUCK_FRAMES = 16, 300 -- not getting further than this in ten seconds
 local SKIP_TICKS = 180
 
-local STOOL = "coppice_stool" -- Features/Trees.lua, both
-local FALLBACK_TREE = "coppice_tree"
-
 local folkDefID = UnitDefNames["folk_male"].id
 
 local function Snap(x)
@@ -106,7 +107,8 @@ end
 -- What has been done to the map's features is kept here, not saved: to load a game, all of it is
 -- undone, so that the map is as it was at the start, and then made to match the game loaded.
 
-local live = setmetatable({}, { __mode = "k" }) -- live[tree] = its feature's ID, or its stool's
+local live = setmetatable({}, { __mode = "k" }) -- live[tree] = its feature's ID
+local looks = setmetatable({}, { __mode = "k" }) -- looks[tree] = the name of what was last made to show it
 local created = {} -- created[featureID] = true: those that were not on the map
 local removed = {} -- {def, x, y, z, heading}: those that were
 
@@ -123,7 +125,6 @@ local function DestroyFeature(id)
 end
 
 local function CreateFeature(def, x, z, heading)
-	if not FeatureDefNames[def] then def = FALLBACK_TREE end -- (a save from a map with other trees)
 	local id = Spring.CreateFeature(def, x, Spring.GetGroundHeight(x, z), z, heading, -1)
 	if id then created[id] = true end
 	return id
@@ -144,9 +145,9 @@ end
 
 -- Any that this has lost track of (the gadget was reloaded after an error, or the engine loaded
 -- its own save of the map)
-local function RemoveStrayStools()
+local function RemoveStrayStages()
 	for _, id in ipairs(Spring.GetAllFeatures()) do
-		if FeatureDefs[Spring.GetFeatureDefID(id)].name == STOOL then Spring.DestroyFeature(id) end
+		if Trees.IsStage(FeatureDefs[Spring.GetFeatureDefID(id)].name) then Spring.DestroyFeature(id) end
 	end
 end
 
@@ -154,12 +155,28 @@ local function IsTree(featureID)
 	return Trees.Is(FeatureDefs[Spring.GetFeatureDefID(featureID)].name)
 end
 
--- Shows the tree as it is now: itself, a stool or nothing
+-- What it is to look like now: a feature def's name, or nil for nothing, and how far it stands from the middle of
+-- its place, the way it faces
+local function Look(tree)
+	if tree.state == GROWING then
+		return Trees.Growing(tree.def, tree.grown / math.max(tree.needs, 1), tree.cut)
+	elseif tree.state == LYING then
+		return Trees.Felled(tree.def), 0
+	elseif tree.state == STANDING then
+		return tree.def, 0
+	end
+	return nil
+end
+
+-- Shows the tree as it is now
 local function Show(tree)
 	if live[tree] then DestroyFeature(live[tree]) end
 	live[tree] = nil
-	if tree.state ~= GAP then
-		live[tree] = CreateFeature(tree.state == STANDING and tree.def or STOOL, tree.x, tree.z, tree.heading)
+	local def, over = Look(tree)
+	looks[tree] = def
+	if def then
+		local angle = tree.heading * math.pi / 32768
+		live[tree] = CreateFeature(def, tree.x + over * math.sin(angle), tree.z + over * math.cos(angle), tree.heading)
 	end
 end
 
@@ -170,6 +187,11 @@ local function Match(tree)
 		if IsTree(id) then own = own or id end
 	end
 	live[tree] = own
+	-- (a save from when the map's own trees were used)
+	if tree.def and not Trees.Grown(tree.def) then
+		tree.def = Trees.Grown(own and FeatureDefs[Spring.GetFeatureDefID(own)].name or Trees.Choose(tree.x, tree.z, tree.def))
+		tree.cut = tree.state ~= STANDING
+	end
 	if not (own and tree.state == STANDING) then Show(tree) end
 end
 
@@ -210,7 +232,7 @@ end
 -- A game has been loaded: puts the map's trees and the building mask right for it
 local function Rebuild()
 	UndoFeatures()
-	RemoveStrayStools()
+	RemoveStrayStages()
 	for oid in pairs(claimed) do GG.BuildingMask.Release(ClaimName(oid)) end
 	known, claimed = {}, {}
 	EachCoppice(function(coppice)
@@ -304,10 +326,10 @@ Coppice.Species = function(self, x, z)
 		if IsTree(id) then
 			local fx, _, fz = Spring.GetFeaturePosition(id)
 			local d = Distance2(fx, fz, x, z)
-			if not best or d < bestD then best, bestD = FeatureDefs[Spring.GetFeatureDefID(id)].name, d end
+			if not best or d < bestD then best, bestD = Trees.Grown(FeatureDefs[Spring.GetFeatureDefID(id)].name), d end
 		end
 	end
-	return best or FALLBACK_TREE
+	return best or Trees.Grown(Trees.Choose(x, z))
 end
 
 local function NearBuilding(x, z)
@@ -359,7 +381,7 @@ Coppice.FindTrees = function(self)
 		if not ours[id] and IsTree(id) then
 			local x, _, z = Spring.GetFeaturePosition(id)
 			if FieldShape.Contains(self.outline, x, z) then
-				local tree = NewTree(x, z, FeatureDefs[Spring.GetFeatureDefID(id)].name, Spring.GetFeatureHeading(id), STANDING)
+				local tree = NewTree(x, z, Trees.Grown(FeatureDefs[Spring.GetFeatureDefID(id)].name), Spring.GetFeatureHeading(id), STANDING)
 				live[tree] = id
 				trees[#trees + 1] = tree
 			end
@@ -386,7 +408,9 @@ Coppice.FindTrees = function(self)
 	end
 end
 
-local function StartGrowing(tree)
+-- cut: from beside the stump of the last one, and not planted
+local function StartGrowing(tree, cut)
+	tree.cut = cut or nil
 	tree.state, tree.grown, tree.logs, tree.work = GROWING, 0, 0, 0
 	tree.needs = math.floor(GROW_TICKS * (1 + GROW_SPREAD * (2 * math.random() - 1)))
 	Show(tree)
@@ -416,9 +440,11 @@ Coppice.Grow = function(self)
 					tree.state, tree.lost = GAP, true
 					Show(tree)
 				end
+			elseif looks[tree] ~= Look(tree) then
+				Show(tree) -- it has grown enough to look older
 			end
 		elseif tree.state == STANDING and not (live[tree] and Spring.ValidFeatureID(live[tree])) then
-			StartGrowing(tree) -- something else has done away with it
+			StartGrowing(tree, true) -- something else has done away with it
 		end
 	end
 end
@@ -641,7 +667,7 @@ local function WorkAt(coppice, worker, tree)
 		if amount > 0 and worker:ReceiveResource("logs", amount) then
 			tree.logs = tree.logs - amount
 		end
-		if tree.logs <= 0 then StartGrowing(tree) end
+		if tree.logs <= 0 then StartGrowing(tree, true) end
 		return true
 	end
 	return true
@@ -719,7 +745,7 @@ function gadget:GameFrame(n)
 end
 
 function gadget:Initialize()
-	RemoveStrayStools()
+	RemoveStrayStages()
 	Spring.SetCustomCommandDrawData(CMD_FELL, "Felling", {1,0.5,0,.8}, false)
 end
 

@@ -88,17 +88,28 @@ The timber yard's models, and folk at their stations:
 - [x] Save and load while they saw: they come back beside it, and go in again
 
 The windmill is pushed round into the wind by one of its folk:
-- [ ] When the wind changes (looked at every 15 s; a change of less than 5 degrees in the mill is let be), one of the two walks to
+- [x] When the wind changes (looked at every 15 s; a change of less than 5 degrees in the mill is let be), one of the two walks to
       the end of the tail and pushes it round, hands on the pole, facing the way it goes. The mill does not move before
       they are there. Look at it both ways round, and with the mill at all four facings
-- [ ] Their feet do not slide, sink or float (it is level under the tail; on a steep slope look at the very ends of the arc),
+- [x] Their feet do not slide, sink or float (it is level under the tail; on a steep slope look at the very ends of the arc),
       and the legs stop with the tail. Too fast or too slow? (`TURN_SPEED` in `Scripts/Post_Mill.lua`: both go by it)
-- [ ] Done, they are let go where they stand and walk back to the mill: not stuck, not jumping, no steps on the spot
+- [x] Done, they are let go where they stand and walk back to the mill: not stuck, not jumping, no steps on the spot
 - [ ] The other goes on working, and the sails turn as before. With both out fetching, or none, the mill waits
 - [ ] Nobody gets stuck on the way to the tail or behind the steps
-- [ ] Removing the mill in the middle of a push leaves them alive and on the ground
-- [ ] Save and load in the middle of a push: they are beside the tail and go on with it. Other mills are turned at once
+- [x] Removing the mill in the middle of a push leaves them alive and on the ground
+- [x] Save and load in the middle of a push: they are beside the tail and go on with it. Other mills are turned at once
 - [ ] The saw pit is as it was
+
+The game's own trees:
+- [ ] At the start every tree on the map is one of ours (the infolog says how many were replaced), leaves cut out, not black or
+      square, and they sway. None of the map's are left, and no bushes or rocks have gone
+- [ ] The mixture looks right: oak and birch mostly, alder by water, pine in patches if the map has conifers. (Change `MIX` in
+      `LuaRules/Includes/trees.lua`)
+- [ ] It runs as fast as before with the whole map in view: ours are some 550 to 800 triangles full grown
+- [ ] In a coppice: a felled trunk while logs are fetched, a sapling by the stump, then two older stages, then full
+      grown. It does not change shade or jump about on the way (`/luarules ind_trees grow` hurries them)
+- [ ] After loading our own save, an engine save, and one from before this, the trees are ours and as they were
+- [ ] Folk walk between them without being caught
 
 Composite sites (Phase 7). The windmill's only part, the Waterwheel, is disabled (not returned by
 `Units/Production.lua`) while the user is satisfied with composites; anything below that needs a part
@@ -466,7 +477,7 @@ art thread's.
     shelter and pits have room for: `storepart` in `production_sites.lua`, for any composite site to use. The
     site's folk fill them before a warehouse, and never a neighbour's; nobody works at them. The log stack is
     the design document's log pond (that was for docks, not a small inland yard). Drying is only for show.
-  - Not yet: art (stool, young trees), ways of cutting (coppice or
+  - Not yet: art (log stack, drying shed), ways of cutting (coppice or
     clear), other goods than logs (firewood), and a steam sawmill (with the
     other steam engine parts).
 - New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a

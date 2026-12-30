@@ -840,7 +840,7 @@ void main(void){
 		float funitID = float(unitID);
 		vec3 randluma = (funitID * vec3(0.01,0.013, 0.017) - 0.5);
 		float saturation =  clamp(dot(abs(texColor1.rgb - texColor1.gbr), vec3( 1.0)), 0.0, 1.0);
-		randluma = fract(randluma)*( saturation) + 1.0;
+		randluma = fract(randluma)*( saturation) * 0.3 + 1.0; // (Industry: 0.3 is ours. Our trees have colours of their own)
 		texColor1.rgb *= randluma;
 	#endif
 

@@ -191,8 +191,28 @@ do
 	check(recipe.output == "timber" and recipe.inputs.logs and stores.logs and stores.timber, "logs in, timber out")
 	check(table.unserialize(serialize(defs.warehouse.customparams).stores).logs, "a warehouse holds logs")
 	local seen = 0
-	for name in pairs(dofile("Features/Trees.lua")) do seen = seen + 1; check(name:find("^coppice_"), name) end
-	check(seen == 2, "a stool and a tree to stand in for one")
+	VFS = VFS or {}
+	local include = VFS.Include
+	VFS.Include = dofile
+	for name, def in pairs(dofile("Features/Trees.lua")) do
+		seen = seen + 1
+		local f = io.open("Objects3d/" .. def.object, "rb")
+		check(f, name .. " has a model: " .. def.object)
+		if f then
+			local data = f:read("*a")
+			f:close()
+			check(data:find("trees.png", 1, true) and data:find("trees2.png", 1, true), name .. " uses the trees' picture")
+		end
+		check(def.customParams.treeshader == "yes" and def.customParams.normaltex, name .. " is drawn as a tree")
+		check(def.blocking == (name:find("_mature_") ~= nil or name:find("_pole_") ~= nil), name .. ": only the grown ones are in the way")
+	end
+	VFS.Include = include
+	check(seen == 7 * (6 * 2 + 1), "seven kinds, two of each at every stage, and one felled: " .. seen)
+	for _, texture in ipairs({ "trees", "trees2", "trees_normal" }) do
+		local f = io.open("UnitTextures/" .. texture .. ".png", "rb")
+		check(f, texture .. " exists")
+		if f then f:close() end
+	end
 end
 -- collision volumes fit the models: round all of what stands above ground (within half an elmo), and
 -- not much more. Without one, or if it is no bigger than 1 1 1, the engine uses a sphere
@@ -244,10 +264,9 @@ do
 		Fits(name, def.objectname, def.collisionvolumetype, def.collisionvolumescales, def.collisionvolumeoffsets, pieceOf[name])
 		check(Three(def.selectionvolumescales)[1] >= 16 and def.selectionvolumeoffsets, name .. " is easy to click on")
 	end
-	for _, file in ipairs({ "Fences", "Trees" }) do
-		for name, fd in pairs(dofile("Features/" .. file .. ".lua")) do
-			Fits(name, fd.object, fd.collisionVolumeType, fd.collisionVolumeScales, fd.collisionVolumeOffsets)
-		end
+	-- (not the trees: only their trunks are to be bumped into)
+	for name, fd in pairs(dofile("Features/Fences.lua")) do
+		Fits(name, fd.object, fd.collisionVolumeType, fd.collisionVolumeScales, fd.collisionVolumeOffsets)
 	end
 end
 -- the windmill

@@ -21,6 +21,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/cmd_remove.lua",
 	"LuaRules/Gadgets/dev_commands.lua",
 	"LuaRules/Gadgets/manager_workers.lua",
+	"LuaRules/Gadgets/map_trees.lua",
 	"LuaRules/Gadgets/production.lua",
 	"LuaRules/Gadgets/settlement.lua",
 	"LuaRules/Gadgets/settlement_arrivals.lua",
@@ -251,9 +252,9 @@ function H.New(opts)
 	world.features = {}
 	G.FeatureDefs = { { name = "treetype0", xsize = 2, zsize = 2 }, { name = "rock", xsize = 6, zsize = 4 } }
 	G.FeatureDefNames = { treetype0 = { id = 1 }, rock = { id = 2 } }
-	for name in pairs(dofile("Features/Trees.lua")) do
+	for name, fd in pairs(RunFile("Features/Trees.lua", setmetatable({ VFS = { Include = dofile } }, { __index = _G }))) do
 		local id = #G.FeatureDefs + 1
-		G.FeatureDefs[id] = { name = name, xsize = 2, zsize = 2 }
+		G.FeatureDefs[id] = { name = name, xsize = 2, zsize = 2, blocking = fd.blocking }
 		G.FeatureDefNames[name] = { id = id }
 	end
 	for name, fd in pairs(dofile("Features/Fences.lua")) do

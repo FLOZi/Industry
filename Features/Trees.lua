@@ -1,40 +1,57 @@
--- For coppices: see LuaRules/Gadgets/production_woodland.lua. The trees themselves are the map's.
--- PLACEHOLDERS until there is art: a fence stake, and the test model.
+-- The trees: tree_<kind>_<stage>_<1 or 2>, for the kinds in LuaRules/Configs/trees.lua. A map's own are replaced
+-- with these when a game starts (LuaRules/Gadgets/map_trees.lua), and coppices grow them (production_woodland.lua).
+-- The models and their picture are made by Tools/art/trees.
+local KINDS = VFS.Include("LuaRules/Configs/trees.lua")
 
-return {
-	-- Where a tree has been felled, or one has been planted, until it has grown
-	coppice_stool = {
-		description		= "Young tree",
-		object			= "building/fence_stake.s3o",
+-- stage = { model, what it is called, blocking, how much of its full height }
+local STAGES = {
+	-- these two stand on the map, and can be felled
+	mature	= { "mature", "", true, 1 },
+	pole	= { "pole", "", true, 0.76 },
+	-- and these are only seen in a coppice
+	sapling		= { "sapling", "Young ", false, 0.21 },
+	regrowth	= { "regrowth", "Young ", false, 0.21 }, -- a sapling, beside the stump of the one before
+	young		= { "young", "Young ", false, 0.46 },
+	growing		= { "pole", "Growing ", false, 0.76 }, -- looks like the pole, but is not ready
+}
+local NAMES = { pine = "Scots pine" }
+
+local featureDefs = {}
+
+local function Tree(name, model, description, blocking, trunk, height)
+	local thick = math.max(trunk * 2, 4)
+	featureDefs[name] = {
+		description		= description,
+		object			= "trees/" .. model .. ".s3o",
 		footprintX		= 1,
 		footprintZ		= 1,
-		blocking		= false,
-		collisionVolumeType		= "cylY", -- (as fence_stake has)
-		collisionVolumeScales	= "2 11 2",
+		blocking		= blocking or false,
+		-- only the trunk, so that nobody is caught on the leaves
+		collisionVolumeType		= "cylY",
+		collisionVolumeScales	= string.format("%.1f %.1f %.1f", thick, height, thick),
 		collisionVolumeOffsets	= "0 0 0",
-		upright			= true,
+		upright			= true, -- or the engine would tilt it to match the ground
 		noselect		= true,
 		indestructible	= true,
 		reclaimable		= false,
 		damage			= 100,
 		customParams = {
-			uniformbin = "fence", -- (it uses the fence's textures as well)
-			normaltex = "unittextures/field_gate_normal.png",
+			treeshader = "yes", -- leaves are cut out, and it sways (cus_gl4.lua)
+			normaltex = "unittextures/trees_normal.png",
 		},
-	},
-	-- What is planted on a map with no trees to copy
-	coppice_tree = {
-		description		= "Tree",
-		object			= "building/test.s3o",
-		footprintX		= 1,
-		footprintZ		= 1,
-		blocking		= true,
-		collisionVolumeType		= "box",
-		collisionVolumeScales	= "16 80 16",
-		collisionVolumeOffsets	= "0 40 0", -- (the model's middle is at its foot)
-		upright			= true,
-		indestructible	= true,
-		reclaimable		= false,
-		damage			= 100,
-	},
-}
+	}
+	return featureDefs[name]
+end
+
+for kind, size in pairs(KINDS) do
+	local called = NAMES[kind] or kind
+	for stage, s in pairs(STAGES) do
+		for i = 1, 2 do
+			local description = (s[2] .. called):gsub("^%l", string.upper)
+			Tree("tree_" .. kind .. "_" .. stage .. "_" .. i, kind .. "_" .. s[1] .. "_" .. i, description, s[3], size.trunk * s[4], size.height * s[4])
+		end
+	end
+	Tree("tree_" .. kind .. "_felled", kind .. "_felled", "Felled " .. called, false, size.trunk, 8).upright = false -- it lies as the ground does
+end
+
+return featureDefs

@@ -19,9 +19,12 @@ local function send(w, msg)
 end
 local function features(w, name)
 	local n = 0
-	for _, f in pairs(w.features) do if w.G.FeatureDefs[f.def].name == name then n = n + 1 end end
+	for _, f in pairs(w.features) do if w.G.FeatureDefs[f.def].name:find(name) then n = n + 1 end end
 	return n
 end
+-- (patterns for it)
+local GROWN = "^tree_%l+_[mp][ao][tl][ue]" -- mature or pole
+local FELLED, YOUNG = "^tree_%l+_felled$", "^tree_%l+_[rysg]%l+_%d$" -- regrowth, young, sapling, growing
 -- six map trees in a row, well clear of the yard at 1000, 1000, and one a long way off
 local function started(opts)
 	opts = opts or {}
@@ -31,6 +34,7 @@ local function started(opts)
 	for i = 1, 6 do w.features[i] = { x = 2000 + i * 40, y = 0, z = 1100, blocking = true, def = 1, heading = i } end
 	w.features[7] = { x = 4000, y = 0, z = 4000, blocking = true, def = 1 }
 	w.features[8] = { x = 2100, y = 0, z = 1150, blocking = true, def = 2 } -- a rock
+	w.G.GG.MapTrees.ReplaceAll()
 	local State, yard = w.G.GG.State, nil
 	State.ForEach(function(o) if o.type == "yard" then yard = o end end)
 	return w, State, yard
@@ -61,8 +65,8 @@ local function count(coppice, state) return coppice:Count()[state] end
 test("which features are trees: those on the shaders' list, and nothing by guesswork", function()
 	local w = started()
 	local Is = w.G.GG.Woodland.IsTree
-	for _, name in ipairs({ "treetype3", "ad0_aleppo_2", "AD0_Aleppo_2", "artoakbighi", "palmetto_1", "coppice_tree" }) do truthy(Is(name), name) end
-	for _, name in ipairs({ "rock3", "farmhouse", "pine_farmhouse", "ad0_bush_2_l", "ad0_bushes_l_1", "artbush1hi", "fence_stake", "coppice_stool" }) do
+	for _, name in ipairs({ "treetype3", "ad0_aleppo_2", "AD0_Aleppo_2", "artoakbighi", "palmetto_1", "coppice_tree", "tree_oak_mature_1", "tree_hazel_pole_2" }) do truthy(Is(name), name) end
+	for _, name in ipairs({ "rock3", "farmhouse", "pine_farmhouse", "ad0_bush_2_l", "ad0_bushes_l_1", "artbush1hi", "fence_stake", "tree_oak_sapling_1", "tree_oak_felled", "tree_oak_growing_1", "tree_elm_mature_1" }) do
 		truthy(not Is(name), name)
 	end
 end)
@@ -124,15 +128,15 @@ test("trees are felled, the logs carried home, and they grow again, one here and
 		end
 	end
 	truthy(axe > 0 and logs > 0, "seen with an axe, and then with the logs")
-	truthy(features(w, "treetype0") < 7, "a tree has gone from the map")
-	truthy(features(w, "coppice_stool") >= 1)
+	truthy(features(w, GROWN) < 7, "a tree has gone from the map")
+	truthy(features(w, FELLED) + features(w, YOUNG) >= 1)
 	w.StepUntil(function() return count(s, GAP) < gaps end, 1000, "some to be planted")
 	w.Step(20000)
 	eq(s:Stock("logs"), 8, "full, and no more"); eq(s:Capacity("logs"), 8)
 	w.StepUntil(function() return count(s, GROWING) + count(s, GAP) == 0 end, 20000, "all grown")
 	local lying = count(s, LYING) -- felled, and no room for the last of the logs
 	truthy(lying <= 2); eq(count(s, STANDING), 6 + gaps - lying)
-	eq(features(w, "treetype0"), 7 + gaps - lying); eq(features(w, "coppice_stool"), lying)
+	eq(features(w, GROWN), 7 + gaps - lying); eq(features(w, FELLED), lying); eq(features(w, YOUNG), 0)
 	for oid in pairs(s.workers) do eq(State.Get(oid):Stock("logs"), 0) end
 	-- all felled at about the same time, they do not come back at the same time
 	local needs = {}
@@ -272,7 +276,7 @@ test("more markers can be added, and losing one gives up the trees that are left
 	truthy(mark(w, s, 2264, 1150)); truthy(count(s, STANDING) + count(s, LYING) > 3, "with folk at work in it")
 	w.StepUntil(function() return s:Stock("logs") > 3 end, 8000, "logs")
 	for _ = 1, 3 do w.G.Spring.DestroyUnit(State.UnitOf(s.markers[1])) end
-	eq(s.formed, false); eq(#s.trees, 0); eq(features(w, "coppice_stool"), 0, "nobody tends them now")
+	eq(s.formed, false); eq(#s.trees, 0); eq(features(w, FELLED) + features(w, YOUNG), 0, "nobody tends them now")
 	w.Step(1000)
 	eq(w.G.Spring.TestBuildOrder(w.def.cottage.id, 2136, 0, 1150, 0), 2, "it can be built on again")
 end)
@@ -317,7 +321,7 @@ test("losing the shelter takes the markers with it", function()
 	truthy(wood(w, s)); staff(w, s, 2); w.Step(1000)
 	w.G.Spring.DestroyUnit(s.unitID); w.Step(500)
 	State.ForEach(function(o) truthy(o.type ~= "coppicemarker" and o.type ~= "coppice") end)
-	eq(features(w, "coppice_stool"), 0)
+	eq(features(w, FELLED) + features(w, YOUNG), 0)
 	eq(w.G.Spring.TestBuildOrder(w.def.cottage.id, 2136, 0, 1150, 0), 2)
 end)
 
@@ -329,6 +333,95 @@ local function map(w)
 	return table.concat(list, "\n")
 end
 local function find(State) local s; State.ForEach(function(o) if o.type == "coppice" then s = o end end); return s end
+
+test("the map's trees are ours from the start, the same ones every time, and nothing else is touched", function()
+	local w = started()
+	eq(features(w, "treetype0"), 0); eq(features(w, GROWN), 7); eq(features(w, "^rock$"), 1)
+	local first = map(w)
+	w.Step(50); eq(map(w), first, "and once is enough")
+	eq(map((started())), first)
+	-- those that come with a game saved by the engine
+	local v = H.New(); v.Start()
+	v.features[1] = { x = 2040, y = 0, z = 1100, def = 1, heading = 0 }
+	v.Step(1); eq(features(v, "treetype0"), 0); eq(features(v, GROWN), 1)
+	v.features[2] = { x = 3040, y = 0, z = 1100, def = 1, heading = 0 }
+	v.Step(100); eq(features(v, "treetype0"), 1, "it only looks once")
+end)
+
+test("a mixture of kinds: pine only for conifers, alder only by water", function()
+	local w = started()
+	local T = w.G.VFS.Include("LuaRules/Includes/trees.lua")
+	local function Wood(name)
+		local n, all = {}, 0
+		for x = 100, 8000, 90 do
+			for z = 100, 8000, 90 do
+				local kind = T.Choose(x, z, name):match("^tree_(%l+)_")
+				n[kind] = (n[kind] or 0) + 1
+				all = all + 1
+			end
+		end
+		for k in pairs(n) do n[k] = n[k] / all end
+		return n
+	end
+	local plain, conifers = Wood("treetype0"), Wood("ad0_aleppo_2")
+	for kind, share in pairs({ oak = 0.38, birch = 0.25, ash = 0.14, hazel = 0.13, rowan = 0.10 }) do
+		truthy(math.abs(plain[kind] - share) < 0.08, kind .. " " .. plain[kind])
+	end
+	eq(plain.pine, nil); eq(plain.alder, nil)
+	truthy(conifers.pine > 0.35 and conifers.pine < 0.7, "pine " .. conifers.pine); truthy(conifers.oak > 0.08)
+	w.G.Spring.GetGroundHeight = function(x) return x < 2000 and -5 or 10 end
+	local by, far = {}, {}
+	for z = 100, 8000, 20 do
+		local a, b = T.Choose(2040, z, "ad0_aleppo_2"):match("^tree_(%l+)_"), T.Choose(2200, z, "treetype0"):match("^tree_(%l+)_")
+		by[a] = (by[a] or 0) + 1; far[b] = (far[b] or 0) + 1
+	end
+	truthy(by.alder > 200 and not by.pine and not by.oak); eq(far.alder, nil)
+end)
+
+test("a tree grows in stages: beside the stump if it was cut, in the middle if it was planted", function()
+	local w = started()
+	local T = w.G.VFS.Include("LuaRules/Includes/trees.lua")
+	local function seen(cut)
+		local list, last = {}, nil
+		for i = 0, 99 do
+			local name, over = T.Growing("tree_ash_mature_2", i / 100, cut)
+			truthy(w.G.FeatureDefNames[name], name); truthy(cut or over == 0)
+			if name ~= last then list[#list + 1] = name:match("_(%l+)_2$") .. (over > 0 and " " .. over or ""); last = name end
+		end
+		return table.concat(list, ", ")
+	end
+	eq(seen(false), "sapling, young, growing"); truthy(seen(true):find("^regrowth, young 5.%d+, growing 2.%d+$"), seen(true))
+	truthy(w.G.FeatureDefNames[T.Felled("tree_pine_pole_1")])
+	-- and so they do in the wood, all of one kind and facing one way
+	local s = shelter(w); truthy(wood(w, s)); staff(w, s, 3)
+	local tree
+	w.StepUntil(function() for _, t in ipairs(s.trees) do if t.state == GROWING and t.cut then tree = t end end return tree end, 9000, "one felled")
+	local kind, stages, heading = tree.def:match("^tree_%l+_"), {}, nil
+	for _ = 1, 1200 do
+		w.Step(10)
+		if tree.state == STANDING then break end
+		for _, f in pairs(w.features) do
+			local name = w.G.FeatureDefs[f.def].name
+			if (f.x - tree.x) ^ 2 + (f.z - tree.z) ^ 2 < 200 and name ~= "rock" then
+				eq(name:match("^tree_%l+_"), kind); eq(f.heading, tree.heading)
+				if stages[#stages] ~= name:match("_(%l+)_%d$") then stages[#stages + 1] = name:match("_(%l+)_%d$") end
+			end
+		end
+	end
+	eq(table.concat(stages, " "), "regrowth young growing"); eq(tree.state, STANDING)
+end)
+
+test("a save from when the map's own trees were used", function()
+	local w, State = started()
+	local s = shelter(w)
+	truthy(wood(w, s)); staff(w, s, 3); w.Step(2500)
+	local before = #s.trees
+	for _, t in ipairs(s.trees) do if t.def then t.def, t.cut = "treetype0", nil end end
+	truthy(w.G.GG.SaveLoad.Restore(w.G.GG.SaveLoad.Capture())); w.G.GG.Woodland.Check(); s = find(State)
+	eq(#s.trees, before)
+	for _, t in ipairs(s.trees) do truthy(t.state == GAP or t.def:find("^tree_%l+_mature_"), tostring(t.def)) end
+	eq(features(w, "treetype0"), 0); w.Step(3000)
+end)
 
 test("loading a game puts the trees back as they were, at any point, and work goes on", function()
 	for frames = 100, 1900, 150 do
@@ -369,7 +462,7 @@ test("a map with no trees can still be planted", function()
 	eq(count(s, STANDING), 0); truthy(count(s, GAP) > 3)
 	w.Step(3000); truthy(count(s, GROWING) > 1)
 	w.Command("trees grow"); w.Step(50)
-	truthy(features(w, "coppice_tree") > 0 or features(w, "coppice_stool") == 0)
+	truthy(features(w, GROWN) > 0)
 	w.StepUntil(function() return s:Stock("logs") > 0 end, 9000, "logs from what was planted")
 end)
 

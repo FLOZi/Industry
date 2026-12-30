@@ -502,7 +502,15 @@ void main(void)
 	#endif
 
 	#ifdef TREE_RANDOMIZATION
-		float randomScale = fract(float(UNITID)*0.01)*0.2 + 0.9;
+		// (Industry: a number from the way it faces, and not from its ID. A tree that grows is one feature after
+		// another, all facing the same way, and would be of another size and colour each time)
+		#if USEQUATERNIONS == 1
+			vec3 treeFacing = RotateByQuaternion(transforms[instData.x + 0u].quat, vec3(0.0, 0.0, 1.0));
+		#else
+			vec3 treeFacing = mat3(mat[instData.x]) * vec3(0.0, 0.0, 1.0);
+		#endif
+		uvCoords.z = floor((atan(treeFacing.x, treeFacing.z) + 3.1415927) * 1000.0);
+		float randomScale = fract(uvCoords.z*0.01)*0.2 + 0.9;
 		piecePos.xyz *= randomScale;
 	#endif
 

@@ -196,7 +196,20 @@ and the legs going by how far they are taken, so that the feet do not slide and 
 (from y = 772 down). The logs and timber seen at them are what they have in store: `Scripts/Piles.lua`, which the
 builder's yard uses too. The ground can't have a hole in it, so the pit is a low wall round a dark floor.
 
+## Trees
+
+`Tools/art/trees` grows them: `species.py` (the kinds, and their sizes), `paint_leaves.py` (the picture they share, `trees.png`; the
+alpha of `trees2.png` cuts out the leaves), `grow.py` (the models, and `LuaRules/Configs/trees.lua`), `sheet.py` (to look at them).
+Oak, birch, ash, alder, rowan, hazel and Scots pine, two of each. A tree has the same limbs at every age, so that one stage looks
+like the last grown older.
+
+- `Features/Trees.lua` makes a feature for each stage. `treeshader = "yes"` has the shader cut the leaves out and sway them.
+- `LuaRules/Gadgets/map_trees.lua` replaces the map's own when a game starts, and `LuaRules/Includes/trees.lua` says which goes where.
+- The shader gives each tree a size (10% either way) and shade of its own. It goes by the way the tree faces, which it keeps as it grows.
+- Leaves are lit as part of the round crown and not as flat cards: their normals point outwards.
+- Coppiced shapes (stool, shoots, regrown, mature: `<kind>_stool_1`, `<kind>_coppice_1_1`...) are made in `out/` too. They are not in the
+  game, and wait for firewood. A Scots pine has none.
+
 ## Not yet decided
 
-- Trees (timber) and non-rectangular fields are open design questions; no art is needed for
-  them yet.
+- Firewood, and coppicing for it.

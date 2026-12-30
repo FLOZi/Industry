@@ -27,6 +27,7 @@ of `out/`, so empty it first if there are things in it that you do not want.
 | `yard/` | `log_buildersyard`, and `ground.py` its mud |
 | `bakehouse/` | `communal_bakehouse`: **the best one to copy for a new building** |
 | `timber/` | The timber yard, on one picture: `woodmans_shelter` and `saw_pit`. `plate.py` their ground, `sheet.py` to see them with folk (`--film` too) |
+| `trees/` | The trees: `paint_leaves.py`, then `grow.py` (all the models, in `out/Objects3d/trees`, and `LuaRules/Configs/trees.lua`), `sheet.py` to see them. The coppiced ones are not in the game yet: don't copy those |
 | `milestone/` | `milestone`, `letters.py` its lettering and `LuaRules/Configs/milestone_letters.lua` |
 | `fields/` | Gate, post and fences: run `post_model`, `post_texture`, `gate_model`, `gate_texture`, then `peg` (it adds to what they wrote), and `fence_model`. Also the scrub and gateway decals |
 | `folk/` | The man and the woman: `build.py` (models and the texture they share), then `walk.py` (`LuaRules/Configs/folk_walk.lua`; `--film` for a film of it too). `folk_sheet.py` draws them |
