@@ -51,7 +51,9 @@ for kind, size in pairs(KINDS) do
 			Tree("tree_" .. kind .. "_" .. stage .. "_" .. i, kind .. "_" .. s[1] .. "_" .. i, description, s[3], size.trunk * s[4], size.height * s[4])
 		end
 	end
-	Tree("tree_" .. kind .. "_felled", kind .. "_felled", "Felled " .. called, false, size.trunk, 8).upright = false -- it lies as the ground does
+	local felled = Tree("tree_" .. kind .. "_felled", kind .. "_felled", "Felled " .. called, false, size.trunk, 8)
+	felled.upright = false -- it lies as the ground does
+	felled.customParams.uniformbin = "treestill" -- and does not sway (cus_defs.lua)
 end
 
 return featureDefs

@@ -86,6 +86,12 @@ local uniformBins = {
 		baseVertexDisplacement = 0.0,
 		brightnessFactor = 1.0,
 	},
+	-- (Industry) a tree that has been felled: leaves cut out like the others, but no swaying
+	treestill = {
+		bitOptions = defaultBitShaderOptions + OPTION_PBROVERRIDE,
+		baseVertexDisplacement = 0.0,
+		brightnessFactor = 1.0,
+	},
 	wreck = {
 		-- any feature referenced in a unitDef.corpse, or featureDef.featureDead or with '_x', '_dead' or '_heap' in the name
 		bitOptions = defaultBitShaderOptions + OPTION_VERTEX_AO,

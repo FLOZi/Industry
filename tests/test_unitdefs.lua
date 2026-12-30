@@ -235,6 +235,7 @@ do
 			check(data:find("trees.png", 1, true) and data:find("trees2.png", 1, true), name .. " uses the trees' picture")
 		end
 		check(def.customParams.treeshader == "yes" and def.customParams.normaltex, name .. " is drawn as a tree")
+		check((def.customParams.uniformbin == "treestill") == (name:find("_felled$") ~= nil), name .. ": all but the felled sway")
 		check(def.blocking == (name:find("_mature_") ~= nil or name:find("_pole_") ~= nil), name .. ": only the grown ones are in the way")
 	end
 	VFS.Include = include

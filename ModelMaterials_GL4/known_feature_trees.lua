@@ -458,4 +458,13 @@ local knowntrees = {
 	treetype15 = 'tree',
 }
 
+-- Some sets come in two versions, artMapleBasicHi and artMapleBasicLo, and only the first are listed above.
+-- (Industry: Moro River has the others as well)
+local others = {}
+for name, kind in pairs(knowntrees) do
+	local stem, tail = name:match("^(.+)hi([-_%d]*)$")
+	if stem then others[stem .. "lo" .. tail] = kind end
+end
+for name, kind in pairs(others) do knowntrees[name] = knowntrees[name] or kind end
+
 return knowntrees

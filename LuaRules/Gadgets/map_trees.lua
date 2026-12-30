@@ -25,19 +25,37 @@ end
 
 local Trees = VFS.Include("LuaRules/Includes/trees.lua", nil, VFS.ZIP)
 
+-- Some maps have two trees all but in one place, a big one and a small one say. Ours have wide crowns, and would
+-- look like one tree drawn twice: only the first of them is replaced
+local APART = 22 -- elmos
+local function RoomFor(x, z)
+	for _, id in ipairs(Spring.GetFeaturesInRectangle(x - APART, z - APART, x + APART, z + APART)) do
+		local name = FeatureDefs[Spring.GetFeatureDefID(id)].name
+		if Trees.Is(name) and not Trees.IsForeign(name) then
+			local fx, _, fz = Spring.GetFeaturePosition(id)
+			if (fx - x) ^ 2 + (fz - z) ^ 2 < APART ^ 2 then return false end
+		end
+	end
+	return true
+end
+
 local function ReplaceAll()
-	local count = 0
+	local count, dropped = 0, 0
 	for _, id in ipairs(Spring.GetAllFeatures()) do
 		local name = FeatureDefs[Spring.GetFeatureDefID(id)].name
 		if Trees.IsForeign(name) then
 			local x, _, z = Spring.GetFeaturePosition(id)
 			Spring.DestroyFeature(id) -- (first, or it would be in the way of the new one)
-			-- facing any way: many maps have them all the same, and the shader goes by this for their size and shade
-			Spring.CreateFeature(Trees.Choose(x, z, name), x, Spring.GetGroundHeight(x, z), z, Trees.Heading(x, z), -1)
-			count = count + 1
+			if RoomFor(x, z) then
+				-- facing any way: many maps have them all the same, and the shader goes by this for their size and shade
+				Spring.CreateFeature(Trees.Choose(x, z, name), x, Spring.GetGroundHeight(x, z), z, Trees.Heading(x, z), -1)
+				count = count + 1
+			else
+				dropped = dropped + 1
+			end
 		end
 	end
-	if count > 0 then Spring.Echo("[trees] " .. count .. " of the map's trees replaced") end
+	if count + dropped > 0 then Spring.Echo("[trees] " .. count .. " of the map's trees replaced, and " .. dropped .. " too close to another taken away") end
 end
 
 local first = true

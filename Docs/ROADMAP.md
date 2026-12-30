@@ -151,7 +151,7 @@ Fields and coppices (the fields thread's list):
 - [ ] Log stack and drying shed are in the shelter's menu, one of each; the shelter's logs go to
       the stack once it is three quarters full, the pit's third worker takes timber to the shed, the pit fetches
       from the stack too, and the porter from the shed
-- [ ] They have their models: right at all four facings, with their ground. The stack has a log for each one in it, and
+- [x] They have their models: right at all four facings, with their ground. The stack has a log for each one in it, and
       the shed's boards rise with the timber. Empty, there are the stakes, and the bearers
 - ~~Bricks and timber taken to a warehouse that the yard built are added to its stock~~ (dropped)
 

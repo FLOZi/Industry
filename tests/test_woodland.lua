@@ -65,8 +65,8 @@ local function count(coppice, state) return coppice:Count()[state] end
 test("which features are trees: those on the shaders' list, and nothing by guesswork", function()
 	local w = started()
 	local Is = w.G.GG.Woodland.IsTree
-	for _, name in ipairs({ "treetype3", "ad0_aleppo_2", "AD0_Aleppo_2", "artoakbighi", "palmetto_1", "coppice_tree", "tree_oak_mature_1", "tree_hazel_pole_2" }) do truthy(Is(name), name) end
-	for _, name in ipairs({ "rock3", "farmhouse", "pine_farmhouse", "ad0_bush_2_l", "ad0_bushes_l_1", "artbush1hi", "fence_stake", "tree_oak_sapling_1", "tree_oak_felled", "tree_oak_growing_1", "tree_elm_mature_1" }) do
+	for _, name in ipairs({ "treetype3", "artMapleBasicLo", "artoakoldlo", "btreeblo-1", "ad0_aleppo_2", "AD0_Aleppo_2", "artoakbighi", "palmetto_1", "coppice_tree", "tree_oak_mature_1", "tree_hazel_pole_2" }) do truthy(Is(name), name) end
+	for _, name in ipairs({ "rock3", "farmhouse", "pine_farmhouse", "ad0_bush_2_l", "ad0_bushes_l_1", "artbush1hi", "artBush1Lo", "fence_stake", "tree_oak_sapling_1", "tree_oak_felled", "tree_oak_growing_1", "tree_elm_mature_1" }) do
 		truthy(not Is(name), name)
 	end
 end)
@@ -341,6 +341,10 @@ test("the map's trees are ours from the start, the same ones every time, and not
 	local first = map(w)
 	w.Step(50); eq(map(w), first, "and once is enough")
 	eq(map((started())), first)
+	-- two in one place would look like one drawn twice
+	local d = H.New(); d.Start()
+	for i, x in ipairs({ 2040, 2050, 2100 }) do d.features[i] = { x = x, y = 0, z = 1100, def = 1, heading = 0 } end
+	d.Step(1); eq(features(d, "treetype0"), 0); eq(features(d, GROWN), 2)
 	-- those that come with a game saved by the engine
 	local v = H.New(); v.Start()
 	v.features[1] = { x = 2040, y = 0, z = 1100, def = 1, heading = 0 }

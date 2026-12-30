@@ -855,7 +855,7 @@ local function initBinsAndTextures()
 			objectDefToUniformBin[-1 * featureDefID] = 'feature'
 
 			if (featureDef.customParams and featureDef.customParams.treeshader == 'yes')
-				or knowntrees[featureDef.name] then
+				or knowntrees[featureDef.name:lower()] then
 				objectDefToUniformBin[-1 * featureDefID] = 'tree'
 			elseif wreckCache[featureDefID] 
 				or featureDef.name:find("_x", nil, true) or featureDef.name:find("_dead", nil, true) or featureDef.name:find("_heap", nil, true) then
@@ -865,7 +865,7 @@ local function initBinsAndTextures()
 			end
 			local binOverride = featureDef.customParams and featureDef.customParams.uniformbin or objectDefToUniformBin[-1 * featureDefID]
 			objectDefToUniformBin[-1 * featureDefID] = binOverride
-			if binOverride == "tree" then
+			if binOverride == "tree" or binOverride == "treestill" then
 				featuresDefsWithAlpha[-1 * featureDefID] = "yes"
 			end
 			--Spring.Echo("Assigned feature", featureDef.name, "to uniformBin", binOverride)
@@ -2117,7 +2117,7 @@ function gadget:DrawWorldPreUnit()
 	end
 end
 
-local nightFactorBins = {tree = 1.3, feature = 1.3, featurepbr = 1.3, treepbr = 1.3}
+local nightFactorBins = {tree = 1.3, treestill = 1.3, feature = 1.3, featurepbr = 1.3, treepbr = 1.3}
 local lastSunChanged = -1
 function gadget:SunChanged() -- Note that map_nightmode.lua gadget has to change sun twice in a single draw frame to update all
 	local df = Spring.GetDrawFrame()

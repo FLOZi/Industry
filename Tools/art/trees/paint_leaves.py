@@ -18,7 +18,7 @@ def outline(kind):
     else: r = .17 * np.sin(np.pi * t ** .9) ** .85                     # a leaflet
     return np.concatenate([np.stack([t, r], 1), np.stack([t, -r], 1)[::-1]])
 #            colours of the leaves (light)                      size  how many
-LEAF = dict(oak=([(112, 128, 52), (98, 118, 46), (124, 136, 60), (88, 106, 44)], 54, 150), birch=([(134, 150, 66), (118, 140, 58), (146, 158, 78)], 33, 300), ash=([(118, 142, 66), (106, 132, 58), (130, 150, 76)], 118, 60),
+LEAF = dict(oak=([(112, 128, 52), (98, 118, 46), (124, 136, 60), (88, 106, 44)], 54, 150), birch=([(108, 128, 48), (94, 118, 42), (118, 134, 56)], 33, 300), ash=([(118, 142, 66), (106, 132, 58), (130, 150, 76)], 118, 60),
             alder=([(82, 108, 48), (72, 98, 44), (94, 116, 54)], 47, 170), rowan=([(114, 134, 62), (102, 122, 56), (126, 142, 70)], 88, 74), hazel=([(126, 142, 62), (112, 132, 56), (138, 150, 72)], 66, 115), pine=([(82, 106, 74), (72, 96, 68), (94, 116, 82)], 62, 120))
 def poly(c, m, p, col): q = np.round(p * 16).astype(np.int32); cv2.fillPoly(c, [q], tuple(float(v) for v in col), cv2.LINE_AA, 4); cv2.fillPoly(m, [q], 255., cv2.LINE_AA, 4)
 def line(c, m, a, b, w, col): a, b = [tuple(int(v * 16) for v in p) for p in (a, b)]; cv2.line(c, a, b, tuple(float(v) for v in col), max(int(w), 1), cv2.LINE_AA, 4); cv2.line(m, a, b, 255., max(int(w), 1), cv2.LINE_AA, 4)
@@ -60,7 +60,7 @@ def bark(name):
     # ridges that run up and part: they are the same at both edges, where they meet round the trunk
     def around(sx, sy): n = noise(h, w + 160, sx, sy); t = np.clip((X - (w - 80)) / 80, 0, 1); a = n[:, 80:80 + w]; return a * (1 - t) + np.roll(n, 0, 1)[:, :w][:, ::1] * 0 + t * n[:, 80 - w % 1:80 - w % 1 + w][:, ::-1][:, ::-1] * 0 + t * np.take_along_axis(n, (np.clip(X.astype(int) - w + 80, 0, 79)), 1)
     if name == 'birch':
-        c = np.empty((h, w, 3), np.float32); c[:] = (206, 202, 190); c *= (1 + .035 * around(5, 60) + .05 * around(40, 26))[..., None]; m = around(26, 1.6); c = np.where((m > 1.75)[..., None], c * .42, c); low = np.clip((Y / h - .8) * 4 + .3 * around(9, 26), 0, 1)[..., None]; c = c * (1 - low) + np.float32((66, 60, 54)) * (1 + .3 * around(6, 30))[..., None] * low
+        c = np.empty((h, w, 3), np.float32); c[:] = (168, 163, 151); c *= (1 + .035 * around(5, 60) + .05 * around(40, 26))[..., None]; m = around(26, 1.6); c = np.where((m > 1.75)[..., None], c * .42, c); low = np.clip((Y / h - .8) * 4 + .3 * around(9, 26), 0, 1)[..., None]; c = c * (1 - low) + np.float32((66, 60, 54)) * (1 + .3 * around(6, 30))[..., None] * low
         for _ in range(9): p = (int(rng.uniform(0, w)), int(rng.uniform(0, h * .85))); cv2.ellipse(c, p, (int(rng.uniform(14, 34)), 8), 0, 0, 360, (58, 54, 50), -1, cv2.LINE_AA)
     else:
         base, sx, sy, deep = dict(oak=((116, 106, 90), 5.5, 46, .3), ash=((138, 132, 116), 5., 36, .2), alder=((92, 84, 74), 7, 22, .24), rowan=((132, 126, 114), 16, 5, .1), hazel=((136, 114, 86), 18, 3.5, .1), pine=((108, 86, 70), 11, 30, .3))[name]; n = around(sx, sy); c = np.empty((h, w, 3), np.float32); c[:] = base; c *= (1 + deep * np.clip(n, -1.8, 1.1) + .06 * around(1.2, 3) + .06 * around(40, 60))[..., None]
