@@ -57,10 +57,10 @@ Building sites (`gfx_sites.lua`):
       too, and it does not flicker. Is it too strong next to a field's faint one? (`GroundLine.WHITE`)
 - [ ] A peg at three corners and a ranging rod with a flag at the fourth (the front left, seen from the south),
       lit, until the first delivery. Is the rod too thin from far off? (`Tools/art/sitemarks/build.py`)
-- [ ] What folk carry looks as it did: its drawing has moved to `LuaRules/Includes/shapes.lua`
-- [ ] The ground plate is there, all of it, at the first delivery (cottage, bakehouse, windmill), and the
+- [x] What folk carry looks as it did: its drawing has moved to `LuaRules/Includes/shapes.lua`
+- [x] The ground plate is there, all of it, at the first delivery (cottage, bakehouse, windmill), and the
       outline goes at the first hammering. With no plate (terrace, warehouse) it stays until it is finished
-- [ ] Nothing jumps when the building is finished and the engine's own plate takes over
+- [x] Nothing jumps when the building is finished and the engine's own plate takes over
 - [ ] After a load, sites look as they did. For some 10 seconds a plate's soft edges may be a little stronger
 - [ ] Removing or destroying a site leaves nothing behind
 
@@ -68,9 +68,10 @@ The timber yard's models, and folk at their stations:
 - [ ] The shelter and saw pit go up in four stages, stand right at all four facings, and have their ground
 - [ ] Logs and timber appear and go with the stock (and still do at the builder's yard, whose script changed)
 - [ ] Two sawyers: one on the baulk, one in the pit up to the chest, facing each other, hands on the saw and in
-      time with it. With one of them away, the other is on top
-- [ ] Called away, they step out beside the pit and walk off at once: not stuck, not sliding, not walking on the spot
-- [ ] Removing the pit with both in it leaves both alive and on the ground
+      time with it. (One alone has been seen. The pit now has a third worker, who does the fetching and carrying,
+      so that both are at the saw nearly all the time.) With one of them away, the other is on top
+- [x] Called away, they step out beside the pit and walk off at once: not stuck, not sliding, not walking on the spot
+- [ ] Removing the pit with both in it leaves both alive and on the ground (seen with one)
 - [ ] Save and load while they saw: they come back beside it, and go in again
 
 Composite sites (Phase 7). The windmill's only part, the Waterwheel, is disabled (not returned by
@@ -428,7 +429,7 @@ art thread's.
     in about four minutes, each in a time of its own. Every third job is planting a gap instead.
     `LuaRules/Includes/trees.lua` takes for trees those in `ModelMaterials_GL4/known_feature_trees.lua`;
     `/luarules ind_trees` lists what it makes of a map.
-  - A saw pit (2 to a shelter, 2 sawyers, within 12 squares) makes one timber from one log. It is
+  - A saw pit (2 to a shelter, 2 sawyers and one to fetch and carry, within 12 squares) makes one timber from one log. It is
     a `workpart` (`production_sites.lua`): a part that is a producer as well, with its own folk and
     stores. It takes logs from its own shelter or a warehouse, never another coppice's.
   - Map features are not saved. The coppice's list of trees is, and the map is put right from it

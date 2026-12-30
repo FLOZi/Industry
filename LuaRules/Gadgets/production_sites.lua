@@ -207,6 +207,7 @@ WorkPart.Working = SitePart.Working
 WorkPart.Begin = function(cls, defName, ...)
 	local part = SitePart.Begin(cls, defName, ...)
 	if part then
+		part:SetPlaces()
 		part.recipe = table.unserialize(UnitDefNames[part.defName].customParams.recipe)
 		part:SendInfo() -- (now that it has one)
 	end

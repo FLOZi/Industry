@@ -23,8 +23,8 @@ end
 --
 -- They are the building's own idle workers (idle: with no errand, so at work), attached to it with
 -- Spring.UnitAttach, and they go with the piece if that moves. The stations are filled from the first in the
--- list. It is only for show: what is made does not depend on it, so whoever is still on the way here counts
--- as at work, as they always have. As soon as they have anything else to do they step out to where they
+-- list. No more of them can work than there are stations (Producer.Hands), and the first to be sent on an errand is
+-- whoever has none. Otherwise it is only for show: whoever is still on the way here counts as at work. As soon as they have anything else to do they step out to where they
 -- came from, on foot again.
 --
 -- worker._station = { oid = building's, index, x, z (where they were standing) }. Not saved: a save has them at x, z,
@@ -127,4 +127,4 @@ local function Clear(building)
 	end
 end
 
-GG.Stations = { Update = Update, Clear = Clear }
+GG.Stations = { Of = StationsOf, Update = Update, Clear = Clear }

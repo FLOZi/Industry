@@ -40,11 +40,16 @@ local Task = GG.Task
 local SUPPLY_TASK_NAME = "supply"
 
 
--- The idle worker to use next: the lowest oid, so the choice never depends on table order
+-- The idle worker to send out next: one who is not at a station if there is one (production_stations.lua),
+-- or else whoever has the last of them. Then the lowest oid, so the choice never depends on table order
 local function FirstIdleWorker(building)
-	local best
+	local best, bestStation
 	for oid in pairs(building.idleWorkers) do
-		if not best or oid < best then best = oid end
+		local worker = State.Get(oid)
+		local station = worker and worker._station and worker._station.index or math.huge
+		if not best or station > bestStation or (station == bestStation and oid < best) then
+			best, bestStation = oid, station
+		end
 	end
 	return best
 end
@@ -147,9 +152,21 @@ Producer.maxWorkers = 2
 Producer.luaPlaced = true -- as for warehouses
 Producer.progress = 0
 
+-- How many work here, if the unitdef says (customParams.maxworkers). Not left to the save, so that a
+-- change to the unitdef counts in games that were saved before it
+Producer.SetPlaces = function(self)
+	self.maxWorkers = tonumber(UnitDefNames[self.defName].customParams.maxworkers) or nil
+end
+
+Producer.OnLoad = function(self)
+	Building.OnLoad(self)
+	self:SetPlaces()
+end
+
 Producer.Begin = function(cls, defName, ...)
 	local obj = Building.Begin(cls, defName, ...)
 	if obj then
+		obj:SetPlaces()
 		obj.recipe = table.unserialize(UnitDefNames[obj.defName].customParams.recipe) -- (defName may be a unitdef ID)
 	end
 	return obj
@@ -193,6 +210,13 @@ Producer.ShowWorking = function(self, working)
 	if GG.Stations then GG.Stations.Update(self, working) end
 end
 
+-- How many can be at the work itself: one for each station, if it has them (it takes two to a saw, and a
+-- third has nothing to hold). Anyone more is there to fetch and carry
+Producer.Hands = function(self)
+	local stations = GG.Stations and GG.Stations.Of(self)
+	return stations and #stations or math.huge
+end
+
 Producer.Work = function(self)
 	local r = self.recipe
 	local could = self:CanWork()
@@ -201,7 +225,7 @@ Producer.Work = function(self)
 		if self.lastInfoState ~= false then self.lastInfoState = false; self:SendInfo() end
 		return
 	end
-	self.progress = self.progress + Count(self.idleWorkers)
+	self.progress = self.progress + math.min(Count(self.idleWorkers), self:Hands())
 	local step = math.floor(Fraction(self) * 20)
 	if step ~= self.lastInfoStep or self.lastInfoState ~= true then
 		self.lastInfoStep, self.lastInfoState = step, true
@@ -217,7 +241,7 @@ Producer.Work = function(self)
 end
 
 -- Fetch missing inputs, one errand per input goods per tick, while workers are free.
--- keepWorking: always leave one idle worker behind to work while there is input to work with
+-- keepWorking: always leave this many idle workers behind to work while there is input to work with
 -- (fetching all the time makes nothing); when about to run dry, everyone fetches.
 local function SupplyInputs(building, inputs, keepWorking)
 	for _, goods in ipairs(GG.Goods.List()) do
@@ -225,7 +249,7 @@ local function SupplyInputs(building, inputs, keepWorking)
 		if batch and building:Free(goods) > 0 then
 			local workerOid = FirstIdleWorker(building)
 			if not workerOid then return end
-			if keepWorking and Count(building.idleWorkers) < 2
+			if keepWorking and Count(building.idleWorkers) <= keepWorking
 				and building:Stock(goods) + building:Incoming(goods) >= batch then
 				return
 			end
@@ -239,7 +263,8 @@ end
 GG.SupplyInputs = SupplyInputs
 
 Producer.Supply = function(self)
-	SupplyInputs(self, self.recipe.inputs, true)
+	local hands = self:Hands()
+	SupplyInputs(self, self.recipe.inputs, hands < math.huge and hands or 1)
 end
 
 Producer.Tick = function(self)

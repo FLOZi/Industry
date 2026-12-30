@@ -168,6 +168,7 @@ do
 		for _, station in ipairs(def.customparams.stations or {}) do pieces[#pieces + 1] = station.at end
 		for _, piece in ipairs(pieces) do check(data:find(piece .. "%z"), name .. " has a piece " .. piece) end
 	end
+	check(pit.customparams.maxworkers == 3, "two at the saw, and one to fetch and carry")
 	check(#pit.customparams.stations == 2 and pit.holdsteady and pit.releaseheld, "two stand in the pit, facing as they should, and live if it goes")
 	check(#table.unserialize(serialize(pit.customparams).stations) == 2, "and the game can read where")
 	for _, station in ipairs(pit.customparams.stations) do

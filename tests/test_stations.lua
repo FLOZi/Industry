@@ -81,6 +81,47 @@ test("let go, or the pit removed or lost: they are out, and on the ground", func
 	w.G.Spring.DestroyUnit(pit.unitID); truthy(Outside(w, men[2])); eq(men[2]._station, nil); w.Step(50)
 end)
 
+test("with a third to carry, both stay at the saw while the logs come in, and he does not saw", function()
+	local w, State, pit, men, shelter = Pit(nil, 3)
+	eq(pit.maxWorkers, 3)
+	pit.stores = { logs = 6, timber = 1000 }
+	shelter.resources.logs = 1000; shelter.stores.logs = 1000
+	local third = State.classes.worker:Begin(1960, 0, 1270)
+	pit:AssignWorker(third)
+	w.Step(20)
+	local both, carried = 0, 0
+	for _ = 1, 3000 do
+		w.Step(1)
+		if Unit(w, men[1]).on and Unit(w, men[2]).on then both = both + 1 end
+		if third.taskOid then carried = carried + 1 end
+	end
+	truthy(both == 3000, "both there for " .. both .. " of 3000 frames"); truthy(carried > 100, "he was out for " .. carried)
+	truthy(not third._station)
+end)
+
+test("three at the pit saw no faster than two", function()
+	local w, State, pit = Pit()
+	pit.stores.logs = 1000 -- (full, so nobody fetches)
+	pit:AssignWorker(State.classes.worker:Begin(1960, 0, 1270))
+	pit.recipe.work = 100000; w.Step(20)
+	local before = pit.progress; w.Step(100); eq(pit.progress - before, 20)
+end)
+
+test("with only two, the one from the pit is sent and the one on top stays", function()
+	local w, _, pit, men, shelter = Pit(nil, 1)
+	shelter.resources.logs = 8; pit.stores = { logs = 4, timber = 1000 }
+	w.Step(10)
+	w.StepUntil(function() return men[1].taskOid or men[2].taskOid end, 2000, "someone sent")
+	eq(men[1].taskOid, nil); truthy(men[2].taskOid)
+end)
+
+test("a pit from a save made before it had a third place has one after the load", function()
+	local w, State, pit = Pit()
+	pit.maxWorkers = nil
+	truthy(w.G.GG.SaveLoad.Restore(w.G.GG.SaveLoad.Capture()))
+	State.ForEach(function(o) if o.type == "workpart" then eq(o.maxWorkers, 3) end end)
+end)
+
 test("one who dies at his station leaves it to the other", function()
 	local w, _, pit, men = Pit()
 	w.Step(20); w.G.Spring.DestroyUnit(men[1].unitID); w.Step(20)

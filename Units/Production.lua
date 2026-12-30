@@ -5,6 +5,7 @@
 --       one batch uses `inputs` and makes `amount` of `output` after `work` worker-ticks
 --       (a tick is 10 frames; each idle worker at the building gives one per tick)
 --   stores = { goods = capacity }   room for the inputs and the output
+--   maxworkers = n    how many work here (2 if it does not say). See production_stations.lua for `stations`
 --   costs  = { goods = amount }     what the yard delivers before the building is built
 --
 -- PLACEHOLDER MODELS: the bakery and the warehouse use building/test.s3o until there is real art.

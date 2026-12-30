@@ -87,11 +87,12 @@ local saw_pit = Building:New{
 	customParams = {
 		object = "workpart",
 		normaltex = "unittextures/timber_works_normal.png",
-		-- where the two who work here are seen at work, the first one first (production_stations.lua)
+		-- where the two sawyers are seen at work, the first one first (production_stations.lua)
 		stations = {
 			{ at = "sawyer", pose = "saw" },
 			{ at = "pitman", pose = "pit" },
 		},
+		maxworkers = 3, -- the third is to fetch and carry, so that both can stay at the saw
 		partof = "woodmans_shelter",
 		within = 12,
 		max = 2,
