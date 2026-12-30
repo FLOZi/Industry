@@ -193,6 +193,54 @@ test("the saw pit is built by the yard, chosen from the shelter; never more than
 	eq(after - before, 8, "one timber for each of the logs, none lost")
 end)
 
+test("a log stack and a drying shed: the site's own stores fill first, and are drawn on", function()
+	local w, State, yard = started()
+	local s = shelter(w)
+	local parts = State.classes
+	local stack = parts.storepart:Begin("log_stack", 1900, 0, 970, 0, true)
+	local shed = parts.storepart:Begin("drying_shed", 1790, 0, 1230, 0, true)
+	truthy(stack and shed); eq(stack.anchorOid, s.oid)
+	eq(parts.storepart:Begin("log_stack", 1790, 0, 970, 0, true), nil, "one to a shelter")
+	local house = parts.warehouse:Begin("warehouse", 1700, 0, 1100, 0, true) -- nearer than either
+	local other = shelter(w, 1650, 1300) -- somebody else's coppice, with a stack of its own
+	local others = parts.storepart:Begin("log_stack", 1650, 0, 1400, 0, true, other.oid)
+	truthy(others); others.resources.logs = 12
+	yard.resources.timber = 500 -- (so that the porter leaves the timber where it is)
+	truthy(wood(w, s)); staff(w, s, 3)
+	w.StepUntil(function() return stack:Stock("logs") == 12 end, 60000, "the stack to fill")
+	truthy(house:Stock("logs") <= 2, "before the warehouse (but for any sent while the last were on their way to the stack)")
+	w.StepUntil(function() return house:Stock("logs") > 0 end, 60000, "and then the warehouse")
+	-- a pit draws on the stack as well as the shelter
+	for oid in pairs(s.workers) do w.G.Spring.DestroyUnit(State.UnitOf(oid)) end
+	local pit = parts.workpart:Begin("saw_pit", 1900, 0, 1230, 0, true)
+	house.resources.logs = 0
+	staff(w, pit, 2)
+	w.StepUntil(function() return s:Stock("logs") == 0 and stack:Stock("logs") == 0 end, 60000, "both used up")
+	eq(others:Stock("logs"), 12, "but not another coppice's")
+	truthy(shed:Stock("timber") >= 6, "and the timber goes to the shed: " .. shed:Stock("timber")); eq(house:Stock("timber"), 0)
+	-- the yard fetches from the shed
+	local had = shed:Stock("timber"); pit.resources.timber = 0; yard.resources.timber = 90
+	w.StepUntil(function() return shed:Stock("timber") < had end, 5000, "the porter")
+	-- without the shelter nothing more goes in, and it is all still to be had
+	truthy(not table.concat(shed:InfoLines(), "\n"):find("workers"))
+	w.G.Spring.DestroyUnit(s.unitID)
+	eq(shed:TakesFrom(pit), false); eq(shed:Offers("timber"), true); eq(shed:Offers("logs"), false)
+	truthy(table.concat(shed:InfoLines(), "\n"):find("is gone"))
+end)
+
+test("the stores survive a save and load, and are built by the yard", function()
+	local w, State, yard = started()
+	local s = shelter(w)
+	send(w, "indanchor " .. s.unitID)
+	w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.log_stack.id, { 1900, 0, 970, 0 }, {})
+	send(w, "indanchor 0")
+	local function find() local f; State.ForEach(function(o) if o.type == "storepart" then f = o end end); return f end
+	w.StepUntil(function() return find() and find().finished end, 10000, "built")
+	find().resources.logs = 5
+	truthy(w.G.GG.SaveLoad.Restore(w.G.GG.SaveLoad.Capture())); w.Step(20)
+	eq(find():Stock("logs"), 5); truthy(find():Anchor()); eq(w.G.GG.GoodsTotals().logs, 5, "and counted in the town's stock")
+end)
+
 test("a warehouse that was built keeps the materials that are brought to it", function()
 	local w, State, yard = started()
 	local site

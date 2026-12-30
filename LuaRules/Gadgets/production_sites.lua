@@ -224,8 +224,9 @@ WorkPart.InfoLines = function(self)
 	return lines
 end
 
--- What another site's anchor makes is for its own parts
+-- What another site's anchor makes, or has in its stores, is for its own parts
 WorkPart.CanFetchFrom = function(self, source, goods)
+	if source.type == "storepart" then return source.anchorOid == self.anchorOid end
 	return source.defName ~= UnitDefNames[self.defName].customParams.partof or source.oid == self.anchorOid
 end
 
@@ -239,6 +240,42 @@ WorkPart.Tick = function(self)
 	elseif self.finished then
 		self:ShowWorking(false) -- (its anchor may have gone in the middle of the work)
 	end
+end
+
+-- STOREPART
+-- A part that holds goods for the rest of its site (a stack of logs, a shed for timber), over and above
+-- what the buildings that make them have room for: customParams.stores says what and how much. Nobody
+-- works there. The folk of its anchor and of the anchor's other parts bring what they have no room for,
+-- before they think of a warehouse (FindStore in production.lua), and any building that may use the
+-- site's goods can fetch from it, the yard too.
+local StorePart = State.NewClass("storepart", SitePart)
+
+StorePart.Offers = function(self, goods)
+	return self.finished and self:Capacity(goods) > 0 -- (even if its anchor is gone: so that it can be emptied)
+end
+
+-- Will it take goods from this building? Only from its own site, while there is one
+StorePart.TakesFrom = function(self, building)
+	local anchor = self:Anchor()
+	return anchor ~= nil and (building == anchor or building.anchorOid == anchor.oid)
+end
+
+StorePart.InfoLines = function(self)
+	local lines = {}
+	for _, line in ipairs(Building.InfoLines(self)) do
+		if not line:find("^workers ") then lines[#lines + 1] = line end
+	end
+	if self.finished then
+		for _, goods in ipairs(GG.Goods.List()) do
+			if self:Capacity(goods) > 0 then
+				lines[#lines + 1] = "room for " .. self:Capacity(goods) .. " " .. GG.Goods.Name(goods):lower()
+			end
+		end
+		if not self:Anchor() then
+			lines[#lines + 1] = "nothing more comes in: its " .. tostring(RulesOf(self.defName).anchorName) .. " is gone"
+		end
+	end
+	return lines
 end
 
 -- RESERVED GROUND

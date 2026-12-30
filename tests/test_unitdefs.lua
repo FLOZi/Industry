@@ -112,7 +112,7 @@ check(gate.footprintx == 3 and gate.footprintz == 3 and gate.yardmap:gsub("%s", 
 check(post.buildingmask == 0, "a post can go on a field")
 check(post.customparams.partof == "field_gate", "and is chosen from the gate's menu")
 for name, def in pairs(defs) do
-	check(name == "field_post" or name == "saw_pit" -- (which SitePart.Begin keeps off fields)
+	check(name == "field_post" or name == "saw_pit" or name == "log_stack" or name == "drying_shed" -- (which SitePart.Begin keeps off fields)
 		or name == "coppice_marker" -- (FieldPlan.Try does)
 		or (def.buildingmask or 1) == 1, name .. " can't be built on a field")
 end
@@ -167,6 +167,15 @@ do
 		for _, more in ipairs(name == "saw_pit" and { "timber1", "timber4", "saw" } or { "log5" }) do pieces[#pieces + 1] = more end
 		for _, station in ipairs(def.customparams.stations or {}) do pieces[#pieces + 1] = station.at end
 		for _, piece in ipairs(pieces) do check(data:find(piece .. "%z"), name .. " has a piece " .. piece) end
+	end
+	for name, goods in pairs({ log_stack = "logs", drying_shed = "timber" }) do
+		local def = defs[name]
+		local cp = serialize(def.customparams)
+		check(cp.object == "storepart" and cp.partof == "woodmans_shelter" and cp.nobuild, "the " .. name .. " is a store of the shelter's")
+		check(def.yardmap == ("o"):rep(def.footprintx * def.footprintz), name .. "'s yardmap fits its footprint")
+		local maker = goods == "logs" and shelter or pit
+		check(table.unserialize(cp.stores)[goods] > table.unserialize(serialize(maker.customparams).stores)[goods], name .. " holds more than where they are made")
+		check(io.open("UnitPics/" .. name .. ".png", "rb"), name .. " has a picture for the menu")
 	end
 	check(pit.customparams.maxworkers == 3, "two at the saw, and one to fetch and carry")
 	check(#pit.customparams.stations == 2 and pit.holdsteady and pit.releaseheld, "two stand in the pit, facing as they should, and live if it goes")

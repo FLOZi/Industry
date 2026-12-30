@@ -1,6 +1,6 @@
 -- Timber: logs (coppice) -> timber (saw pit), a composite site. The woodman's shelter is the
 -- anchor: markers put round the trees say which are its to fell, and a saw pit beside it makes
--- timber of the logs. See LuaRules/Gadgets/production_woodland.lua, and Production.lua for what
+-- timber of the logs. A log stack and a drying shed hold more of each than those two have room for. See LuaRules/Gadgets/production_woodland.lua, and Production.lua for what
 -- the customParams mean. The two buildings share one picture, timber_works.png (Tools/art/timber).
 
 -- A yardmap with every square blocked, for a footprint of x by z squares
@@ -115,7 +115,40 @@ local saw_pit = Building:New{
 	},
 }
 
+-- Stores for the site, over and above what the shelter and the pit hold (StorePart in
+-- production_sites.lua). One of each: it is a small yard, for local needs. PLACEHOLDER MODELS.
+local function Store(description, x, z, buildTime, timber, stores)
+	return Building:New{
+		description			= description,
+		objectName			= "building/test.s3o",
+		buildTime			= buildTime,
+		footprintX			= x,
+		footprintZ			= z,
+		yardmap				= SolidYardmap(x, z),
+		collisionVolumeType		= "box",
+		collisionVolumeScales	= (x * 16) .. " 80 " .. (z * 16),
+		collisionVolumeOffsets	= "0 40 0", -- (the test model's middle is at its foot)
+		buildingMask		= 0, -- it can go in among the trees
+		customParams = {
+			object = "storepart",
+			partof = "woodmans_shelter",
+			within = 12,
+			max = 1,
+			nobuild = true,
+			costs = {
+				timber = timber,
+			},
+			stores = stores,
+		},
+	}
+end
+
+local log_stack = Store("Log Stack", 5, 3, 10, 2, { logs = 60 })
+local drying_shed = Store("Drying Shed", 6, 4, 30, 10, { timber = 60 })
+
 return lowerkeys({
+	["log_stack"] = log_stack,
+	["drying_shed"] = drying_shed,
 	["woodmans_shelter"] = woodmans_shelter,
 	["coppice_marker"] = coppice_marker,
 	["saw_pit"] = saw_pit,

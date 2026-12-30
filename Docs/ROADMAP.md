@@ -137,6 +137,9 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
+- [ ] Log stack and drying shed (test models) are in the shelter's menu, one of each; the shelter's logs go to
+      the stack once it is three quarters full, the pit's third worker takes timber to the shed, the pit fetches
+      from the stack too, and the porter from the shed
 - ~~Bricks and timber taken to a warehouse that the yard built are added to its stock~~ (dropped)
 
 Confirmed on 30 Dec 2026: a save made partway through felling and one made with goods in hand (quick and
@@ -459,9 +462,13 @@ art thread's.
     have the button, by having a `TryRemove`). It is refused if the outline would then cross itself
     or overlap something. Young trees left outside are lost. A field's posts have the same button,
     while every field they belong to is fallow; the timber is lost. Stub tests only for the posts.
+  - A log stack (60 logs) and a drying shed (60 timber), one of each to a shelter, hold more than the
+    shelter and pits have room for: `storepart` in `production_sites.lua`, for any composite site to use. The
+    site's folk fill them before a warehouse, and never a neighbour's; nobody works at them. The log stack is
+    the design document's log pond (that was for docks, not a small inland yard). Drying is only for show.
   - Not yet: art (stool, young trees), ways of cutting (coppice or
-    clear), other goods than logs (firewood), and the rest of the design document's Timber Yard (log pond, drying
-    shed, steam sawmill).
+    clear), other goods than logs (firewood), and a steam sawmill (with the
+    other steam engine parts).
 - New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a
   chimney) so the placement rules can be tested.
 - Worker allocation: the player can weight which buildings the labour pool fills first, or

@@ -88,15 +88,17 @@ local function Count(set)
 	return n
 end
 
--- The nearest warehouse with room for `goods`
+-- Somewhere with room for `goods`: a store of its own site's, if it is part of a composite one
+-- (StorePart in production_sites.lua), or else a warehouse. The nearest, if there are several
 local function FindStore(from, goods)
-	local best, bestD
+	local best, bestOwn, bestD
 	State.ForEach(function(obj)
-		if obj ~= from and obj.isWarehouse and obj.finished and obj:Free(goods) > 0 then
-			local d = Distance2(from, obj)
-			if not best or d < bestD or (d == bestD and obj.oid < best.oid) then
-				best, bestD = obj, d
-			end
+		if obj == from or not obj.finished or obj:Free(goods) <= 0 then return end
+		local own = obj.TakesFrom and obj:TakesFrom(from) or false
+		if not (own or obj.isWarehouse) then return end
+		local d = Distance2(from, obj)
+		if not best or (own and not bestOwn) or (own == bestOwn and (d < bestD or (d == bestD and obj.oid < best.oid))) then
+			best, bestOwn, bestD = obj, own, d
 		end
 	end)
 	return best
@@ -116,7 +118,7 @@ end
 
 
 -- The one push in the system: when the store for `goods` has less than `keepFree` room
--- left, an idle worker carries some to the nearest warehouse. (Everything else is pulled.)
+-- left, an idle worker carries some to a store of the site's or a warehouse (FindStore). (Everything else is pulled.)
 local function HaulExcess(building, goods, keepFree)
 	if building:Capacity(goods) - building:Stock(goods) >= keepFree then return end
 	if building:Available(goods) <= 0 then return end
@@ -276,7 +278,12 @@ Producer.Tick = function(self)
 	if not self.recipe then return end
 	self:Work()
 	self:Supply()
-	HaulExcess(self, self.recipe.output, self.recipe.amount * 2)
+	-- With a hand to spare from the work it is cleared away in good time, else only when it is nearly in the way
+	local keepFree = self.recipe.amount * 2
+	if Count(self.idleWorkers) > self:Hands() then
+		keepFree = math.max(keepFree, math.floor(self:Capacity(self.recipe.output) / 4))
+	end
+	HaulExcess(self, self.recipe.output, keepFree)
 end
 
 GG.FindSource = FindSource

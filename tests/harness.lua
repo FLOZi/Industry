@@ -103,6 +103,8 @@ function H.New(opts)
 		{ name = "mill_beam", xsize = 6, zsize = 2, buildTime = opts.buildTime or 5, customParams = { object = "sitepart", partof = "anchormill", within = "12", touches = "true", costs = "{bricks=2}" } },
 		{ name = "woodmans_shelter", xsize = 6, zsize = 6, buildTime = opts.buildTime or 5, customParams = { object = "coppice", costs = "{timber=2}", stores = "{logs=8}" } },
 		{ name = "coppice_marker", xsize = 2, zsize = 2, walkable = true, buildingMask = 0, buildTime = 0, customParams = { object = "coppicemarker", partof = "woodmans_shelter", within = "40", nobuild = "true" } },
+		{ name = "log_stack", xsize = 6, zsize = 6, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "storepart", partof = "woodmans_shelter", within = "12", max = "1", costs = "{timber=1}", stores = "{logs=12}" } },
+		{ name = "drying_shed", xsize = 6, zsize = 6, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "storepart", partof = "woodmans_shelter", within = "12", max = "1", costs = "{timber=2}", stores = "{timber=12}" } },
 		{ name = "saw_pit", xsize = 6, zsize = 6, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "workpart", partof = "woodmans_shelter", within = "12", max = "2", costs = "{timber=1}",
 			stores = "{logs=4,timber=6}", recipe = "{inputs={logs=1},output='timber',amount=1,work=6}", maxworkers = "3",
 			stations = "{{at='sawyer',pose='saw'},{at='pitman',pose='pit'}}" } },
