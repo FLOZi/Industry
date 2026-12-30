@@ -22,7 +22,7 @@ of `out/`, so empty it first if there are things in it that you do not want.
 | Folder | Makes |
 |---|---|
 | `artlib/` | What the rest share (below) |
-| `cottage/` | `res_cottage`. `build.py` needs the Rhino file |
+| `cottage/` | `res_cottage`. `build.py` needs the Rhino file; then run `chimneys.py` (it adds the mouths of the chimney pots, for smoke) |
 | `windmill/` | `post_mill`. `build.py` needs the Rhino file; then run `pushers.py` (it adds to the model where folk stand to push the tail). `plate.py` reads the model from the game. `sheet.py` to see it pushed (`--film` too) |
 | `yard/` | `log_buildersyard`, and `ground.py` its mud |
 | `bakehouse/` | `communal_bakehouse`: **the best one to copy for a new building** |

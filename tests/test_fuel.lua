@@ -53,6 +53,19 @@ test("with nothing to burn it gets colder, and fewer are drawn to the town; and 
 	truthy(h.residents)
 end)
 
+test("its script is told what is burning, for the chimney to smoke", function()
+	local w = started()
+	local h, told = home(w), nil
+	h.resources.firewood = 1
+	w.scripts[h.unitID] = { SetFire = function(goods) told = goods end }
+	w.Step(20); eq(told, "firewood")
+	w.Step(FIRE * 2 + 20); eq(told, false, "it went out")
+	h.resources.firewood = 2; w.Step(20); eq(told, "firewood", "lit again")
+	local empty = w.G.GG.State.classes.home:Begin("cottage", 2200, 0, 2200, 0, true)
+	local other; w.scripts[empty.unitID] = { SetFire = function(goods) other = goods end }
+	empty:Tick(); eq(other, false, "nobody home, no fire")
+end)
+
 test("the housekeeper fetches fuel and bread, whichever is shorter", function()
 	local w = started()
 	local s = store(w, "firewood", 50); s.resources.bread = 50

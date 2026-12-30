@@ -280,12 +280,12 @@ function Fuel.Kinds(building)
 	return kinds
 end
 
--- Puts one on the fire. Returns how long it lasts, beside firewood, or nil if there is none
+-- Puts one on the fire. Returns how long it lasts, beside firewood, and which goods it is, or nil if there is none
 function Fuel.Burn(building)
 	for _, goods in ipairs(Fuel.Kinds(building)) do
 		if building:Stock(goods) >= 1 then
 			building:Consume(goods, 1)
-			return GG.Goods.Fuel(goods)
+			return GG.Goods.Fuel(goods), goods
 		end
 	end
 	return nil

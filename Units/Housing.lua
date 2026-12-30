@@ -18,6 +18,7 @@ end
 local cottage = Building:New{
 	description			= "Cottage",
 	objectName			= "building/res_cottage.s3o",
+	script				= "Cottage.lua",
 	buildTime			= 40,
 	footprintX			= 6,
 	footprintZ			= 3,

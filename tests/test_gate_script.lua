@@ -288,6 +288,31 @@ for _ = 1, 5 do u.env.SetWorking(false); u.Run(2000); u.env.SetWorking(true); u.
 check(u.puffs - before > 50 and u.puffs - before < 100, "through short breaks, and no thicker for them: " .. u.puffs - before)
 u.env.SetWorking(false); u.Run(9000); before = u.puffs; u.Run(5000); check(u.puffs == before, "stops when the fire is out")
 
+-- Cottage.lua: one chimney smokes while there is a fire
+local cottage = { base = 1, ["1"] = 2, ["2"] = 3, ["3"] = 4, ["4"] = 5, smoke1 = 6, smoke2 = 7, smoke3 = 8, smoke4 = 9 }
+local function Cottage(x)
+	local u = Unit("Cottage.lua", cottage, { build = 1, name = "cottage" })
+	u.puffs, u.pots, u.kinds = 0, {}, {}
+	u.env.Spring.GetUnitPosition = function() return x, 0, 48.5 end
+	u.env.Spring.GetUnitPiecePosDir = function(_, p) u.pots[p] = true; return 10, 48, 20, 0, 0, 1 end
+	u.env.Spring.SpawnCEG = function(name) u.puffs = u.puffs + 1; u.kinds[name] = true end
+	return u
+end
+u = Cottage(100); u.Run(5000); u.env.SetFire(false); u.Run(1000); check(u.puffs == 0, "a cold hearth does not smoke")
+for _ = 1, 30 do u.env.SetFire("firewood"); u.Run(333) end
+check(u.puffs > 10 and u.puffs < 21, "thin smoke while it burns: " .. u.puffs)
+check(next(u.pots) and not next(u.pots, next(u.pots)), "from one pot")
+check(u.kinds.hearth_smoke and dofile("effects/hearth_smoke.lua").hearth_smoke.puff.properties, "wood smoke")
+u.env.SetFire(false); u.Run(1000); before = u.puffs; u.Run(3000); check(u.puffs == before, "none when the fire is out")
+u.env.SetFire("peat"); u.Run(3000); check(u.puffs > before, "a fuel with no smoke of its own smokes as wood does")
+do
+	local seen = {}
+	for i = 0, 3 do local c = Cottage(100 + 16 * i); c.env.SetFire("firewood"); c.Run(3000); seen[next(c.pots)] = true end
+	for p = 6, 9 do check(seen[p], "neighbours smoke from different pots") end
+	local f = assert(io.open("Objects3d/Building/res_cottage.s3o", "rb")); local d = f:read("*a"); f:close()
+	for i = 1, 4 do check(d:find("smoke" .. i .. "\0", 1, true), "the cottage has a piece smoke" .. i) end
+end
+
 -- Builders_Yard.lua: piles for what is in store
 local yardPieces = { base = 1, ["1"] = 2, ["2"] = 3, ["3"] = 4 }
 for i = 1, 5 do yardPieces["brick" .. i], yardPieces["timber" .. i] = 10 + i, 20 + i end

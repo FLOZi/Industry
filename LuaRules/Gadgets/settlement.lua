@@ -69,6 +69,7 @@ Home.mealClock = 0
 Home.eatTicks = 250
 Home.fireClock = 0 -- since it last wanted fuel
 Home.fireLasts = 1 -- what is burning now, beside firewood
+Home.burning = "firewood" -- and which goods it is
 Home.fireOut = false -- there was nothing to put on it
 Home.cold = 0 -- 0 (warm) to MAX_COLD
 Home.MAX_COLD = MAX_COLD -- (for settlement_arrivals.lua)
@@ -179,12 +180,23 @@ end
 
 -- The fire wants fuel
 Home.Stoke = function(self)
-	local lasts = GG.Fuel.Burn(self)
+	local lasts, goods = GG.Fuel.Burn(self)
 	self.fireClock = 0
 	self.fireLasts = lasts or 1
+	self.burning = goods or self.burning
 	self.fireOut = not lasts
 	self.cold = math.max(0, math.min(self.cold + (lasts and -1 or 1), MAX_COLD))
 	self:SendInfo()
+end
+
+-- Tells the unit's script what is burning, if it wants to know (the cottage's chimney smokes). Told every tick: a script
+-- that was just loaded finds out at once.
+Home.ShowFire = function(self)
+	local env = self.unitID and Spring.UnitScript.GetScriptEnv(self.unitID)
+	if env and env.SetFire then
+		local lit = self.finished and next(self.residents) and not self.fireOut and #GG.Fuel.Kinds(self) > 0
+		Spring.UnitScript.CallAsUnit(self.unitID, env.SetFire, lit and self.burning or false)
+	end
 end
 
 -- What is fetched for the home, the shortest first (food, if they are equal)
@@ -241,6 +253,7 @@ Home.Tick = function(self)
 		end
 		if relight or self.fireClock >= FireTicks(self) then self:Stoke() end
 	end
+	self:ShowFire()
 	-- the timers move their bars by a twentieth at a time
 	local step = math.floor(self.mealClock / self.eatTicks * 20) + 100 * math.floor(self.fireClock / FireTicks(self) * 20)
 	if step ~= self.lastInfoStep then

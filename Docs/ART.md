@@ -107,6 +107,9 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
 
 - `smoke` is an empty piece at the mouth of the chimney. `Scripts/Bakehouse.lua` lets puffs of
   `effects/chimney_smoke.lua` out there while it is baking. Any chimney can use the same.
+- The cottage has `smoke1` to `smoke4`, one for each pot, and `Scripts/Cottage.lua` smokes from one of them while the hearth
+  is lit. `settlement.lua` tells it which fuel is burning (`SetFire`), and `SMOKES` there says which effect that has:
+  only `effects/hearth_smoke.lua` so far, for wood. For coal, add a darker one.
 - The date stone on the +x gable is blank, and its figures are pieces: `year3_4` is a 4 in the third
   place. `Scripts/DateStone.lua` shows four of them: 1837, or the year it was built once there is
   a calendar (`GG.Year`). Other buildings can have a stone by including it.
