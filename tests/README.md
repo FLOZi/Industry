@@ -13,6 +13,7 @@ Plain Lua, no dependencies. Run from the repository root with any Lua 5.1+ inter
     texlua tests/test_woodland.lua   # coppices: felling, planting, regrowth, the saw pit, and loading
     texlua tests/test_stations.lua   # folk seen at work in a building: the sawyers, and their saw
     texlua tests/test_tailpole.lua   # the windmill pushed round into the wind, with the real scripts of the mill and the folk
+    texlua tests/test_fuel.lua       # fires at home and in the bakehouse, and what the cold does
     texlua tests/test_porter.lua     # the yard's porter, who keeps it in bricks and timber
     texlua tests/test_saveload.lua   # saving, and making the world again from a save
     texlua tests/test_utilities.lua  # the shared helpers (include must be idempotent)

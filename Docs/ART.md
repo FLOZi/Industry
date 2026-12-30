@@ -207,9 +207,9 @@ like the last grown older.
 - `LuaRules/Gadgets/map_trees.lua` replaces the map's own when a game starts, and `LuaRules/Includes/trees.lua` says which goes where.
 - The shader gives each tree a size (10% either way) and shade of its own. It goes by the way the tree faces, which it keeps as it grows.
 - Leaves are lit as part of the round crown and not as flat cards: their normals point outwards.
-- Coppiced shapes (stool, shoots, regrown, mature: `<kind>_stool_1`, `<kind>_coppice_1_1`...) are made in `out/` too. They are not in the
-  game, and wait for firewood. A Scots pine has none.
+- A tree that is coppiced for firewood has its own shapes: stool, shoots, regrown, and poles to cut (`<kind>_stool_1`,
+  `<kind>_coppice_1_1` to `3_1`). A Scots pine has none.
 
 ## Not yet decided
 
-- Firewood, and coppicing for it.
+- How the firewood a shelter or a warehouse holds is to be seen (it is not yet).

@@ -22,7 +22,7 @@ local State = GG.State
 -- in all), every cottage's first resident keeping house, and the other nine given work:
 -- two at the mill, four on the field, three at the yard. Nobody is recruited: every folk has a
 -- home, so every folk eats.
--- The bakehouse is there but nobody works in it: its two open jobs are what first draws newcomers,
+-- The bakehouse is there but nobody works in it: its three open jobs are what first draws newcomers,
 -- and they will need somewhere to live.
 --------------------------------------------------------------------------------
 -- (made for the Moro River map, where the river runs along the top left and the start
@@ -50,6 +50,13 @@ local function Spawn(defName, x, z, facing)
 	return class:Begin(defName, x, Spring.GetGroundHeight(x, z), z, facing, true)
 end
 
+-- The town has been there a while: there is wood by the fire
+local function FillFuel(building)
+	for _, goods in ipairs(GG.Fuel.Kinds(building)) do
+		building:ReceiveResource(goods, building:Free(goods))
+	end
+end
+
 local function Yard(x, z)
 	local yard = Spawn("log_buildersyard", x, z)
 	yard:ReceiveResource("bricks", 100)
@@ -63,6 +70,7 @@ local function LayOutTown(x0, z0)
 	local residents = {}
 	for _, offset in ipairs(TOWN.cottages) do
 		local home = Spawn("cottage", x0 + offset[1], z0 + offset[2], offset[3])
+		FillFuel(home)
 		home:MoveIn() -- the first to arrive keeps house; the rest have no work yet
 		local oids = {}
 		for oid in pairs(home.residents) do oids[#oids + 1] = oid end
@@ -80,7 +88,7 @@ local function LayOutTown(x0, z0)
 	Spawn("field_post", gx - w, gz)
 	Spawn("field_post", gx - w, gz + d)
 	Spawn("field_post", gx, gz + d)
-	Spawn("bakehouse", x0 + TOWN.bakehouse[1], z0 + TOWN.bakehouse[2])
+	FillFuel(Spawn("bakehouse", x0 + TOWN.bakehouse[1], z0 + TOWN.bakehouse[2]))
 
 	local workplaces = { mill = mill, field = field, yard = yard }
 	local next = 1

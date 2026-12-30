@@ -3,7 +3,7 @@
 --
 -- customParams:
 --   residents = n                   folk who live there
---   stores    = { bread = n }       how much bread it keeps
+--   stores    = { goods = n }       how much bread it keeps, and firewood for the hearth
 --   costs     = { goods = amount }  what the yard delivers before it is built
 --
 -- Models (a footprint square is 16 elmos, a metre 8; see Docs/ART.md):
@@ -37,6 +37,7 @@ local cottage = Building:New{
 		},
 		stores = {
 			bread = 10,
+			firewood = 8,
 		},
 	},
 }
@@ -57,6 +58,7 @@ local terrace = Building:New{
 		},
 		stores = {
 			bread = 20,
+			firewood = 8,
 		},
 	},
 }

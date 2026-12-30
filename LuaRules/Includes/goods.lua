@@ -7,6 +7,9 @@
 -- Anything that names a goods ("bricks") should be checked with Goods.Valid, so a typo
 -- is caught where it is made instead of quietly becoming a new kind of goods.
 --
+-- A goods that can be burnt has `fuel`: how long one lasts, beside a bundle of firewood. Homes and ovens burn
+-- whatever fuel they have room for (customParams.stores), so a new one needs no more than that.
+--
 -- To add a goods, add an entry to Goods.defs. A goods has a weight; a worker has a carry
 -- weight, so how much goes on one trip is carry weight / goods weight (rounded down, and
 -- at least one if the worker can carry it at all).
@@ -21,6 +24,7 @@ Goods.defs = {
 	wheat  = { name = "Wheat",  weight = 2 },
 	flour  = { name = "Flour",  weight = 2 },
 	bread  = { name = "Bread",  weight = 1 },
+	firewood = { name = "Firewood", weight = 2, fuel = 1 }, -- by the bundle
 }
 
 function Goods.Valid(goods)
@@ -41,6 +45,12 @@ end
 -- How many of a goods fit in a carry weight (0 if even one is too heavy)
 function Goods.Load(carryWeight, goods)
 	return math.floor((carryWeight or 0) / Goods.Weight(goods))
+end
+
+-- How long one lasts as fuel (0: it doesn't burn)
+function Goods.Fuel(goods)
+	local def = Goods.defs[goods]
+	return def and def.fuel or 0
 end
 
 -- The goods keys in a stable order

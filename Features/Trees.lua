@@ -14,6 +14,14 @@ local STAGES = {
 	young		= { "young", "Young ", false, 0.46 },
 	growing		= { "pole", "Growing ", false, 0.76 }, -- looks like the pole, but is not ready
 }
+-- and these where it is coppiced for firewood (the kinds that will grow again from the stool). The height is of
+-- its poles when they are ready to cut
+local COPPICED = {
+	stool	= { "stool", "Stool of ", false, 0.06 },
+	shoots	= { "coppice_1", "Coppiced ", false, 0.3 },
+	regrown	= { "coppice_2", "Coppiced ", false, 0.64 },
+	coppice	= { "coppice_3", "Coppiced ", true, 1 },
+}
 local NAMES = { pine = "Scots pine" }
 
 local featureDefs = {}
@@ -49,6 +57,13 @@ for kind, size in pairs(KINDS) do
 		for i = 1, 2 do
 			local description = (s[2] .. called):gsub("^%l", string.upper)
 			Tree("tree_" .. kind .. "_" .. stage .. "_" .. i, kind .. "_" .. s[1] .. "_" .. i, description, s[3], size.trunk * s[4], size.height * s[4])
+		end
+	end
+	if size.poles then
+		for stage, s in pairs(COPPICED) do
+			for i = 1, 2 do
+				Tree("tree_" .. kind .. "_" .. stage .. "_" .. i, kind .. "_" .. s[1] .. "_" .. i, s[2] .. called, s[3], size.trunk, size.poles * s[4])
+			end
 		end
 	end
 	local felled = Tree("tree_" .. kind .. "_felled", kind .. "_felled", "Felled " .. called, false, size.trunk, 8)

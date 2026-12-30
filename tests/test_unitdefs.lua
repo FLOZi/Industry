@@ -236,10 +236,10 @@ do
 		end
 		check(def.customParams.treeshader == "yes" and def.customParams.normaltex, name .. " is drawn as a tree")
 		check((def.customParams.uniformbin == "treestill") == (name:find("_felled$") ~= nil), name .. ": all but the felled sway")
-		check(def.blocking == (name:find("_mature_") ~= nil or name:find("_pole_") ~= nil), name .. ": only the grown ones are in the way")
+		check(def.blocking == (name:find("_mature_") ~= nil or name:find("_pole_") ~= nil or name:find("^tree_%l+_coppice_") ~= nil), name .. ": only the grown ones are in the way")
 	end
 	VFS.Include = include
-	check(seen == 7 * (6 * 2 + 1), "seven kinds, two of each at every stage, and one felled: " .. seen)
+	check(seen == 7 * (6 * 2 + 1) + 6 * 4 * 2, "seven kinds, two of each at every stage, and one felled; and all but the pine coppiced: " .. seen)
 	for _, texture in ipairs({ "trees", "trees2", "trees_normal" }) do
 		local f = io.open("UnitTextures/" .. texture .. ".png", "rb")
 		check(f, texture .. " exists")

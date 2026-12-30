@@ -32,6 +32,7 @@ local woodmans_shelter = Building:New{
 		},
 		stores = {
 			logs = 30,
+			firewood = 30,
 		},
 	},
 }

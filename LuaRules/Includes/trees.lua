@@ -22,6 +22,8 @@
 --                             up beside the stump of the last. Second value: how far from the middle of the place it
 --                             stands, the way it faces, so that it moves over bit by bit to where the last one was
 --   Trees.Felled(name)
+--   Trees.CanCoppice(name)    does this kind grow again from the stool, in many poles?
+--   Trees.Coppiced(name, part)  what that looks like when it has done this part of its growing. 0: just cut
 --------------------------------------------------------------------------------
 
 local Trees = {}
@@ -65,6 +67,18 @@ end
 
 function Trees.Felled(name)
 	return "tree_" .. Parts(name) .. "_felled"
+end
+
+function Trees.CanCoppice(name)
+	local kind = Parts(name)
+	return kind ~= nil and KINDS[kind].poles ~= nil
+end
+
+local SHOOTS, REGROWN = 0.12, 0.5
+function Trees.Coppiced(name, part)
+	local kind, _, which = Parts(name)
+	local stage = part >= 1 and "coppice" or part >= REGROWN and "regrown" or part >= SHOOTS and "shoots" or "stool"
+	return "tree_" .. kind .. "_" .. stage .. "_" .. which
 end
 
 local YOUNG, HALF = 0.3, 0.62 -- the parts of its growing at which it looks older

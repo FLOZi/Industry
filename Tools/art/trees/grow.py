@@ -121,9 +121,8 @@ def everything():
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); c = {name: write(M, name) for name, M in everything()}
     for n in NAMES: print(n, {k[len(n) + 1:]: v for k, v in c.items() if k.startswith(n + '_') and not k.endswith('_2')})
-    # (the shapes of a coppice are not in the game yet: they wait for firewood)
     with open(ART_OUT + 'LuaRules/Configs/trees.lua', 'w') as f:
-        f.write('-- Made by Tools/art/trees/grow.py: change it there. For each kind of tree:\n--   trunk   its radius at the ground, full grown\n--   height  the same\n--   aside   how far from the middle of a stump the next one comes up, in elmos\nreturn {\n')
-        for n in NAMES: f.write('\t%s = { trunk = %.1f, height = %d, aside = %.1f },\n' % (n, SPECIES[n]['girth'], SPECIES[n]['height'], aside(n)))
+        f.write('-- Made by Tools/art/trees/grow.py: change it there. For each kind of tree:\n--   trunk   its radius at the ground, full grown\n--   height  the same\n--   aside   how far from the middle of a stump the next one comes up, in elmos\n--   poles   the height of its poles when it is coppiced. None: it does not grow again from the stool\nreturn {\n')
+        for n in NAMES: f.write('\t%s = { trunk = %.1f, height = %d, aside = %.1f%s },\n' % (n, SPECIES[n]['girth'], SPECIES[n]['height'], aside(n), ', poles = %d' % SPECIES[n]['stems'][1] if SPECIES[n]['stems'] else ''))
         f.write('}\n')
     print(len(c), 'models', sum(os.path.getsize(OUT + k + '.s3o') for k in c) // 1024, 'KB')

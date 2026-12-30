@@ -93,6 +93,12 @@ for (p, q, w) in zip(B, B[1:], (.62, .54, .3)):
 rod('axe', [(2.2, -.75, .5), (-2.1, -2.25, 1.15), (-5.6, -3.45, 1.7)], .15); box('axe', (-5.35, -3.35, 2.2), (.28, .8, 1.4), side='steel', end='steel')
 F.loft('seedlip', '', 'wicker', [ring(-2.2, 1.45, .8, .35, 0), ring(-.95, 1.75, 1.0, .35, 0)], 10, two=True); F.loft('seedlip', '', 'wicker', [ring(-2.2, 1.45, .8, .35, 0), ring(-2.19, .02, .02, .35, 0)][::-1], 10, v=(0, .3)); F.loft('seedlip', '', 'seed', [ring(-1.25, 1.68, .95, .35, 0), ring(-1.1, .02, .02, .35, 0)], 10)
 rod('seedlip', [(1.7, -1., -.3), (1.05, 2.05, -1.65)], .12, 'sack'); rod('seedlip', [(-1.1, -1., -.3), (-.95, 2.05, -1.65)], .12, 'sack')
+# a faggot of firewood on the shoulder, tied twice. (Its own dice, so that nothing above changes)
+RF = np.random.default_rng(7); FM = rot('x', -4)
+for i in range(14):
+    t = i * TAU * .381966; r = 1.0 * np.sqrt((i + .3) / 14); l = RF.uniform(8.2, 10.2) / 2; z = RF.uniform(-.5, .5); a = np.array([np.cos(t) * r, np.sin(t) * r, 0]); w = RF.uniform(-.16, .16, 2)
+    stick('faggot', FM @ (a * 1.05 + [w[0], w[1], z - l]) + (-.6, 1.35, .3), FM @ (a * 1.05 - [w[0], w[1], -z - l]) + (-.6, 1.35, .3), RF.uniform(.15, .24), 'bark')
+for z in (-2.3, 2.3): F.loft('faggot', '', 'sack', [ring(z - .16, 1.24, 1.24), ring(z + .16, 1.24, 1.24)], 8, turn=(FM @ LZ, (-.6, 1.35, .3)))
 # ---- out
 os.makedirs(ART_OUT + 'LuaRules/Configs', exist_ok=True)
 Image.fromarray(np.dstack([img.clip(0, 255), np.full((A, A), 255.)]).round().astype(np.uint8), 'RGBA').save(ART_TEX + 'carried.png')

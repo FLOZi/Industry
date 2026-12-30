@@ -52,6 +52,7 @@ local function mark(w, coppice, x, z)
 	return #coppice.markers > before
 end
 local function wood(w, coppice, x1, z1, x2, z2)
+	coppice:SetFirewood(0) -- all for logs, but in the tests of firewood
 	x1, z1, x2, z2 = x1 or 2008, z1 or 1064, x2 or 2264, z2 or 1240
 	return mark(w, coppice, x1, z1) and mark(w, coppice, x2, z1) and mark(w, coppice, x2, z2) and mark(w, coppice, x1, z2)
 end
@@ -155,6 +156,86 @@ test("a tree gives three loads, no more and no fewer", function()
 	s.stores.logs = 1000; staff(w, s, 3)
 	w.StepUntil(function() return count(s, GROWING) == 6 end, 30000, "all felled")
 	w.StepUntil(function() return next(s.idleWorkers) and s.workerCount == 3 and s:Stock("logs") == 18 end, 3000, "all home")
+end)
+
+local STOOL, POLES = "^tree_%l+_stool_%d$", "^tree_%l+_coppice_%d$"
+local function forFirewood(s) local n = 0; for _, t in ipairs(s.trees) do if t.firewood then n = n + 1 end end; return n end
+
+test("how many trees are for firewood is set in quarters, and always the same ones", function()
+	local w, State = started()
+	local s = shelter(w)
+	eq(s.firewood, 1, "a quarter to start with")
+	truthy(wood(w, s)); eq(forFirewood(s), 0)
+	local function which() local t = {}; for i, tree in ipairs(s.trees) do t[i] = tree.firewood and "f" or "-" end; return table.concat(t) end
+	send(w, "indfirewood " .. s.unitID .. " 2"); eq(forFirewood(s), 3)
+	eq(w.G.Spring.GetUnitRulesParam(s.unitID, "firewoodShare"), 2)
+	local half = which()
+	send(w, "indfirewood " .. s.unitID .. " 4"); eq(forFirewood(s), 6)
+	send(w, "indfirewood " .. s.unitID .. " 2"); eq(which(), half)
+	send(w, "indfirewood 99999 2")
+	truthy(table.concat(s:InfoLines(), "\n"):find("3 of them for firewood"))
+end)
+
+test("all for firewood: felled once, then cut again and again from the stool", function()
+	local w, State = started()
+	local s = shelter(w)
+	truthy(wood(w, s)); s:SetFirewood(4)
+	for _, t in ipairs(s.trees) do if t.state == GAP then t.lost = true end end
+	s.stores.firewood = 1000; staff(w, s, 3)
+	w.StepUntil(function() return count(s, GROWING) == 6 end, 30000, "all felled")
+	w.StepUntil(function() return s:Stock("firewood") == 6 * 3 * 1 * w.G.GG.Goods.Load(5, "firewood") end, 3000, "three loads from each")
+	eq(s:Stock("logs"), 0)
+	for _, t in ipairs(s.trees) do truthy(t.lost or t.coppiced and t.needs < 640, "sooner than a tall tree") end
+	truthy(features(w, STOOL) > 0 or features(w, "_shoots_") > 0)
+	w.StepUntil(function() return s:Stock("firewood") >= 60 end, 30000, "cut again")
+	for _, t in ipairs(s.trees) do truthy(t.lost or t.coppiced) end
+end)
+
+test("some of each; and a change is made as each tree is next cut", function()
+	local w, State = started()
+	local s = shelter(w)
+	truthy(wood(w, s)); s:SetFirewood(2)
+	for _, t in ipairs(s.trees) do if t.state == GAP then t.lost = true end end
+	s.stores.firewood, s.stores.logs = 1000, 1000; staff(w, s, 3)
+	w.StepUntil(function() return count(s, GROWING) == 6 end, 30000, "all felled"); w.Step(600)
+	eq(s:Stock("logs"), 9); eq(s:Stock("firewood"), 18)
+	local tall, poles = 0, 0
+	for _, t in ipairs(s.trees) do if t.coppiced then poles = poles + 1 elseif not t.lost then tall = tall + 1 end end
+	eq(tall, 3); eq(poles, 3)
+	s:SetFirewood(0)
+	for _, t in ipairs(s.trees) do if t.coppiced then poles = poles - 1 end end
+	eq(poles, 0, "they are as they were for now")
+	w.Command("trees grow")
+	w.StepUntil(function() for _, t in ipairs(s.trees) do if t.coppiced then return false end end return true end, 30000, "tall trees again")
+	w.StepUntil(function() return s:Stock("firewood") == 36 end, 3000, "the poles were cut for firewood that once")
+end)
+
+test("poles that are to be tall trees are left to grow on, if there is no room for the firewood", function()
+	local w, State = started()
+	local s = shelter(w)
+	truthy(wood(w, s)); s:SetFirewood(4); staff(w, s, 3); s.stores.firewood = 1000
+	w.StepUntil(function() return features(w, "_shoots_") >= 3 end, 30000, "shoots")
+	s.stores.firewood = 0
+	w.Command("trees grow"); w.Step(11)
+	truthy(features(w, POLES) > 0)
+	s:SetFirewood(0)
+	w.StepUntil(function() return s:Stock("logs") >= 3 end, 60000, "logs all the same")
+end)
+
+test("a coppice in poles is as it was after a load, and is let go as trees", function()
+	local w, State = started()
+	local s = shelter(w)
+	truthy(wood(w, s)); s:SetFirewood(3); staff(w, s, 3); s.stores.firewood = 1000
+	w.StepUntil(function() return features(w, "_shoots_") > 0 end, 30000, "shoots")
+	w.Command("trees grow"); w.Step(11); truthy(features(w, POLES) > 0)
+	local function look() local l = {}; for _, f in pairs(w.features) do l[#l + 1] = ("%s %d %d"):format(w.G.FeatureDefs[f.def].name, f.x, f.z) end; table.sort(l); return table.concat(l, "\n") end
+	local text, was = w.G.GG.SaveLoad.Capture(), look()
+	w.Step(3000)
+	truthy(w.G.GG.SaveLoad.Restore(text)); w.G.GG.Woodland.Check(); eq(look(), was)
+	State.ForEach(function(o) if o.type == "coppice" then s = o end end)
+	eq(s.firewood, 3)
+	w.G.Spring.DestroyUnit(s.unitID); w.Step(5)
+	eq(features(w, POLES) + features(w, STOOL) + features(w, "_shoots_") + features(w, "_regrown_"), 0, "nothing but trees left standing")
 end)
 
 test("logs go to the coppice's own saw pit, and the porter fetches the timber", function()

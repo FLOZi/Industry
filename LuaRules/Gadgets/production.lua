@@ -153,19 +153,24 @@ end
 
 
 -- PRODUCER
+local Fuel -- see FUEL, below
 local Producer = State.NewClass("producer", Building)
 Producer.maxWorkers = 2
 Producer.luaPlaced = true -- as for warehouses
 Producer.progress = 0
+Producer.fire = 0 -- how many more batches the fire will do, if it needs one
 
 -- How many work here, if the unitdef says (customParams.maxworkers). Not left to the save, so that a
 -- change to the unitdef counts in games that were saved before it
 Producer.SetPlaces = function(self)
-	self.maxWorkers = tonumber(UnitDefNames[self.defName].customParams.maxworkers) or nil
+	local cp = UnitDefNames[self.defName].customParams
+	self.maxWorkers = tonumber(cp.maxworkers) or nil
+	self.fuelLasts = tonumber(cp.fuellasts) or nil -- how many batches a bundle of firewood does, if it needs a fire
 end
 
 Producer.OnLoad = function(self)
 	Building.OnLoad(self)
+	Fuel.MakeRoom(self, true)
 	self:SetPlaces()
 	if GG.Stations then GG.Stations.Resume(self) end
 end
@@ -188,7 +193,16 @@ Producer.CanWork = function(self)
 	for goods, amount in pairs(r.inputs) do
 		if self:Stock(goods) < amount then return false end
 	end
-	return self:Capacity(r.output) - self:Stock(r.output) >= r.amount
+	return self:HasFire() and self:Capacity(r.output) - self:Stock(r.output) >= r.amount
+end
+
+-- Is there a fire for the next batch, or something to make one with (or no need of any)?
+Producer.HasFire = function(self)
+	if not self.fuelLasts or self.fire >= 1 then return true end
+	for _, goods in ipairs(Fuel.Kinds(self)) do
+		if self:Stock(goods) >= 1 then return true end
+	end
+	return false
 end
 
 -- The info panel draws a line starting "~bar|label|fraction" as a progress bar. Resent when
@@ -202,6 +216,7 @@ Producer.InfoLines = function(self)
 	if self.recipe and self.finished then
 		local label = self:CanWork() and "Working" or "Waiting"
 		table.insert(lines, 1, string.format("~bar|%s|%.2f", label, Fraction(self)))
+		if not self:HasFire() then table.insert(lines, 2, "no fuel for the fire") end
 	end
 	return lines
 end
@@ -243,7 +258,47 @@ Producer.Work = function(self)
 		for goods, amount in pairs(r.inputs) do
 			self:Consume(goods, amount)
 		end
+		if self.fuelLasts then
+			while self.fire < 1 do self.fire = self.fire + (Fuel.Burn(self) or 1) * self.fuelLasts end
+			self.fire = self.fire - 1
+		end
 		self:ReceiveResource(r.output, r.amount)
+	end
+end
+
+-- FUEL
+-- What a building burns is any goods with `fuel` (goods.lua) that it has room for.
+Fuel = {}
+GG.Fuel = Fuel
+
+-- Those goods, in a stable order
+function Fuel.Kinds(building)
+	local kinds = {}
+	for _, goods in ipairs(GG.Goods.List()) do
+		if GG.Goods.Fuel(goods) > 0 and building:Capacity(goods) > 0 then kinds[#kinds + 1] = goods end
+	end
+	return kinds
+end
+
+-- Puts one on the fire. Returns how long it lasts, beside firewood, or nil if there is none
+function Fuel.Burn(building)
+	for _, goods in ipairs(Fuel.Kinds(building)) do
+		if building:Stock(goods) >= 1 then
+			building:Consume(goods, 1)
+			return GG.Goods.Fuel(goods)
+		end
+	end
+	return nil
+end
+
+-- A game that was saved before a building burnt anything has no room there for fuel. It is given it, and filled
+-- if `full`, so that nobody goes cold because the game has changed.
+function Fuel.MakeRoom(building, full)
+	for goods, room in pairs(table.unserialize(UnitDefNames[building.defName].customParams.stores) or {}) do
+		if GG.Goods.Fuel(goods) > 0 and not building.stores[goods] then
+			building.stores[goods] = room
+			if building.finished and full then building.resources[goods] = room end
+		end
 	end
 end
 
@@ -258,9 +313,9 @@ local function SupplyInputs(building, inputs, keepWorking)
 			if not workerOid then return end
 			if keepWorking and Count(building.idleWorkers) <= keepWorking
 				and building:Stock(goods) + building:Incoming(goods) >= batch then
-				return
+				workerOid = nil -- (but it may still be short of something else)
 			end
-			local source = FindSource(building, goods)
+			local source = workerOid and FindSource(building, goods)
 			if source then
 				StartHaul(building, workerOid, building.oid, source.oid, goods)
 			end
@@ -271,7 +326,13 @@ GG.SupplyInputs = SupplyInputs
 
 Producer.Supply = function(self)
 	local hands = self:Hands()
-	SupplyInputs(self, self.recipe.inputs, hands < math.huge and hands or 1)
+	local inputs = self.recipe.inputs
+	if self.fuelLasts then
+		inputs = {}
+		for goods, amount in pairs(self.recipe.inputs) do inputs[goods] = amount end
+		for _, goods in ipairs(Fuel.Kinds(self)) do inputs[goods] = 1 end
+	end
+	SupplyInputs(self, inputs, hands < math.huge and hands or 1)
 end
 
 Producer.Tick = function(self)

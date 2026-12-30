@@ -20,13 +20,19 @@ if (gadgetHandler:IsSyncedCode()) then
 -- starting town and then by newcomers (settlement_arrivals.lua); building one brings nobody. One of
 -- them is its housekeeper (its one worker, who fetches the bread); the rest have no job until
 -- a building has a vacancy, when they are taken on automatically.
--- Its customParams: residents = n, stores = { bread = capacity }.
+-- Its customParams: residents = n, stores = { bread = capacity, firewood = capacity }.
 --
 -- The housekeeper fetches bread for everyone, pulling it from the nearest building that offers it
 -- (bakeries and, for now, warehouses: a home can refuse sources with CanFetchFrom later).
 -- Every `eatTicks` ticks (10 frames each) each resident eats one bread if there is any:
 -- a meal lowers that person's hunger a level, going without raises it (to MAX_HUNGER). Hungry
 -- folk walk more slowly. Hunger belongs to the person. Starvation, disease and leaving town come later.
+--
+-- A home with anyone in it keeps a fire, which the housekeeper fetches fuel for in the same way, whichever of
+-- food and fuel it is shorter of first. The fire is the household's: it burns no more for four than for one.
+-- Every FIRE_TICKS ticks it wants another bundle of firewood (or other fuel, which may last longer: GG.Fuel in
+-- production.lua). With one, the home gets a level warmer; without, a level colder (to MAX_COLD). Cold homes
+-- make the town less desirable, so that fewer newcomers are drawn to it. More may come of it later.
 --------------------------------------------------------------------------------
 
 local State = GG.State
@@ -35,6 +41,10 @@ local Building = State.classes.building
 local MAX_HUNGER = 3
 local SLOW_PER_LEVEL = 0.1 -- each level of hunger takes this much off walking speed
 local FOOD = "bread"
+
+local FIRE_TICKS = 375 -- a little over two minutes, at a tick every 10 frames
+local MAX_COLD = 3
+local COLD_WORDS = { [0] = "warm", "chilly", "cold", "freezing" }
 
 local baseSpeed = {} -- unitID -> its normal speed, read the first time it is changed
 
@@ -57,6 +67,11 @@ Home.maxWorkers = 1 -- the housekeeper: the one resident who fetches the bread
 Home.residentCount = 2
 Home.mealClock = 0
 Home.eatTicks = 250
+Home.fireClock = 0 -- since it last wanted fuel
+Home.fireLasts = 1 -- what is burning now, beside firewood
+Home.fireOut = false -- there was nothing to put on it
+Home.cold = 0 -- 0 (warm) to MAX_COLD
+Home.MAX_COLD = MAX_COLD -- (for settlement_arrivals.lua)
 Home.breadEaten = 0 -- running total, for the record
 
 Home.Init = function(self)
@@ -113,6 +128,7 @@ end
 -- A loaded game has made the units again: their walking speed is not saved, hunger is
 Home.OnLoad = function(self)
 	Building.OnLoad(self)
+	GG.Fuel.MakeRoom(self, true)
 	local oids = {}
 	for oid in pairs(self.residents) do oids[#oids + 1] = oid end
 	table.sort(oids)
@@ -150,6 +166,37 @@ Home.Eat = function(self)
 	self:SendInfo()
 end
 
+-- How long until the fire wants more, in ticks
+local function FireTicks(self)
+	return FIRE_TICKS * self.fireLasts
+end
+
+-- The fire wants fuel
+Home.Stoke = function(self)
+	local lasts = GG.Fuel.Burn(self)
+	self.fireClock = 0
+	self.fireLasts = lasts or 1
+	self.fireOut = not lasts
+	self.cold = math.max(0, math.min(self.cold + (lasts and -1 or 1), MAX_COLD))
+	self:SendInfo()
+end
+
+-- What is fetched for the home, the shortest first (food, if they are equal)
+Home.Wants = function(self)
+	local wants = { { goods = FOOD } }
+	for _, goods in ipairs(GG.Fuel.Kinds(self)) do wants[#wants + 1] = { goods = goods } end
+	for i, want in ipairs(wants) do
+		local room = self:Capacity(want.goods)
+		want.order = i
+		want.share = room > 0 and (self:Stock(want.goods) + self:Incoming(want.goods)) / room or 1
+	end
+	table.sort(wants, function(a, b)
+		if a.share ~= b.share then return a.share < b.share end
+		return a.order < b.order
+	end)
+	return wants
+end
+
 -- Listed when the home is selected: each resident, their hunger in brackets, and their job
 Home.InfoLines = function(self)
 	if not self.finished then
@@ -160,6 +207,8 @@ Home.InfoLines = function(self)
 	table.sort(oids)
 	-- ~bar lines are progress bars, see production.lua
 	local lines = { string.format("~bar|Next meal|%.2f", math.min(self.mealClock / self.eatTicks, 1)),
+		string.format("~bar|%s. Fire|%.2f", (COLD_WORDS[self.cold]:gsub("^%l", string.upper)),
+			next(self.residents) and not self.fireOut and math.max(1 - self.fireClock / FireTicks(self), 0) or 0),
 		"residents " .. #oids .. "/" .. self.residentCount }
 	for _, oid in ipairs(oids) do
 		local resident = State.Get(oid)
@@ -178,28 +227,43 @@ Home.Tick = function(self)
 		self.mealClock = 0
 		self:Eat()
 	end
-	-- the meal timer moves the bar by a twentieth at a time
-	local step = math.floor(self.mealClock / self.eatTicks * 20)
+	if next(self.residents) and #GG.Fuel.Kinds(self) > 0 then
+		self.fireClock = self.fireClock + 1
+		local relight = false -- (it went out, and there is something to burn again)
+		if self.fireOut then
+			for _, goods in ipairs(GG.Fuel.Kinds(self)) do relight = relight or self:Stock(goods) >= 1 end
+		end
+		if relight or self.fireClock >= FireTicks(self) then self:Stoke() end
+	end
+	-- the timers move their bars by a twentieth at a time
+	local step = math.floor(self.mealClock / self.eatTicks * 20) + 100 * math.floor(self.fireClock / FireTicks(self) * 20)
 	if step ~= self.lastInfoStep then
 		self.lastInfoStep = step
 		self:SendInfo()
 	end
-	GG.SupplyInputs(self, { [FOOD] = 1 }, false)
+	for _, want in ipairs(self:Wants()) do
+		GG.SupplyInputs(self, { [want.goods] = 1 }, false)
+	end
 	self:Housekeep()
 end
 
 -- Anyone at home with nothing to do can keep house: with the housekeeper out (or none), a jobless
--- resident goes to fetch the food, one errand at a time. (They are porters of the home's food only.)
+-- resident goes to fetch the food or fuel, one errand at a time. (They are porters of the home's own things only.)
 Home.Housekeep = function(self)
-	if not self.finished or self:Free(FOOD) <= 0 or next(self.idleWorkers) or not GG.FindSource then return end
-	local source = GG.FindSource(self, FOOD)
+	if not self.finished or next(self.idleWorkers) or not GG.FindSource then return end
+	local source, goods
+	for _, want in ipairs(self:Wants()) do
+		goods = want.goods
+		source = self:Free(goods) > 0 and GG.FindSource(self, goods) or nil
+		if source then break end
+	end
 	if not source then return end
 	local best
 	for oid in pairs(self.residents) do
 		local w = State.Get(oid)
 		if w and w.unitID and not w.workplaceOid and not w.taskOid and (not best or oid < best.oid) then best = w end
 	end
-	if best then GG.StartHaul(self, best.oid, self.oid, source.oid, FOOD) end
+	if best then GG.StartHaul(self, best.oid, self.oid, source.oid, goods) end
 end
 
 --------------------------------------------------------------------------------

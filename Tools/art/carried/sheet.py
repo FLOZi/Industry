@@ -3,7 +3,7 @@ import os, sys; sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__f
 import build, walk, shape
 from folk_sheet import *
 SHAPES = build.flat(); FIG = {'man': shape.man(), 'woman': shape.woman()}; KEYS = {k: walk.keys(k, F) for k, F in FIG.items()}; CT = textures('carried.png')
-THINGS = dict(bricks=('hod', 'rshoulder', ['hod']), timber=('shoulder', 'rshoulder', ['planks']), logs=('shoulder', 'rshoulder', ['log']), flour=('sack', 'rshoulder', ['sack']), wheat=('arms', 'carry', ['sheaf']), bread=('arms', 'carry', ['basket'] + ['loaf_%d' % i for i in range(1, 6)]))
+THINGS = dict(bricks=('hod', 'rshoulder', ['hod']), timber=('shoulder', 'rshoulder', ['planks']), logs=('shoulder', 'rshoulder', ['log']), firewood=('shoulder', 'rshoulder', ['faggot']), flour=('sack', 'rshoulder', ['sack']), wheat=('arms', 'carry', ['sheaf']), bread=('arms', 'carry', ['basket'] + ['loaf_%d' % i for i in range(1, 6)]))
 TOOLS = dict(hammer=('hammer', 'rhand', ['hammer']), scythe=('scythe', 'carry', ['scythe']), seedlip=('sow', 'carry', ['seedlip']), axe=('axe', 'carry', ['axe']), planting=('plant', 'carry', []))
 THINGS_ = {**THINGS, **TOOLS}; WORK = {k: walk.work(F) for k, F in FIG.items()}
 def at_work(kind, name, frame):
@@ -25,7 +25,7 @@ def laden(kind, look, thing, t=None, x=0., z=0., yaw=0., frame=0):
     if not names: return [body]
     T = np.concatenate([SHAPES[n] for n in names]).reshape(-1, 3, 8).copy(); Y = turn('y', yaw); T[..., :3] = (T[..., :3] @ m.T + p + [0, drop, 0]) @ Y.T; T[..., 3:6] = T[..., 3:6] @ m.T @ Y.T; return [body, (T, CT, x, z)]
 if __name__ == '__main__':
-    o = Image.new('RGB', (1980, 1500), GROUND); L = {'man': MEN, 'woman': WOMEN}
+    o = Image.new('RGB', (330 * len(THINGS), 1500), GROUND); L = {'man': MEN, 'woman': WOMEN}
     for i, thing in enumerate(THINGS):
         for r, (kind, yaw) in enumerate((('man', 32), ('woman', -32), ('man', 200))): o.paste(draw(laden(kind, L[kind][(i + r) % 4], thing, .12 * i if r else None, yaw=-yaw), 0, .28, 25, 330, 500, 165, 440), (330 * i, 500 * r))
     o.save(ART_OUT + 'carried_sheet.png')

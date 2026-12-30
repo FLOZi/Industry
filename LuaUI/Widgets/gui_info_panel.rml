@@ -30,6 +30,9 @@
 		.labour b { color: #f2d98a; }
 		.button { cursor: pointer; }
 		.button:hover { color: #f2d98a; }
+		.step { cursor: pointer; padding: 1dp 6dp; margin-right: 4dp; background-color: #1a1714; border: 1dp #5a5040; }
+		.step:hover { color: #f2d98a; }
+		.step.chosen { background-color: #c9a64b; color: #1a1714; }
 		.fill-now { margin-left: 14dp; }
 		#tip {
 			position: absolute;

@@ -66,6 +66,18 @@ GG.Desirability = {
 	end,
 }
 
+local COLD_PUTS_OFF = 0.5 -- if every home were freezing, it would be this much less
+-- What the cold takes off how desirable the town is: by how cold its homes are, on average
+GG.Desirability.Register("cold", function()
+	local homes, cold = 0, 0
+	State.ForEach(function(o)
+		if o.type == "home" and o.finished and o.unitID and next(o.residents) then
+			homes, cold = homes + 1, cold + o.cold
+		end
+	end)
+	return homes > 0 and -COLD_PUTS_OFF * cold / (homes * State.classes.home.MAX_COLD) or 0
+end)
+
 --------------------------------------------------------------------------------
 -- Where they come from and where they gather
 

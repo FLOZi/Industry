@@ -8,6 +8,7 @@ return {
 	bricks = { at = "rshoulder", pose = "hod", models = { "hod" } },
 	timber = { at = "rshoulder", pose = "shoulder", models = { "planks" } },
 	logs = { at = "rshoulder", pose = "shoulder", models = { "log" } },
+	firewood = { at = "rshoulder", pose = "shoulder", models = { "faggot" } },
 	flour = { at = "rshoulder", pose = "sack", models = { "sack" } },
 	wheat = { at = "carry", pose = "arms", models = { "sheaf" } },
 	bread = { at = "carry", pose = "arms", models = { "basket" }, each = "loaf" },

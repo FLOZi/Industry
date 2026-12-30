@@ -75,6 +75,25 @@ function widget.Priority(a, b)
 	if unitID then Spring.SendLuaRulesMsg("indprio " .. unitID .. " " .. action) end
 end
 
+-- How many of a coppice's trees are for firewood, and not for logs: a choice of five. The gadget
+-- (production_woodland.lua) says what it is now, in quarters.
+local function FirewoodControl(unitID)
+	local share = Spring.GetUnitRulesParam(unitID, "firewoodShare")
+	if not share then return nil end
+	local steps = {}
+	for quarters = 0, 4 do
+		steps[#steps + 1] = string.format('<span class="step%s" onclick="widget:Firewood(\'%d\')">%d%%</span>',
+			quarters == share and " chosen" or "", quarters, quarters * 25)
+	end
+	return '<div class="gap"></div><div class="labour">Trees for firewood, not logs</div><div class="labour">' .. table.concat(steps) .. '</div>'
+end
+
+function widget.Firewood(a, b)
+	local quarters = type(a) == "string" and a or b
+	local unitID = Spring.GetSelectedUnits()[1]
+	if unitID and type(quarters) == "string" then Spring.SendLuaRulesMsg("indfirewood " .. unitID .. " " .. quarters) end
+end
+
 -- The button for something that can be taken away again: a coppice's marker, a field's post. The gadget
 -- (cmd_remove.lua) says what can be, and has the last word.
 local function RemoveControl(unitID)
@@ -154,6 +173,8 @@ local function Describe()
 	local controls = PriorityControls(unitID)
 	if #parts == 0 then parts[1] = "<div>(nothing stored)</div>" end
 	if controls then parts[#parts + 1] = controls end
+	local firewood = FirewoodControl(unitID)
+	if firewood then parts[#parts + 1] = firewood end
 	local remove = RemoveControl(unitID)
 	if remove then parts[#parts + 1] = remove end
 	return Escape(title), table.concat(parts)

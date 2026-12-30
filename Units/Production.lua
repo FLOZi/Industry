@@ -5,6 +5,7 @@
 --       one batch uses `inputs` and makes `amount` of `output` after `work` worker-ticks
 --       (a tick is 10 frames; each idle worker at the building gives one per tick)
 --   stores = { goods = capacity }   room for the inputs and the output
+--   fuelLasts = n     it needs a fire: a bundle of firewood does n batches (with room for a fuel in `stores`)
 --   maxworkers = n    how many work here (2 if it does not say). See production_stations.lua for `stations`
 --   costs  = { goods = amount }     what the yard delivers before the building is built
 --
@@ -128,6 +129,8 @@ local bakehouse = Building:New{
 	buildingGroundDecalSizeY	= 6,
 	customParams = {
 		object = "producer",
+		maxworkers = 3, -- one to bake, and two for flour, firewood and taking the bread away
+		fuelLasts = 5,
 		normaltex = "unittextures/communal_bakehouse_normal.png",
 		costs = {
 			bricks = 20,
@@ -136,6 +139,7 @@ local bakehouse = Building:New{
 		stores = {
 			flour = 20,
 			bread = 20,
+			firewood = 20,
 		},
 		recipe = {
 			inputs = { flour = 1 },
@@ -194,6 +198,7 @@ local warehouse = Building:New{
 			logs = 200,
 			wheat = 200,
 			flour = 200,
+			firewood = 200,
 			bread = 200,
 		},
 	},

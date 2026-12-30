@@ -33,13 +33,23 @@ if (gadgetHandler:IsSyncedCode()) then
 -- each takes a time of its own.
 --
 -- A woodman goes to the nearest tree nobody else has claimed, fells it, and carries home one
--- load of logs; the rest are fetched like that too. Every PLANT_EVERY-th job is a gap to plant
--- instead, or any job if there is no tree to fell or no room for the logs.
+-- load of what it gives; the rest are fetched like that too. Every PLANT_EVERY-th job is a gap to plant
+-- instead, or any job if there is no tree to fell or no room for what they would give.
+--
+-- FIREWOOD. The player sets how many of the trees are for firewood, in quarters (coppice.firewood, 0 to 4; the
+-- info panel). Which ones is worked out from their places (Assign), so that the same ones are when it is set
+-- back. Such a tree is felled for firewood, and grows again from the stool in many poles (coppiced), sooner
+-- than a tall one. The others are felled for logs. What is there already is not lost when this is changed: a
+-- tree is seen to in the new way when it is next cut. Poles meant for logs are cut for firewood that once, or left
+-- to grow tall if there is no room for it.
 --
 -- A tree has:
 --   x, z, def, heading   where, the name of its feature def when it is grown, and which way it faces
 --   cut                  true: there was another here before it, and it comes up beside the stump
---   state, grown, needs, logs, work (frames spent on the job in hand)
+--   firewood             true: it is one of those that are for firewood
+--   coppiced             true: it is growing, or stands, in poles from the stool
+--   goods                what it was felled for, while it lies: "logs" or "firewood"
+--   state, grown, needs, logs (loads still lying there, of either), work (frames spent on the job in hand)
 --   workerOid            who has claimed it. Only counts while they say the same: see ClaimedBy
 --   skip                 ticks for which nobody goes to it, as someone could not get there
 --   lost                 nothing will grow here again: there is a building
@@ -70,7 +80,9 @@ local GAP, GROWING, STANDING, LYING = 0, 1, 2, 3
 local LOGS_PER_TREE = 3
 local GROW_TICKS = 720 -- four minutes, at a tick every 10 frames...
 local GROW_SPREAD = 0.3 -- ...give or take this much of it
-local FELL_FRAMES, PLANT_FRAMES, LOAD_FRAMES = 450, 150, 30
+local FIREWOOD_PER_TREE = 3 -- loads, of two bundles
+local COPPICE_TICKS = 480 -- how long poles take to grow, give or take as much
+local FELL_FRAMES, CUT_FRAMES, PLANT_FRAMES, LOAD_FRAMES = 450, 300, 150, 30 -- (CUT: to cut a stool's poles)
 local PLANT_EVERY = 3
 
 -- Where trees are planted, in elmos
@@ -158,7 +170,10 @@ end
 -- What it is to look like now: a feature def's name, or nil for nothing, and how far it stands from the middle of
 -- its place, the way it faces
 local function Look(tree)
-	if tree.state == GROWING then
+	if tree.coppiced then
+		if tree.state == GROWING then return Trees.Coppiced(tree.def, math.min(tree.grown / math.max(tree.needs, 1), 0.99)), 0 end
+		return Trees.Coppiced(tree.def, tree.state == STANDING and 1 or 0), 0
+	elseif tree.state == GROWING then
 		return Trees.Growing(tree.def, tree.grown / math.max(tree.needs, 1), tree.cut)
 	elseif tree.state == LYING then
 		return Trees.Felled(tree.def), 0
@@ -187,12 +202,13 @@ local function Match(tree)
 		if IsTree(id) then own = own or id end
 	end
 	live[tree] = own
+	if tree.state == LYING and not tree.goods then tree.goods = "logs" end -- (a save from before there was firewood)
 	-- (a save from when the map's own trees were used)
 	if tree.def and not Trees.Grown(tree.def) then
 		tree.def = Trees.Grown(own and FeatureDefs[Spring.GetFeatureDefID(own)].name or Trees.Choose(tree.x, tree.z, tree.def))
 		tree.cut = tree.state ~= STANDING
 	end
-	if not (own and tree.state == STANDING) then Show(tree) end
+	if not (own and tree.state == STANDING and not tree.coppiced) then Show(tree) end
 end
 
 
@@ -201,6 +217,7 @@ local Coppice = State.NewClass("coppice", Building)
 Coppice.luaPlaced = true
 Coppice.maxWorkers = 3
 Coppice.formed = false
+Coppice.firewood = 1 -- how many quarters of the trees are for firewood
 Coppice.jobs = 0 -- how many have been given out
 Coppice.Init = function(self)
 	self.markers = {} -- in order round it
@@ -244,6 +261,7 @@ local function Rebuild()
 			if tree.def and not Trees.Is(tree.def) then table.remove(coppice.trees, i) end
 		end
 		for _, tree in ipairs(coppice.trees) do Match(tree) end
+		coppice:Assign()
 		ClaimGround(coppice)
 	end)
 end
@@ -263,7 +281,44 @@ Coppice.Begin = function(cls, defName, x, y, z, facing, noBuild)
 end
 
 Coppice.Offers = function(self, goods)
-	return self.finished and goods == "logs"
+	return self.finished and (goods == "logs" or goods == "firewood")
+end
+
+Coppice.OnLoad = function(self)
+	Building.OnLoad(self)
+	GG.Fuel.MakeRoom(self)
+end
+
+-- Says which trees are for firewood: the right number of those there are, always in the same order. Pines come
+-- last, as they don't grow again from the stool.
+Coppice.Assign = function(self)
+	local order = {}
+	for _, tree in ipairs(self.trees) do
+		if tree.state ~= GAP then
+			local h = (math.floor(tree.x) % 1009 * 331 + math.floor(tree.z) % 997 * 577) % 1013
+			order[#order + 1] = { tree = tree, key = (h * h + h * 17) % 1013 + (Trees.CanCoppice(tree.def) and 0 or 2000), i = #order }
+		end
+	end
+	table.sort(order, function(a, b)
+		if a.key ~= b.key then return a.key < b.key end
+		return a.i < b.i
+	end)
+	local many = math.floor(#order * self.firewood / 4 + 0.5)
+	for i, entry in ipairs(order) do entry.tree.firewood = i <= many or nil end
+end
+
+-- How many quarters of the trees are for firewood
+Coppice.SetFirewood = function(self, quarters)
+	self.firewood = math.max(0, math.min(math.floor(quarters), 4))
+	self:Assign()
+	self:SendInfo()
+end
+
+Coppice.SendInfo = function(self)
+	Building.SendInfo(self)
+	if self.unitID and self.finished then
+		Spring.SetUnitRulesParam(self.unitID, "firewoodShare", self.firewood, { public = true })
+	end
 end
 
 -- Nobody is taken on until there is a wood to work in
@@ -305,6 +360,7 @@ Coppice.Form = function(self)
 	self.outline = FieldPlan.Shape(self:Corners()) or {}
 	self.formed = #self.outline >= 3
 	self:FindTrees()
+	self:Assign()
 	ClaimGround(self)
 	self:SendInfo()
 end
@@ -363,6 +419,9 @@ Coppice.FindTrees = function(self)
 		elseif tree.state ~= STANDING and live[tree] then
 			DestroyFeature(live[tree]) -- nobody is going to tend it
 			live[tree] = nil
+		elseif tree.coppiced then
+			tree.coppiced = nil -- it goes on to grow into a tree, one that anybody can fell
+			Show(tree)
 		end
 	end
 	self.trees = trees
@@ -410,10 +469,17 @@ end
 
 -- cut: from beside the stump of the last one, and not planted
 local function StartGrowing(tree, cut)
+	tree.goods = nil
+	tree.coppiced = cut and tree.firewood and Trees.CanCoppice(tree.def) or nil
 	tree.cut = cut or nil
 	tree.state, tree.grown, tree.logs, tree.work = GROWING, 0, 0, 0
-	tree.needs = math.floor(GROW_TICKS * (1 + GROW_SPREAD * (2 * math.random() - 1)))
+	tree.needs = math.floor((tree.coppiced and COPPICE_TICKS or GROW_TICKS) * (1 + GROW_SPREAD * (2 * math.random() - 1)))
 	Show(tree)
+end
+
+-- What will be had from it, or is being: "logs" or "firewood"
+local function GoodsOf(tree)
+	return tree.goods or (tree.firewood or tree.coppiced) and "firewood" or "logs"
 end
 
 -- Can a tree come up here now? Not on top of somebody. Second value: nor will it ever, as there
@@ -427,7 +493,8 @@ local function IsClear(x, z)
 end
 
 Coppice.Grow = function(self)
-	for _, tree in ipairs(self.trees) do
+	local firewoodRoom = self:HasRoom("firewood")
+	for i, tree in ipairs(self.trees) do
 		if tree.skip > 0 then tree.skip = tree.skip - 1 end
 		if tree.state == GROWING then
 			tree.grown = tree.grown + 1
@@ -445,6 +512,11 @@ Coppice.Grow = function(self)
 			end
 		elseif tree.state == STANDING and not (live[tree] and Spring.ValidFeatureID(live[tree])) then
 			StartGrowing(tree, true) -- something else has done away with it
+		elseif tree.state == STANDING and tree.coppiced and not tree.firewood and not firewoodRoom and not self:ClaimedBy(i) then
+			-- poles that are to be a tall tree, and nowhere to put them: the best is left to grow on
+			StartGrowing(tree, true)
+			tree.grown = math.floor(tree.needs * 0.4)
+			Show(tree)
 		end
 	end
 end
@@ -452,8 +524,18 @@ end
 
 -- THE WORK
 
-local function Load(worker)
-	return worker.stores.logs or 0
+local WOOD = { "logs", "firewood" }
+
+local function Load(worker, goods)
+	return worker.stores[goods] or 0
+end
+
+-- What a woodman has in hand, and how much of it
+local function InHand(worker)
+	for _, goods in ipairs(WOOD) do
+		if worker:Stock(goods) > 0 then return goods, worker:Stock(goods) end
+	end
+	return nil, 0
 end
 
 -- The worker on this tree, if there is one. Both have to agree, and the worker has to be on a
@@ -471,29 +553,30 @@ Coppice.TreeOf = function(self, worker)
 	return tree and tree.workerOid == worker.oid and tree or nil
 end
 
--- Is there room for another load of logs, with those that folk have in hand or are off to get?
-Coppice.HasRoom = function(self)
+-- Is there room for another load of logs, or of firewood, with those that folk have in hand or are off to get?
+-- load: how much that is (firewood comes in more than one to a load)
+Coppice.HasRoom = function(self, goods, load)
 	local coming = 0
 	for oid in pairs(self.workers) do
 		local worker = State.Get(oid)
 		local tree = worker and self:TreeOf(worker)
-		if worker and worker:Stock("logs") > 0 then
-			coming = coming + worker:Stock("logs")
-		elseif tree and tree.state ~= GAP and self:ClaimedBy(worker.tree) then
-			coming = coming + Load(worker)
+		if worker and InHand(worker) then
+			coming = coming + worker:Stock(goods)
+		elseif tree and tree.state ~= GAP and GoodsOf(tree) == goods and self:ClaimedBy(worker.tree) then
+			coming = coming + Load(worker, goods)
 		end
 	end
-	return self:Stock("logs") + self:Incoming("logs") + coming < self:Capacity("logs")
+	return self:Stock(goods) + self:Incoming(goods) + coming + (load or 1) <= self:Capacity(goods)
 end
 
 -- Finds the worker at x, z a tree to see to, or nil if there is nothing to do
 Coppice.Claim = function(self, worker, x, z)
 	worker.tree = nil
-	local hasRoom = self:HasRoom()
+	local hasRoom = { logs = self:HasRoom("logs"), firewood = self:HasRoom("firewood", Load(worker, "firewood")) }
 	local best = {} -- best[GAP], best[LYING]: the nearest of each. (Trees are LYING here too)
 	local bestD = {}
 	for i, tree in ipairs(self.trees) do
-		local job = tree.state == GAP and GAP or tree.state ~= GROWING and hasRoom and LYING or nil
+		local job = tree.state == GAP and GAP or tree.state ~= GROWING and hasRoom[GoodsOf(tree)] and LYING or nil
 		if job and tree.skip <= 0 and not tree.lost and not self:ClaimedBy(i) then
 			local d = Distance2(tree.x, tree.z, x, z)
 			if not best[job] or d < bestD[job] then best[job], bestD[job] = i, d end
@@ -518,8 +601,9 @@ Coppice.SendWorkers = function(self)
 		local worker = State.Get(oid)
 		local x, _, z = Spring.GetUnitPosition(worker.unitID)
 		local steps
-		if worker:Stock("logs") > 0 then
-			steps = self:Free("logs") >= worker:Stock("logs") and { { cmd = "CMD_RETURN" } }
+		local goods, amount = InHand(worker)
+		if goods then
+			steps = self:Free(goods) >= amount and { { cmd = "CMD_RETURN" } }
 		elseif self:Claim(worker, x, z) then
 			steps = { { cmd = "CMD_FELL", targetOid = self.oid }, { cmd = "CMD_RETURN" } }
 		end
@@ -546,6 +630,9 @@ Coppice.InfoLines = function(self)
 		local count = self:Count()
 		table.insert(lines, 1, "trees " .. count[STANDING] .. ", growing " .. (count[GROWING] + count[LYING])
 			.. ", room for " .. count[GAP] .. " more")
+		local many = 0
+		for _, tree in ipairs(self.trees) do if tree.firewood then many = many + 1 end end
+		table.insert(lines, 2, many .. " of them for firewood")
 	else
 		table.insert(lines, 1, "mark out some trees: " .. #self.markers .. " markers of at least 3")
 	end
@@ -556,7 +643,9 @@ Coppice.Tick = function(self)
 	RebuildIfLoaded()
 	if not self.formed then return end
 	self:Grow()
-	GG.HaulExcess(self, "logs", math.max(math.floor(self:Capacity("logs") / 4), 1))
+	for _, goods in ipairs(WOOD) do
+		GG.HaulExcess(self, goods, math.max(math.floor(self:Capacity(goods) / 4), 1))
+	end
 	self:SendWorkers()
 	local info = self:InfoLines()[1]
 	if info ~= self.lastInfo then
@@ -655,17 +744,22 @@ local function WorkAt(coppice, worker, tree)
 		end
 		tree.def = coppice:Species(tree.x, tree.z)
 		StartGrowing(tree)
+		coppice:Assign() -- (there is one more)
 		return true
 	elseif tree.state == STANDING then
-		if tree.work < FELL_FRAMES then return false end
-		tree.state, tree.logs, tree.work = LYING, LOGS_PER_TREE, 0
+		if tree.work < (tree.coppiced and CUT_FRAMES or FELL_FRAMES) then return false end
+		tree.goods = GoodsOf(tree)
+		tree.state, tree.logs, tree.work = LYING, tree.goods == "logs" and LOGS_PER_TREE or FIREWOOD_PER_TREE, 0
 		Show(tree)
 		return false
 	elseif tree.state == LYING then
 		if tree.work < LOAD_FRAMES then return false end
-		local amount = math.min(tree.logs, Load(worker))
-		if amount > 0 and worker:ReceiveResource("logs", amount) then
-			tree.logs = tree.logs - amount
+		local amount = Load(worker, tree.goods)
+		if tree.goods == "logs" then
+			amount = math.min(tree.logs, amount)
+			if amount > 0 and worker:ReceiveResource("logs", amount) then tree.logs = tree.logs - amount end
+		elseif amount > 0 and worker:ReceiveResource("firewood", amount) then
+			tree.logs = tree.logs - 1
 		end
 		if tree.logs <= 0 then StartGrowing(tree, true) end
 		return true
@@ -677,7 +771,7 @@ end
 local function FellStep(unitID, shelterID)
 	if not AllowFell(unitID, shelterID) then return true end
 	local worker, coppice = State.GetByUnit(unitID), State.GetByUnit(shelterID)
-	if worker:Stock("logs") > 0 then return true end -- (a game saved on the way home)
+	if InHand(worker) then return true end -- (a game saved on the way home)
 	local x, _, z = Spring.GetUnitPosition(unitID)
 	local frame = Spring.GetGameFrame()
 	local tree = coppice:TreeOf(worker) or coppice:Claim(worker, x, z)
@@ -752,6 +846,16 @@ end
 -- When the gadgets are reloaded, coppices and all, the map should have its trees back
 function gadget:Shutdown()
 	UndoFeatures()
+end
+
+-- From gui_info_panel.lua:  indfirewood <unitID> <quarters, 0 to 4>
+function gadget:RecvLuaMsg(msg, playerID)
+	local unitID, quarters = msg:match("^indfirewood (%d+) ([0-4])$")
+	if not unitID then return false end
+	local _, _, spectator = Spring.GetPlayerInfo(playerID, false)
+	local coppice = not spectator and State.GetByUnit(tonumber(unitID))
+	if coppice and coppice.type == "coppice" then coppice:SetFirewood(tonumber(quarters)) end
+	return true
 end
 
 -- For the dev command: what a map's features are taken for, and hurrying the trees along

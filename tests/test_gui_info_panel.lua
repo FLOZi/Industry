@@ -122,6 +122,16 @@ test("the tooltip follows the stock while the pointer stays, and is left alone o
 	widget:Update(); eq(model.tip, "Thing<br/>Health 1 / 1", "a unit that has its ID later starts with nothing")
 end)
 
+test("a coppice: five steps from all logs to all firewood", function()
+	local model = Hovering()
+	selected, gone, params = 42, nil, { firewoodShare = 1 }
+	widget:Update()
+	local _, steps = model.body:gsub("widget:Firewood", ""); eq(steps, 5)
+	eq(model.body:match('chosen"[^>]*>(%d+%%)<'), "25%")
+	sent = {}; widget.Firewood(widget, "3"); eq(sent[1], "indfirewood 42 3")
+	params = {}; widget:Update(); eq(model.body:find("Firewood"), nil)
+end)
+
 test("one of the folk: their own name, and what they carry", function()
 	local model, _, SetStock = Hovering()
 	UnitDefs[1].name, Spring.GetUnitTooltip = "folk_male", function() return "Amos Holroyd" end

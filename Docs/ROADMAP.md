@@ -149,6 +149,12 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
+- [ ] Firewood: the shelter's panel has five steps from 0% to 100%, and the coppice changes to match as trees are cut
+      (stools, shoots, poles); folk carry faggots; the shelter holds firewood as well as logs
+- [ ] Housekeepers fetch firewood as well as bread, from a shelter or a warehouse; a home's panel says how warm it is
+- [ ] The bakehouse has three places, uses firewood, and stops without any ("no fuel for the fire")
+- [ ] Balance: does the town's first wood last until a shelter is working? One shelter's 25% for the first town?
+- [ ] An old save: homes and the bakehouse have firewood when it is loaded
 - [x] Log stack and drying shed are in the shelter's menu, one of each; the shelter's logs go to
       the stack once it is three quarters full, the pit's third worker takes timber to the shed, the pit fetches
       from the stack too, and the porter from the shed
@@ -362,8 +368,8 @@ Status: done, confirmed in the engine.
   and `ind_arrive [n]` are the dev commands. The same numbers are on screen in the census panel
   (`gui_town_census.lua`, with the gadget `ui_town_census.lua`), beside the goods panel: folk,
   beds free, jobs filled and empty, and a drop-down of folk by workplace type. The town's `arrivals` object is saved with the game.
-- The town starts with three open jobs, on purpose: two at the bakehouse, and one in the field
-  (five places and four workers). So three newcomers turn up soon, and there is no bread until the
+- The town starts with four open jobs, on purpose: three at the bakehouse, and one in the field
+  (five places and four workers). So four newcomers turn up soon, and there is no bread until the
   player builds them a home.
 - Not in this phase: starvation, disease, folk leaving, and the player weighting or
   enforcing who works where.
@@ -493,8 +499,15 @@ art thread's.
     shelter and pits have room for: `storepart` in `production_sites.lua`, for any composite site to use. The
     site's folk fill them before a warehouse, and never a neighbour's; nobody works at them. The log stack is
     the design document's log pond (that was for docks, not a small inland yard). Drying is only for show.
+  - Firewood: the player sets how many quarters of the trees are for it (25% to start with). Those are cut from the
+    stool, sooner than tall trees and for three loads of two bundles; the rest are felled for logs. A change
+    is made as each tree is next cut. Pines don't coppice, and are the last to be chosen.
+  - It is fuel (`fuel` in `goods.lua`; `GG.Fuel` in `production.lua`), and so will coal be: anything with room for a fuel
+    burns it. Homes burn a bundle every two minutes or so, for the household; without, they get colder (0 to 3),
+    and the average takes up to 0.5 off desirability, and so off how many newcomers come. A producer with
+    `fuelLasts = n` needs one for every n batches: the bakehouse, 5. The starting town has full stores of it.
   - Not yet: ways of cutting (coppice or
-    clear), other goods than logs (firewood), and a steam sawmill (with the
+    clear) other than for firewood, a wood store, and a steam sawmill (with the
     other steam engine parts).
 - New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a
   chimney) so the placement rules can be tested.
