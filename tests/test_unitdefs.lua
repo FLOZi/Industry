@@ -175,7 +175,38 @@ do
 		check(def.yardmap == ("o"):rep(def.footprintx * def.footprintz), name .. "'s yardmap fits its footprint")
 		local maker = goods == "logs" and shelter or pit
 		check(table.unserialize(cp.stores)[goods] > table.unserialize(serialize(maker.customparams).stores)[goods], name .. " holds more than where they are made")
-		check(io.open("UnitPics/" .. name .. ".png", "rb"), name .. " has a picture for the menu")
+		check(def.usebuildinggrounddecal and def.buildinggrounddecalsizex > def.footprintx and def.buildinggrounddecalsizey > def.footprintz, name .. "'s ground goes all round it")
+		for _, file in ipairs({ "UnitPics/" .. name .. ".png", "Scripts/" .. def.script, "UnitTextures/" .. def.buildinggrounddecaltype }) do
+			local f = io.open(file, "rb")
+			check(f, file .. " exists")
+			if f then f:close() end
+		end
+		local f = assert(io.open("Objects3d/Building/" .. name .. ".s3o", "rb"))
+		local data = f:read("*a")
+		f:close()
+		check(data:find("timber_works.png", 1, true), name .. " uses the timber yard's picture")
+		-- what is in it is seen: run the script with this much in stock, and see what shows
+		local holds, count = table.unserialize(cp.stores)[goods], goods == "logs" and 60 or 12
+		local function Seen(stock)
+			local hidden, all = {}, 0
+			local env
+			env = setmetatable({
+				script = {}, unitID = 1, unitDef = { name = name, customParams = cp },
+				piece = function(p) return (data:find("%z" .. p .. "%z") or data:find(p .. "%z")) and p or nil end,
+				Show = function(p) hidden[p] = nil end, Hide = function(p) hidden[assert(p)] = true end,
+				Sleep = function() coroutine.yield() end, StartThread = function() end,
+				GG = { GetObjectFromID = function() return { Stock = function(_, what) return what == goods and stock or 0 end } end },
+				Spring = { GetUnitHealth = function() return 1, 1, 0, 0, 1 end, SetUnitHealth = function() end },
+			}, { __index = _G })
+			env.include = function(file) assert(loadfile("Scripts/" .. file, "t", env))() end
+			env.include(def.script)
+			local co = coroutine.create(env.script.Create)
+			for _ = 1, 4 do assert(coroutine.resume(co)) end
+			for i = 1, count do if not hidden[(goods == "logs" and "log" or "timber") .. i] then all = all + 1 end end
+			return all
+		end
+		check(Seen(0) == 0 and Seen(1) == 1 and Seen(holds - (goods == "logs" and 1 or 5)) == count - 1 and Seen(holds) == count, name .. " shows how much is in it")
+		if goods == "logs" then for n = 0, holds do check(Seen(n) == n, "a log for each log: " .. n) end end
 	end
 	check(pit.customparams.maxworkers == 3, "two at the saw, and one to fetch and carry")
 	check(#pit.customparams.stations == 2 and pit.holdsteady and pit.releaseheld, "two stand in the pit, facing as they should, and live if it goes")

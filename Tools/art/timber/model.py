@@ -145,4 +145,69 @@ def sawpit():
     for e in (1, -1): Q = [(p[0], p[1], z + .15 + e * .09) for p in P]; o = (0, 3, 2, 1) if e > 0 else (0, 1, 2, 3); quad(s, [Q[i] for i in o], [T[i] for i in o])
     beam(s, (x, t - 2.4, z + .15), (x, t, z + .15), .45, .45, 'steel'); beam(s, (x, t, z - 3.4), (x, t, z + 3.7), .75, .75, 'sawn', caps=True); box(s, (x + .2, bt - .4, z + .15), (1.7, 1.7, 1.3), side='sawn', end='sawnend', skip=''); beam(s, (x + .2, bt + .4, z - 2.4), (x + .2, bt + .4, z + 2.7), .6, .6, 'sawn', caps=True)
     return out
-MODELS = dict(woodmans_shelter=(shelter(), 72., 40., {}), saw_pit=(sawpit(), 58., 40., dict(sawyer=(SAW['x'] - 3.2, SAW['top'], PIT['z'] + .15), pitman=(SAW["x"] + 3.4, -8.9, PIT['z'] + .15))))
+# ------------------------------------------------------------------ the log stack: 5 x 3 squares, 80 x 48
+ROWS = (15, 14, 13, 10, 8)                                                   # sixty logs, as many as it holds, and a piece for each: log1 to log60
+def log_stack():
+    """logs across two bearers, their ends to the front, between stakes"""
+    global out
+    out = {}; r, step = 2.3, 4.75; y0 = 2.6; hw = ROWS[0] * step / 2
+    # 1: the bearers, on stones
+    for z in (-10., 10.):
+        for x in np.linspace(-hw + 3, hw - 3, 4): box('1', (x, 0, z), (4., 1., 4.2), R_y(R.uniform(-.3, .3)), side='rubble', top='rubble')
+        for a, b in ((-hw - 2.5, .6), (-.6, hw + 2.5)): beam('1', (a, 1.6, z + R.uniform(-.3, .3)), (b, 1.6, z + R.uniform(-.3, .3)), 2.4, 2., caps=True)
+    # 2: stakes at the ends, with a prop to each; two poles to roll the logs up, and what is lying about
+    for s in (-1, 1):
+        for z in (-10., 10.): x = s * (hw + 1.1); log('2', (x, -1, z), (x + s * 1.2, 19.5 + R.uniform(-1.5, 1.5), z + R.uniform(-.4, .4)), 1., .8, n=6); log('2', (x + s * .4, 11.5, z), (x + s * 3.3, 0, z + 1.6), .65, .6, n=5)
+    for x in (-20., -9.5): log('2', (x, .5, 23.4), (x + R.uniform(-1, 1), 3.4, 11.2), .75, .6, n=5)
+    log('2', (15., .9, 21.6), (27., .9, 22.6), 1.1, 1., n=6); beam('2', (31., .4, 17.6), (33.5, .5, 22.8), .5, .4, 'sawn')
+    i = 0
+    for k, n in enumerate(ROWS):                                            # each row in the hollows of the one below. Those short of a whole row keep to one end
+        for j in range(n):
+            x = -hw + step / 2 + k * step / 2 + j * step; y = y0 + r + k * step * .84; L = R.uniform(35, 40.5); zz = R.uniform(-1.8, 1.8); rr = r * R.uniform(.88, 1.03); d = R.uniform(-.35, .35)
+            a, b = (x - d, y, zz - L / 2), (x + d, y, zz + L / 2)
+            if R.random() < .5: a, b = b, a
+            log('log%d' % (i + 1), a, b, rr, rr * R.uniform(.88, .97), n=6); i += 1
+    return out
+
+# ------------------------------------------------------------------ the drying shed: 6 x 4 squares, 96 x 64
+def drying_shed():
+    """open on all sides, for the wind to blow through the boards. Six stacks of them, each in two halves: timber1 to timber12"""
+    global out
+    out = {}; X0, X1, Z0, Z1 = -44., 44., -25., 25.; E = 21.; K = .62; ov = 3.4; half = Z1; ridge = E + half * K; bays = np.linspace(X0 + 1, X1 - 1, 4)
+    for x in bays:                                                          # 1: posts, and the beams on them
+        for z in (Z0 + 1, Z1 - 1): post('1', x, z, E - 1.6); box('1', (x, 0, z), (3.6, 1.1, 3.6), R_y(R.uniform(-.2, .2)), side='rubble', top='rubble')
+        beam('1', (x, E - 1., Z0), (x, E - 1., Z1), 1.8, 2., caps=True)
+    for z in (Z0 + 1, Z1 - 1): box('1', (0, E - 1.9, z), (X1 - X0, 2., 1.9), end='plank', skip='')
+    for x in bays:                                                          # 2: the roof timbers, and braces
+        beam('2', (x, E - .4, Z0 + 1), (x, ridge - .9, 0), 1.3); beam('2', (x, E - .4, Z1 - 1), (x, ridge - .9, 0), 1.3); beam('2', (x, E, 0), (x, ridge - 1.6, 0), 1.3)
+    beam('2', (X0, ridge - 1.4, 0), (X1, ridge - 1.4, 0), 1.2)
+    for i, x in enumerate(bays):
+        for z in (Z0 + 1, Z1 - 1):
+            for s in (-1, 1):
+                if 0 <= i + s < 4: m = V(x + s * 3.3, E - 5.4, z); beam('2', (x + s * .8, E - 9., z), m, 1.1, 1.3); beam('2', m, (x + s * 7.4, E - 1.6, z), 1.1, 1.3)
+    xa, xb = X0 - 2.4, X1 + 2.4; ye = E - ov * K + .7; yr = ridge + .7           # 3: slates
+    slope('3', ((xa, ye, Z1 + ov), (xb, ye, Z1 + ov)), (0, K, -1), ((xb, yr, 0), (xa, yr, 0)), 14); slope('3', ((xb, ye, Z0 - ov), (xa, ye, Z0 - ov)), (0, K, 1), ((xa, yr, 0), (xb, yr, 0)), 40); cap('3', (xa - .1, yr, 0), (xb + .1, yr, 0))
+    for a, b in (((X0, Z0), (X0, Z1)), ((X1, Z1), (X1, Z0))): wall('4', a, b, E - 1., E, top=ridge)                       # 4: boards in the gables only, and bearers for the stacks
+    mid = [(bays[i] + bays[i + 1]) / 2 for i in range(3)]; places = [(x, z) for x in mid for z in (12.3, -12.3)]; places = [places[i] for i in (0, 2, 4, 1, 3, 5)]; y0 = 2.7; W, L = 17.6, 24.6
+    for x, z in places:
+        for s in (-9., 0, 9.): box('4', (x + s, .9, z), (1.8, 1.8, W + 1.6), side='plank', end='plank', skip='b'); [box('4', (x + s, 0, z + q), (2.8, .9, 2.8), R_y(R.uniform(-.3, .3)), side='rubble', top='rubble') for q in (-6.5, 6.5)] if s else None
+    log('4', (-13., .9, 28.8), (4., .9, 29.8), .9, .8, n=5); beam('4', (12., .4, 28.6), (32., .4, 29.6), 2., .55, 'sawn', True); beam('4', (14., .95, 29.9), (33., .95, 28.7), 2., .55, 'sawn', True)
+    TH, GAP, N, B = 1.05, .5, 4, 4                                            # a board, the stick under it, layers to a half, boards to a layer
+    for p, (x, z) in enumerate(places):
+        y = y0
+        for part in range(2):
+            n = 'timber%d' % (p + 1 + 6 * part)
+            for k in range(N):
+                x0, x1 = x - L / 2 + R.uniform(-.8, .5), x + L / 2 + R.uniform(-.5, .8); w = W / B
+                for s in (-9., 0, 9.):                                          # sticks: only their ends are seen
+                    for e in (-1, 1): a, b = (x + s - e * .45, x + s + e * .45); q = z + e * (W / 2 + .35); quad(n, [(a, y, q), (b, y, q), (b, y + GAP, q), (a, y + GAP, q)], patch('sawn', .9, GAP))
+                y1 = y + GAP; y2 = y1 + TH
+                for e in (-1, 1): q = z + e * W / 2; a, b = (x0, x1) if e > 0 else (x1, x0); quad(n, [(a, y1, q), (b, y1, q), (b, y2, q), (a, y2, q)], patch('sawn', L, TH))
+                for j in range(B):                                             # the ends of the boards, not quite in line
+                    a, b = z - W / 2 + j * w + .12, z - W / 2 + (j + 1) * w - .12
+                    for e, X in ((-1, x0 + R.uniform(-.3, .3)), (1, x1 + R.uniform(-.3, .3))): f, g = (b, a) if e > 0 else (a, b); quad(n, [(X, y1, f), (X, y1, g), (X, y2, g), (X, y2, f)], patch('sawnend', w * .9, TH, .8))
+                    if k == N - 1: quad(n, [(x0, y2, b), (x1, y2, b), (x1, y2, a), (x0, y2, a)], patch('sawn', L, w))
+                y = y2
+    return out
+MODELS = dict(woodmans_shelter=(shelter(), 72., 40., {}), saw_pit=(sawpit(), 58., 40., dict(sawyer=(SAW['x'] - 3.2, SAW['top'], PIT['z'] + .15), pitman=(SAW["x"] + 3.4, -8.9, PIT['z'] + .15))),
+              log_stack=(log_stack(), 50., 26., {}), drying_shed=(drying_shed(), 60., 40., {}))

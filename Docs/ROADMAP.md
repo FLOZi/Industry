@@ -148,9 +148,11 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
-- [ ] Log stack and drying shed (test models) are in the shelter's menu, one of each; the shelter's logs go to
+- [ ] Log stack and drying shed are in the shelter's menu, one of each; the shelter's logs go to
       the stack once it is three quarters full, the pit's third worker takes timber to the shed, the pit fetches
       from the stack too, and the porter from the shed
+- [ ] They have their models: right at all four facings, with their ground. The stack has a log for each one in it, and
+      the shed's boards rise with the timber. Empty, there are the stakes, and the bearers
 - ~~Bricks and timber taken to a warehouse that the yard built are added to its stock~~ (dropped)
 
 Confirmed on 30 Dec 2026: a save made partway through felling and one made with goods in hand (quick and
@@ -477,7 +479,7 @@ art thread's.
     shelter and pits have room for: `storepart` in `production_sites.lua`, for any composite site to use. The
     site's folk fill them before a warehouse, and never a neighbour's; nobody works at them. The log stack is
     the design document's log pond (that was for docks, not a small inland yard). Drying is only for show.
-  - Not yet: art (log stack, drying shed), ways of cutting (coppice or
+  - Not yet: ways of cutting (coppice or
     clear), other goods than logs (firewood), and a steam sawmill (with the
     other steam engine parts).
 - New unitdefs and models: a few sub-buildings (for example a mill with a wheel, a yard and a

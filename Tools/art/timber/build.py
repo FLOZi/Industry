@@ -1,4 +1,4 @@
-"""The woodman's shelter and the saw pit, and the picture they share: timber_works.png. python3 timber/build.py
+"""The woodman's shelter, the saw pit, the log stack and the drying shed, and the picture they share: timber_works.png. python3 timber/build.py
 A later part of the timber yard goes on the same picture: there is room from y = 772 down."""
 import os, sys, struct; sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), p) for p in ('.', '../artlib')]
 from paths import *

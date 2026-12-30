@@ -116,21 +116,28 @@ local saw_pit = Building:New{
 }
 
 -- Stores for the site, over and above what the shelter and the pit hold (StorePart in
--- production_sites.lua). One of each: it is a small yard, for local needs. PLACEHOLDER MODELS.
-local function Store(description, x, z, buildTime, timber, stores)
+-- production_sites.lua). One of each: it is a small yard, for local needs. What is in them is seen: Log_Stack.lua, Drying_Shed.lua.
+-- height: of the model, which has its middle a third of the way up. Its ground is a square wider than it is, each way
+local function Store(description, name, script, x, z, height, buildTime, timber, stores)
 	return Building:New{
 		description			= description,
-		objectName			= "building/test.s3o",
+		objectName			= "building/" .. name .. ".s3o",
+		script				= script,
 		buildTime			= buildTime,
 		footprintX			= x,
 		footprintZ			= z,
 		yardmap				= SolidYardmap(x, z),
 		collisionVolumeType		= "box",
-		collisionVolumeScales	= (x * 16) .. " 80 " .. (z * 16),
-		collisionVolumeOffsets	= "0 40 0", -- (the test model's middle is at its foot)
+		collisionVolumeScales	= (x * 16) .. " " .. height .. " " .. (z * 16),
+		collisionVolumeOffsets	= string.format("0 %.1f 0", height / 6),
+		useBuildingGroundDecal		= true,
+		buildingGroundDecalType		= name .. "_plate.png",
+		buildingGroundDecalSizeX	= x + 1, -- in footprint squares, centred on the footprint
+		buildingGroundDecalSizeY	= z + 1,
 		buildingMask		= 0, -- it can go in among the trees
 		customParams = {
 			object = "storepart",
+			normaltex = "unittextures/timber_works_normal.png",
 			partof = "woodmans_shelter",
 			within = 12,
 			max = 1,
@@ -143,8 +150,8 @@ local function Store(description, x, z, buildTime, timber, stores)
 	}
 end
 
-local log_stack = Store("Log Stack", 5, 3, 10, 2, { logs = 60 })
-local drying_shed = Store("Drying Shed", 6, 4, 30, 10, { timber = 60 })
+local log_stack = Store("Log Stack", "log_stack", "Log_Stack.lua", 5, 3, 26, 10, 2, { logs = 60 })
+local drying_shed = Store("Drying Shed", "drying_shed", "Drying_Shed.lua", 6, 4, 40, 30, 10, { timber = 60 })
 
 return lowerkeys({
 	["log_stack"] = log_stack,
