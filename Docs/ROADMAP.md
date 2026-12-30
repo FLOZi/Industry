@@ -53,6 +53,9 @@ Builder's yard crew:
       the yard's own idle folk when no site is waiting, then idle folk of a building of lower
       priority than the yard. Never a housekeeper (a kind of porter of the home's food only). They
       go home after, the porter stays the porter, and the rebalancing does not take them mid-trip.
+      (Hard to test: left as it is to see in play. The user's intent is wider: any worker, in any
+      building, who is doing nothing should fetch what the yard lacks; e.g. with no site building,
+      most of the yard's ten fill it with bricks and timber when there are any.)
 - [x] Selecting a person shows "Occupation: works at <building> / housekeeper at <home> / jobless" and
       "Residence: lives at <home> / homeless", and updates when they are hired, let go or rehoused
 - [ ] Housekeeping: with the housekeeper out, a jobless resident fetches the home's bread (one
@@ -120,7 +123,7 @@ Loading:
       census and fields after a load
 - [x] After the panel's engine load you are the player, not a spectator (the load script names
       the local player, `MyPlayerName`). Seen 29 Dec
-- [ ] `ind_spawn` of a second yard: it has no goods (`ind_give` goes to the first yard), as expected
+- [x] `ind_spawn` of a second yard: it has no goods (`ind_give` goes to the first yard), as expected
 
 Newcomers and the town:
 - [x] Newcomers on a map other than Moro River arrive at the nearest map edge to the team start
