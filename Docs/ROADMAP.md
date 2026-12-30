@@ -124,7 +124,7 @@ Loading:
 
 Newcomers and the town:
 - [x] Newcomers on a map other than Moro River arrive at the nearest map edge to the team start
-- [ ] The census's "Jobs filled" and "Jobs empty" are every place in town between them: the yard, housekeepers
+- [x] The census's "Jobs filled" and "Jobs empty" are every place in town between them: the yard, housekeepers
       and buildings that are switched off count in both. (What draws newcomers is as it was: not those.)
 
 Confirmed on 29 Dec 2026: folk at work with their tools, stock in the hover tooltip, Phase 6 (starting town and newcomers), the census panel, the town
@@ -134,7 +134,7 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
-- [ ] Bricks and timber taken to a warehouse that the yard built are added to its stock (not urgent)
+- ~~Bricks and timber taken to a warehouse that the yard built are added to its stock~~ (dropped)
 
 Confirmed on 30 Dec 2026: a save made partway through felling and one made with goods in hand (quick and
 engine), a post that two fields share going from both, no building on a field after a load, the
