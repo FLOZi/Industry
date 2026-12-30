@@ -828,7 +828,6 @@ local function AllocateIdleWorkers(yard, task, count)
 	for _ = 1, count do
 		local workerOid = next(yard.idleWorkers)
 		if workerOid and workerOid == yard.porterOid then workerOid = next(yard.idleWorkers, workerOid) end
-		Spring.Echo("allocating workerOid", workerOid)
 		if not workerOid then break end -- no more idle workers
 		if task:AllocateWorker(workerOid) == false then break end -- task is full
 	end
