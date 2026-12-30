@@ -48,7 +48,10 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   end. Nothing has to be done for this for a new building: `unitdefs_post.lua` passes the picture's name on.
   Before the first delivery there is only a white outline of the footprint, with a peg at three corners
   and a surveyor's ranging rod at the fourth (`site_marks.lua` and `site_marks.png`, made by
-  `Tools/art/sitemarks/build.py`; `LuaRules/Includes/shapes.lua` draws them). The outline goes when work
+  `Tools/art/sitemarks/build.py`; `LuaRules/Includes/shapes.lua` draws them). The rod's flag is bent by
+  a vertex shader (`FLAG_MOVES` in `gfx_sites.lua`): waves run along it, it flies downwind (`Spring.GetWind`), and more
+  wind makes them wider and faster. Its cloth is a grid lying along x. Without the shader it is still, and the infolog
+  says so. Other shapes can be made to move the same way: see `moves` in `shapes.lua`. The outline goes when work
   begins, or for a building with no plate, when it is finished.
   The engine rounds the plate's middle down to a multiple of 8 elmos, but a building created by
   Lua stands exactly where it was put, so the two can be up to 8 elmos apart each way: keep

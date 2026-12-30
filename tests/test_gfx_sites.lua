@@ -6,9 +6,10 @@ local function check(cond, msg) if not cond then failed = failed + 1; print("FAI
 local function near(a, b) return math.abs(a - b) < 0.01 end
 local H = dofile("tests/harness.lua")
 
+local Marks = dofile("LuaRules/Configs/site_marks.lua")
 local function World(opts)
 	opts = opts or {}
-	local u = { decals = {}, echoes = 0 }
+	local u = { decals = {}, echoes = 0, flagCorners = #Marks.flag / 8 }
 	local w = H.New({ capacity = 10 })
 	u.w = w
 	-- the cottage has a ground plate, and nothing else does
@@ -17,6 +18,9 @@ local function World(opts)
 	local actions, read, nextID = {}, 0, 0
 	local strip, lines, state = nil, {}, {}
 	local lists, at, depth = {}, nil, 0
+	local turned, shader, sent -- by gl.Rotate; in use; its uniforms
+	u.frame, u.offset, u.wind = 1000, 0, { 10, 1, 0 } -- wind: strength, and the way it blows (x, z)
+	u.shaders = {}
 	local S = w.G.Spring
 	local env
 	env = setmetatable({
@@ -33,8 +37,27 @@ local function World(opts)
 			Texture = function(_, name) state.texture = name end, DeleteTexture = function() end,
 			CreateList = function(fn, ...) u.listing = true; fn(...); u.listing = nil; lists[#lists + 1] = #strip; return #lists end,
 			DeleteList = function(id) assert(lists[id]); u.deleted = (u.deleted or 0) + 1 end,
-			CallList = function(id) assert(at and state.texture == "unittextures/site_marks.png"); u.marks[#u.marks + 1] = { at[1], at[2], at[3], corners = lists[id] } end,
-			PushMatrix = function() depth = depth + 1 end, PopMatrix = function() depth = depth - 1; at = nil end,
+			CallList = function(id)
+				assert(at and state.texture == "unittextures/site_marks.png")
+				local seen = lists[id] == u.flagCorners and u.flags or u.marks
+				local m = { at[1], at[2], at[3], corners = lists[id], turned = turned, shader = shader }
+				for k, v in pairs(sent or {}) do m[k] = v end
+				seen[#seen + 1] = m
+			end,
+			Rotate = function(degrees, x, y, z) assert(at and x == 0 and y == 1 and z == 0); turned = degrees end,
+			CreateShader = opts.shaders and function(t)
+				if t.vertex:find("Move(place, normal);", 1, true) and opts.shaders == "still" then return nil end
+				u.shaders[#u.shaders + 1] = t
+				return #u.shaders
+			end,
+			DeleteShader = function(id) assert(u.shaders[id]); u.shaders[id] = false end,
+			GetShaderLog = function() return "a log" end,
+			UseShader = function(id) shader = id ~= 0 and id or nil; sent = {}; state.shader = id end,
+			GetUniformLocation = function(id, name) return u.shaders[id].vertex:find("%f[%w]" .. name .. "%f[%W]") and name or u.shaders[id].fragment:find(name) and name or -1 end,
+			Uniform = function(name, v) assert(shader and name ~= -1 and v); sent[name] = v end,
+			UniformMatrix = function() assert(shader) end,
+			GetSun = function() return 0.5, 0.7, 0.5 end,
+			PushMatrix = function() depth = depth + 1 end, PopMatrix = function() depth = depth - 1; at, turned = nil, nil end,
 			Translate = function(...) at = { ... } end,
 		},
 		gadgetHandler = { IsSyncedCode = function() return false end,
@@ -54,7 +77,9 @@ local function World(opts)
 			SetGroundDecalRotation = function(id, r) u.decals[id].rot = r end,
 			SetGroundDecalTint = function() end,
 			SetGroundDecalAlpha = function(id, a, fall) u.decals[id].alpha = a; assert(fall == 0) end,
-			Echo = function() u.echoes = u.echoes + 1 end,
+			Echo = function(text) u.echoes = u.echoes + 1; u.said = text end,
+			GetGameFrame = function() return u.frame end, GetFrameTimeOffset = function() return u.offset end,
+			GetWind = function() u.asked = (u.asked or 0) + 1; local w = u.wind; return w[2] * w[1], 0, w[3] * w[1], w[1], w[2], 0, w[3] end,
 		},
 	}, { __index = _G })
 	local path = "LuaRules/Gadgets/gfx_sites.lua"
@@ -74,12 +99,13 @@ local function World(opts)
 	-- what is seen now: lines in the outlines, and ground plates
 	function u.See()
 		pass()
-		lines = {}; state = {}; u.marks = {}
+		lines = {}; state = {}; u.marks, u.flags = {}, {}
 		u.gadget:DrawWorld()
 		local plates = 0
 		for _ in pairs(u.decals) do plates = plates + 1 end
 		u.lines, u.touched = lines, state.touched
 		check(#u.marks == 0 or (depth == 0 and state.texture == false and state.mask == false and state.culling == false and state.blending == true), "and after the marks")
+		check(not shader and #u.flags == #u.marks / 4, "and no shader is left in use; a flag for every rod")
 		check(#lines == 0 or (state.width == 1 and state.colour[4] == 1), "the state is put back")
 		return #lines, plates
 	end
@@ -115,13 +141,13 @@ local function Extent()
 	return x1, x2, z1, z2
 end
 local x1, x2, z1, z2 = Extent()
-local Marks = dofile("LuaRules/Configs/site_marks.lua")
 local rods = 0
 for _, m in ipairs(u.marks) do
 	check(math.abs(m[1] - 1000) == 48 and math.abs(m[3] - 500) == 24 and near(m[2], m[1] / 10), "a mark stands on the ground at a corner")
 	if m.corners == #Marks.rod / 8 then rods = rods + 1 else check(m.corners == #Marks.peg / 8, "the others are pegs") end
 end
 check(#u.marks == 4 and rods == 1, "a rod and three pegs mark it")
+check(u.flags[1][1] == 952 and u.flags[1][3] == 524 and u.flags[1][2] == 95.2, "and its flag is on the rod")
 check(x1 == 952 and x2 == 1048 and z1 == 476 and z2 == 524, "round its footprint")
 u.away = true
 u.Is(0, 0, "not drawn out of sight"); u.away = nil
@@ -198,7 +224,7 @@ building = State.Get(building.oid)
 for _ = 1, 4 do building:BuildStep(1) end
 u.Is(2, 1, "the loaded one can be finished")
 u.gadget:Shutdown()
-check(next(u.decals) == nil and u.deleted == 2, "it tidies up")
+check(next(u.decals) == nil and u.deleted == 3, "it tidies up")
 
 -- The shapes
 check(io.open("UnitTextures/site_marks.png", "rb"), "their picture exists")
@@ -215,6 +241,69 @@ for name, m in pairs(Marks) do
 	end
 end
 
+-- The flag: flat along x for its shader, which has the same sizes written in it
+local v = World({ shaders = true })
+local moves = v.shaders[2].vertex
+local pole, length = tonumber(moves:match("POLE = ([%d.]+)")), tonumber(moves:match("LENGTH = ([%d.]+)"))
+local x1, x2 = 1e9, -1e9
+for i = 1, #Marks.flag, 8 do x1, x2 = math.min(x1, Marks.flag[i]), math.max(x2, Marks.flag[i]) end
+check(near(x1, pole) and near(x2, pole + length), "the shader knows where the cloth begins and ends")
+check(#v.shaders == 2 and v.echoes == 0 and not v.shaders[1].vertex:find("Move"), "the rod's shader has nothing of the flag's")
+
+-- In the wind
+v.See()
+check(not v.asked, "with no sites nobody asks about the wind")
+v.Begin("cottage", 1000, 500)
+v.Begin("cottage", 1500, 500)
+local function Flags() v.See(); table.sort(v.flags, function(a, b) return a[1] < b[1] end); return v.flags[1], v.flags[2] end
+local a, b = Flags()
+check(v.marks[1].shader == 1 and not v.marks[1].phase and a.shader == 2, "the flag has a shader of its own")
+check(a.sun and a.ambient and a.diffuse, "and the same light")
+check(near(a.breeze, 0.5) and near(a.turned, 0), "it starts as the wind is")
+check(math.abs(a.phase - b.phase) > 0.1, "two do not keep step")
+local before = a.phase
+check(Flags().phase == before, "paused, it stops")
+v.offset = 0.5
+local half = Flags().phase - before
+v.frame, v.offset = 1001, 0
+local whole = Flags().phase - before
+check(half > 0 and math.abs(whole - 2 * half) < 1e-6, "it moves smoothly between frames")
+v.offset = -0.3
+check(near(Flags().phase - before, whole), "and never back"); v.offset = 0
+v.wind = { 40, 0, -1 } -- north, a quarter turn, and strong
+v.frame = 1002
+a = Flags()
+check(a.turned > 0 and a.turned < 3 and a.breeze > 0.5 and a.breeze < 0.52 and a.phase - before < 2.2 * whole, "a change of wind does not make it jump")
+for _ = 1, 600 do v.frame = v.frame + 1; a = Flags(); check(a.phase >= 0 and a.phase < 20 * math.pi + 1e-6, "the phase stays small") end
+check(near(a.turned, 90) and near(a.breeze, 1), "in time it flies downwind, and no more than its fill")
+before = a.phase; v.frame = v.frame + 1
+check((Flags().phase - before) % (20 * math.pi) > 1.5 * whole, "and faster")
+v.wind = { 0, 1, -0.1 } -- by the short way, from north to east and past it
+v.frame = v.frame + 1; a = Flags()
+check(a.turned < 90 and a.turned > 85, "it turns back")
+v.wind = { 10, 0.1, 1 }; v.frame = v.frame + 3000
+check(near(Flags().turned % 360, math.deg(math.atan(-1 / 0.1)) % 360), "after a long time unseen it starts afresh")
+v.wind = { 0, 0, 0 }; v.frame = v.frame + 1
+a = Flags(); check(a.turned == a.turned and a.breeze == a.breeze, "no wind at all does no harm")
+v.frame = 5; Flags()
+local asked = v.asked
+v.away = true; v.See(); v.away = nil
+check(v.asked == asked, "out of sight it costs nothing")
+check(v.w.G.GG.SaveLoad.Restore(v.w.G.GG.SaveLoad.Capture()), "it loads")
+v.See()
+check(#v.flags == 2 and v.flags[1].shader == 2 and v.flags[1].phase, "and they fly after a load")
+v.w.G.GG.State.ForEach(function(o) if o.costs and not o.finished then o:ReceiveResource("bricks", 1) end end)
+asked = v.asked; v.See()
+check(#v.flags == 0 and v.asked == asked, "with the first deliveries they go")
+v.gadget:Shutdown()
+check(v.shaders[1] == false and v.shaders[2] == false, "the shaders are deleted")
+
+-- Without the flag's shader
+v = World({ shaders = "still" })
+check(v.echoes == 1 and v.said:find("does not move") and v.said:find("a log"), "it says why")
+v.Begin("cottage", 1000, 500); v.See()
+check(#v.flags == 1 and v.flags[1].shader and not v.flags[1].phase and v.flags[1].sun, "it is still, but lit")
+
 -- Without ground decals, or the picture
 for _, opts in ipairs({ { noDecals = true }, { noTexture = true } }) do
 	local v = World(opts)
@@ -225,7 +314,7 @@ for _, opts in ipairs({ { noDecals = true }, { noTexture = true } }) do
 end
 
 -- With real folk: placed with the yard, delivered to and built
-local v = World()
+v = World()
 v.w.Start()
 local yard
 v.w.G.GG.State.ForEach(function(o) if o.type == "yard" then yard = o end end)

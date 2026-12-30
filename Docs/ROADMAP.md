@@ -61,6 +61,10 @@ Building sites (`gfx_sites.lua`):
       too, and it does not flicker. Is it too strong next to a field's faint one? (`GroundLine.WHITE`)
 - [ ] A peg at three corners and a ranging rod with a flag at the fourth (the front left, seen from the south),
       lit, until the first delivery. Is the rod too thin from far off? (`Tools/art/sitemarks/build.py`)
+- [ ] The rod's flag waves, more towards its free end, and light moves on it; seen from both sides. It flies
+      downwind (the way chimney smoke drifts) and turns slowly when the wind changes, without a jump. Two sites'
+      flags do not keep step. It stops when paused. No "does not move" line in the infolog. Too lively, or
+      not enough? (`STRONG_WIND`, `SLOW_WAVES` and `FAST_WAVES` in `gfx_sites.lua`)
 - [x] What folk carry looks as it did: its drawing has moved to `LuaRules/Includes/shapes.lua`
 - [x] The ground plate is there, all of it, at the first delivery (cottage, bakehouse, windmill), and the
       outline goes at the first hammering. With no plate (terrace, warehouse) it stays until it is finished

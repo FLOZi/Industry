@@ -1,8 +1,11 @@
 --------------------------------------------------------------------------------
 -- Draws small things that are neither units nor features: shapes made of triangles, from a config that a
 -- script in Tools/art makes (carried_models.lua, site_marks.lua), all on one picture. Unsynced.
---   local drawer = Shapes.New(models, texture, what)   what: for messages in the infolog
+--   local drawer = Shapes.New(models, texture, what, moves)   what: for messages in the infolog
+--       moves (or nil): for shapes that bend, GLSL with any uniforms it wants and a function
+--       void Move(inout vec4 place, inout vec3 normal), given each corner as it is in the model
 --   drawer:Begin()       then, in the matrix of wherever each one is,
+--   drawer:Set(uniform, ...)   for moves: does nothing if its shader can't be had, and they are drawn still
 --   drawer:Draw(name)    a shape in models
 --   drawer:End()         puts the state back
 --   drawer:Delete()      in Shutdown
@@ -22,7 +25,7 @@ local function Corners(model)
 	end
 end
 
-local function MakeShader(self)
+local function MakeShader(self, moves)
 	if not gl.CreateShader then return false end
 	local made = gl.CreateShader({
 		vertex = [[
@@ -30,11 +33,16 @@ local function MakeShader(self)
 			uniform mat4 view;
 			uniform vec3 sun; // where it is, in the world
 			varying float lit;
+		]] .. (moves or "") .. [[
 			void main() {
+				vec4 place = gl_Vertex;
+				vec3 normal = gl_Normal;
+				]] .. (moves and "Move(place, normal);" or "") .. [[
+
 				vec3 toSun = normalize(mat3(view) * sun);
-				lit = max(dot(normalize(gl_NormalMatrix * gl_Normal), toSun), 0.0);
+				lit = max(dot(normalize(gl_NormalMatrix * normal), toSun), 0.0);
 				gl_TexCoord[0] = gl_MultiTexCoord0;
-				gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex;
+				gl_Position = gl_ModelViewProjectionMatrix * place;
 			}
 		]],
 		fragment = [[
@@ -51,7 +59,7 @@ local function MakeShader(self)
 		uniformInt = { picture = 0 },
 	})
 	if not made then
-		Spring.Echo("[" .. self.what .. "] no shader, so it is not lit: " .. tostring(gl.GetShaderLog()))
+		Spring.Echo("[" .. self.what .. "] no shader, so it " .. (moves and "does not move: " or "is not lit: ") .. tostring(gl.GetShaderLog()))
 		return false
 	end
 	self.sunLoc, self.viewLoc = gl.GetUniformLocation(made, "sun"), gl.GetUniformLocation(made, "view")
@@ -59,10 +67,13 @@ local function MakeShader(self)
 	return made
 end
 
-function Shapes.New(models, texture, what)
+function Shapes.New(models, texture, what, moves)
 	local self = setmetatable({ models = models, texture = texture, what = what }, Drawer)
 	self.lists = {} -- lists[name] = display list, made when first needed
-	self.shader = MakeShader(self) -- false if it can't be had: then they are drawn unlit
+	self.shader = moves and MakeShader(self, moves)
+	self.moving = self.shader and true or false
+	-- false if it can't be had: then they are drawn unlit
+	self.shader = self.shader or MakeShader(self)
 	return self
 end
 
@@ -80,6 +91,10 @@ function Drawer:Begin()
 		gl.Uniform(self.ambientLoc, gl.GetSun("ambient", "unit"))
 		gl.Uniform(self.diffuseLoc, gl.GetSun("diffuse", "unit"))
 	end
+end
+
+function Drawer:Set(uniform, ...)
+	if self.moving then gl.Uniform(gl.GetUniformLocation(self.shader, uniform), ...) end
 end
 
 function Drawer:Draw(name)
