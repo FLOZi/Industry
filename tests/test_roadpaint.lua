@@ -269,5 +269,13 @@ test("the roads are in the save, and a load repaints them", function()
 	for _, t in pairs(w.terrain) do eq(t, 0) end
 end)
 
+test("race with no coordinates: scans the whole map and says where it chose", function()
+	local w, base = Run("race")
+	eq(Fresh(w, base), 2)
+	local text = table.concat(w.replies, "\n")
+	truthy(text:find("scanned the whole map", 1, true), text)
+	w.Step(600)
+end)
+
 print(string.format("road paint: %d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

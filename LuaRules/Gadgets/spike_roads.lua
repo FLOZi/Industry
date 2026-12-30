@@ -182,31 +182,65 @@ local function ChooseLine(words)
 		return { a = { x1, z1 }, b = { x2, z2 }, off = { -dz / len * APART, dx / len * APART }, len = len }
 	end
 	if #n >= 4 then return Build(n[1], n[2], n[3], n[4]), "given" end
+	-- No coordinates given: look over the WHOLE map (the ground near the yard may be all hills, as on
+	-- Moro River) for the flattest pair of parallel lines, WALK long and APART apart. The height
+	-- range is the cheap test, done everywhere; the few flattest then get the expensive ones
+	-- (can folk walk it, is it dry, is it clear of buildings). Near the yard wins a near tie.
 	local yx, yz = YardPosition()
 	local folkDef = UnitDefNames[FOLK]
-	local best, bestScore
-	for deg = 0, 315, 45 do
-		for side = -1, 1, 2 do
-			local c, s = math.cos(math.rad(deg)), math.sin(math.rad(deg))
-			local line = Build(yx + c * 160, yz + s * 160, yx + c * (160 + WALK), yz + s * (160 + WALK))
-			line.off[1], line.off[2] = line.off[1] * side, line.off[2] * side
-			local lo, hi, ok = math.huge, -math.huge, true
-			for i = 0, 25 do
-				for _, shift in ipairs({ 0, 1 }) do
-					local px = line.a[1] + (line.b[1] - line.a[1]) * i / 25 + line.off[1] * shift
-					local pz = line.a[2] + (line.b[2] - line.a[2]) * i / 25 + line.off[2] * shift
-					local h = Spring.GetGroundHeight(px, pz)
-					if px < 64 or pz < 64 or px > Game.mapSizeX - 64 or pz > Game.mapSizeZ - 64 or h < -4
-						or (folkDef and Spring.TestMoveOrder and not Spring.TestMoveOrder(folkDef.id, px, h, pz)) then
-						ok = false
+	local function Dry(px, pz, h)
+		return h >= -4 and px >= 64 and pz >= 64 and px <= Game.mapSizeX - 64 and pz <= Game.mapSizeZ - 64
+	end
+	for _, walk in ipairs({ WALK, 500, 300 }) do
+		local candidates = {}
+		local STEP = 128
+		for sx = 128, Game.mapSizeX - 128, STEP do
+			for sz = 128, Game.mapSizeZ - 128, STEP do
+				for deg = 0, 157, 22.5 do
+					for side = -1, 1, 2 do
+						local c, sn = math.cos(math.rad(deg)), math.sin(math.rad(deg))
+						local line = Build(sx, sz, sx + c * walk, sz + sn * walk)
+						line.off[1], line.off[2] = line.off[1] * side, line.off[2] * side
+						local lo, hi, ok = math.huge, -math.huge, true
+						for i = 0, 12 do
+							for shift = 0, 1 do
+								local px = line.a[1] + (line.b[1] - line.a[1]) * i / 12 + line.off[1] * shift
+								local pz = line.a[2] + (line.b[2] - line.a[2]) * i / 12 + line.off[2] * shift
+								local h = Spring.GetGroundHeight(px, pz)
+								if not Dry(px, pz, h) then ok = false break end
+								lo, hi = math.min(lo, h), math.max(hi, h)
+							end
+							if not ok then break end
+						end
+						if ok then
+							local far = math.sqrt((sx - yx) ^ 2 + (sz - yz) ^ 2)
+							candidates[#candidates + 1] = { line = line, range = hi - lo, score = (hi - lo) + far * 0.002 }
+						end
 					end
-					lo, hi = math.min(lo, h), math.max(hi, h)
 				end
 			end
-			if ok and (not bestScore or hi - lo < bestScore) then best, bestScore = line, hi - lo end
+		end
+		table.sort(candidates, function(p, q) return p.score < q.score end)
+		for i = 1, math.min(#candidates, 400) do
+			local cand = candidates[i]
+			local line, ok = cand.line, true
+			for k = 0, 25 do
+				for shift = 0, 1 do
+					local px = line.a[1] + (line.b[1] - line.a[1]) * k / 25 + line.off[1] * shift
+					local pz = line.a[2] + (line.b[2] - line.a[2]) * k / 25 + line.off[2] * shift
+					local h = Spring.GetGroundHeight(px, pz)
+					if folkDef and Spring.TestMoveOrder and not Spring.TestMoveOrder(folkDef.id, px, h, pz) then ok = false end
+					if ok and k % 5 == 0 and Spring.GetUnitsInCylinder and #Spring.GetUnitsInCylinder(px, pz, 48) > 0 then ok = false end
+				end
+				if not ok then break end
+			end
+			if ok then
+				return line, string.format("scanned the whole map: %.0f elmos of height range over %d elmos; line (%.0f, %.0f) to (%.0f, %.0f), the other %.0f, %.0f away",
+					cand.range, walk, line.a[1], line.a[2], line.b[1], line.b[2], line.off[1], line.off[2])
+			end
 		end
 	end
-	return best, bestScore and string.format("chosen: %.0f elmos of height range", bestScore) or nil
+	return nil, "no flat, dry, clear ground found anywhere: give coordinates (ind_road_race x1 z1 x2 z2)"
 end
 
 local active = {} -- running experiments
@@ -330,7 +364,7 @@ end
 local function Begin(playerID, kind, words, mode)
 	if #active > 0 then return Reply(playerID, "an experiment is still running") end
 	local line, note = ChooseLine(words)
-	if not line then return Reply(playerID, "no level ground found near the yard: give x1 z1 x2 z2") end
+	if not line then return Reply(playerID, note or "no level ground found: give x1 z1 x2 z2") end
 	local a, b, off = line.a, line.b, line.off
 	local e = { kind = kind, playerID = playerID, line = line, mode = mode, width = 24, start = Spring.GetGameFrame(), folk = {} }
 	local test = NewFolk("test", a, b)
