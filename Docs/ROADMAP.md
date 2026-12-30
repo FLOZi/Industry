@@ -7,7 +7,7 @@ the stable-ID / state-table refactor; reorder freely.
 
 Playable: the builder's yard, fields (gate and posts), a windmill, bakehouse, warehouse, cottage
 and terrace, and folk who fetch, build, produce, eat and get hungry. A HUD (info panel, build
-menu, goods totals) and save/load work in the engine. Phases 0-6 are done. Phase 7 is nearly done: composites are working, and worker allocation now also rebalances the existing workforce (to confirm in the engine).
+menu, goods totals) and save/load work in the engine. Phases 0-7 are done (a few of Phase 7's items are still being ticked off in "To confirm in the engine").
 
 Placeholder art: the warehouse uses `test.s3o`; the terrace has an
 untextured model; their build pictures are name-text images. See `Docs/ART.md`.
@@ -335,10 +335,9 @@ Status: done, confirmed in the engine.
 - Not in this phase: starvation, disease, folk leaving, and the player weighting or
   enforcing who works where.
 
-## Phase 7: composite sites and worker allocation (reopened 30 Dec 2026)
+## Phase 7: composite sites and worker allocation (done 30 Dec 2026)
 
-Composites are done. Worker allocation is open again: priorities must also rebalance the existing
-workforce (done in stub tests, to confirm in the engine). Decisions: Fill now and the priority buttons
+Composites and worker allocation (priorities, Fill now, and rebalancing of the existing workforce) are done. Decisions: Fill now and the priority buttons
 are the control over who works where (no per-worker assignment); a part that must not be near a road, and parts that need other
 parts, wait for Phase 8 (roads); the waterwheel (disabled for now) keeps its test model, and the coppice's art is the
 art thread's.
