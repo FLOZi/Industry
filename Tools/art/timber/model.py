@@ -145,25 +145,26 @@ def sawpit():
     for e in (1, -1): Q = [(p[0], p[1], z + .15 + e * .09) for p in P]; o = (0, 3, 2, 1) if e > 0 else (0, 1, 2, 3); quad(s, [Q[i] for i in o], [T[i] for i in o])
     beam(s, (x, t - 2.4, z + .15), (x, t, z + .15), .45, .45, 'steel'); beam(s, (x, t, z - 3.4), (x, t, z + 3.7), .75, .75, 'sawn', caps=True); box(s, (x + .2, bt - .4, z + .15), (1.7, 1.7, 1.3), side='sawn', end='sawnend', skip=''); beam(s, (x + .2, bt + .4, z - 2.4), (x + .2, bt + .4, z + 2.7), .6, .6, 'sawn', caps=True)
     return out
-# ------------------------------------------------------------------ the log stack: 5 x 3 squares, 80 x 48
+# ------------------------------------------------------------------ the log stack: 4 x 2 squares, 64 x 32
 ROWS = (15, 14, 13, 10, 8)                                                   # sixty logs, as many as it holds, and a piece for each: log1 to log60
 def log_stack():
-    """logs across two bearers, their ends to the front, between stakes"""
+    """logs across two bearers, their ends to the front, between stakes. They are of a size between those folk carry (which are
+    small, to be carried) and those at the shelter and the pit (where one stands for several)"""
     global out
-    out = {}; r, step = 2.3, 4.75; y0 = 2.6; hw = ROWS[0] * step / 2
+    out = {}; r, step = 1.6, 3.3; y0 = 1.9; hw = ROWS[0] * step / 2; bz = 6.5
     # 1: the bearers, on stones
-    for z in (-10., 10.):
-        for x in np.linspace(-hw + 3, hw - 3, 4): box('1', (x, 0, z), (4., 1., 4.2), R_y(R.uniform(-.3, .3)), side='rubble', top='rubble')
-        for a, b in ((-hw - 2.5, .6), (-.6, hw + 2.5)): beam('1', (a, 1.6, z + R.uniform(-.3, .3)), (b, 1.6, z + R.uniform(-.3, .3)), 2.4, 2., caps=True)
+    for z in (-bz, bz):
+        for x in np.linspace(-hw + 2, hw - 2, 4): box('1', (x, 0, z), (3., .7, 3.2), R_y(R.uniform(-.3, .3)), side='rubble', top='rubble')
+        for a, b in ((-hw - 1.8, .5), (-.5, hw + 1.8)): beam('1', (a, 1.2, z + R.uniform(-.2, .2)), (b, 1.2, z + R.uniform(-.2, .2)), 1.7, 1.4, caps=True)
     # 2: stakes at the ends, with a prop to each; two poles to roll the logs up, and what is lying about
     for s in (-1, 1):
-        for z in (-10., 10.): x = s * (hw + 1.1); log('2', (x, -1, z), (x + s * 1.2, 19.5 + R.uniform(-1.5, 1.5), z + R.uniform(-.4, .4)), 1., .8, n=6); log('2', (x + s * .4, 11.5, z), (x + s * 3.3, 0, z + 1.6), .65, .6, n=5)
-    for x in (-20., -9.5): log('2', (x, .5, 23.4), (x + R.uniform(-1, 1), 3.4, 11.2), .75, .6, n=5)
-    log('2', (15., .9, 21.6), (27., .9, 22.6), 1.1, 1., n=6); beam('2', (31., .4, 17.6), (33.5, .5, 22.8), .5, .4, 'sawn')
+        for z in (-bz, bz): x = s * (hw + .8); log('2', (x, -1, z), (x + s * .9, 14.5 + R.uniform(-1, 1), z + R.uniform(-.3, .3)), .75, .6, n=6); log('2', (x + s * .3, 8.5, z), (x + s * 2.6, 0, z + 1.2), .48, .44, n=5)
+    for x in (-13., -6.): log('2', (x, .4, 16.4), (x + R.uniform(-.8, .8), 2.5, 8.), .55, .45, n=5)
+    log('2', (9., .6, 14.6), (18., .6, 15.4), .8, .7, n=6); beam('2', (20.5, .3, 12.6), (22.5, .4, 15.8), .4, .3, 'sawn')
     i = 0
     for k, n in enumerate(ROWS):                                            # each row in the hollows of the one below. Those short of a whole row keep to one end
         for j in range(n):
-            x = -hw + step / 2 + k * step / 2 + j * step; y = y0 + r + k * step * .84; L = R.uniform(35, 40.5); zz = R.uniform(-1.8, 1.8); rr = r * R.uniform(.88, 1.03); d = R.uniform(-.35, .35)
+            x = -hw + step / 2 + k * step / 2 + j * step; y = y0 + r + k * step * .84; L = R.uniform(22, 25.5); zz = R.uniform(-1.1, 1.1); rr = r * R.uniform(.88, 1.03); d = R.uniform(-.25, .25)
             a, b = (x - d, y, zz - L / 2), (x + d, y, zz + L / 2)
             if R.random() < .5: a, b = b, a
             log('log%d' % (i + 1), a, b, rr, rr * R.uniform(.88, .97), n=6); i += 1
@@ -210,4 +211,4 @@ def drying_shed():
                 y = y2
     return out
 MODELS = dict(woodmans_shelter=(shelter(), 72., 40., {}), saw_pit=(sawpit(), 58., 40., dict(sawyer=(SAW['x'] - 3.2, SAW['top'], PIT['z'] + .15), pitman=(SAW["x"] + 3.4, -8.9, PIT['z'] + .15))),
-              log_stack=(log_stack(), 50., 26., {}), drying_shed=(drying_shed(), 60., 40., {}))
+              log_stack=(log_stack(), 36., 18., {}), drying_shed=(drying_shed(), 60., 40., {}))

@@ -192,7 +192,7 @@ and the legs going by how far they are taken, so that the feet do not slide and 
 
 ## The timber yard
 
-`woodmans_shelter.s3o` (8 x 4 squares), `saw_pit.s3o` (6 x 4), `log_stack.s3o` (5 x 3) and `drying_shed.s3o` (6 x 4) share one picture, `timber_works.png`, which has room for later parts
+`woodmans_shelter.s3o` (8 x 4 squares), `saw_pit.s3o` (6 x 4), `log_stack.s3o` (4 x 2) and `drying_shed.s3o` (6 x 4) share one picture, `timber_works.png`, which has room for later parts
 (from y = 772 down). The logs and timber seen at them are what they have in store: `Scripts/Piles.lua`, which the
 builder's yard uses too. The log stack has a piece for each of the sixty logs it holds. The ground can't have a hole in it, so the pit is a low wall round a dark floor.
 

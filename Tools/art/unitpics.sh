@@ -11,7 +11,7 @@ pic mill             post_mill          --plate post_mill_plate.png 9 14 --turn 
 pic milestone        milestone          --plate milestone_plate.png 3 3
 pic woodmans_shelter woodmans_shelter   --plate woodmans_shelter_plate.png 9 5 --fill .96
 pic saw_pit          saw_pit            --plate saw_pit_plate.png 7 5
-pic log_stack        log_stack          --plate log_stack_plate.png 6 4
+pic log_stack        log_stack          --plate log_stack_plate.png 5 3
 pic drying_shed      drying_shed        --plate drying_shed_plate.png 7 5
 # the yard's ground is a Lua decal (gfx_yard.lua), 144 elmos across
 pic log_buildersyard log_buildersyard   --plate yard_ground.png 9 9 --fill .96

@@ -150,7 +150,7 @@ local function Store(description, name, script, x, z, height, buildTime, timber,
 	}
 end
 
-local log_stack = Store("Log Stack", "log_stack", "Log_Stack.lua", 5, 3, 26, 10, 2, { logs = 60 })
+local log_stack = Store("Log Stack", "log_stack", "Log_Stack.lua", 4, 2, 18, 10, 2, { logs = 60 })
 local drying_shed = Store("Drying Shed", "drying_shed", "Drying_Shed.lua", 6, 4, 40, 30, 10, { timber = 60 })
 
 return lowerkeys({
