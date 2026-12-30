@@ -71,11 +71,11 @@ Building sites (`gfx_sites.lua`):
 - [x] The ground plate is there, all of it, at the first delivery (cottage, bakehouse, windmill), and the
       outline goes at the first hammering. With no plate (terrace, warehouse) it stays until it is finished
 - [x] Nothing jumps when the building is finished and the engine's own plate takes over
-- [ ] After a load, sites look as they did. For some 10 seconds a plate's soft edges may be a little stronger
-- [ ] Removing or destroying a site leaves nothing behind
+- [x] After a load, sites look as they did. For some 10 seconds a plate's soft edges may be a little stronger
+- [x] Removing or destroying a site leaves nothing behind
 
 The timber yard's models, and folk at their stations:
-- [ ] The shelter and saw pit go up in four stages, stand right at all four facings, and have their ground
+- [x] The shelter and saw pit go up in four stages, stand right at all four facings, and have their ground
 - [ ] Logs and timber appear and go with the stock (and still do at the builder's yard, whose script changed)
 - [x] Two sawyers: one on the baulk, one in the pit up to the chest, facing each other, hands on the saw and in
       time with it. (The pit has a third worker, who does the fetching and carrying, so that both are at the
