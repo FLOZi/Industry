@@ -1,6 +1,6 @@
 """One sheet for the stone buildings of the starting town, town_stone.png (and town_stone2, town_stone_normal): 2048 x 2048.
 The top left quarter is the cottage's sheet and the top right the bakehouse's, pixel for pixel as their scripts make them. The
-bottom left is for options (options.py), and the bottom right is free, for variations.
+bottom left is for options (options.py), and the bottom right for whole variations of the cottage (cottage_leanto.py).
 
 Run it after ../cottage/build.py, ../bakehouse/build.py or options.py: it takes the sheets and models they left in out/, puts the sheets
 in their quarters, and points the models there. A quarter with nothing new in out/ is taken from the game's own sheet."""
@@ -11,7 +11,7 @@ from PIL import Image
 from paths import *
 
 SHEET, SIZE, Q = 'town_stone', 2048, 1024
-QUARTERS = dict(res_cottage=(0, 0), communal_bakehouse=(1, 0), town_options=(0, 1))    # sheet (and the model that goes with it): which quarter (across, down)
+QUARTERS = dict(res_cottage=(0, 0), communal_bakehouse=(1, 0), town_options=(0, 1), town_variations=(1, 1))    # sheet (and the model that goes with it): which quarter (across, down)
 EMPTY = {'': (128, 122, 110, 0), '2': (0, 0, 230, 255), '_normal': (128, 128, 255, 255)}      # plain stone, dull, flat
 
 def move(d, name, across, down):

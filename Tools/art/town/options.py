@@ -79,20 +79,24 @@ def firewood():
                     p = c + side * np.cos(t) * d + V(0, 1, 0) * np.sin(t) * d; e, f = R.uniform(4.4, 5.3, 2); log(n, p + a * e, p - a * f, w, w * R.uniform(.75, .95))
                 for q in (-2.5, 2.5): round_(n, c + a * (q - .2), c + a * (q + .2), r * .98, r * .98, 7, 'sawn')
 
+def breast(s):
+    """the chimney breast at one end, for stage 2"""
+    n = 'to2'; y = lambda z, d=0.: RI - S * abs(z) - d
+    x0, x1, w = s * 42.4, s * 46.4, 3.911; face = lambda P, T, inner=True: quad(n, P if s < 0 else P[::-1], T if s < 0 else T[::-1])
+    f = 4.6                                                              # the fireplace: how high; it is 5 wide
+    for z0, z1, a, b in ((-w, -2.5, 0, f), (2.5, w, 0, f), (-w, w, f, 13.), (-w, w, 13., 24.5), (-w, w, 24.5, y(w))): face([V(x0, a, z1), V(x0, a, z0), V(x0, b, z0), V(x0, b, z1)], patch('rubble', z1 - z0, b - a))
+    P, T = [V(x0, y(w), w), V(x0, y(w), -w), V(x0, y(0), 0)], patch('rubble', 7.8, 3.8)[:3]; tri(n, P if s < 0 else P[::-1], T if s < 0 else T[::-1])
+    for z in (-w, w):                                                      # its sides
+        for a, b in ((0, 12.), (12., 24.), (24., y(w))): P, T = [V(min(x0, x1), a, z), V(max(x0, x1), a, z), V(max(x0, x1), b, z), V(min(x0, x1), b, z)], patch('rubble', 4, b - a); quad(n, P if z > 0 else P[::-1], T if z > 0 else T[::-1])
+    box(n, (s * 44.4, f, 0), (7.4, 1.5, 4.6), rot('y', np.pi / 2), side='dressed', skip='')                                       # a lintel, and soot
+    xb = s * 45.6; P = [V(xb, 0, 2.5), V(xb, 0, -2.5), V(xb, f, -2.5), V(xb, f, 2.5)]; T = patch('dark', 5, 4); quad(n, P if s < 0 else P[::-1], T)
+    for z in (-2.5, 2.5): quad(n, [V(x0, 0, z), V(xb, 0, z), V(xb, f, z), V(x0, f, z)], patch('shade', 3, f), True)
 def frame():
     """for stage 2, before there is a roof: a chimney breast under each of the end stacks, tops for the gables, and the roof's timbers.
     It is all hidden once the slates are on (and well below them, as the shader bends the roof)"""
     n = 'to2'; y = lambda z, d=0.: RI - S * abs(z) - d
     for s in (-1, 1):
-        x0, x1, w = s * 42.4, s * 46.4, 3.911; face = lambda P, T, inner=True: quad(n, P if s < 0 else P[::-1], T if s < 0 else T[::-1])
-        f = 4.6                                                              # the fireplace: how high; it is 5 wide
-        for z0, z1, a, b in ((-w, -2.5, 0, f), (2.5, w, 0, f), (-w, w, f, 13.), (-w, w, 13., 24.5), (-w, w, 24.5, y(w))): face([V(x0, a, z1), V(x0, a, z0), V(x0, b, z0), V(x0, b, z1)], patch('rubble', z1 - z0, b - a))
-        P, T = [V(x0, y(w), w), V(x0, y(w), -w), V(x0, y(0), 0)], patch('rubble', 7.8, 3.8)[:3]; tri(n, P if s < 0 else P[::-1], T if s < 0 else T[::-1])
-        for z in (-w, w):                                                      # its sides
-            for a, b in ((0, 12.), (12., 24.), (24., y(w))): P, T = [V(min(x0, x1), a, z), V(max(x0, x1), a, z), V(max(x0, x1), b, z), V(min(x0, x1), b, z)], patch('rubble', 4, b - a); quad(n, P if z > 0 else P[::-1], T if z > 0 else T[::-1])
-        box(n, (s * 44.4, f, 0), (7.4, 1.5, 4.6), rot('y', np.pi / 2), side='dressed', skip='')                                       # a lintel, and soot
-        xb = s * 45.6; P = [V(xb, 0, 2.5), V(xb, 0, -2.5), V(xb, f, -2.5), V(xb, f, 2.5)]; T = patch('dark', 5, 4); quad(n, P if s < 0 else P[::-1], T)
-        for z in (-2.5, 2.5): quad(n, [V(x0, 0, z), V(xb, 0, z), V(xb, f, z), V(x0, f, z)], patch('shade', 3, f), True)
+        breast(s)
         for t in (-1, 1):                                                      # the tops of the gables, a hair under where the slates will be
             a, b = s * 46.4, s * 48.; P = [V(a, y(20, .5), t * 20.), V(b, y(20, .5), t * 20.), V(b, y(0, .5), 0), V(a, y(0, .5), 0)]; k = (b > a) == (t > 0); T = patch('shade', 27, 1.6); T = [T[1], T[2], T[3], T[0]]; quad(n, P if k else P[::-1], T if k else T[::-1])
     for x in np.linspace(-37.6, 37.6, 9):                                      # rafters, a ridge board and a purlin to each slope
