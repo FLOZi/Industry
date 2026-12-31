@@ -74,6 +74,10 @@ function H.New(opts)
 	-- Unit definitions ------------------------------------------------------------
 	local defs = {
 		{ name = "folk_male", xsize = 2, zsize = 2, customParams = { carryweight = tostring((opts.capacity or 10) * 5), names = "{{'Adam','Bert'},{'Smith','Jones'}}" } },
+		-- spike-only folk of other footprints (Units/SpikeFolk.lua; xsize in 8-elmo squares)
+		{ name = "folk_test_fp1", xsize = 2, zsize = 2, customParams = { carryweight = "50" } },
+		{ name = "folk_test_fp2", xsize = 4, zsize = 4, customParams = { carryweight = "50" } },
+		{ name = "folk_test_fp3", xsize = 6, zsize = 6, customParams = { carryweight = "50" } },
 		{ name = "folk_female", xsize = 2, zsize = 2, customParams = { carryweight = tostring((opts.capacity or 10) * 5), names = "{{'Ada','Betsy'},{'Smith','Jones'}}" } },
 		{ name = "log_buildersyard", xsize = 14, zsize = 14, buildTime = 1, customParams = { object = "yard", keeps = "{bricks=100,timber=100}", stores = "{bricks=500,timber=500}" } },
 		{ name = "test", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=10}" } },
