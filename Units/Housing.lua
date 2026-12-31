@@ -14,9 +14,33 @@
 --   building/res_terrace.s3o   a placeholder, 32 x 48: only half as wide and as deep as its
 --                              4 x 6 footprint. No textures or UVs yet.
 
+-- YARDMAPS. "o" is solid; "u" can be walked on but not built on ("y", which all of these had until 31 Dec 2026, lets folk walk
+-- through walls and buildings go on top). With an "h" in front there are four letters to a footprint square, 8 elmos each. The first line
+-- is the back (-z) and the left is -x, as seen from the front. Walls are solid; doors, two squares wide, and floors can be walked on, so
+-- that folk may rest at home some day. There is one way in to each dwelling, so nobody takes a short cut through one.
 local function SolidYardmap(x, z)
-	return string.rep("y", x * z)
+	return string.rep("o", x * z)
 end
+
+local COTTAGE_YARDMAP = "h"
+	.. "oooooooooooo" -- the lean-to, whether it has one or not
+	.. "oooooooooooo"
+	.. "ouuuuuuuuuuo"
+	.. "ouuuuuuuuuuo"
+	.. "ouuuuuuuuuuo"
+	.. "ouuuuuuuuuuo"
+	.. "ooooouuooooo" -- the door
+	.. "uuuuuuuuuuuu" -- in front of it, or in the porch
+
+local WEAVERS_YARDMAP = "h"
+	.. "uuuuuuuuuuuuuu"
+	.. "oooooooooooooo" -- (the back door is shut)
+	.. "ouuuouuuuouuuo"
+	.. "ouuuouuuuouuuo"
+	.. "ouuuouuuuouuuo"
+	.. "ouuuouuuuouuuo"
+	.. "ouuoouuoooouuo" -- the doors: the first is by way of the porch
+	.. "uouuuuuuuuuuuu" -- the porch, with its door on the right
 
 local cottage = Building:New{
 	description			= "Cottage",
@@ -25,7 +49,7 @@ local cottage = Building:New{
 	buildTime			= 40,
 	footprintX			= 6,
 	footprintZ			= 4,
-	yardmap				= SolidYardmap(6, 4),
+	yardmap				= COTTAGE_YARDMAP,
 	collisionVolumeType		= "box", -- up to the ridge: the chimneys, a porch and a lean-to stick out
 	collisionVolumeScales	= "98 40 44",
 	collisionVolumeOffsets	= "0 0 0", -- (from the model's middle, 20 up)
@@ -62,7 +86,7 @@ local weavers_cottages = Building:New{
 	buildTime			= 80,
 	footprintX			= 7,
 	footprintZ			= 4,
-	yardmap				= SolidYardmap(7, 4),
+	yardmap				= WEAVERS_YARDMAP,
 	collisionVolumeType		= "box", -- up to the ridge: the chimneys and the porch stick out
 	collisionVolumeScales	= "114 50 44",
 	collisionVolumeOffsets	= "0 -1 0", -- (from the model's middle, 26 up)

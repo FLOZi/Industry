@@ -85,7 +85,31 @@ for name, def in pairs(defs) do
 		check(tonumber(cp.residents) and tonumber(cp.residents) > 0, name .. " says how many residents")
 		local stores = table.unserialize(cp.stores)
 		check(stores and (stores.bread or 0) >= tonumber(cp.residents), name .. " can store a meal for everyone")
-		check(def.footprintx and def.yardmap and #def.yardmap == def.footprintx * def.footprintz, name .. " yardmap matches footprint")
+		-- (with an "h" there are four letters to a square)
+		local fine = def.yardmap:sub(1, 1) == "h"
+		local map, nx, nz = def.yardmap:sub(fine and 2 or 1), def.footprintx * (fine and 2 or 1), def.footprintz * (fine and 2 or 1)
+		check(#map == nx * nz, name .. " yardmap matches footprint")
+		check(not map:find("[^ou]"), name .. ": nothing can be built on it (\"y\" can be, and walked through)")
+		-- it is walked into by its doors alone, and nobody can walk through it: what is walked on inside is joined to one side only, the front
+		local function At(x, z) return x >= 1 and x <= nx and z >= 1 and z <= nz and map:sub((z - 1) * nx + x, (z - 1) * nx + x) == "u" end
+		local floor, seen = 0, {}
+		for z = 1, nz do for x = 1, nx do
+			if At(x, z) and not seen[z * 100 + x] then
+				local todo, out, size = { { x, z } }, {}, 0
+				seen[z * 100 + x] = true
+				while #todo > 0 do
+					local c = table.remove(todo); if c[2] < nz then size = size + 1 end
+					if c[2] == nz then out.front = true elseif c[2] == 1 then out.back = true elseif c[1] == 1 or c[1] == nx then out.side = true end
+					for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+						local i, j = c[1] + d[1], c[2] + d[2]
+						if At(i, j) and not seen[j * 100 + i] then seen[j * 100 + i] = true; todo[#todo + 1] = { i, j } end
+					end
+				end
+				check(not (out.front and out.back) and not out.side and (out.front or out.back), name .. ": no way through it, and no room without a door")
+				if out.front then floor = floor + size end
+			end
+		end end
+		if fine then check(floor * 64 > 90 * 32 * .75, name .. " has room inside: " .. floor) end
 	end
 end
 check(defs.cottage and defs.terrace, "cottage and terrace are defined")
@@ -126,7 +150,7 @@ check(cw and G.Load(cw, "bricks") == 1 and G.Load(cw, "bread") == 5, "folk carry
 for name, size in pairs({ cottage = { 6, 4 }, terrace = { 4, 6 } }) do
 	local def = defs[name]
 	check(def.objectname == "building/res_" .. name .. ".s3o", name .. " has its own model")
-	check(def.footprintx == size[1] and def.footprintz == size[2] and #def.yardmap == size[1] * size[2], name .. " is fully blocked")
+	check(def.footprintx == size[1] and def.footprintz == size[2], name .. "'s size")
 	local f = io.open("Objects3d/Building/" .. def.objectname:match("[^/]+$"), "rb") -- (the engine ignores case; this does not)
 	check(f ~= nil, name .. "'s model file exists")
 	if f then
@@ -145,7 +169,7 @@ end
 -- the weavers' cottages
 do
 	local def = defs.weavers_cottages
-	check(def.footprintx == 7 and def.footprintz == 4 and def.yardmap == ("y"):rep(28), "fully blocked")
+	check(def.footprintx == 7 and def.footprintz == 4, "7 x 4")
 	check(def.buildinggrounddecalsizex == 9 and def.buildinggrounddecalsizey == 6, "its ground goes all round it")
 	for _, file in ipairs({ "Scripts/" .. def.script, "UnitTextures/" .. def.buildinggrounddecaltype, "UnitPics/weavers_cottages.png" }) do
 		local g = io.open(file, "rb"); check(g, file .. " exists"); if g then g:close() end

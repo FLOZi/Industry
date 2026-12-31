@@ -158,24 +158,27 @@ Loading:
 
 Cottages with options (`building_looks.lua`, `Scripts/Options.lua`):
 - [x] A new town's cottages differ: doors, porches, chimneys, copings, water butts, benches. No holes in a roof without a middle stack
-- [ ] One being built gains them with its stages: porch walls with the walls, its roof and the copings with the roof, the rest last
-- [ ] After a save and a load each looks as it did
-- [ ] The firewood by the wall goes up and down with the stock, and smoke comes only from pots that are there
+- [x] One being built gains them with its stages: porch walls with the walls, its roof and the copings with the roof, the rest last
+- [x] After a save and a load each looks as it did
+- [x] The firewood by the wall goes up and down with the stock, and smoke comes only from pots that are there
 - [x] The preview when placing one shows every option at once: fine
-- [ ] Cottages are one square deeper (6 x 4). About one in three has a lean-to along the back; it goes up with the rest, can be clicked on,
-      and folk do not walk through it, or through porches. The placement preview shows the lean-to and porch, whichever comes
-- [ ] The new town's three cottages still have room round them
+- [x] Cottages are one square deeper (6 x 4). About one in three has a lean-to along the back; it goes up with the rest, can be clicked on,
+      (folk walked through every home: see below). The placement preview shows the lean-to and porch, whichever comes
+- [x] The new town's three cottages still have room round them
 - [x] Weavers' cottages (`weavers_cottages`): in the yard's build menu, with a picture; 33 bricks and 22 timber, ten residents. Five stages:
       ground floor, upper floor, gables and timbers, slates, and the rest
-- [ ] Three of its pots smoke, one on each stack, while there is a fire. It burns two bundles while a cottage burns one (`fires`)
-- [ ] One housekeeper keeps ten folk in bread and firewood: HYPOTHESIS. If not, let a home have more housekeepers
+- [x] Three of its pots smoke, one on each stack, while there is a fire. It burns two bundles while a cottage burns one (`fires`)
+- [x] One housekeeper keeps ten folk in bread and firewood: HYPOTHESIS. If not, let a home have more housekeepers
 - [x] No Lua or shader errors in the infolog (31 Dec), and cottages with a lean-to look right
-- [ ] Units, trees and shadows all look as they did before the shader was changed
-- [ ] Cottages and the bakehouse lean, sag and vary in colour a little, and are the same after a load. Shadows go with them. Too much or
+- [x] Units, trees and shadows all look as they did before the shader was changed
+- [x] Cottages and the bakehouse lean, sag and vary in colour a little, and are the same after a load. Shadows go with them. Too much or
       too little? (`stonebuilding` in `LuaRules/Configs/cus_defs.lua`)
-- [ ] One being built does not jump or change colour as it goes up, or when it is finished
-- [ ] Stage 2 has chimney breasts under the stacks, tops to the gables and the roof's timbers
-- [ ] The cottage is clicked on by a box round it, a little larger than itself, and so are the other buildings with a box
+- [x] One being built does not jump or change colour as it goes up, or when it is finished
+- [x] Stage 2 has chimney breasts under the stacks, tops to the gables and the roof's timbers
+- [x] The cottage is clicked on by a box round it, a little larger than itself, and so are the other buildings with a box
+- [ ] Homes are solid now (their yardmaps were open ground: folk walked through the walls, and a building could go on top). Folk go round
+      them, fetch and deliver as before, and none is stuck by one or inside. In the way of a new home, nobody is caught in a wall
+- [ ] Buildings differ more in shape and colour than they did (`stonebuilding`: 2.3 and 0.14, from 1.6 and 0.09)
 
 Newcomers and the town:
 - [x] Newcomers on a map other than Moro River arrive at the nearest map edge to the team start

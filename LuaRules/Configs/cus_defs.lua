@@ -60,8 +60,8 @@ local uniformBins = {
 	-- and all the pieces that are seen with their origins at the model's own
 	stonebuilding = {
 		bitOptions = defaultUnitBitShaderOptions + OPTION_VARY_SHAPE + OPTION_VARY_COLOUR,
-		baseVertexDisplacement = 1.6,
-		colourVariation = 0.09,
+		baseVertexDisplacement = 2.3,
+		colourVariation = 0.14,
 		brightnessFactor = 1.0,
 	},
 
