@@ -320,6 +320,13 @@ and paste the chat/infolog lines back:
       (3) `... fast straight width=128 shoulder` (0.73); (4) `... fast straight width=96 shoulder=1.4` (steeper crown); (5) `ind_road_detour fast width=96 shoulder` (dog-leg, must not get worse); (6) `ind_road_detour straight width=48 shoulder` (1.5x grade, 203 at 1.25x; baseline 0.96).
       HOW TO READ IT: the new `crown:` line gives the share of samples with the folk's centre on the core / shoulder / off, and max drift from AB. If realised/ideal rises and the max drift falls well below half the width, the crown works. If the folk still
       drift to an edge (centre mostly on the shoulder, drift about half the width), the pathfinder's coarse blocks (32 elmos) cannot resolve a 16-elmo shoulder: try `shoulderw=32` (needs width >= 80), and the crown should be 32 wide.
+      CROWN RESULTS (31 Dec, SEEN IN THE ENGINE, fresh start, control 1045, no WARNING; shoulders 16 wide, 1.8x on the fast road unless stated; baseline = the same road with no shoulder):
+      straight 2.5x: 64 wide = 481 frames, 2.17x, 0.87 (was 0.76), centre core 64% / shoulder 36%, max drift 20 (was 36); 96 = 457, 2.29x, 0.91 (was 0.84), core 74%, drift 36 (was 48);
+      128 = 444, 2.35x, 0.94 (was 0.73), core 83%, drift 48 (was 67). So the crown works: max drift is now that of a road 32 narrower, the loss against the ideal is 6-13%, and 128 is no longer worse than 96.
+      Dog-leg 2.5x, 96 wide: 522 frames, 2.00x of 2.00, 1.00, FOLLOWED THE ROAD, centre 100% on the core: no worse than before. The 96 straight run was done twice: 457 frames both times (deterministic).
+      1.5x track, 48 wide, 203 at 1.25x: 745 frames, 1.40x, 0.94 (baseline 0.96 = 729): NO gain, marginally worse (the core is one cell, folk on the shoulder 62%). `shoulderw=32` at width 80 is identical (745,
+      core is one cell again). So a crown does nothing for a track or footpath: leave them without one. Not run: `shoulder=1.4`. Not yet asked: does the visible road need a worn verge for the 16 elmos
+      of slower ground (FLOZi's rule: no speed-up that is not shown)? Decision for FLOZi: real roads 64 wide with a 16 verge (0.87) or 96 (0.91); 128 (0.94) is eight folk wide.
       Open: try 96 on the straight run; spike-only test folk log `folk_looks.lua:75 attempt to index field '?'` (folk_test_fp* have no looks entry): harmless, fix if it bothers.
       (and `fast`); (d) hunger slowdown unchanged (`/luarules ind_dump` on a cottage, "max speed X of Y": 45.0 of 45.0 at hunger 0, 40.5 at hunger 1); (e) a slow-delivery report
       does not appear for ordinary walks. Untested: canals/rail (own types, same rule: add a grade). Decision pending: route folk along roads ourselves
