@@ -15,6 +15,14 @@ untextured model; their build pictures are name-text images. See `Docs/ART.md`.
 Not yet in the repo: features (trees), sounds, bitmaps and icons. Testing uses an existing
 map picked from outside the repo.
 
+## Threads (31 Dec 2026)
+
+Several Claude threads work in this repo at once. Add only your own files' hunks to a commit.
+- Roads: `roadgrades.lua`, `roadpaint.lua`, `world_roads.lua`, `spike_roads.lua`, road width and the shoulder, Phase 8.
+- Fields: `production_fields.lua`, `Units/Fields.lua`, `gui_fields.lua`, `fieldplan.lua`, milestones, `api_building_mask.lua`, clay pits and the brickworks.
+- Art: models, yardmaps, textures, `Docs/ART.md`. A jam caused by a building's yardmap is theirs.
+- Bugfix: jams that are not yardmap or road, the start layout and allocation, delivery goals, and the engine-side state lost when an engine save is loaded (Phase 5's survey). Brief: `Docs/BUGFIX_THREAD.md`.
+
 ## To confirm in the engine
 
 Nothing counts as verified until it has been seen in the engine; the tests use a stub. Tick a
