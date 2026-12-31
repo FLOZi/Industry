@@ -143,12 +143,12 @@ end
 local x1, x2, z1, z2 = Extent()
 local rods = 0
 for _, m in ipairs(u.marks) do
-	check(math.abs(m[1] - 1000) == 48 and math.abs(m[3] - 500) == 24 and near(m[2], m[1] / 10), "a mark stands on the ground at a corner")
+	check(math.abs(m[1] - 1000) == 48 and math.abs(m[3] - 500) == 32 and near(m[2], m[1] / 10), "a mark stands on the ground at a corner")
 	if m.corners == #Marks.rod / 8 then rods = rods + 1 else check(m.corners == #Marks.peg / 8, "the others are pegs") end
 end
 check(#u.marks == 4 and rods == 1, "a rod and three pegs mark it")
-check(u.flags[1][1] == 952 and u.flags[1][3] == 524 and u.flags[1][2] == 95.2, "and its flag is on the rod")
-check(x1 == 952 and x2 == 1048 and z1 == 476 and z2 == 524, "round its footprint")
+check(u.flags[1][1] == 952 and u.flags[1][3] == 532 and u.flags[1][2] == 95.2, "and its flag is on the rod")
+check(x1 == 952 and x2 == 1048 and z1 == 468 and z2 == 532, "round its footprint")
 u.away = true
 u.Is(0, 0, "not drawn out of sight"); u.away = nil
 check(#u.marks == 0, "nor are the marks")
@@ -198,7 +198,7 @@ for facing = 0, 3 do
 	turned:ReceiveResource("bricks", 1)
 	u.Is(1, 1, "one at facing " .. facing)
 	x1, x2, z1, z2 = Extent()
-	local hx, hz = 48, 24
+	local hx, hz = 48, 32
 	if facing % 2 == 1 then hx, hz = hz, hx end
 	check(x1 == 1003 - hx and x2 == 1003 + hx and z1 == 1501 - hz and z2 == 1501 + hz, "the outline turns with it")
 	d = u.Plate()

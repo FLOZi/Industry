@@ -107,7 +107,7 @@ end)
 test("no building stands on another", function()
 	local w, State = town()
 	-- half sizes in elmos of the real footprints, as they are turned (Units/)
-	local half = { cottage = { 48, 24 }, bakehouse = { 40, 24 }, mill = { 64, 72 }, log_buildersyard = { 56, 56 }, field_gate = { 24, 24 } }
+	local half = { cottage = { 48, 32 }, bakehouse = { 40, 24 }, mill = { 64, 72 }, log_buildersyard = { 56, 56 }, field_gate = { 24, 24 } }
 	local list = all(State, function(o) return half[o.defName] and o.unitID end)
 	eq(#list, 7)
 	for i, a in ipairs(list) do
@@ -152,7 +152,7 @@ test("on level ground the cottages stand where the layout says", function()
 	local at = {}
 	for _, home in ipairs(ofType(State, "home")) do at[#at + 1] = home.xyz[1] .. "," .. home.xyz[3] end
 	table.sort(at)
-	eq(table.concat(at, " "), "1288,1024 880,856 944,1304", "(the yard is at 1000, 1000)")
+	eq(table.concat(at, " "), "1296,1024 880,864 944,1296", "(the yard is at 1000, 1000)")
 	for _, line in ipairs(w.log) do truthy(not line:find("start: the cottage"), line) end
 end)
 
@@ -267,10 +267,10 @@ test("on the Moro River map the mill is off its hillside, on flat ground south o
 	-- the bakehouse and every cottage are on ground that is flat to within 6 elmos too (the cottages were not, by the old rule)
 	truthy(heightRange(height, footprintOf(w, named(State, "bakehouse"), { 40, 24 })) <= 6, "the bakehouse")
 	for _, home in ipairs(ofType(State, "home")) do
-		truthy(heightRange(height, footprintOf(w, home, { 48, 24 })) <= 6, "the cottage at " .. home.xyz[1] .. ", " .. home.xyz[3])
+		truthy(heightRange(height, footprintOf(w, home, { 48, 32 })) <= 6, "the cottage at " .. home.xyz[1] .. ", " .. home.xyz[3])
 	end
 	-- none on another
-	local half = { cottage = { 48, 24 }, bakehouse = { 40, 24 }, mill = { 64, 72 }, log_buildersyard = { 56, 56 } }
+	local half = { cottage = { 48, 32 }, bakehouse = { 40, 24 }, mill = { 64, 72 }, log_buildersyard = { 56, 56 } }
 	local list = all(State, function(o) return half[o.defName] and o.unitID end)
 	for i, a in ipairs(list) do
 		local fa = footprintOf(w, a, half[a.defName])

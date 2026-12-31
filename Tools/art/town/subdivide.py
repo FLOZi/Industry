@@ -33,8 +33,7 @@ def write(path, names, base, kids, head):
     r = node('base', base, kids); t = [put(x.encode() + b'\0') for x in names]; b.extend(bytes(-len(b) % 4)); b[:52] = struct.pack('<12si5f4i', b'Spring unit\0', 0, *head, r, 0, *t); open(path, 'wb').write(b)
 
 if __name__ == '__main__':
-    for name in ('res_cottage', 'communal_bakehouse', 'res_cottage_leanto'):
-        if not os.path.exists(find('Objects3d/Building/', name + '.s3o')): continue
+    for name in ('res_cottage', 'communal_bakehouse'):
         d = open(find('Objects3d/Building/', name + '.s3o'), 'rb').read(); was = pieces(d); kids = []; n = [0, 0]
         for k, (_, q, parent, at, v, i, _) in was.items():
             v, f = np.frombuffer(v, '<f4').reshape(-1, 8), np.frombuffer(i, '<i4'); g = divide(v, f) if len(f) else (v, f); n[0] += len(f) // 3; n[1] += len(g[1]) // 3

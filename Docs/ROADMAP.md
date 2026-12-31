@@ -162,6 +162,9 @@ Cottages with options (`building_looks.lua`, `Scripts/Options.lua`):
 - [ ] After a save and a load each looks as it did
 - [ ] The firewood by the wall goes up and down with the stock, and smoke comes only from pots that are there
 - [x] The preview when placing one shows every option at once: fine
+- [ ] Cottages are one square deeper (6 x 4). About one in three has a lean-to along the back; it goes up with the rest, can be clicked on,
+      and folk do not walk through it, or through porches. The placement preview shows the lean-to and porch, whichever comes
+- [ ] The new town's three cottages still have room round them
 - [ ] No shader errors in the infolog (search for `CUS GL4` and `cus_gl4`), and units, trees and shadows all look as they did
 - [ ] Cottages and the bakehouse lean, sag and vary in colour a little, and are the same after a load. Shadows go with them. Too much or
       too little? (`stonebuilding` in `LuaRules/Configs/cus_defs.lua`)
@@ -377,8 +380,8 @@ Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, th
   trip; mixed loads are possible later but complicate delivery.
 - Selecting a building lists its workers (a home lists residents, hunger and jobs) via
   the info panel (`gui_info_panel.lua`, Phase 4).
-- The cottage has a textured model with four building stages, on a 6 x 3 footprint (96 x 48
-  elmos). The terrace (`res_terrace.s3o`, 4 x 6) is still an untextured placeholder.
+- The cottage has a textured model with four building stages, 96 x 40 elmos on a 6 x 4 footprint (it was 6 x 3
+  until 31 Dec), with room for a porch and a lean-to. The terrace (`res_terrace.s3o`, 4 x 6) is still an untextured placeholder.
 - Deferred: starvation, disease vulnerability, residents getting fed up and leaving, shops,
   other needs (fuel).
 - `ind_dump` lists each home's residents with hunger, job and max speed.

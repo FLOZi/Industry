@@ -24,7 +24,7 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   The unitdef says how many squares
   the building occupies (`footprintX`, `footprintZ`) and which are blocked (`yardmap`), so
   model to that outline. The mill is 8 x 9, the bakehouse 5 x 3, the warehouse 5 x 4,
-  a cottage 6 x 3 and a terrace 4 x 6. (The terrace's placeholder model fills only half its
+  a cottage 6 x 4 and a terrace 4 x 6. (The terrace's placeholder model fills only half its
   footprint each way, and `test.s3o` is 16 elmos across.)
   Walls must sit on the edge of the footprint: workers deliver to the edge, not the middle.
 - **Volumes.** Give a building a box to be hit (`collisionVolumeType = "box"`, scales and offsets, which are from the model's middle) that fits
@@ -121,6 +121,9 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   darker, warmer or cooler). It goes by where the building stands, so it is the same after a load. The code is between the
   `<building variation>` lines of the two templates in `ModelMaterials_GL4/templates`. A model for it needs its long edges divided
   (`Tools/art/town/subdivide.py`, run last), what is seen at the model's origin, and anything hidden under a roof 2 elmos below it.
+- **There are no whole variations of a building** (decided 31 Dec): options and the shader do it, and what is really different is a building
+  of its own, with its own place in the menu. The cottage's lean-to is an option too, so its footprint is 6 x 4: 40 elmos of house, with
+  room for a porch in front and the lean-to behind. The engine's placement preview shows every option at once.
 - The cottage's firewood is seen by its wall, a faggot for each bundle (`faggot1` to `faggot8`).
 - The cottage has `smoke1` to `smoke4`, one for each pot, and `Scripts/Cottage.lua` smokes from one of them while the hearth
   is lit. `settlement.lua` tells it which fuel is burning (`SetFire`), and `SMOKES` there says which effect that has:

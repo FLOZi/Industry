@@ -12,6 +12,7 @@ Looks.cottage = {
 	{ "door", { "green", 35 }, { "red", 25 }, { "wood", 25 }, { "blue", 15 } },
 	{ "porch", { "none", 50 }, { "leanto", 25 }, { "hood", 25 } },
 	{ "stack", { "mid", 65 }, { "none", 35 } }, -- the chimney in the middle: with "none" there are slates in its place
+	{ "back", { "plain", 65 }, { "leanto", 35 } }, -- a lean-to along the back, under a roof that runs on down
 	{ "gable", { "plain", 60 }, { "coped", 40 } },
 	{ "butt", { "no", 65 }, { "yes", 35 } },
 	{ "bench", { "no", 65 }, { "yes", 35 } },

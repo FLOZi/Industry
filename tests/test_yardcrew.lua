@@ -44,7 +44,7 @@ test("a site's crew is a property of its footprint: 1 for a post up to 9, never 
 	eq(limit("field_post"), 1, "1x1")
 	eq(limit("test"), 2, "2x2")
 	eq(limit("field_gate"), 3, "3x3")
-	eq(limit("cottage"), 5, "6x3")
+	eq(limit("cottage"), 5, "6x4")
 	eq(limit("bigsite"), 9, "9x9")
 	eq(limit("log_buildersyard"), 7, "7x7")
 	eq(limit("crewsite"), 3, "customParams.maxBuilders overrides the footprint")

@@ -122,7 +122,7 @@ local G = dofile("LuaRules/Includes/goods.lua")
 local cw = tonumber(defs.folk_male.customparams.carryweight)
 check(cw and G.Load(cw, "bricks") == 1 and G.Load(cw, "bread") == 5, "folk carry one brick, or five loaves")
 -- homes use their own models
-for name, size in pairs({ cottage = { 6, 3 }, terrace = { 4, 6 } }) do
+for name, size in pairs({ cottage = { 6, 4 }, terrace = { 4, 6 } }) do
 	local def = defs[name]
 	check(def.objectname == "building/res_" .. name .. ".s3o", name .. " has its own model")
 	check(def.footprintx == size[1] and def.footprintz == size[2] and #def.yardmap == size[1] * size[2], name .. " is fully blocked")

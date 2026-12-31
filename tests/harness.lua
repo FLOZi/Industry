@@ -105,7 +105,7 @@ function H.New(opts)
 		{ name = "field_gate", xsize = 6, zsize = 6, walkable = true, buildTime = opts.buildTime or 5, customParams = { object = "postfield", costs = "{timber=2}" } },
 		{ name = "milestone", xsize = 2, zsize = 2, walkable = true, buildTime = 10, customParams = { object = "milestone", names = "{{'Wake','Oul','Castle','Dews','Den','Hudders'},{'field','ton','ford','den','ley','stone'}}" } },
 		{ name = "field_post", xsize = 2, zsize = 2, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "fieldpost", partof = "field_gate", costs = "{timber=1}" } },
-		{ name = "cottage", xsize = 12, zsize = 6, buildTime = opts.buildTime or 5, customParams = { object = "home", costs = "{bricks=4}",
+		{ name = "cottage", xsize = 12, zsize = 8, buildTime = opts.buildTime or 5, customParams = { object = "home", costs = "{bricks=4}",
 			residents = tostring(opts.residents or 2), stores = opts.fuel and "{bread=6,firewood=4}" or "{bread=6}" } },
 		-- a windmill is an anchor: its parts are in its build menu (see production_sites.lua)
 		{ name = "anchormill", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "producer", reserve = "1", costs = "{bricks=4}",

@@ -18,6 +18,22 @@ local from = {}
 for i = 1, HOLDS do from[i] = i end
 local piles = Piles{ firewood = { name = "faggot", from = from } }
 
+local LEANTO = 9 -- elmos that a lean-to adds to the depth of the box it is clicked by
+
+-- The boxes in the unitdef are for a cottage with no lean-to
+local ShowLook, deeper = Dress, false
+function Dress(look)
+	ShowLook(look)
+	if deeper or Choice("back") ~= "leanto" then return end
+	deeper = true
+	for _, volume in ipairs({ "Collision", "Selection" }) do
+		local x, y, z, offX, offY, offZ, kind, test, axis = Spring["GetUnit" .. volume .. "VolumeData"](unitID)
+		if x then
+			Spring["SetUnit" .. volume .. "VolumeData"](unitID, x, y, z + LEANTO, offX, offY, offZ - LEANTO / 2, kind, test, axis)
+		end
+	end
+end
+
 local CreateBuilding = script.Create
 function script.Create()
 	HideOptions()

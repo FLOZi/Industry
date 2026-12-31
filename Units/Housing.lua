@@ -7,7 +7,8 @@
 --   costs     = { goods = amount }  what the yard delivers before it is built
 --
 -- Models (a footprint square is 16 elmos, a metre 8; see Docs/ART.md):
---   building/res_cottage.s3o   96 x 48 elmos, all of its 6 x 3 footprint. The door faces +z.
+--   building/res_cottage.s3o   96 x 40 elmos, in a 6 x 4 footprint: a porch in front, and
+--                              a lean-to behind, have the rest of it. The door faces +z.
 --   building/res_terrace.s3o   a placeholder, 32 x 48: only half as wide and as deep as its
 --                              4 x 6 footprint. No textures or UVs yet.
 
@@ -21,15 +22,15 @@ local cottage = Building:New{
 	script				= "Cottage.lua",
 	buildTime			= 40,
 	footprintX			= 6,
-	footprintZ			= 3,
-	yardmap				= SolidYardmap(6, 3),
-	collisionVolumeType		= "box", -- up to the ridge: the chimneys and a porch stick out
+	footprintZ			= 4,
+	yardmap				= SolidYardmap(6, 4),
+	collisionVolumeType		= "box", -- up to the ridge: the chimneys and a porch stick out (Cottage.lua adds a lean-to)
 	collisionVolumeScales	= "98 40 44",
 	collisionVolumeOffsets	= "0 0 0", -- (from the model's middle, 20 up)
 	-- worn ground, the path to the door and (seen while it is being built) the floor
 	useBuildingGroundDecal		= true,
 	buildingGroundDecalType		= "res_cottage_plate.png",
-	buildingGroundDecalSizeX	= 8, -- in footprint squares: a margin of 1 at the ends and 1.5 front and back
+	buildingGroundDecalSizeX	= 8, -- in footprint squares: a margin of 1 all round
 	buildingGroundDecalSizeY	= 6,
 	customParams = {
 		object = "home",

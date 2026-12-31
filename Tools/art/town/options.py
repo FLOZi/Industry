@@ -15,9 +15,10 @@ from render import find
 
 SIZE = 2048.; PX = 7.; R = np.random.default_rng(1861); V = lambda *a: np.array(a, float); out = {}
 OPT = dict(door_red=(0, 0, 106, 160), door_blue=(114, 0, 106, 160), door_wood=(228, 0, 106, 160), barrel=(342, 0, 240, 64), hoop=(342, 72, 240, 12), water=(342, 92, 64, 64),
-           bark=(0, 170, 330, 82), logend=(340, 170, 82, 82), sawn=(430, 170, 516, 56))   # on the options' own sheet
+           bark=(0, 170, 330, 82), logend=(340, 170, 82, 82), sawn=(430, 170, 516, 56),
+           backroof=(0, 262, 672, 82), backwall=(0, 352, 672, 98), backl=(684, 262, 70, 140), backr=(764, 262, 70, 140))   # on the options' own sheet
 UV = dict(rubble=(684, 0, 336, 78), dressed=(684, 88, 336, 100), shade=(684, 198, 336, 60), iron=(684, 508, 160, 30), dark=(684, 546, 60, 30))                                    # the cottage's
-UV.update(plank=(1368, 824, 216, 60), slates=(1030, 540, 548, 200), stone=(1024, 10, 200, 120))                                                      # the bakehouse's
+UV.update(plank=(1368, 824, 216, 60), slates=(1030, 540, 548, 200), stone=(1024, 10, 200, 120), inside=(30, 712, 220, 250), win1=(684, 268, 106, 160))                                                      # the bakehouse's
 UV.update({k: (x, 1024 + y, w, h) for k, (x, y, w, h) in OPT.items()})
 exec(open(ART_DIR + 'artlib/shapes.py').read())
 HOLE = (3.2, 3.911); EA, RI, S = 20., 39.2, .96; WALL = 20.                                        # eaves, ridge, slope of the roof; the front wall's z
@@ -91,6 +92,54 @@ def breast(s):
     box(n, (s * 44.4, f, 0), (7.4, 1.5, 4.6), rot('y', np.pi / 2), side='dressed', skip='')                                       # a lintel, and soot
     xb = s * 45.6; P = [V(xb, 0, 2.5), V(xb, 0, -2.5), V(xb, f, -2.5), V(xb, f, 2.5)]; T = patch('dark', 5, 4); quad(n, P if s < 0 else P[::-1], T)
     for z in (-2.5, 2.5): quad(n, [V(x0, 0, z), V(xb, 0, z), V(xb, f, z), V(x0, f, z)], patch('shade', 3, f), True)
+BK, YK = -30., 14.                                                          # the lean-to at the back: its wall, and how high its roof is there
+SMALL = [(-36.5, -29.5, 5., 11.4), (-3.5, 3.5, 5., 11.4), (29.5, 36.5, 5., 11.4)]; SIDE = (-28., -21.2, 12.4)          # its windows (x, y), and side door (z, height)
+def outshut():
+    """a lean-to along the back, its roof running on down from the cottage's: walls, timbers, slates, then windows, side door and gutter.
+    With none ("plain") there is the cottage's own back gutter. It is outside the first cottage's walls, so nothing else has to change"""
+    N = ['', *('option_back_leanto_%d' % k for k in (1, 2, 3, 4))]; top = lambda z: YK + (z - BK) * (20 - YK) / (-20 - BK); at = lambda ch, u, v: (UV[ch][0] + u * PX, UV[ch][1] + UV[ch][3] - v * PX); T_ = 1.6
+    def face(n, P, T, flip): quad(n, P[::-1] if flip else P, T[::-1] if flip else T)
+    xs = [-48.] + [q for w in SMALL for q in w[:2]] + [48.]
+    for a, b in zip(xs, xs[1:]):                                               # the back wall, and its inside
+        w = [w for w in SMALL if w[0] == a]
+        for y0, y1 in [(0, w[0][2]), (w[0][3], YK)] if w else [(0, YK)]:
+            quad(N[1], [V(b, y0, BK), V(a, y0, BK), V(a, y1, BK), V(b, y1, BK)], [at('backwall', 48 - x, y) for x, y in ((b, y0), (a, y0), (a, y1), (b, y1))]); i, j = max(a, -46.4), min(b, 46.4)
+            for l, m in ((i, (i + j) / 2), ((i + j) / 2, j)): quad(N[1], [V(l, y0, BK + T_), V(m, y0, BK + T_), V(m, y1, BK + T_), V(l, y1, BK + T_)], patch('inside', m - l, y1 - y0))
+    quad(N[1], [V(-48, YK, BK + T_), V(48, YK, BK + T_), V(48, YK, BK), V(-48, YK, BK)], patch('shade', 96, T_, .5))
+    for a, b, c, d in SMALL:
+        i = BK + 1.2; x, y, w, h = UV['win1']; quad(N[4], [V(b, c, i), V(a, c, i), V(a, d, i), V(b, d, i)], [(x, y + h), (x + w, y + h), (x + w, y), (x, y)])
+        for s, q in ((1, a), (-1, b)): face(N[1], [V(q, c, i), V(q, c, BK), V(q, d, BK), V(q, d, i)], patch('shade', T_, d - c), s < 0)
+        quad(N[1], [V(a, d, BK), V(b, d, BK), V(b, d, i), V(a, d, i)], patch('shade', b - a, T_)); box(N[1], ((a + b) / 2, c - .9, BK + .3), (b - a + 1.6, 1., 1.8), side='dressed', skip='')
+    zs = [BK, SIDE[0], SIDE[1], -20.]
+    for s in (-1, 1):                                                         # the ends
+        for a, b in zip(zs, zs[1:]):
+            foot = SIDE[2] if s < 0 and a == SIDE[0] else 0.; P = [(a, foot), (b, foot), (b, top(b)), (a, top(a))]
+            face(N[1], [V(s * 48, y, z) for z, y in P], [at('backl', z - BK, y) if s < 0 else at('backr', -20 - z, y) for z, y in P], s > 0)
+            I = [(max(z, BK + T_), y) for z, y in P]; T = patch('inside', b - a, top(b)); u, v = T[0]; k = (T[1][0] - T[0][0]) / (b - a); face(N[1], [V(s * 46.4, y, z) for z, y in I], [(u + (z - a) * k, v - y * k) for z, y in I], s < 0)
+            face(N[1], [V(s * 46.4, top(a), a), V(s * 46.4, top(b), b), V(s * 48, top(b), b), V(s * 48, top(a), a)], patch('shade', b - a, T_, .7), s > 0)
+    a, b, h = SIDE; x, y, w, h_ = UV['door_wood']; i = -46.9; quad(N[4], [V(i, 0, a), V(i, 0, b), V(i, h, b), V(i, h, a)], [(x, y + h_), (x + w, y + h_), (x + w, y), (x, y)])
+    for z, s in ((a, 1), (b, -1)): face(N[1], [V(-48, 0, z), V(i, 0, z), V(i, h, z), V(-48, h, z)], patch('shade', 1.1, h), s < 0); box(N[1], (-47.7, 0, z - s * .55), (1.1, h, 1.), rot('y', np.pi / 2), side='dressed')
+    box(N[1], (-47.7, h, (a + b) / 2), (b - a + 2.2, 1.6, 1.), rot('y', np.pi / 2), side='dressed', skip=''); box(N[1], (-48.6, 0, (a + b) / 2), (b - a + 1, .7, 2.4), rot('y', np.pi / 2), side='dressed')
+    for x in np.linspace(-37.6, 37.6, 9): beam(N[2], (x, top(-20.4) - 2.7, -20.4), (x, top(BK + 1) - 2.7, BK + 1), 1.2, 1.5)
+    box(N[2], (0, top(-21) - 5.4, -21), (92.8, 1.6, 1.2), side='plank', skip='lr')
+    L = np.hypot(-20 - BK, 20 - YK); quad(N[3], [V(48, YK, BK), V(-48, YK, BK), V(-48, 20, -20), V(48, 20, -20)], [at('backroof', *q) for q in ((0, 0), (96, 0), (96, L), (0, L))])
+    for s in (-1, 1): beam(N[3], (s * 47.5, 20.15, -20), (s * 47.5, YK + .05, BK - .2), 1.5, .8, 'dressed', True)
+    y, z = YK - .9, BK - .9                                                  # gutter and downpipe
+    quad(N[4], [V(48, y, z - .75), V(-48, y, z - .75), V(-48, y + .8, z - .75), V(48, y + .8, z - .75)], patch('iron', 96, .8)); quad(N[4], [V(-48, y, z + .8), V(-48, y, z - .75), V(48, y, z - .75), V(48, y, z + .8)], patch('iron', 1.5, 1.5)); quad(N[4], [V(-48, y + .7, z + .8), V(48, y + .7, z + .8), V(48, y + .7, z - .75), V(-48, y + .7, z - .75)], patch('dark', 7, 3))
+    for s in (-1, 1): face(N[4], [V(s * 48, y, z - .75), V(s * 48, y, z + .8), V(s * 48, y + .8, z + .8), V(s * 48, y + .8, z - .75)], patch('iron', 1.5, .8), s > 0)
+    beam(N[4], (47.5, 0, BK - .3), (47.5, y, BK - .3), .6, ch='iron')
+
+def unmirror():
+    """turns round what has its texture back to front, as normal maps are lit from the wrong side there"""
+    c = 0
+    for n, T in out.items():
+        for i, (p, uv, m) in enumerate(T):
+            uv = np.asarray(uv, float); a, b = uv[1] - uv[0], uv[2] - uv[0]; area = a[1] * b[0] - a[0] * b[1]
+            if abs(area) < 1e-6 or area * (np.cross(p[1] - p[0], p[2] - p[0]) @ np.sum(m, 0)) > 0: continue
+            k = [k for k, (x, y, w, h) in UV.items() if x - 1 <= uv[:, 0].min() and uv[:, 0].max() <= x + w + 1 and y - 1 <= uv[:, 1].min() and uv[:, 1].max() <= y + h + 1]; k = min(k, key=lambda k: UV[k][2] * UV[k][3]); assert k[:4] != 'back', k
+            x, y, w, h = UV[k]; T[i] = (p, np.stack([2 * x + w - uv[:, 0], uv[:, 1]], 1), m); c += 1
+    return c
+
 def frame():
     """for stage 2, before there is a roof: a chimney breast under each of the end stacks, tops for the gables, and the roof's timbers.
     It is all hidden once the slates are on (and well below them, as the shader bends the roof)"""
@@ -104,7 +153,23 @@ def frame():
     box(n, (0, RI - 4.4, 0), (84.8, 2.4, .8), side='plank', skip='lr')
     for t in (-1, 1): box(n, (0, y(10, 5.4), t * 10.), (92.8, 1.6, 1.4), side='plank', skip='lr')
 
-def paint_sheet():
+def paint_back(im, solid):
+    """the lean-to's own slates and walls, with their shade. solid: the triangles that shade them"""
+    import paint; from occlusion import occl
+    paint.rng = np.random.default_rng(1847); img = np.empty((1024, 1024, 3), np.float32); img[:] = im[600, 600]; put = lambda k, a: paint.put(img, a, *OPT[k]); w, h = OPT['backroof'][2] / 56, OPT['backroof'][3] / 56
+    a = paint.roof(w, h + 3.5); put('backroof', a[-int(round(a.shape[0] * h / (h + 3.5))):])                                    # the lowest of a longer roof: the big slates
+    put('backwall', paint.wall(12, 98 / 56, [((48 - b) / 8, (48 - a) / 8, c / 8, d / 8) for a, b, c, d in SMALL], tone=.97))
+    for k, q in (('backl', (True, False)), ('backr', (False, True))): put(k, paint.wall(70 / 56, 140 / 56, quoins=q, tone=.95))
+    T = np.stack([solid[..., 0], -solid[..., 2], solid[..., 1]], -1) / 8; st = 2; k = (20 - YK) / (-20 - BK); l = np.hypot(k, 1)
+    for c in ('backroof', 'backwall', 'backl', 'backr'):
+        x, y, w, h = OPT[c]; gx, gy = np.meshgrid(np.arange(st / 2, w + st / 2, st), np.arange(st / 2, h + st / 2, st)); u, v = gx.reshape(-1) / PX, (h - gy.reshape(-1)) / PX; o, i = np.zeros_like(u), np.ones_like(u)
+        P, n = {'backroof': ((48 - u, YK + v * k / l, BK + v / l), (o, i / l, -i * k / l)), 'backwall': ((48 - u, v, o + BK), (o, o, -i)), 'backl': ((o - 48, v, BK + u), (-i, o, o)), 'backr': ((o + 48, v, -20 - u), (i, o, o))}[c]
+        q = occl(T, np.stack([P[0], -P[2], P[1]], -1) / 8, np.stack([n[0], -n[2], n[1]], -1), 220, 1).reshape(gx.shape); q = cv2.GaussianBlur(q, (0, 0), 2.2); q = np.clip(q / np.percentile(q, 90), 0, 1)
+        if c in ('backl', 'backr'): q = np.maximum(q, .75)
+        img[y:y + h, x:x + w] *= (1 - .62 * (1 - np.clip(cv2.resize(q.astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC), 0, 1)))[..., None]
+    im[258:456] = img[258:456]
+
+def paint_sheet(solid):
     """town_options.png, its normals and roughness"""
     import material
     game = find('UnitTextures/', 'town_stone.png'); src = np.asarray(Image.open(game).convert('RGB')).astype(np.float32); d = src[268:428, 914:1020]
@@ -118,8 +183,9 @@ def paint_sheet():
     x, y, w, h = OPT['water']; Y, X = np.mgrid[0:h, 0:w]; q = np.hypot(X - w / 2 + .5, Y - h / 2 + .5) / (w / 2); c = np.empty((h, w, 3), np.float32); c[:] = (38, 46, 46); c[q > .84] = (112, 92, 70); c[(q > .78) & (q < .84)] = (22, 24, 24); put('water', c)
     tw = np.asarray(Image.open(find('UnitTextures/', 'timber_works.png')).convert('RGB')).astype(np.float32)                                          # what faggots are made of is on the timber yard's sheet
     for k, (x, y, w, h) in dict(bark=(508, 550, 330, 82), logend=(846, 550, 82, 82), sawn=(508, 486, 516, 56)).items(): put(k, tw[y:y + h, x:x + w])
+    paint_back(im, solid)
     Image.fromarray(np.dstack([im.clip(0, 255), np.zeros((1024, 1024))]).round().astype(np.uint8), 'RGBA').save(ART_TEX + 'town_options.png'); t2 = np.zeros((1024, 1024, 4), np.uint8); t2[..., 3] = 255; t2[..., 1] = 5; Image.fromarray(t2, 'RGBA').save(ART_TEX + 'town_options2.png')
-    material.make('town_options', [(*OPT[k], *v) for k, v in dict(door_red=(.8, 190, 0), door_blue=(.8, 190, 0), door_wood=(.9, 222, 0), barrel=(.9, 215, 0), hoop=(.4, 150, 90), water=(.2, 60, 0), bark=(1.4, 238, 0, 'soft'), logend=(.9, 235, 0), sawn=(.8, 232, 0)).items()])
+    material.make('town_options', [(*OPT[k], *v) for k, v in dict(door_red=(.8, 190, 0), door_blue=(.8, 190, 0), door_wood=(.9, 222, 0), barrel=(.9, 215, 0), hoop=(.4, 150, 90), water=(.2, 60, 0), bark=(1.4, 238, 0, 'soft'), logend=(.9, 235, 0), sawn=(.8, 232, 0), backroof=(1.6, 218, 0, 'soft'), backwall=(1.6, 232, 0, 'soft'), backl=(1.6, 232, 0, 'soft'), backr=(1.6, 232, 0, 'soft')).items()])
 
 def weld(L_):
     v, i, seen = [], [], {}
@@ -141,9 +207,11 @@ if __name__ == '__main__':
     kept['option_door_green_4'] = cut('4', lambda t: abs(t[:, 0]).max() < 5.7 and t[:, 2].min() > 18 and t[:, 1].max() < 19)
     kept['option_stack_mid_3'] = cut('3', lambda t: abs(t[:, 0]).max() < 4.9 and abs(t[:, 2]).max() < 4.9)
     kept['option_stack_mid_4'] = cut('4', lambda t: abs(t[:, 0]).max() < 1.3 and abs(t[:, 2]).max() < 3 and t[:, 1].min() > 45)
+    kept['option_back_plain_4'] = cut('4', lambda t: t[:, 2].max() < -19.9); assert len(kept['option_back_plain_4'][1]) == 18 * 3
     assert len(kept['option_door_green_4'][1]) == 6 and len(kept['option_stack_mid_4'][1]) == 44 * 3, {k: len(v[1]) // 3 for k, v in kept.items()}
     for c in ('red', 'blue', 'wood'): door('option_door_%s_4' % c, 'door_' + c)
-    leanto(); hood(); coping(); ridge(); butt(); bench(); firewood(); frame(); paint_sheet()
+    leanto(); hood(); coping(); ridge(); butt(); bench(); firewood(); frame(); outshut(); print('turned round:', unmirror())
+    solid = [geo[n][0][geo[n][1]][..., :3] for n in '1234'] + [np.array([t[0] for t in T]) for n, T in out.items() if n.startswith('option_back')]; paint_sheet(np.concatenate(solid))
     kids = [(n, (geo[n][0], geo[n][1].reshape(-1)), (0., 0., 0.)) for n in '1234'] + [(n, (np.zeros((0, 8), '<f4'), np.zeros(0, '<i4')), geo[n][2]) for n in ('smoke1', 'smoke2', 'smoke3', 'smoke4')]
     kids += [(n, g, (0., 0., 0.)) for n, g in kept.items()] + [(n, weld(t), (0., 0., 0.)) for n, t in out.items()]
     for part, stage in (('stakes', '4'), ('to2', '2')):                        # (these are not options, but parts of a stage)
