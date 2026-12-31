@@ -20,7 +20,9 @@ end
 --   * reads every terrain type of the map (0..255) and divides its speed by FASTEST (the fastest grade's ratio,
 --     2.5): bare ground goes from 1.0 to 1 / 2.5 = 0.4, a type that is 0 stays 0, all relative speeds are kept;
 --   * sets each road grade (roadgrades.lua: type 200 = 1.5 x bare ground, type 201 = 2.5 x) to ratio / FASTEST:
---     0.6 and 1.0, in all four move classes;
+--     0.6 and 1.0, in all four move classes,
+--     and the SHOULDER grades the same way (202 = 1.8 x -> 0.72, the verge of the fast road; 203 = 1.25 x -> 0.5, of the track:
+--     the outer cells of a road's cross-section, painted by roadpaint.lua AddRoad; never above their core, so FASTEST is unchanged);
 --   * and the folk's maxVelocity is FASTEST x what it was (BaseClasses/Units/Folk.lua, from the same include), so
 --     on bare ground they walk as they did, and on a road r x as fast as that.
 -- The numbers come from LuaRules/Includes/roadgrades.lua, the one table. The logic is in LuaRules/Includes/roadpaint.lua
@@ -116,7 +118,7 @@ local function Normalise()
 			#report.above, table.concat(list, "; "), report.maxBefore, report.fastest))
 	end
 	local grades = {}
-	for _, g in ipairs(report.grades) do grades[#grades + 1] = string.format("%d %s %.1f x -> %.3f", g.type, g.name, g.ratio, g.speed) end
+	for _, g in ipairs(report.grades) do grades[#grades + 1] = string.format("%d %s %.2f x -> %.3f", g.type, g.name, g.ratio, g.speed) end
 	if report.already then
 		Log("speeds were already normalised (a Lua reload: the engine kept them), nothing changed; grades " .. table.concat(grades, ", "))
 	else
@@ -231,6 +233,7 @@ function gadget:Initialize()
 		Serialize = function() return Paint.Serialize() end, -- game_saveload.lua: the road polylines go in the save
 		Load = function(text) return Paint.Deserialize(text) end, -- ... and are painted again from it
 		Paint = Paint,
+		Grades = Grades, -- THE grades table of this gadget: the spike changes a shoulder's ratio through it (Grades.SetRatio), so the heal follows
 		Normalised = report and report.ok or false,
 		Scale = report and report.ok and report.scale or 1,       -- what every terrain speed was multiplied by
 		GroundSpeed = report and report.ok and report.ground or 1, -- bare ground's speed (type 0, kbot) now

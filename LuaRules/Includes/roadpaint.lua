@@ -8,8 +8,11 @@
 --
 --   Paint.DefineTypes()                       set the speed of ROAD_TYPE and ROAD_TYPE_FAST (all 4 classes)
 --   Paint.Paint(x1, z1, x2, z2, type)         a rectangle of squares (not remembered as a road)
---   Paint.AddRoad(points, width, type)        a strip along a polyline { {x,z}, ... }: painted, and
---                                             remembered as a road; returns its id
+--   Paint.AddRoad(points, width, type, shoulder)   a strip along a polyline { {x,z}, ... }: painted, and
+--                                             remembered as a road; returns its id, its square count, its shoulder
+--                                             square count. shoulder (optional) = { type =, width = elmos }: the
+--                                             CROSS-SECTION: squares whose centre is within `width` of the strip's edge
+--                                             get that type, the inside keeps `type` (see RoadPaint.ShoulderWidth)
 --   Paint.RemoveRoad(id)                      restore what only that road covered
 --   Paint.Restore(x1, z1, x2, z2)             restore the squares inside a rectangle
 --   Paint.RestoreAll()                        every painted square back to its original type
@@ -22,7 +25,9 @@
 --
 -- The typemap is NOT kept by the engine's save: repaint from Serialize's text after a load.
 -- A square remembers the type it had BEFORE ANY paint (`old`), however many paints overlap it, and
--- the number of holders (roads or rectangles) covering it, so restoring puts the original back.
+-- its holders (roads or rectangles) covering it, so restoring puts the original back. Where holders overlap, a CORE
+-- hold beats a SHOULDER hold (a junction's core never keeps a shoulder type); among holds of the same kind the latest
+-- paint wins. Removing a holder repaints the square for those left.
 --------------------------------------------------------------------------------
 
 local RoadPaint = {}
@@ -75,7 +80,9 @@ end
 
 -- Squares (list of {ix, iz}) whose centre is within `width`/2 of the polyline. At least half a
 -- diagonal of a square, so a thin strip leaves no gaps on a diagonal.
-function RoadPaint.StripCells(points, width)
+-- cell[3] is true for a SHOULDER cell when `shoulderw` (elmos, see ShoulderWidth) is given: its centre is further than
+-- reach - shoulderw from the polyline, i.e. in the outer `shoulderw` of the band.
+function RoadPaint.StripCells(points, width, shoulderw)
 	local reach = math.max((width or RoadPaint.ROAD_STEP) / 2, RoadPaint.ROAD_STEP * 0.71)
 	local minx, maxx, minz, maxz = math.huge, -math.huge, math.huge, -math.huge
 	for _, p in ipairs(points) do
@@ -86,20 +93,29 @@ function RoadPaint.StripCells(points, width)
 	for iz = math.max(math.floor((minz - reach) / RoadPaint.ROAD_STEP), 0), math.floor((maxz + reach) / RoadPaint.ROAD_STEP) do
 		for ix = math.max(math.floor((minx - reach) / RoadPaint.ROAD_STEP), 0), math.floor((maxx + reach) / RoadPaint.ROAD_STEP) do
 			local cx, cz = ix * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2, iz * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2
-			local near = false
+			local d = math.huge
 			if #points == 1 then
-				near = DistToSegment(cx, cz, points[1][1], points[1][2], points[1][1], points[1][2]) <= reach
+				d = DistToSegment(cx, cz, points[1][1], points[1][2], points[1][1], points[1][2])
 			end
 			for i = 1, #points - 1 do
-				if DistToSegment(cx, cz, points[i][1], points[i][2], points[i + 1][1], points[i + 1][2]) <= reach then
-					near = true
-					break
-				end
+				d = math.min(d, DistToSegment(cx, cz, points[i][1], points[i][2], points[i + 1][1], points[i + 1][2]))
 			end
-			if near then cells[#cells + 1] = { ix, iz } end
+			if d <= reach then cells[#cells + 1] = { ix, iz, shoulderw and d > reach - shoulderw or nil } end
 		end
 	end
 	return cells
+end
+
+-- The shoulder width really used for a band of `width` with a wanted `shoulderw` (elmos), or nil, reason.
+-- The rule: the core is never narrower than one typemap cell, so there are shoulders only if
+-- width - 2 x shoulderw >= one cell (with 16-elmo cells and a 16 shoulder: width >= 48 = three cells); a narrower road
+-- is all core (no shoulder), and the caller is told.
+function RoadPaint.ShoulderWidth(width, shoulderw)
+	if not shoulderw or shoulderw <= 0 then return nil, "no shoulder asked" end
+	if (width or 0) - 2 * shoulderw < RoadPaint.ROAD_STEP then
+		return nil, string.format("width %s is too narrow for 2 x %s shoulders and a core of at least one %d-elmo cell: all core", tostring(width), tostring(shoulderw), RoadPaint.ROAD_STEP)
+	end
+	return shoulderw
 end
 
 function RoadPaint.RectCells(x1, z1, x2, z2)
@@ -331,35 +347,68 @@ function RoadPaint.New(api)
 		end
 	end
 
-	local function Hold(cell, type_)
+	local function CellCentre(c)
+		return c.ix * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2, c.iz * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2
+	end
+
+	-- The type a square shows: the latest CORE hold's, else the latest shoulder's
+	local function Resolve(c)
+		local last
+		for i = #c.holds, 1, -1 do
+			local h = c.holds[i]
+			if not h.shoulder then return h.type end
+			last = last or h.type
+		end
+		return last
+	end
+
+	local function Hold(cell, type_, shoulder)
 		local ix, iz = cell[1], cell[2]
 		local key = iz * ROW + ix
 		local c = painted[key]
+		local hold = { type = type_, shoulder = shoulder and true or false }
 		local cx, cz = ix * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2, iz * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2
 		if not c then
 			local seen = P.ReadType(cx, cz)
 			local old = api.SetMapSquareTerrainType(cx, cz, type_)
 			if type(old) ~= "number" then old = seen end
 			if seen ~= nil and old ~= seen then P.mismatches = P.mismatches + 1 end
-			c = { ix = ix, iz = iz, old = old or 0, refs = 0 }
+			c = { ix = ix, iz = iz, old = old or 0, refs = 0, holds = {} }
 			painted[key] = c
 			count = count + 1
+			c.holds[1] = hold
+			c.type = type_
 		else
-			api.SetMapSquareTerrainType(cx, cz, type_) -- over a painted square: its old type is kept
+			c.holds[#c.holds + 1] = hold
+			local want = Resolve(c)
+			if want ~= c.type then api.SetMapSquareTerrainType(cx, cz, want) end -- over a painted square: its old type is kept
+			c.type = want -- what it shows (Reapply, Probe)
 		end
-		c.type = type_ -- what it was last painted as (Reapply, Probe)
-		c.refs = c.refs + 1
-		return key
+		c.refs = #c.holds
+		return key, hold
 	end
 
-	local function Release(key)
+	-- One holder lets go (`hold`; nil: the latest). The square shows what the rest hold, or its old type if none are left.
+	local function Release(key, hold)
 		local c = painted[key]
 		if not c then return end
-		c.refs = c.refs - 1
+		local at = #c.holds
+		if hold then
+			at = nil
+			for i, h in ipairs(c.holds) do if h == hold then at = i break end end
+			if not at then return end
+		end
+		table.remove(c.holds, at)
+		c.refs = #c.holds
+		local cx, cz = CellCentre(c)
 		if c.refs <= 0 then
-			api.SetMapSquareTerrainType(c.ix * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2, c.iz * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2, c.old)
+			api.SetMapSquareTerrainType(cx, cz, c.old)
 			painted[key] = nil
 			count = count - 1
+		else
+			local want = Resolve(c)
+			if want ~= c.type then api.SetMapSquareTerrainType(cx, cz, want) end
+			c.type = want
 		end
 	end
 
@@ -372,25 +421,37 @@ function RoadPaint.New(api)
 		return n
 	end
 
-	function P.AddRoad(points, width, type_)
+	-- shoulder: nil, or { type =, width = elmos } (width after RoadPaint.ShoulderWidth: a band too narrow has none).
+	-- Returns the id, the number of squares, and how many of them are shoulder (and the reason if none was made though asked).
+	function P.AddRoad(points, width, type_, shoulder)
 		type_ = type_ or RoadPaint.ROAD_TYPE
 		width = width or 24
 		local copy = {}
 		for i, p in ipairs(points) do copy[i] = { p[1], p[2] } end
-		local road = { points = copy, width = width, type = type_, keys = {} }
-		for _, cell in ipairs(RoadPaint.StripCells(copy, width)) do
-			road.keys[#road.keys + 1] = Hold(cell, type_)
+		local sw, why
+		if shoulder and shoulder.type then
+			sw, why = RoadPaint.ShoulderWidth(width, shoulder.width)
+		end
+		local road = { points = copy, width = width, type = type_, keys = {}, holds = {} }
+		if sw then road.shoulderType, road.shoulderWidth = shoulder.type, sw end
+		local shoulders = 0
+		for _, cell in ipairs(RoadPaint.StripCells(copy, width, sw)) do
+			local isShoulder = cell[3] and true or false
+			local key, hold = Hold(cell, isShoulder and shoulder.type or type_, isShoulder)
+			road.keys[#road.keys + 1] = key
+			road.holds[#road.holds + 1] = hold
+			if isShoulder then shoulders = shoulders + 1 end
 		end
 		local id = nextRoad
 		nextRoad = nextRoad + 1
 		roads[id] = road
-		return id, #road.keys
+		return id, #road.keys, shoulders, why
 	end
 
 	function P.RemoveRoad(id)
 		local road = roads[id]
 		if not road then return 0 end
-		for _, key in ipairs(road.keys) do Release(key) end
+		for i, key in ipairs(road.keys) do Release(key, road.holds[i]) end
 		roads[id] = nil
 		return #road.keys
 	end
@@ -401,8 +462,7 @@ function RoadPaint.New(api)
 			local key = cell[2] * ROW + cell[1]
 			local c = painted[key]
 			if c then
-				c.refs = 1 -- all holders go
-				Release(key)
+				while painted[key] do Release(key) end -- all holders go
 				n = n + 1
 			end
 		end
@@ -412,7 +472,8 @@ function RoadPaint.New(api)
 	function P.RestoreAll()
 		local n = 0
 		for key, c in pairs(painted) do
-			api.SetMapSquareTerrainType(c.ix * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2, c.iz * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2, c.old)
+			local cx, cz = CellCentre(c)
+			api.SetMapSquareTerrainType(cx, cz, c.old)
 			painted[key] = nil
 			n = n + 1
 		end
@@ -483,7 +544,8 @@ function RoadPaint.New(api)
 			local r = roads[id]
 			local pts = {}
 			for _, p in ipairs(r.points) do pts[#pts + 1] = string.format("%.2f,%.2f", p[1], p[2]) end
-			out[#out + 1] = string.format("{type=%d,width=%.2f,pts={%s}}", r.type, r.width, table.concat(pts, ","))
+			local cross = r.shoulderType and string.format(",st=%d,sw=%.2f", r.shoulderType, r.shoulderWidth) or "" -- (absent: no shoulder; old texts have none)
+		out[#out + 1] = string.format("{type=%d,width=%.2f%s,pts={%s}}", r.type, r.width, cross, table.concat(pts, ","))
 		end
 		return "{v=1,roads={" .. table.concat(out, ",") .. "}}"
 	end
@@ -504,7 +566,8 @@ function RoadPaint.New(api)
 			if type(r.pts) == "table" and #r.pts >= 2 and #r.pts % 2 == 0 then
 				local points = {}
 				for i = 1, #r.pts, 2 do points[#points + 1] = { r.pts[i], r.pts[i + 1] } end
-				P.AddRoad(points, tonumber(r.width), tonumber(r.type))
+				local st, sw = tonumber(r.st), tonumber(r.sw)
+				P.AddRoad(points, tonumber(r.width), tonumber(r.type), st and sw and { type = st, width = sw } or nil)
 				made = made + 1
 			end
 		end

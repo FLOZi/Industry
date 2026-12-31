@@ -299,6 +299,161 @@ test("a 16-elmo typemap: roads paint and restore cleanly (the engine's cell was 
 	for _, t in pairs(Cells(w)) do eq(t, 0, "restored") end
 end)
 
+-- the cross-section: a core and shoulders (typemap cell 16, as on Moro) -------------------------------------------------
+
+-- a 16-elmo-cell engine of our own (type 3 left of x = 400), and RoadPaint.ROAD_STEP = 16 while fn runs
+local function With16(fn)
+	local e = { cells = {}, speeds = {} }
+	local function k(x, z) return math.floor(z / 16) * 4096 + math.floor(x / 16) end
+	local function typeAt(x, z) return e.cells[k(x, z)] or (x < 400 and 3 or 0) end
+	e.typeAt = typeAt
+	e.api = {
+		SetMapSquareTerrainType = function(x, z, t) local o = typeAt(x, z); e.cells[k(x, z)] = t; return o end,
+		SetTerrainTypeData = function(i, a, b, c, d) e.speeds[i] = { a, b, c, d } end,
+		GetTerrainTypeData = function(i) return "t" .. i, 0, 1, 1, 1, 1, true end,
+		GetGroundInfo = function(x, z) local t = typeAt(x, z); return t, "t" .. t, 0, 0, 1, 1, 1, 1, true end,
+	}
+	local saved = RoadPaint.ROAD_STEP
+	RoadPaint.ROAD_STEP = 16
+	local ok, err = pcall(fn, e)
+	RoadPaint.ROAD_STEP = saved
+	if not ok then error(err, 0) end
+end
+local function Snapshot(e) local t = {} for k, v in pairs(e.cells) do t[k] = v end return t end
+local function Same(a, b) for k, v in pairs(a) do if b[k] ~= v then return false end end for k, v in pairs(b) do if a[k] ~= v then return false end end return true end
+
+test("shoulder grades: 202 (1.8 of the fast road) and 203 (1.25 of the track), slower than their cores, FASTEST unchanged", function()
+	local G = RoadPaint.GRADES
+	eq(G.BY_NAME.fast_shoulder.type, 202); eq(G.BY_NAME.track_shoulder.type, 203)
+	eq(G.SHOULDER_OF[201].type, 202); eq(G.SHOULDER_OF[200].type, 203)
+	eq(G.RATIO[202], 1.8); eq(G.RATIO[203], 1.25)
+	eq(G.FASTEST, 2.5)
+	truthy(math.abs(G.Speed(1.8) - 0.72) < 1e-12 and math.abs(G.Speed(1.25) - 0.5) < 1e-12)
+	eq(RoadPaint.SPEEDS[202], 1.8, "roadpaint reads the same table")
+	-- changing a shoulder's ratio: in place, only a shoulder, only between bare ground and its core
+	truthy(G.SetRatio("fast_shoulder", 1.4)); eq(RoadPaint.SPEEDS[202], 1.4); eq(G.FASTEST, 2.5)
+	for _, bad in ipairs({ 1, 0.5, 2.5, 3, 0 / 0, "x" }) do truthy(not G.SetRatio("fast_shoulder", bad), tostring(bad)) end
+	eq(RoadPaint.SPEEDS[202], 1.4, "a refused value changes nothing")
+	truthy(not G.SetRatio("fast", 2), "a core's ratio is not changeable")
+	truthy(not G.SetRatio("track_shoulder", 1.5), "a shoulder as fast as its core is refused")
+end)
+
+test("a 96-wide road with 16 shoulders: core inside (201), shoulder in the outer 16 (202), bare ground outside", function()
+	With16(function(e)
+		local P = RoadPaint.New(e.api)
+		local id, n, sh = P.AddRoad({ { 500, 1000 }, { 1100, 1000 } }, 96, 201, { type = 202, width = 16 })
+		for _, dz in ipairs({ -32, -16, 0, 16, 32 }) do eq(e.typeAt(800, 1000 + dz), 201, "core at " .. dz) end
+		for _, dz in ipairs({ -48, 48 }) do eq(e.typeAt(800, 1000 + dz), 202, "shoulder at " .. dz) end
+		for _, dz in ipairs({ -64, 64 }) do eq(e.typeAt(800, 1000 + dz), 0, "bare at " .. dz) end
+		truthy(sh > 0 and sh < n, "shoulder squares " .. sh .. " of " .. n)
+		local seen = 0
+		for _, c in pairs(P.painted) do if c.type == 202 then seen = seen + 1 end end
+		eq(seen, sh, "the count is the shoulder squares")
+		eq(P.Count(), n)
+	end)
+end)
+
+test("a road too narrow for a core of one cell between two shoulders has no shoulder, and says why", function()
+	With16(function(e)
+		local P = RoadPaint.New(e.api)
+		local id, n, sh, why = P.AddRoad({ { 500, 1000 }, { 1100, 1000 } }, 40, 201, { type = 202, width = 16 })
+		eq(sh, 0); truthy(why and why:find("too narrow", 1, true), tostring(why))
+		for _, c in pairs(P.painted) do eq(c.type, 201) end
+		local id2, n2, sh2 = P.AddRoad({ { 500, 1200 }, { 1100, 1200 } }, 48, 201, { type = 202, width = 16 }) -- exactly 3 cells
+		truthy(sh2 > 0, "48 = three cells has shoulders")
+		eq(e.typeAt(800, 1200), 201, "and a core")
+		eq(RoadPaint.ShoulderWidth(47, 16), nil); eq(RoadPaint.ShoulderWidth(48, 16), 16); eq(RoadPaint.ShoulderWidth(96, 0), nil)
+		-- no shoulder asked: exactly the old behaviour
+		local P2 = RoadPaint.New(e.api)
+		local _, m, s0 = P2.AddRoad({ { 500, 1400 }, { 1100, 1400 } }, 96, 201)
+		eq(s0, 0)
+	end)
+end)
+
+test("where two roads cross the core wins over a shoulder, whichever was painted first", function()
+	With16(function(e)
+		for order = 1, 2 do
+			local P = RoadPaint.New(e.api)
+			local A = { { 500, 1000 }, { 1100, 1000 } }  -- along x
+			local B = { { 800, 600 }, { 800, 1400 } }    -- along z, across A
+			local sa, sb = { type = 202, width = 16 }, { type = 202, width = 16 }
+			local ida, idb
+			if order == 1 then ida = P.AddRoad(A, 96, 201, sa); idb = P.AddRoad(B, 96, 201, sb)
+			else idb = P.AddRoad(B, 96, 201, sb); ida = P.AddRoad(A, 96, 201, sa) end
+			-- A's shoulder row (z 1048) inside B's core (|x - 800| <= 32): core
+			eq(e.typeAt(800, 1048), 201, "A's shoulder under B's core, order " .. order)
+			eq(e.typeAt(784, 1048), 201); eq(e.typeAt(816, 1048), 201)
+			-- B's shoulder column (x 848) inside A's core
+			eq(e.typeAt(848, 1000), 201, "B's shoulder inside A's core")
+			-- the two shoulders meeting at the corner stay a shoulder
+			eq(e.typeAt(848, 1048), 202, "corner of two shoulders")
+			-- no shoulder cell has a core neighbour on both sides inside the junction square
+			for dx = -32, 32, 16 do for dz = -32, 32, 16 do eq(e.typeAt(800 + dx, 1000 + dz), 201, "junction core " .. dx .. "," .. dz) end end
+			-- removing B repaints A's cell under it as A's shoulder
+			P.RemoveRoad(idb)
+			eq(e.typeAt(800, 1048), 202, "A's shoulder again, order " .. order)
+			eq(e.typeAt(800, 1000), 201)
+			eq(e.typeAt(800, 700), 0)
+			P.RemoveRoad(ida)
+			eq(P.Count(), 0)
+			for _, t in pairs(e.cells) do truthy(t == 3 or t == 0, "left " .. t) end
+		end
+	end)
+end)
+
+test("removing a shoulder road restores the old types, map's own types included, however the roads overlapped", function()
+	With16(function(e)
+		local P = RoadPaint.New(e.api)
+		local a = P.AddRoad({ { 300, 1000 }, { 700, 1000 } }, 96, 201, { type = 202, width = 16 }) -- over the type-3 border
+		local b = P.AddRoad({ { 500, 900 }, { 500, 1200 } }, 64, 200, { type = 203, width = 16 })
+		truthy(P.Count() > 20)
+		for _, c in pairs(P.painted) do truthy(c.old == 3 or c.old == 0, "old " .. tostring(c.old)) end
+		P.RemoveRoad(a); P.RemoveRoad(b)
+		eq(P.Count(), 0)
+		eq(e.typeAt(350, 1000), 3); eq(e.typeAt(450, 1048), 0)
+		for _, t in pairs(e.cells) do truthy(t == 3 or t == 0, "left " .. t) end
+		-- RestoreAll too
+		P.AddRoad({ { 300, 1000 }, { 700, 1000 } }, 96, 201, { type = 202, width = 16 })
+		P.RestoreAll()
+		for _, t in pairs(e.cells) do truthy(t == 3 or t == 0, "left after RestoreAll " .. t) end
+		-- Restore of a rectangle takes all holders, core and shoulder alike
+		P.AddRoad({ { 500, 1000 }, { 900, 1000 } }, 96, 201, { type = 202, width = 16 })
+		P.Restore(400, 900, 1000, 1100)
+		eq(P.Count(), 0)
+		for _, t in pairs(e.cells) do truthy(t == 3 or t == 0, "left after Restore " .. t) end
+	end)
+end)
+
+test("serialize keeps the cross-section; a fresh painter repaints the same squares; an old text has no shoulders; Reapply repaints them", function()
+	With16(function(e)
+		local P = RoadPaint.New(e.api)
+		P.AddRoad({ { 500, 1000 }, { 1100, 1000 }, { 1100, 1300 } }, 96, 201, { type = 202, width = 16 })
+		P.AddRoad({ { 500, 1600 }, { 900, 1600 } }, 64, 200) -- no shoulder
+		P.AddRoad({ { 500, 1800 }, { 900, 1800 } }, 64, 200, { type = 203, width = 16 })
+		local text = P.Serialize()
+		truthy(text:find("st=202", 1, true) and text:find("sw=16.00", 1, true) and text:find("st=203", 1, true), text)
+		eq(select(2, text:gsub("st=", "")), 2, "only the roads with a shoulder carry one")
+		local before, n = Snapshot(e), P.Count()
+		-- a load in the same session
+		eq(P.Deserialize(text), 3); eq(P.Count(), n); truthy(Same(before, Snapshot(e)))
+		eq(P.Serialize(), text)
+		-- a fresh game
+		With16(function(e2)
+			local Q = RoadPaint.New(e2.api)
+			eq(Q.Deserialize(text), 3); eq(Q.Count(), n); truthy(Same(before, Snapshot(e2)))
+		end)
+		-- the engine forgets the typemap: Reapply paints the shoulders as well
+		for k in pairs(e.cells) do e.cells[k] = nil end
+		eq(P.Reapply(), n)
+		truthy(Same(before, Snapshot(e)))
+		-- a text from before shoulders
+		local old = text:gsub(",st=%d+,sw=[%d%.]+", "")
+		truthy(not old:find("st="))
+		eq(P.Deserialize(old), 3)
+		for _, c in pairs(P.painted) do truthy(c.type ~= 202 and c.type ~= 203) end
+	end)
+end)
+
 test("DogLeg: the dog-leg has the requested length ratio, C over the midpoint, either side", function()
 	for _, ratio in ipairs({ 1.1, 1.25, 1.6, 2 }) do
 		for _, side in ipairs({ 1, -1 }) do

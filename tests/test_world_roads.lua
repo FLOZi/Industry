@@ -61,6 +61,31 @@ test("the ratios between road grades and bare ground are what they were (1.5 and
 	near(e.speeds[201][2] / e.speeds[0][2], 2.5)
 end)
 
+test("the shoulder grades (202, 203) are normalised too: 0.72 and 0.5, never above their cores, nothing above 1.0, 201 still exactly 1.0", function()
+	local e = Engine(MORO)
+	local r = RoadPaint.NormaliseSpeeds(e.api)
+	for c = 1, 4 do
+		near(e.speeds[202][c], 0.72, "fast shoulder class " .. c)
+		near(e.speeds[203][c], 0.5, "track shoulder class " .. c)
+		truthy(e.speeds[202][c] < e.speeds[201][c] and e.speeds[203][c] < e.speeds[200][c], "slower than the core")
+		truthy(e.speeds[202][c] > e.speeds[0][c] and e.speeds[203][c] > e.speeds[0][c], "faster than bare ground")
+	end
+	eq(e.max(), 1.0); eq(e.speeds[201][2], 1.0)
+	eq(#r.grades, 4, "the report lists four grades")
+	-- 202 and 203 are ours: not scaled as map types, not reported as map types
+	for _, t in ipairs(r.own) do truthy(t.type ~= 202 and t.type ~= 203) end
+	-- a changed shoulder ratio (the spike's shoulder=R) is normalised the same way, and FASTEST stays
+	local G = RoadPaint.GRADES
+	truthy(G.SetRatio("fast_shoulder", 1.4))
+	local e2 = Engine(MORO)
+	RoadPaint.NormaliseSpeeds(e2.api)
+	near(e2.speeds[202][2], 0.56); eq(e2.max(), 1.0); eq(G.FASTEST, 2.5)
+	-- run again on what it left: recognised (the shoulders count in that test)
+	truthy(RoadPaint.NormaliseSpeeds(e2.api).already)
+	e2.speeds[202] = { 1, 1, 1, 1 }
+	truthy(not RoadPaint.NormaliseSpeeds(e2.api).already, "a lost shoulder grade is not 'already'")
+end)
+
 test("the map's own types are scaled by the same factor: relative speeds kept, speed 0 stays 0, unnamed types too", function()
 	local e = Engine(MORO)
 	local r = RoadPaint.NormaliseSpeeds(e.api)
@@ -123,7 +148,7 @@ test("at Initialize the typemap is normalised before anything is painted, and on
 	near(w.terrainSpeeds[200][4], 0.6); eq(w.terrainSpeeds[201][1], 1.0)
 	local lines = Lines(w, "[industry] roads: normalised:")
 	eq(#lines, 1, "one line")
-	truthy(lines[1]:find("200 track 1.5 x -> 0.600", 1, true) and lines[1]:find("201 fast 2.5 x -> 1.000", 1, true), lines[1])
+	truthy(lines[1]:find("200 track 1.50 x -> 0.600", 1, true) and lines[1]:find("201 fast 2.50 x -> 1.000", 1, true), lines[1])
 	truthy(lines[1]:find("bare ground type 0 now 0.400", 1, true), lines[1])
 	truthy(lines[1]:find("Highest speed now 1.000", 1, true), lines[1])
 	eq(#Lines(w, "WARNING"), 0, "no warning for the plain case")
@@ -216,6 +241,13 @@ local function Painted(w, kind)
 	return n
 end
 
+local function ShoulderWorld()
+	local w = H.New({ terrainSpeeds = { [3] = { 0.5, 0.5, 0.8, 0.5 } } })
+	w.Start()
+	w.G.GG.Roads.Paint.AddRoad({ { 200, 200 }, { 600, 200 } }, 96, 201, { type = 202, width = 16 })
+	return w
+end
+
 local function RoadWorld()
 	local w = H.New({ terrainSpeeds = { [3] = { 0.5, 0.5, 0.8, 0.5 } } })
 	w.Start()
@@ -304,6 +336,59 @@ test("only the grades lost: they are set again and bare ground is not scaled twi
 	w.Step(29)
 	eq(#Lines(w, "WARNING the road grades"), 1)
 	near(w.terrainSpeeds[0][2], 0.4); near(w.terrainSpeeds[200][2], 0.6); eq(w.terrainSpeeds[201][2], 1.0)
+end)
+
+test("shoulders: set at Initialize, painted by AddRoad, and an engine restart heals the speeds AND repaints the shoulders", function()
+	local w = ShoulderWorld()
+	near(w.terrainSpeeds[202][2], 0.72); near(w.terrainSpeeds[203][2], 0.5); eq(w.terrainSpeeds[201][2], 1.0)
+	local core, shoulder = Painted(w, 201), Painted(w, 202)
+	truthy(core > 20 and shoulder > 10, core .. " core, " .. shoulder .. " shoulder")
+	w.Step(1)
+	Restart(w, { [3] = { 0.5, 0.5, 0.8, 0.5 } })
+	eq(Painted(w, 202), 0)
+	w.Step(29)
+	eq(#Lines(w, "normalising again"), 1)
+	near(w.terrainSpeeds[0][2], 0.4); near(w.terrainSpeeds[202][2], 0.72); near(w.terrainSpeeds[203][2], 0.5); eq(w.terrainSpeeds[201][2], 1.0)
+	eq(Painted(w, 201), core, "the core painted again"); eq(Painted(w, 202), shoulder, "and the shoulders")
+	for _, s in pairs(w.terrainSpeeds) do for c = 1, 4 do truthy(s[c] <= 1.0, "no speed above 1.0") end end
+end)
+
+test("shoulders: only the typemap lost -> repainted with shoulders; only a shoulder grade lost -> set again", function()
+	local w = ShoulderWorld()
+	w.Step(1)
+	local core, shoulder = Painted(w, 201), Painted(w, 202)
+	for k in pairs(w.terrain) do w.terrain[k] = nil end
+	w.Step(29)
+	eq(#Lines(w, "WARNING the typemap lost the roads"), 1)
+	eq(Painted(w, 201), core); eq(Painted(w, 202), shoulder)
+	w.terrainSpeeds[202] = { 1, 1, 1, 1 } -- the grades heal also checks the shoulders
+	w.Step(30)
+	eq(#Lines(w, "WARNING the road grades"), 1)
+	near(w.terrainSpeeds[202][2], 0.72); near(w.terrainSpeeds[0][2], 0.4)
+end)
+
+test("shoulders: a ratio changed through GG.Roads.Grades is what the heal sets again (one table, one source)", function()
+	local w = ShoulderWorld()
+	w.Step(1)
+	local G = w.G.GG.Roads.Grades
+	truthy(G and G.SetRatio, "the gadget exposes its grades")
+	truthy(G.SetRatio("fast_shoulder", 1.4))
+	-- (the spike also sets the engine's speed: ratio / FASTEST)
+	w.terrainSpeeds[202] = { G.Speed(1.4), G.Speed(1.4), G.Speed(1.4), G.Speed(1.4) }
+	w.Step(30)
+	eq(#Lines(w, "WARNING the road grades"), 0, "no heal: the new ratio is the right one")
+	w.terrainSpeeds[202] = { 1, 1, 1, 1 }
+	w.Step(30)
+	near(w.terrainSpeeds[202][2], 0.56, "set again to the changed ratio, not the default 0.72")
+	eq(G.FASTEST, 2.5)
+end)
+
+test("Shutdown puts the shoulder grades' speeds and the shoulder cells back", function()
+	local w = ShoulderWorld()
+	w.Step(1)
+	Gadget(w, "world_roads.lua"):Shutdown()
+	eq(w.terrainSpeeds[202][2], 1); eq(w.terrainSpeeds[203][2], 1)
+	eq(Painted(w, 201), 0); eq(Painted(w, 202), 0)
 end)
 
 test("bare ground at some other speed: warned once, left alone", function()
