@@ -24,7 +24,16 @@ loading saves from older versions for now.
 Jams ("got nowhere") and slow deliveries, 31 Dec (read from three infologs; none of it seen in the engine yet):
 - [ ] The east cottage stood on a 22-34 degree hillside (folk climb 17), so its folk could never leave: `game_setup.lua` now
       moves a cottage to the nearest level spot, and says so (`[industry] start: ...`). Look for the move, and for no jam at (9636, 1794).
-- [ ] Still unexplained: folk by the first cottage (9195-9215, 1696-1724) and at the mill's west edge (8973, 1811). Their
+- [ ] The mill's jam at (8973, 1811) explained (31 Dec, from the map's heights; the engine's own slopes there, s28 with s39 and s49 beyond, are
+      not the map's 11): HYPOTHESIS, not confirmed: a building that is not `levelGround = false` flattens the ground under its footprint and
+      leaves a bank round it. The mill (128 x 144) was meant for a 10 degree hillside (33 elmos of height under it). `game_setup.lua` now puts
+      the mill, the bakehouse and the cottages where the ground under them varies by 6 elmos or less (on Moro: mill (9040, 1784) -> (9136, 1944),
+      bakehouse (9392, 1660) -> (9208, 1768), first cottage (9232, 1656) -> (9312, 1944); the field, gate (8920, 1800), and the other two cottages stay).
+      Look for the `[industry] start: the mill meant for ...` lines and for `start check: mill / bakehouse` (ground varies by <= 6, four walkable sides),
+      and for no jam at (8973, 1811) or by the first cottage (9195-9215, 1696-1724, which was probably the same thing).
+      And `cmd_deliver.lua`: a target whose middle folk cannot stand on is gone to at a spot 12 elmos off its edge (radius 5): a stuck report should no longer say goalRadius 37 with the goal inside a footprint.
+      A building the player places on a slope is not covered: it is flattened too (same hypothesis), with banks round it.
+- [ ] Still unexplained: folk by the first cottage (9195-9215, 1696-1724). Their
       `[industry]   stuck:` lines (ground, features, buildings, move data, path) say what is there; `start check:` lines say whether each cottage's folk can walk to the yard.
 - "slow delivery" counted as slow any trip over 2400 frames; the starving walk at 0.7 (12.6 of 18 elmos a second), so long hauls qualified. It now only reports folk who were not walking.
 
