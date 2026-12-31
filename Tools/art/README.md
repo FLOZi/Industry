@@ -25,6 +25,7 @@ of `out/`, so empty it first if there are things in it that you do not want.
 | `cottage/` | `res_cottage`. `build.py` needs the Rhino file; then run `chimneys.py` (it adds the mouths of the chimney pots, for smoke) |
 | `windmill/` | `post_mill`. `build.py` needs the Rhino file; then run `pushers.py` (it adds to the model where folk stand to push the tail). `plate.py` reads the model from the game. `sheet.py` to see it pushed (`--film` too) |
 | `yard/` | `log_buildersyard`, and `ground.py` its mud |
+| `town/` | `atlas.py`: puts the cottage's and bakehouse's sheets together as `town_stone.png`. Run it after building either |
 | `bakehouse/` | `communal_bakehouse`: **the best one to copy for a new building** |
 | `timber/` | The timber yard, on one picture: `woodmans_shelter`, `saw_pit`, `log_stack` and `drying_shed`. `plate.py` their ground, `sheet.py` to see the first two with folk (`--film` too), `stores.py` the others, `firewood.py` the shelter's firewood, `woodstore.py` the wood store |
 | `trees/` | The trees: `paint_leaves.py`, then `grow.py` (all the models, in `out/Objects3d/trees`, and `LuaRules/Configs/trees.lua`), `sheet.py` to see them |

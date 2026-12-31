@@ -35,7 +35,7 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   - texture 2: red glows, green is metalness, blue is roughness (0 is polished: stone and wood
     want about 225 of 255), and alpha below half is a hole.
   - normal map (optional): name it in the unitdef's customParams, for example
-    `normaltex = "unittextures/res_cottage_normal.png"`. Green is up in the picture (the OpenGL
+    `normaltex = "unittextures/town_stone_normal.png"`. Green is up in the picture (the OpenGL
     way), and it is best not to mirror the texture on the model: the shader ignores that, and lights the bumps
     from the wrong side.
 - **Ground plate** (every new building should have one): `buildingGroundDecalType` is a picture in `UnitTextures/` with
@@ -107,6 +107,9 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
 
 - `smoke` is an empty piece at the mouth of the chimney. `Scripts/Bakehouse.lua` lets puffs of
   `effects/chimney_smoke.lua` out there while it is baking. Any chimney can use the same.
+- The cottage and bakehouse share one 2048 x 2048 sheet, `town_stone.png`: the cottage has the top left quarter and the bakehouse
+  the top right, and the bottom half is free for their options and variations. Their scripts still make a sheet each;
+  `Tools/art/town/atlas.py` puts them together and points the models there.
 - The cottage has `smoke1` to `smoke4`, one for each pot, and `Scripts/Cottage.lua` smokes from one of them while the hearth
   is lit. `settlement.lua` tells it which fuel is burning (`SetFire`), and `SMOKES` there says which effect that has:
   only `effects/hearth_smoke.lua` so far, for wood. For coal, add a darker one.

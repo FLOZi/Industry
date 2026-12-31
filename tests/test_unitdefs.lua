@@ -132,7 +132,7 @@ for name, size in pairs({ cottage = { 6, 3 }, terrace = { 4, 6 } }) do
 		local data = f:read("*a")
 		f:close()
 		if name == "cottage" then
-			for _, texture in ipairs({ "res_cottage.png", "res_cottage2.png" }) do
+			for _, texture in ipairs({ "town_stone.png", "town_stone2.png" }) do
 				check(data:find(texture, 1, true), "the cottage uses " .. texture)
 				local t = io.open("UnitTextures/" .. texture, "rb")
 				check(t ~= nil, texture .. " exists")
@@ -362,7 +362,7 @@ do
 	local data = f and f:read("*a") or ""
 	if f then f:close() end
 	check(def.objectname == "building/communal_bakehouse.s3o" and #data > 0, "the bakehouse has its own model")
-	for _, texture in ipairs({ "communal_bakehouse.png", "communal_bakehouse2.png" }) do
+	for _, texture in ipairs({ "town_stone.png", "town_stone2.png" }) do
 		check(data:find(texture, 1, true), "the bakehouse uses " .. texture)
 		local t = io.open("UnitTextures/" .. texture, "rb")
 		check(t ~= nil, texture .. " exists")
