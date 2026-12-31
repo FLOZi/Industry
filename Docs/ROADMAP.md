@@ -198,6 +198,11 @@ and paste the chat/infolog lines back:
       anchor at 15.2 s, so the max speed was already fixed. `detour fast` (2.5): PARTLY, 767 vs 1037 frames, drift 73% of the
       offset vs 46% control, came within 76 elmos of C: the pathfinder does react to a big advantage, only biased.
       Next: keep every speed <= the map's own maximum (1.0) by scaling ground DOWN (x0.667) and the folk up (x1.5)']
+      QTPFS (set in modrules.lua; the log's "HAPFS" label is wrong there): 1.25 and 1.6 straight too (949 vs 967,
+      983 vs 998 frames, drift ~0), anchor irrelevant; `fast` road run 942 frames = bare-ground speed, i.e. straight, the
+      control run was cut off. CAVEAT, all runs above: the folk were spawned and ordered on the frame the road was
+      painted, before either pathfinder had seen the change, so NO verdict so far is valid. Fixed: the detour now waits
+      450 frames after painting and after removing the road before spawning. REDO the whole matrix (HAPFS and QTPFS).
 - [ ] `/luarules ind_road_paint x1 z1 x2 z2 [width] [fast]`, then `/luarules ind_road_clear`: (6) the squares come back
       (probe again: "reads type ... again"), and with a road painted, `ind_save` then `ind_load` (and the engine's
       /save and a load) repaints it from the saved polylines (the engine does not keep typemap changes)

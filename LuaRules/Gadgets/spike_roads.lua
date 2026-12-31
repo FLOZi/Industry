@@ -474,16 +474,28 @@ local function SpeedOf(f)
 end
 
 -- detour: one folk at a time, A -> B, first over the dog-leg road, then (road removed) over bare ground
+local function DetourSpawn(e)
+	e.phaseStart = Spring.GetGameFrame()
+	local f = NewFolk(e.phase, e.a, e.b)
+	if not f then return false end
+	f.samples, f.maxSide, f.maxFromAB, f.maxFromPath, f.minToC = 0, 0, 0, 0, math.huge
+	e.maxSpeed = e.maxSpeed or SpeedOf(f)
+	e.folk = { f }
+	e.cur = f
+	return true
+end
+
+-- The pathfinders learn of a typemap change over the following frames (HAPFS refreshes its coarse estimators block
+-- by block, QTPFS re-tessellates in a queue), so a folk ordered on the frame of the paint (or of the removal) plans
+-- against the OLD ground. Wait SETTLE frames between changing the road and spawning the folk.
+local SETTLE = 450
 local function DetourPhaseStart(e, phase)
 	e.phase, e.phaseStart = phase, Spring.GetGameFrame()
 	if phase == "road" then
 		e.roadId, e.squares = Paint.AddRoad({ e.a, e.geom.c, e.b }, ROAD_WIDTH, e.roadType)
 	end
-	local f = NewFolk(phase, e.a, e.b)
-	if not f then return false end
-	f.samples, f.maxSide, f.maxFromAB, f.maxFromPath, f.minToC = 0, 0, 0, 0, math.huge
-	e.folk = { f }
-	e.cur = f
+	e.cur = nil
+	e.settleUntil = Spring.GetGameFrame() + SETTLE
 	return true
 end
 
@@ -500,6 +512,16 @@ local function DetourSample(e, f)
 end
 
 local function TickDetour(e, frame)
+	if e.settleUntil then
+		if frame < e.settleUntil then return end
+		e.settleUntil = nil
+		if not DetourSpawn(e) then
+			Reply(e.playerID, "detour: could not create the " .. e.phase .. " folk")
+			e.folk = {}
+			return Finish(e)
+		end
+		return
+	end
 	local f = e.cur
 	local t = frame - e.phaseStart
 	if f.id and Spring.ValidUnitID(f.id) then
@@ -678,9 +700,9 @@ commands.detour = function(playerID, words)
 		if e.roadId then Paint.RemoveRoad(e.roadId) end
 		return Reply(playerID, "could not create the folk")
 	end
-	e.maxSpeed = SpeedOf(e.cur)
 	Reply(playerID, string.format("detour: ratio %.2f, pathfinder %s, anchor %s, road type %d (speed %s); AB %.0f elmos, dog-leg via C (%.0f, %.0f) %.0f elmos long, offset %.0f; road of %d squares (width %d) painted A-C-B; folk ordered A -> B. Then the same with no road. %s",
 		ratio, PathfinderText(), AnchorState(), e.roadType, tostring(e.roadSpeed), e.geom.len, e.geom.c[1], e.geom.c[2], e.geom.path, e.geom.h, e.squares, ROAD_WIDTH, note or ""))
+	Reply(playerID, string.format("detour: folk spawn %d frames after each change of the road (the pathfinders catch up with a typemap change over the next frames)", SETTLE))
 	active[#active + 1] = e
 end
 

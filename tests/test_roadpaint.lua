@@ -333,9 +333,11 @@ for _, cmd in ipairs({ "detour", "detour ratio=1.6", "detour ratio 1.25 1000 200
 		local mid = 0
 		for _, t in pairs(Cells(w)) do if t == 200 then mid = mid + 1 end end
 		truthy(mid > 50, "road painted in phase 1: " .. mid)
+		eq(Fresh(w, base), 0, "no folk until the pathfinders have had time to see the road")
+		w.Step(460)
 		eq(Fresh(w, base), 1)
 		local n = 0
-		while n < 3000 and not table.concat(w.replies, "\n"):find("detour verdict") do w.Step(10) n = n + 10 end
+		while n < 6000 and not table.concat(w.replies, "\n"):find("detour verdict") do w.Step(10) n = n + 10 end
 		text = table.concat(w.replies, "\n")
 		truthy(text:find("road run done"), "phase 2 started: " .. text)
 		truthy(text:find("detour over"), text)
