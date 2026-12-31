@@ -207,6 +207,9 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
+- [ ] Clay pits (a new one: holes there already keep their shape): brown, darker at the bottom, with a bank of spoil along the downhill
+      side; the picture sits on the hole and the bank is where the picture has it; mostly deeper than before (`ind_dig 80`)
+- [ ] Folk still walk in and out of them on every side, over the bank too
 - [x] Placing a brick press shows the clay, a ring for its markers' reach, and says whether there is clay in it
 - [x] The clay pit: marked out like a coppice (outline seen with the press or a marker selected); nothing else can be built on it
 - [x] Folk dig in several places; the ground goes down smoothly (`ind_dig 20`, a few times, to hurry it), with bare clay in the

@@ -250,3 +250,8 @@ like the last grown older.
 ## Not yet decided
 
 - How the firewood a warehouse holds is to be seen (it is not yet). At the shelter there is a faggot for each bundle, `faggot1` to `faggot30`.
+
+## Clay pits
+
+The ground of each hole is `UnitTextures/clay_hole.png`, made by `Tools/art/claypit/hole.py`: a Lua decal (`production_works_bricks.lua`) that grows with
+the hole, and is turned so that the right of the picture lies on the bank of spoil. The shape of the ground is in `LuaRules/Includes/claypit.lua`.

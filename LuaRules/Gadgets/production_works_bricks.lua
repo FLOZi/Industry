@@ -41,7 +41,7 @@ end
 -- Fields that hold oids:  brickpress markers[i] (production_areas.lua)
 --
 -- To unsynced:
---   ClayHole      number, x, z, radius   how it is now
+--   ClayHole      number, x, z, radius, dx, dz   how it is now, and the way its bank faces
 --   ClayHoleGone  number
 --------------------------------------------------------------------------------
 
@@ -131,19 +131,6 @@ local function Gentle(x, z)
 	return y >= MIN_NORMAL_Y
 end
 
--- The steepest that the ground was to begin with, over a hole's worth of it
-local function Slope(x, z, radius)
-	local steepest, step = 0, 16
-	local Height = Spring.GetGroundOrigHeight
-	for px = x - radius, x + radius, step do
-		for pz = z - radius, z + radius, step do
-			local dx, dz = (Height(px + step, pz) - Height(px, pz)) / step, (Height(px, pz + step) - Height(px, pz)) / step
-			steepest = math.max(steepest, math.sqrt(dx * dx + dz * dz))
-		end
-	end
-	return steepest
-end
-
 local function Clay(x, z) return GG.Geology.Richness("clay", x, z) end
 
 -- The markers have changed: keeps the holes that are still inside, lets go of the others, and finds places for more
@@ -169,7 +156,7 @@ Press.Form = function(self)
 		local all = {}
 		EachHole(function(hole) all[#all + 1] = hole end)
 		for _, hole in ipairs(ClayPit.Place({ outline = self.outline, holes = all, things = Things(self.outline), richness = Clay,
-			height = Spring.GetGroundOrigHeight, gentle = Gentle, slope = Slope, x = self.xyz[1], z = self.xyz[3], most = ClayPit.MOST - #mine })) do
+			height = Spring.GetGroundOrigHeight, gentle = Gentle, x = self.xyz[1], z = self.xyz[3], most = ClayPit.MOST - #mine })) do
 			mine[#mine + 1] = hole
 		end
 	end
@@ -509,28 +496,30 @@ local shaped = {} -- shaped[hole] = { stage, number: what unsynced knows it by }
 local nextNumber = 1
 local claims = {} -- claims[name] = what the claim on the building mask was made for
 
--- The heights of the ground over the hole, as HeightAt(distance from the middle, how high it was) has them
+-- The heights of the ground over the hole and its bank, as HeightAt(x, z, how high it was) has them
 local function SetGround(hole, HeightAt)
+	local outer = ClayPit.Outer(hole)
 	Spring.SetHeightMapFunc(function()
-		for x = math.ceil((hole.x - hole.radius) / SQUARE) * SQUARE, hole.x + hole.radius, SQUARE do
-			for z = math.ceil((hole.z - hole.radius) / SQUARE) * SQUARE, hole.z + hole.radius, SQUARE do
-				local distance = math.sqrt(Distance2(x, z, hole.x, hole.z))
-				if distance < hole.radius then
-					Spring.SetHeightMap(x, z, HeightAt(distance, Spring.GetGroundOrigHeight(x, z)))
+		for x = math.ceil((outer.x - outer.radius) / SQUARE) * SQUARE, outer.x + outer.radius, SQUARE do
+			for z = math.ceil((outer.z - outer.radius) / SQUARE) * SQUARE, outer.z + outer.radius, SQUARE do
+				if Distance2(x, z, outer.x, outer.z) < outer.radius ^ 2 then
+					Spring.SetHeightMap(x, z, HeightAt(x, z, Spring.GetGroundOrigHeight(x, z)))
 				end
 			end
 		end
 	end)
 end
 
+local function AsItWas(_, _, height) return height end
+
 local function FillIn(hole)
-	SetGround(hole, function(_, height) return height end)
+	SetGround(hole, AsItWas)
 	SendToUnsynced("ClayHoleGone", shaped[hole].number)
 	shaped[hole] = nil
 end
 
 local function Dig(hole)
-	SetGround(hole, function(distance, height) return height - ClayPit.Dip(hole, distance) end)
+	SetGround(hole, function(x, z, height) return ClayPit.Ground(hole, x, z, height) end)
 	local is = shaped[hole]
 	if not is then
 		is = { number = nextNumber }
@@ -538,7 +527,8 @@ local function Dig(hole)
 		shaped[hole] = is
 	end
 	is.stage = ClayPit.Stage(hole)
-	SendToUnsynced("ClayHole", is.number, hole.x, hole.z, (ClayPit.Size(hole)))
+	local bank = hole.bank or { 1, 0 }
+	SendToUnsynced("ClayHole", is.number, hole.x, hole.z, (ClayPit.Size(hole)), bank[1], bank[2])
 end
 
 local function ClaimGround()
@@ -556,8 +546,9 @@ local function ClaimGround()
 		elseif obj.type == "oldpits" and #obj.holes > 0 then
 			local xs, zs, size = {}, {}, GG.BuildingMask.SQUARE
 			for _, hole in ipairs(obj.holes) do
-				for sx = math.floor((hole.x - hole.radius) / size), math.floor((hole.x + hole.radius) / size) do
-					for sz = math.floor((hole.z - hole.radius) / size), math.floor((hole.z + hole.radius) / size) do
+				local outer = ClayPit.Outer(hole)
+				for sx = math.floor((outer.x - outer.radius) / size), math.floor((outer.x + outer.radius) / size) do
+					for sz = math.floor((outer.z - outer.radius) / size), math.floor((outer.z + outer.radius) / size) do
 						xs[#xs + 1], zs[#zs + 1] = sx, sz
 					end
 				end
@@ -601,7 +592,7 @@ function gadget:Initialize()
 end
 
 function gadget:Shutdown()
-	for hole in pairs(shaped) do SetGround(hole, function(_, height) return height end) end
+	for hole in pairs(shaped) do SetGround(hole, AsItWas) end
 end
 
 -- After a load by the engine, which brings back all that synced Lua knew (`shaped` too), but not the pictures on the ground,
@@ -611,7 +602,7 @@ local function Afresh()
 	for hole in pairs(shaped) do holes[#holes + 1] = hole end
 	table.sort(holes, function(a, b) return shaped[a].number < shaped[b].number end)
 	for _, hole in ipairs(holes) do
-		SetGround(hole, function(_, height) return height end)
+		SetGround(hole, AsItWas)
 		shaped[hole].stage = nil
 	end
 	Sweep()
@@ -624,9 +615,10 @@ GG.ClayPits = {
 	InWay = function(x, z, half)
 		local found = false
 		EachHole(function(hole)
-			local dx = math.max(math.abs(x - hole.x) - half[1], 0)
-			local dz = math.max(math.abs(z - hole.z) - half[2], 0)
-			found = found or dx * dx + dz * dz < hole.radius ^ 2
+			local outer = ClayPit.Outer(hole)
+			local dx = math.max(math.abs(x - outer.x) - half[1], 0)
+			local dz = math.max(math.abs(z - outer.z) - half[2], 0)
+			found = found or dx * dx + dz * dz < outer.radius ^ 2
 		end)
 		return found
 	end,
@@ -651,22 +643,21 @@ GG.ClayPits = {
 else
 --UNSYNCED
 
--- Bare clay in the bottom of each hole. As in gfx_fields.lua, decals that are done with are hidden and used again: the engine
+-- Bare clay in each hole and on its bank. As in gfx_fields.lua, decals that are done with are hidden and used again: the engine
 -- can go on showing one that has been destroyed
-local TEXTURE = "maindecal_4" -- unittextures/scrub_patch.png: the fourth in graphics.decals in gamedata/resources.lua
-local TINT = { 0.95, 0.62, 0.42 } -- 0.5 leaves the picture as it is
-local WIDER = 1.25 -- than the hole, as its edge is faded
+local TEXTURE = "maindecal_6" -- unittextures/clay_hole.png: the sixth in graphics.decals in GameData/Resources.lua
+local WIDER = 1.55 -- than the hole: the picture has the hole in its middle, and the bank to the right (Tools/art/claypit/hole.py)
 local HEIGHT_SPARE = 45
 
 local decals, spare = {}, {}
 local failed = false
 
-local function OnHole(_, number, x, z, radius)
+local function OnHole(_, number, x, z, radius, dx, dz)
 	if failed then return end
 	local id = decals[number] or table.remove(spare) or Spring.CreateGroundDecal()
 	if not id then return end -- ground decals are turned off
 	if not decals[number] and not Spring.SetGroundDecalTexture(id, TEXTURE, true) then
-		Spring.Echo("[brickworks] can't draw the clay: scrub_patch.png is not in the decal atlas")
+		Spring.Echo("[brickworks] can't draw the clay: clay_hole.png is not in the decal atlas")
 		Spring.DestroyGroundDecal(id)
 		failed = true
 		return
@@ -681,9 +672,11 @@ local function OnHole(_, number, x, z, radius)
 		end
 	end
 	Spring.SetGroundDecalNormal(id, 0, 1, 0)
-	Spring.SetGroundDecalQuadPosAndHeight(id, x - half, z - half, x + half, z - half, x + half, z + half, x - half, z + half, high - low + HEIGHT_SPARE)
+	-- its corners, turned so that the right of the picture is the way the bank faces
+	local ax, az, bx, bz = dx * half, dz * half, -dz * half, dx * half
+	Spring.SetGroundDecalQuadPosAndHeight(id, x - ax - bx, z - az - bz, x + ax - bx, z + az - bz, x + ax + bx, z + az + bz, x - ax + bx, z - az + bz, high - low + HEIGHT_SPARE)
 	Spring.SetGroundDecalTextureParams(id, 2 * half, 0) -- the whole picture, once
-	Spring.SetGroundDecalTint(id, TINT[1], TINT[2], TINT[3], 0.5)
+	Spring.SetGroundDecalTint(id, 0.5, 0.5, 0.5, 0.5) -- as it is
 	Spring.SetGroundDecalAlpha(id, 1, 0)
 end
 

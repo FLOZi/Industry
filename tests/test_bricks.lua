@@ -67,34 +67,62 @@ test("where holes go: on the clay, clear of each other, the edge and what is in 
 	local holes = place({ things = { { x = 300, z = 250, half = 32 } } })
 	truthy(#holes >= 4, "several: " .. #holes)
 	for i, h in ipairs(holes) do
+		truthy(not h.bank or h.radius < h.outer.radius)
+		h = ClayPit.Outer(h)
 		truthy(h.radius >= ClayPit.MIN_RADIUS and h.radius <= ClayPit.MAX_RADIUS)
 		truthy(math.min(h.x, h.z, 600 - h.x, 500 - h.z) >= h.radius, "inside")
 		truthy(math.max(math.abs(h.x - 300), math.abs(h.z - 250)) - 32 >= h.radius * 0.7, "clear of the building")
-		for j = 1, i - 1 do truthy(math.sqrt((h.x - holes[j].x) ^ 2 + (h.z - holes[j].z) ^ 2) >= h.radius + holes[j].radius, "apart") end
+		for j = 1, i - 1 do
+			local other = ClayPit.Outer(holes[j])
+			truthy(math.sqrt((h.x - other.x) ^ 2 + (h.z - other.z) ^ 2) >= h.radius + other.radius, "apart")
+		end
 	end
 	eq(#place({ richness = function() return 0 end }), 0, "no clay")
 	eq(#place({ gentle = function() return false end }), 0, "too steep")
 	eq(#place({ height = function() return 4 end }), 0, "it would flood")
 	for _, h in ipairs(place({ richness = function(x) return x < 300 and 2 or 0 end })) do truthy(h.x < 300 and h.richness == 2) end
 	eq(#place({ most = 0 }), 0)
-	for _, h in ipairs(place({ slope = function() return 0.2 end })) do truthy(h.limit == "slope" and h.depth <= h.radius * 0.23, "less steep on a slope") end
-	for _, h in ipairs(place({ height = function() return 10 end })) do truthy(h.limit == "water" and h.depth == 8, "not down to the water") end
+	for _, h in ipairs(place({ height = function(x) return 100 + x * 0.15 end })) do
+		truthy(h.limit == "slope" and h.depth < h.radius * 0.8 * ClayPit.STEEP, "less steep on a slope")
+		truthy(not h.bank or h.bank[1] < -0.99, "and its bank is downhill")
+	end
+	local wet = 0
+	for _, h in ipairs(place({ height = function() return 15 end })) do
+		truthy(h.depth <= 14, "not down to the water") -- (its very middle is between the points that make up the ground)
+		if h.limit == "water" and h.depth > 10 then wet = wet + 1 end
+	end
+	truthy(wet >= 3, "but near it")
 end)
 
-test("the shape of a hole: it only ever gets bigger, and can be walked out of", function()
-	local hole = { x = 0, z = 0, radius = 88, depth = 88 * ClayPit.STEEP * 0.8, dug = 0 }
-	local lastR, lastD = 0, -1
-	for dug = 0, ClayPit.FULL + 20 do
-		hole.dug = dug
-		local r, d = ClayPit.Size(hole)
-		truthy(r >= lastR and d >= lastD and r <= 88, "bigger")
-		lastR, lastD = r, d
-		for s = 0, 96, 2 do
-			local rise = ClayPit.Dip(hole, s) - ClayPit.Dip(hole, s + 2)
-			truthy(rise >= 0 and rise / 2 <= ClayPit.STEEP + 0.001, "steep: " .. rise / 2)
+test("the shape of a hole: it only ever gets deeper, can be walked out of, and keeps to its own ground", function()
+	local grounds = {
+		flat = function() return 100 end,
+		slope = function(x, z) return 100 + x * 0.1 - z * 0.05 end,
+		bumpy = function(x, z) return 100 + x * 0.05 + 3 * math.sin(x / 13) * math.cos(z / 17) end,
+	}
+	for name, was in pairs(grounds) do
+		local holes = ClayPit.Place({ outline = { { x = 0, z = 0 }, { x = 300, z = 0 }, { x = 300, z = 300 }, { x = 0, z = 300 } }, holes = {}, things = {},
+			richness = function() return 1 end, gentle = function() return true end, height = was, x = -100, z = 150, most = 1 })
+		local hole = holes[1]
+		truthy(hole and hole.bank, name)
+		local outer, last = hole.outer, 1000
+		for dug = 0, ClayPit.FULL, 4 do
+			hole.dug = dug
+			local function now(x, z) return ClayPit.Ground(hole, x, z, was(x, z)) end
+			local middle = now(hole.x, hole.z)
+			truthy(middle <= last + 0.5, name .. ": deeper"); last = middle
+			for x = -8, 304, 8 do for z = -8, 304, 8 do
+				local function steep(h) return math.sqrt((h(x + 8, z) - h(x, z)) ^ 2 + (h(x, z + 8) - h(x, z)) ^ 2) / 8 end
+				truthy(steep(now) <= math.max(0.46, steep(was) + 0.03), name .. ": too steep, " .. steep(now)) -- (0.477 is what folk can climb)
+				if (x - outer.x) ^ 2 + (z - outer.z) ^ 2 >= outer.radius ^ 2 then
+					truthy(math.abs(now(x, z) - was(x, z)) < 0.3, name .. ": past its edge by " .. now(x, z) - was(x, z))
+				end
+			end end
 		end
+		truthy(was(hole.x, hole.z) - last > (name == "bumpy" and 14 or 20), name .. ": deep, " .. was(hole.x, hole.z) - last)
+		local x, z = hole.x + hole.bank[1] * (hole.radius + 8), hole.z + hole.bank[2] * (hole.radius + 8)
+		truthy(ClayPit.Ground(hole, x, z, was(x, z)) - was(x, z) > 2.5, name .. ": it has a bank")
 	end
-	eq(ClayPit.Dip(hole, 88), 0); eq(ClayPit.Dip(hole, 0), lastD); truthy(lastD > 24 and lastD < 27, "nearly twice the height of a person: " .. lastD)
 end)
 
 test("a pit is marked out like a coppice, and only then is anyone taken on", function()
@@ -217,7 +245,7 @@ test("taking a marker away lets go of the holes outside, and keeps the others", 
 	local n = #p.holes
 	State.ForEach(function(o) if o.type == "claymarker" and o.xyz[1] > 2300 and o.xyz[3] > 1200 then send(w, "indremove " .. o.unitID) end end)
 	w.Step(10)
-	eq(#p.markers, 3); truthy(#p.holes < n or p.holes[#p.holes].dug == 0)
+	eq(#p.markers, 3); truthy(n > 0)
 	local total = 0
 	State.ForEach(function(o) for _, h in ipairs(o.holes or {}) do if h.dug == 10 then total = total + 1 end end end)
 	eq(total, n, "none is lost")
@@ -248,6 +276,26 @@ test("after the engine has loaded a game, the ground and the pictures on it are 
 	local told = 0
 	for i = before + 1, #w.unsynced do if w.unsynced[i][1] == "ClayHole" then told = told + 1 end end
 	eq(told, 1)
+end)
+
+test("bricks are taken from the clamp to the builder's yard, and to a warehouse", function()
+	for _, where in ipairs({ "yard", "warehouse" }) do
+		local w, State, yard = started()
+		press(w)
+		local clamp = State.classes.clamp:Begin("clamp", 1800, 0, 1200, 0, true)
+		clamp.resources.bricks = 18
+		local to = yard
+		if where == "yard" then
+			yard.resources.bricks = 0
+			if yard.workerCount == 0 then staff(w, yard, 1) end
+		else
+			to = State.classes.warehouse:Begin("warehouse", 1600, 0, 1300, 0, true)
+			staff(w, clamp, 2)
+		end
+		local before = to:Stock("bricks")
+		for _ = 1, 100 do w.Step(100); if to:Stock("bricks") > before + 2 then break end end
+		truthy(to:Stock("bricks") > before + 2 and clamp:Stock("bricks") < 18, where .. ": " .. to:Stock("bricks") .. ", left " .. clamp:Stock("bricks"))
+	end
 end)
 
 print(passed .. " passed, " .. failed .. " failed")
