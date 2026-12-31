@@ -1,7 +1,7 @@
 function gadget:GetInfo()
 	return {
 		name = "Dev Commands",
-		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_sites, ind_roundtrip, ind_fields, ind_save, ind_load, ind_census, ind_arrive, ind_year, ind_trees",
+		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_sites, ind_roundtrip, ind_fields, ind_save, ind_load, ind_census, ind_arrive, ind_year, ind_trees, ind_ground",
 		author = "Industry",
 		date = "24 December 2026",
 		license = "GNU GPL v2",
@@ -45,6 +45,9 @@ end
 --   /luarules ind_trees [grow]              which of the map's features are taken for trees, and how
 --                                  each coppice is doing; grow: whatever is growing in them is grown
 --
+--   /luarules ind_ground [draw <kind> [richness] | undo | clear | list]   show or hide what is in the ground; or draw
+--                                  it, and print the file for the map (LuaRules/Configs/geology/README.md)
+--
 -- To skip time, use the engine's own /setminspeed and /setmaxspeed.
 --
 -- The unsynced half only turns chat into a Lua message; the synced half does the work.
@@ -52,7 +55,7 @@ end
 
 local PREFIX = "industry "
 -- Every command, for the unsynced half to register. Each needs a commands.<name> below.
-local COMMANDS = {"give", "spawn", "workers", "eat", "dump", "sites", "roundtrip", "fields", "save", "load", "census", "arrive", "year", "trees"}
+local COMMANDS = {"give", "spawn", "workers", "eat", "dump", "sites", "roundtrip", "fields", "save", "load", "census", "arrive", "year", "trees", "ground"}
 
 if gadgetHandler:IsSyncedCode() then
 --SYNCED
@@ -348,6 +351,10 @@ commands.trees = function(playerID, words)
 				.. ", logs " .. obj:Stock("logs") .. "/" .. obj:Capacity("logs"))
 		end
 	end)
+end
+
+commands.ground = function(playerID, words)
+	GG.Geology.Command(words, function(text) Reply(playerID, text) end)
 end
 
 commands.roundtrip = function(playerID)

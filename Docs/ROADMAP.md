@@ -177,6 +177,9 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
+- [ ] The ground (`/cheat`, then `/luarules ind_ground`): on Moro River the deposits shown are in sensible places, with
+      clay within reach of the town; the three kinds are readable, also where they overlap; the frame rate is as it was
+- [ ] `ind_ground draw clay`: left clicks go round it, a right click ends it and it stays; `undo`; `list` prints the file
 - [x] A sapling sways and the stump beside it does not (it is a feature of its own now)
 - [x] Trees: a bare stool and its shadow keep still; pointing at a tree names it ("Oak stool", "Felled oak"), a unit in front
       or behind comes first, fences have no name, and clicks still go through trees. The frame rate in thick woodland
@@ -625,6 +628,15 @@ art thread's.
   person, else an idle worker (not a housekeeper, not one with a job in hand) from a building of
   lower priority. Priority is saved with the building (`Building.priority`).
   Decided enough: no further control over who works where.
+
+## What is in the ground, and bricks (the fields thread)
+
+- Done: deposits of clay, coal and stone, each a polygon that can lie over others (`geology.lua`, `world_geology.lua`:
+  `GG.Geology.Richness(kind, x, z)`). A map's are in `LuaRules/Configs/geology/<map>.lua` (its README says how to draw
+  them in the game); a map without a file has them made up, the same every time. A building with
+  `customParams.geology = "clay"` has them shown while it is placed. Nothing runs out, for now.
+- Next: the brickworks. A brick press (the anchor), a clay pit marked out like a coppice in which folk dig several holes
+  that grow wider and deeper, a drying yard, and a clamp to fire them in. The kiln is a later improvement on the clamp.
 
 ## Phase 8: transport
 

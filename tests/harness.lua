@@ -22,6 +22,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/dev_commands.lua",
 	"LuaRules/Gadgets/manager_workers.lua",
 	"LuaRules/Gadgets/map_trees.lua",
+	"LuaRules/Gadgets/world_geology.lua",
 	"LuaRules/Gadgets/production.lua",
 	"LuaRules/Gadgets/settlement.lua",
 	"LuaRules/Gadgets/settlement_arrivals.lua",
@@ -260,6 +261,7 @@ function H.New(opts)
 		end
 		return snap(x, xs), 0, snap(z, zs)
 	end
+	S.GetGroundOrigHeight = S.GetGroundHeight
 	S.GetGroundNormal = opts.groundNormal or function() return 0, 1, 0, 0 end -- (opts.groundNormal(x, z): a test can make hills)
 	S.GetGroundBlocked = function() return false end
 	-- world.features[id] = {x, z, blocking, def}; put them there yourself
@@ -404,7 +406,16 @@ function H.New(opts)
 	G.Script = {}
 	G.VFS = {
 		ZIP = 1,
-		Include = function(path, env) return RunFile(path, env or G) end,
+		Include = function(path, env)
+			if opts.files and opts.files[path] then return opts.files[path] end -- (opts.files = { [path] = what it returns })
+			return RunFile(path, env or G)
+		end,
+		FileExists = function(path)
+			if opts.files and opts.files[path] then return true end
+			local file = io.open(path)
+			if file then file:close() end
+			return file ~= nil
+		end,
 	}
 
 	-- Gadget handler ----------------------------------------------------------------
