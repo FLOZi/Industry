@@ -30,7 +30,7 @@ of `out/`, so empty it first if there are things in it that you do not want.
 | `trees/` | The trees: `paint_leaves.py`, then `grow.py` (all the models, in `out/Objects3d/trees`, and `LuaRules/Configs/trees.lua`), `sheet.py` to see them |
 | `milestone/` | `milestone`, `letters.py` its lettering and `LuaRules/Configs/milestone_letters.lua` |
 | `fields/` | Gate, post and fences: run `post_model`, `post_texture`, `gate_model`, `gate_texture`, then `peg` (it adds to what they wrote), and `fence_model`. Also the scrub and gateway decals |
-| `folk/` | The man and the woman: `build.py` (models and the texture they share), then `walk.py` (`LuaRules/Configs/folk_walk.lua`; `--film` for a film of it too). `folk_sheet.py` draws them |
+| `folk/` | The man and the woman: `build.py` (models and the texture they share), then `walk.py` (`LuaRules/Configs/folk_walk.lua`; `--film` for a film of it too). `folk_sheet.py` draws them, and `flat_cap_sheet.py` the flat caps, with a crowd picked by the game's own odds |
 | `carried/` | What folk carry: `build.py` (`carried_models.lua` and the picture), and `sheet.py` to see it carried (`--film` too) |
 | `title/` | The title picture, INDUSTRY over the three masters: `title.py` (title screen, square advert, logo and loading screen; `--game` to put the last in `LuaIntro/Images/title.jpg`). `LuaIntro/Addons/main.lua` draws it, with the bar |
 | `sitemarks/` | The pegs, ranging rod and flag at a new building site: `build.py` (`site_marks.lua` and the picture; `--sheet` to see them, `--film` for the flag in the wind) |

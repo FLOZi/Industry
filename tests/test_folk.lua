@@ -16,7 +16,7 @@ local function Model(path)
 	local function Walk(at)
 		local name = str(int(at))
 		names[#names + 1] = name
-		seen[name] = int(at + 28) > 0
+		seen[name] = int(at + 28) > 0 and int(at + 28) / 3 -- how many triangles
 		for i = 0, int(at + 4) - 1 do Walk(int(int(at + 8) + 4 * i)) end
 	end
 	Walk(int(36))
@@ -95,7 +95,7 @@ for defName, path in pairs(FILES) do
 		if f then f:close() end
 	end
 	for _, name in ipairs(names) do
-		check((name:find("_", 1, true) ~= nil) == seen[name], defName .. ": only what is seen has a _ in its name: " .. name)
+		check((name:find("_", 1, true) ~= nil) == (seen[name] ~= false), defName .. ": only what is seen has a _ in its name: " .. name)
 	end
 	for _, name in ipairs({ "lhand", "rhand", "lshoulder", "rshoulder", "carry", "back" }) do
 		check(has[name], defName .. " has a place for goods: " .. name)
@@ -127,7 +127,7 @@ for defName, path in pairs(FILES) do
 		for k = 1, choices[i][2] do look[choices[i][1]] = k; Each(i + 1, look) end
 	end
 	Each(1, {})
-	check(count == (defName == "folk_male" and 144 or 648), defName .. ": looks: " .. count)
+	check(count == (defName == "folk_male" and 288 or 648), defName .. ": looks: " .. count)
 	for name in pairs(seen) do check(not seen[name] or used[name], defName .. ": somebody wears " .. name) end
 	check(next(Looks.Worn(defName, {})) and next(Looks.Worn(defName, { hair = 99 })), "a look with something missing or unknown will do")
 
@@ -248,6 +248,41 @@ for defName, path in pairs(FILES) do
 	u.Run(60)
 	check(u.turned == last and u.drop == 0, "and stop when it does")
 	for _, angle in pairs(u.angle) do check(angle == 0, "standing straight again") end
+end
+
+-- Hats: the odds, what goes under a flat cap, and the numbers in saves from before there were any
+do
+	local _, triangles = Model(FILES.folk_male)
+	for _, defName in ipairs({ "folk_male", "folk_female" }) do
+		for _, choice in ipairs(Looks[defName].choices) do
+			check(not choice[3] or #choice[3] == choice[2], defName .. ": odds for each " .. choice[1])
+		end
+	end
+	local function Hat(look)
+		for name in pairs(Looks.Worn("folk_male", look)) do if name:find("^hat_") then return name end end
+		return "none"
+	end
+	check(Hat({ hat = 1 }) == "hat_cap" and Hat({ hat = 2 }) == "hat_felt" and Hat({ hat = 3 }) == "none", "the old numbers mean what they did")
+	math.randomseed(1851)
+	local MANY, had = 20000, {}
+	for _ = 1, MANY do
+		local look = Looks.Random("folk_male")
+		local hat = Hat(look)
+		had[hat] = (had[hat] or 0) + 1
+	end
+	for hat, share in pairs({ hat_cap = 0.1, hat_felt = 0.2, none = 0.2, hat_flat1 = 0.2, hat_flat2 = 0.15, hat_flat3 = 0.15 }) do
+		check(math.abs((had[hat] or 0) / MANY - share) < 0.015, hat .. ": as common as it should be: " .. (had[hat] or 0) / MANY)
+	end
+	for hat = 4, 6 do
+		for hair = 1, 4 do
+			for top = 1, 3 do
+				local worn, n = Looks.Worn("folk_male", { hair = hair, beard = 2, hat = hat, top = top, legs = 1 }), 0
+				for name in pairs(worn) do n = n + triangles[name] end
+				check(n >= 700 and n <= 900, "triangles seen in a flat cap: " .. n)
+				check(worn["sides_" .. hair] and not worn["hair_" .. hair], "no crown of hair to come through it")
+			end
+		end
+	end
 end
 
 -- Nobody is made on top of somebody else

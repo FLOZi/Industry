@@ -104,7 +104,24 @@ def man():
             F.loft(d + 'thigh_' + look, d + 'thigh', look, [ring(3.5, .62, .66, s * .83, .08), ring(5.6, .74, .88, s * .79, .02), ring(6.65, .74, .96, s * .75, -.02), ring(7.25, .02, .02, s * .7, 0)], 7, v=(.36, .78), u=(0, 1))
             F.loft(d + 'leg_' + look, d + 'leg', look, [ring(.8, .64, .76, s * .85, -.08, .7), ring(2.4, .64, .72, s * .84, -.08), ring(3.65, .61, .66, s * .83, .08), ring(4.2, .02, .02, s * .82, .1)], 7, v=(0, .36))
         both(leg)
-    boots(F, A, .85); return F
+    boots(F, A, .85)
+    # ---- the flat cap, last so that it moves nothing else: a soft crown pulled forward on to a small stiff peak
+    c, q = np.cos(np.radians(10)), np.sin(np.radians(10)); turn = ([[1, 0, 0], [0, c, -q], [0, q, c]], (0, 13.08, 0))    # tipped, so that it is highest behind
+    for i in range(1, 4):
+        p, chart = 'hat_flat%d' % i, 'flat%d' % i
+        F.loft(p, 'head', chart, [ring(-.2, .89, .92, 0, 0, 1.08), ring(.0, 1.17, 1.38, 0, 0, 1.2), ring(.36, 1.02, .92, 0, -.02, 1.06), ring(.58, 0, 0, 0, -.2)], 12, turn=turn, drop=lambda a: -.16 * (1 + np.cos(2 * np.pi * a)))
+        F.tris[p] = [(C, P, flat(uv, F.tris[p][0][2][2, 1], k < 24), N) for k, (C, P, uv, N) in enumerate(F.tris[p])]
+        F.loft(p, 'head', chart, [ring(-.19, .92, 1.68, 0, 0), ring(-.02, 1.0, 1.0, 0, 0)], 4, span=(.32, .68), u=(.52, .98), v=(.01, FLAT - .02), turn=turn, two=True)
+    for i in range(1, 5):                                                        # with it, only the hair below it: the rest can't be seen
+        F.on['sides_%d' % i] = 'head'; F.tris['sides_%d' % i] = [t for t in F.tris['hair_%d' % i] if t[1][:, 1].max() < 12.9]
+    return F
+
+FLAT = 18 / 126     # the part of a flat cap's chart below the crown: what is under it (left), and the peak (right)
+def flat(uv, rim, under):
+    """The crown is on its chart as seen from above, front down, so that the weave runs straight over it. rim: where v is widest"""
+    a, t = 2 * np.pi * uv[:, 0], uv[:, 1]
+    if under: return np.stack([uv[:, 0] * .47, t / rim * (FLAT - .02)], -1)
+    r = (1 - t) / (1 - rim) * .49; return np.stack([.5 - np.sin(a) * r, FLAT + (1 - FLAT) * (.5 + np.cos(a) * r)], -1)
 
 def nose(F, piece, chart, y, z, k):
     P = np.array([[-.12 * k, y - .12, z - .03], [.12 * k, y - .12, z - .03], [0, y - .1, z + .16 * k], [0, y + .34, z - .0]]); uv = np.array([[.47, 0], [.53, 0], [.5, 0], [.5, 0]]); lo, hi = 11.15, 13.52

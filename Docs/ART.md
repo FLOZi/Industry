@@ -134,7 +134,8 @@ the shape of the marker changes, so must the sizes at the top of that gadget's u
 
 `folk_man.s3o` and `folk_woman.s3o` (the units `folk_male` and `folk_female`) are made of rigid pieces and
 share one texture, `folk.png`. They may not be the final art: skinned models would be better, when it is
-clearer how well Recoil does them. 700 to 940 triangles are seen at once.
+clearer how well Recoil does them. 700 to 960 triangles are seen at once
+(the most is a bearded man in a waistcoat and the older cap; in a flat cap, 899).
 
 - **The skeleton** is empty pieces: `ground` > `pelvis` > `torso` > `head`, `luparm` > `lloarm`; and `pelvis` >
   `lthigh` > `lleg` > `lfoot` (and the same with `r`). The woman has a `skirt` under `pelvis` as well.
@@ -142,6 +143,10 @@ clearer how well Recoil does them. 700 to 940 triangles are seen at once.
   `_` in their names. Everybody has every look, and `Scripts/Folk.lua` (`Dress`) hides what they don't wear.
 - **Which look:** `LuaRules/Configs/folk_looks.lua`. It is picked at random and saved with the person
   (`worker.look`). For somebody to change clothes, change that and call `worker:Dress()`.
+  A choice can have odds; without them everything is as likely. Add new ones at the end, or the numbers in saves change.
+- **Men's hats:** a flat cap for half of them (`hat_flat1` grey herringbone 20%, `hat_flat2` brown check 15%, `hat_flat3` drab
+  tweed 15%), a round felt hat 20%, bare heads 20%, and the older cap with a band (`hat_cap`) 10%. Under a flat cap `sides_N` is
+  shown and not `hair_N`: the same hair without its crown, which would not be seen.
 - **The walk** is six poses in `LuaRules/Configs/folk_walk.lua`, made by `Tools/art/folk/walk.py`. Each lasts as
   long as the unit takes to cover its share of the stride, so feet do not slide at any speed.
 - **Goods and tools** are not in the models, as there will be too many. `lhand`, `rhand`, `lshoulder`,

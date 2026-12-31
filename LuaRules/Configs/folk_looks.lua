@@ -17,14 +17,19 @@ end
 local Looks = {}
 
 Looks.folk_male = {
-	choices = { { "hair", 4 }, { "beard", 2 }, { "hat", 3 }, { "top", 3 }, { "legs", 2 } }, -- { name, how many }
+	-- { name, how many, odds }: the odds are out of what they add up to; without them all are as likely
+	-- hats: cap, felt, none, and flat caps in three cloths (half of all men)
+	choices = { { "hair", 4 }, { "beard", 2 }, { "hat", 6, { 2, 4, 4, 4, 3, 3 } }, { "top", 3 }, { "legs", 2 } },
 	Pieces = function(look)
 		local top = ({ "waistcoat1", "waistcoat2", "jacket" })[look.top]
 		local legs = "trousers" .. look.legs
-		local list = { "head_man", "hair_" .. look.hair, "torso_" .. top, "pelvis_" .. legs }
+		local hat = ({ "cap", "felt", false, "flat1", "flat2", "flat3" })[look.hat] -- false: bare-headed
+		-- under a flat cap only the hair at the sides and back is there: the rest would not be seen
+		local hair = hat and hat:find("flat", 1, true) and "sides_" or "hair_"
+		local list = { "head_man", hair .. look.hair, "torso_" .. top, "pelvis_" .. legs }
 		Both(list, "uparm_" .. top, "loarm_" .. top, "thigh_" .. legs, "leg_" .. legs, "foot_boot")
 		if look.beard == 2 then list[#list + 1] = "beard_" .. look.hair end
-		list[#list + 1] = ({ "hat_cap", "hat_felt" })[look.hat] -- or bare-headed
+		if hat then list[#list + 1] = "hat_" .. hat end
 		return list
 	end,
 }
@@ -43,11 +48,23 @@ Looks.folk_female = {
 }
 Looks.folk_builder = Looks.folk_male
 
+-- A number from 1 to `count`, by the odds if there are any
+local function Pick(count, odds)
+	if not odds then return math.random(1, count) end
+	local total = 0
+	for _, odd in ipairs(odds) do total = total + odd end
+	local left = math.random(1, total)
+	for i, odd in ipairs(odds) do
+		left = left - odd
+		if left <= 0 then return i end
+	end
+end
+
 -- A look for someone new
 function Looks.Random(defName)
 	local look = {}
 	for _, choice in ipairs(Looks[defName].choices) do
-		look[choice[1]] = math.random(1, choice[2])
+		look[choice[1]] = Pick(choice[2], choice[3])
 	end
 	return look
 end

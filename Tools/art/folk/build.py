@@ -14,6 +14,7 @@ for c, (w, k) in sorted(SIZE.items(), key=lambda i: (-i[1][1], -i[1][0])):
     if x + w > A: x, y, h = 0, y + h + 4, 0
     UV[c] = (x, y, w, k); x += w + 4; h = max(h, k)
 assert y + h <= A, y + h
+for i, (x, y) in enumerate(((912, 402), (846, 554), (912, 822))): UV['flat%d' % (i + 1)] = (x, y, 108, 126)   # the flat caps, in gaps at the right: the rest stays where it was
 # ---- paint. In a chart u runs round from the back (0) by the front (.5); v from its foot (0) to its top (1)
 G = lambda a, s, t=None: cv2.GaussianBlur(a.astype(np.float32), (0, 0), s, sigmaY=t or s, borderType=cv2.BORDER_REFLECT)
 def noise(h, w, sx, sy=None): n = G(R.normal(size=(h, w)), sx, sy); return (n - n.mean()) / n.std()
@@ -103,6 +104,15 @@ for c, col, l1, l2 in (('shawl1', (112, 104, 92), (62, 56, 54), (158, 60, 48)), 
 u, v = grid('bonnet'); h, w = u.shape; a = cloth('bonnet', (206, 196, 176), .06, .04, 8); a = a * np.exp(np.where(v < .34, .10 * np.cos(v * h * .9), .14 * np.cos(u * 2 * np.pi * 22) * np.clip((v - .4) * 3, 0, 1)))[..., None]; a = crease(a, u, v, [(0, .36, 1, .36, 1.4)]); put('bonnet', a)
 u, v = grid('linen'); h, w = u.shape; a = cloth('linen', (222, 216, 202), .07, .03, 8); a = a * np.exp(np.where(v < .16, .2 * np.cos(u * 2 * np.pi * 30), .1 * np.cos(u * 2 * np.pi * 15) * np.exp(-((v - .3) / .2) ** 2)))[..., None]; a = crease(a, u, v, [(0, .16, 1, .16, 1.)]); put('linen', a)
 put('stocking', cloth('stocking', (92, 90, 94), .06, .06))
+# flat caps, last and with random numbers of their own, so that the rest comes out as it did: a grey herringbone, a brown check, a drab tweed
+R = np.random.default_rng(1851)
+for c, col, thread in (('flat1', (124, 121, 114), (74, 72, 70)), ('flat2', (114, 95, 72), (68, 54, 42)), ('flat3', (98, 96, 78), (62, 60, 50))):
+    u, v = grid(c); h, w = u.shape; X, Y = u * w, v * h; top = v > shape.FLAT; a = cloth(c, col, .06, .09, 7)
+    if c == 'flat1': a = stripes(a, (Y + np.abs(X % 18 - 9)) / 5, thread, .17, .55)
+    if c == 'flat2': a = stripes(a, X / 9, thread, .15, .5); a = stripes(a, Y / 9, thread, .15, .5); a = stripes(a, X / 27, (140, 84, 58), .03, .35); a = stripes(a, Y / 27, (140, 84, 58), .03, .35)
+    if c == 'flat3': a = mix(a, rgb(148, 138, 104), .5 * np.clip(noise(h, w, .9) - 1.1, 0, 1)); a = mix(a, rgb(*thread), .5 * np.clip(noise(h, w, .9) - 1.1, 0, 1))
+    a = np.where((~top & (u < .49))[..., None], a * .9, a); a = np.where((~top & (u >= .49))[..., None], a * .85, a)
+    k = int(w * .47); a[~top[:, 0], :k] = (a[~top[:, 0], :k] + a[~top[:, 0], :k][:, ::-1]) / 2; put(c, a)   # (its two ends meet at the back)
 # ---- the shade, from the shapes, in the pose they stand in
 figs = {'folk_man': (shape.man(), looks.man, dict(hair=1)), 'folk_woman': (shape.woman(), looks.woman, dict(hair=1))}
 c3 = lambda a: np.stack([a[..., 0], -a[..., 2], a[..., 1]], -1) / 8.
@@ -110,7 +120,9 @@ S = 2; shade = np.zeros((A // S, A // S)); hits = np.zeros_like(shade)
 def alike(piece): return piece.split('_')[0]
 for name, (F, look, kw) in figs.items():
     for piece, T in F.tris.items():
-        base = look(**kw); slot = alike(piece); seen = [p for p in base if alike(p) != slot] + [piece]
+        base = look(**kw); slot = alike(piece)
+        if slot == 'sides': continue                              # (part of the hair, which has been done)
+        seen = [p for p in base if alike(p) != slot] + [piece]
         if slot in ('torso', 'skirt', 'pelvis', 'shawl', 'apron'): seen = [p for p in seen if 'arm' not in p]
         if slot[1:] in ('uparm', 'loarm', 'thigh', 'leg', 'foot'): seen = [p for p in seen if p == piece or p[0] not in 'lr']   # not by the next part of the same limb
         if slot in ('skirt',): seen = [p for p in seen if p[0] not in 'lr']
@@ -149,4 +161,4 @@ for name, (F, look, kw) in figs.items():
     def tree(j, up): at = F.joints[j][1]; return (j, [tree(k, at) for k, (p, _) in F.joints.items() if p == j] + [(p, [], at, at, F.tris[p]) for p, q in F.on.items() if q == j], at, up, [])
     r = node(*tree('ground', (0, 0, 0))); t1 = add(NAME.encode() + b'.png\0'); t2_ = add(NAME.encode() + b'2.png\0')
     b[:52] = struct.pack('<12si5f4i', b'Spring unit\0', 0, 7.5, 14., 0., 7., 0., r, 0, t1, t2_); open(ART_OUT + 'Objects3d/Folk/' + name + '.s3o', 'wb').write(b)
-    print(name, len(b), 'bytes', len(F.tris) + len(F.joints), 'pieces', sum(map(len, F.tris.values())), 'triangles in all; seen:', F.count(look(**kw)), 'plain,', F.count(look(**dict(kw, **(dict(beard=True, hat='felt', top='jacket') if 'folk_man' in name else dict(hat='bonnet', apron=1, shawl=1))))), 'at most')
+    print(name, len(b), 'bytes', len(F.tris) + len(F.joints), 'pieces', sum(map(len, F.tris.values())), 'triangles in all; seen:', F.count(look(**kw)), 'plain,', *(('%d in a flat cap,' % max(F.count(look(hair=1, beard=True, hat='flat1', top=t)) for t in ('waistcoat1', 'jacket')),) if 'folk_man' in name else ()), F.count(look(**dict(kw, **(dict(beard=True, hat='felt', top='jacket') if 'folk_man' in name else dict(hat='bonnet', apron=1, shawl=1))))), 'at most')
