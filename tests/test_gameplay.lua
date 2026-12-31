@@ -1177,8 +1177,10 @@ end)
 
 -- A spot that holds anyone who comes to it for as long as they are trying to go on or back, as a post
 -- did, but not if they are sent off to one side
-local function snagged(freeSideways)
-	local w, State, yard = started({ capacity = 1 })
+local function snagged(freeSideways, extra)
+	local o = { capacity = 1 }
+	for k, v in pairs(extra or {}) do o[k] = v end
+	local w, State, yard = started(o)
 	local site = placeSite(w, State, yard, "test", yard.xyz[1] + 1000, yard.xyz[3])
 	local snagX, snagZ = yard.xyz[1] + 500, yard.xyz[3]
 	local caught, asides, at = 0, 0, {}
@@ -1199,7 +1201,7 @@ local function snagged(freeSideways)
 			end
 		end
 	end
-	return step, site, yard, State, function() return caught, asides end
+	return step, site, yard, State, function() return caught, asides end, w
 end
 
 test("folk who get caught on something on the way step aside and carry on, there and back", function()
@@ -1221,6 +1223,28 @@ test("someone who can't be got out is tried again now and then, not all the time
 	for _ = 1, 6000 do step() end
 	local _, asides = count()
 	truthy(asides > 4 and asides < 40, asides .. " tries in 6000 frames")
+end)
+
+local function slowReports(w)
+	local lines = {}
+	for _, line in ipairs(w.log) do if line:find("slow delivery:", 1, true) then lines[#lines + 1] = line end end
+	return lines
+end
+
+test("a long walk at full speed is not reported as a slow delivery", function()
+	-- 0.3 elmos a frame (9 a second): 1500 elmos take 5000 frames, but they never stop
+	local w, State, yard = started({ capacity = 1, moveSpeed = 0.3 })
+	placeSite(w, State, yard, "test", yard.xyz[1] + 1500, yard.xyz[3])
+	w.Step(6000)
+	eq(#slowReports(w), 0, slowReports(w)[1])
+end)
+
+test("folk held up for a long time are reported, with how far they walked and how hungry they were", function()
+	local step, _, _, _, _, w = snagged(false, { moveSpeed = 0.4 })
+	for _ = 1, 4500 do step() end
+	local lines = slowReports(w)
+	truthy(#lines > 0, "reported")
+	truthy(lines[1]:find("walked %d+ elmos in that") and lines[1]:find("hunger %d"), lines[1])
 end)
 
 test("nobody steps aside while all is well", function()

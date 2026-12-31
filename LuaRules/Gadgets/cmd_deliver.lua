@@ -196,23 +196,43 @@ local function GoTo(unitID, rec)
 end
 
 -- A trip that takes suspiciously long says where everyone is, once in a while, so that a
--- worker that cannot get where it is going shows up in the infolog.
-local SLOW_FRAMES = 2400 -- (they cover 1400 elmos in that, if nothing is in the way)
+-- worker that cannot get where it is going shows up in the infolog. Taking long is not slow
+-- if the folk are walking all the time: the town is a thousand elmos across, and the starving
+-- walk at 0.7 of normal (settlement.lua), which is 1000 elmos in 2400 frames. So what is told
+-- is a trip that took long AND had them walking at less than SLOW_SHARE of their top speed on
+-- average (standing, or held up, or going back and forth).
+-- (Spring.GetUnitVelocity is in elmos a frame and maxSpeed in elmos a second: the report used
+-- to print the one beside the other, and so showed 0.42 of 12.6 for folk who were going full tilt.)
+local SLOW_FRAMES = 2400
+local SLOW_SHARE = 0.6
+local GAME_SPEED = 30
 local function ReportIfSlow(unitID, delivery, x, z)
 	local frame = Spring.GetGameFrame()
-	delivery.started = delivery.started or frame
+	if not delivery.started then
+		delivery.started, delivery.walked = frame, 0
+	end
+	if delivery.lastX then
+		delivery.walked = delivery.walked + math.sqrt((x - delivery.lastX) ^ 2 + (z - delivery.lastZ) ^ 2)
+	end
+	delivery.lastX, delivery.lastZ = x, z
 	if frame - delivery.started >= SLOW_FRAMES and frame - (delivery.reported or 0) >= SLOW_FRAMES then
 		delivery.reported = frame
+		local data = Spring.GetUnitMoveTypeData and Spring.GetUnitMoveTypeData(unitID)
+		local top = data and data.maxSpeed and data.maxSpeed / GAME_SPEED -- elmos a frame
+		local elapsed = frame - delivery.started
+		if top and delivery.walked >= SLOW_SHARE * top * elapsed then return end -- long, not slow
 		local rec = delivery.stage == "toSource" and delivery.src or delivery
 		local dx = math.max(math.abs(x - rec.x) - rec.half, 0)
 		local dz = math.max(math.abs(z - rec.z) - rec.half, 0)
 		local _, _, _, speed = Spring.GetUnitVelocity(unitID)
 		local _, ny = Spring.GetGroundNormal(x, z)
-		local data = Spring.GetUnitMoveTypeData and Spring.GetUnitMoveTypeData(unitID)
+		local worker = GG.State.GetByUnit(unitID)
+		local normal = UnitDefs[GetUnitDefID(unitID)].speed
 		Spring.Echo("[industry]   near the stuck unit (100 elmos): " .. WhatIsNear(unitID, x, z, 100))
-		Spring.Echo(string.format("[industry] slow delivery: unit %d (%s) for %d frames at (%.0f, %.0f); target at (%.0f, %.0f) half %d, %.0f from its edge; speed %.2f of max %s, ground normal y %.3f, ground height %.0f",
-			unitID, tostring(delivery.stage or "site"), frame - delivery.started, x, z, rec.x, rec.z, rec.half, math.sqrt(dx * dx + dz * dz),
-			speed or -1, data and tostring(data.maxSpeed) or "?", ny or -1, Spring.GetGroundHeight(x, z)))
+		Spring.Echo(string.format("[industry] slow delivery: unit %d (%s) for %d frames at (%.0f, %.0f); target at (%.0f, %.0f) half %d, %.0f from its edge; walked %.0f elmos in that (%.2f a frame; its top is %s, normal %s); moving at %.2f a frame now; hunger %s; ground normal y %.3f, ground height %.0f",
+			unitID, tostring(delivery.stage or "site"), elapsed, x, z, rec.x, rec.z, rec.half, math.sqrt(dx * dx + dz * dz),
+			delivery.walked, delivery.walked / elapsed, top and string.format("%.2f", top) or "?", normal and string.format("%.2f", normal / GAME_SPEED) or "?",
+			speed or -1, worker and tostring(worker.hunger) or "?", ny or -1, Spring.GetGroundHeight(x, z)))
 	end
 end
 local WAYPOINT_DIST = 100

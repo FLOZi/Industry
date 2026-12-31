@@ -358,7 +358,7 @@ function H.New(opts)
 	S.SetCustomCommandDrawData = function() end
 	S.SetGameRulesParam = function(name, value) world.gameRules = world.gameRules or {}; world.gameRules[name] = value end
 	-- walking speed, as far as hunger is concerned: units start at 1.6 and it can be changed
-	S.GetUnitMoveTypeData = function(id) return units[id] and { maxSpeed = units[id].maxSpeed or 1.6 } end
+	S.GetUnitMoveTypeData = function(id) return units[id] and { maxSpeed = units[id].maxSpeed or (opts.moveSpeed and opts.moveSpeed * 30) or 1.6 } end
 	S.MoveCtrl = { SetRotation = function() end, SetRotationVelocity = function() end,
 		SetGroundMoveTypeData = function(id, key, value) if units[id] and key == "maxSpeed" then units[id].maxSpeed = value end end }
 	-- world.scripts[unitID] = the environment of its script, for tests that run some
@@ -456,7 +456,7 @@ function H.New(opts)
 			local d = math.sqrt(dx * dx + dz * dz)
 			if d <= (goal.radius or 0) then u.goal = nil end
 			-- opts.crawlWithin: ground near buildings that slows units to a crawl
-			local MOVE_SPEED = MOVE_SPEED
+			local MOVE_SPEED = opts.moveSpeed or MOVE_SPEED
 			if opts.crawlWithin then
 				for _, b in pairs(units) do
 					if b ~= u and b.def.xsize >= 4 and b.def.name ~= "log_buildersyard" then
