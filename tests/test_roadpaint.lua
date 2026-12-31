@@ -181,7 +181,7 @@ test("probe replies and leaves the typemap as it was", function()
 	local text = table.concat(replies, "\n")
 	truthy(text:find("cell along x"), text)
 	truthy(text:find("12 .. 12") == nil)
-	truthy(text:find("1.5") and text:find("2.5"), "the road types' speeds are shown")
+	truthy(text:find("0.600", 1, true) and text:find("1.000", 1, true), "the road types' normalised speeds are shown: " .. text)
 	for _, t in pairs(Cells(w)) do eq(t, 0, "left a painted square") end
 end)
 
@@ -365,17 +365,29 @@ test("detour: a second command while one runs is refused", function()
 	truthy(table.concat(w.replies, "\n"):find("still running"))
 end)
 
-test("anchor: painted once at start, outside the roads, logged once", function()
+test("anchor: left off in a normalised world, unless road_anchor=1", function()
 	local w = H.New()
+	w.Start()
+	eq(w.terrain[AnchorKey()], nil, "no anchor")
+	eq(w.Log("heuristic anchor painted"), 0)
+	truthy(w.Log("heuristic anchor left off: the world is normalised") >= 1)
+	local w2 = H.New({ modOptions = { road_anchor = "1" } })
+	w2.Start()
+	eq(w2.terrain[AnchorKey()], 201)
+end)
+
+test("anchor: painted once at start, outside the roads, logged once", function()
+	local w = H.New({ modOptions = { road_anchor = "1" } })
 	w.Start()
 	eq(w.terrain[AnchorKey()], 201)
 	eq(w.Log("heuristic anchor painted at %(8184, 8184%), type 201 speed 2.5"), 1)
+	eq(w.G.GG.Roads.Paint, w.G.GG.Roads.Paint)
 	eq(w.G.GG.Roads.Paint.Count(), 0, "not a road square")
 	eq(w.G.GG.Roads.Serialize(), "{v=1,roads={}}")
 end)
 
 test("anchor: ind_road_clear and a load leave it; off restores the old type, on repaints", function()
-	local w = H.New()
+	local w = H.New({ modOptions = { road_anchor = "1" } })
 	w.Start()
 	w.callAll("RecvLuaMsg", "industry_road paint 100 100 300 100 24", 0)
 	w.callAll("RecvLuaMsg", "industry_road clear", 0)
@@ -395,8 +407,35 @@ test("anchor: ind_road_clear and a load leave it; off restores the old type, on 
 	truthy(w.replies[#w.replies]:find("usage"))
 end)
 
-test("detour norm: ground slowed to 1/road, road set to 1.0, folk boosted, all restored afterwards", function()
-	local w, base = Run("detour norm 1000 2000 1600 2000")
+test("detour norm in a normalised world is not needed: said so, ignored, speeds untouched", function()
+	local w = Run("detour norm 1000 2000 1600 2000")
+	local text = table.concat(w.replies, "\n")
+	truthy(text:find("already normalised by world_roads.lua", 1, true), text)
+	truthy(not text:find("NORM: ground type", 1, true), text)
+	truthy(math.abs(w.terrainSpeeds[0][2] - 0.4) < 1e-9, "ground still 0.4: " .. tostring(w.terrainSpeeds[0][2]))
+	eq(w.terrainSpeeds[200][2], 0.6)
+	w.Step(460)
+	local k = 0
+	while k < 6000 and not table.concat(w.replies, "\n"):find("detour verdict") do w.Step(10) k = k + 10 end
+	truthy(table.concat(w.replies, "\n"):find("detour verdict", 1, true), "finished")
+	truthy(math.abs(w.terrainSpeeds[0][2] - 0.4) < 1e-9, "ground still 0.4 afterwards")
+	eq(w.terrainSpeeds[200][2], 0.6)
+end)
+
+-- the legacy spike, with no world_roads.lua: raw speeds, norm available, its own painter, no GG.Roads
+local LEGACY = { without = { ["LuaRules/Gadgets/world_roads.lua"] = true } }
+
+test("legacy (no world_roads.lua): raw 1.5 and 2.5, no GG.Roads", function()
+	local w = H.New(LEGACY)
+	w.Start()
+	eq(w.terrainSpeeds[200][2], 1.5)
+	eq(w.terrainSpeeds[201][2], 2.5)
+	eq(w.terrainSpeeds[0][2], 1)
+	eq(w.G.GG.Roads, nil, "the spike does not own GG.Roads")
+end)
+
+test("detour norm (legacy world): ground slowed to 1/road, road set to 1.0, folk boosted, all restored afterwards", function()
+	local w, base = Run("detour norm 1000 2000 1600 2000", LEGACY)
 	local text = table.concat(w.replies, "\n")
 	truthy(text:find("NORM: ground type 0", 1, true), text)
 	local g = w.terrainSpeeds[0]
@@ -411,7 +450,7 @@ test("detour norm: ground slowed to 1/road, road set to 1.0, folk boosted, all r
 end)
 
 test("detour fast paints type 201, and the first line names the pathfinder and the anchor", function()
-	local w, base = Run("detour fast 1000 2000 1600 2000")
+	local w, base = Run("detour fast 1000 2000 1600 2000", { modOptions = { road_anchor = "1" } })
 	local first = w.replies[1]
 	truthy(first:find("detour: ratio 1.25", 1, true), first)
 	truthy(first:find("pathfinder HAPFS (qtpfs=nil", 1, true), first)

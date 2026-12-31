@@ -233,10 +233,15 @@ and paste the chat/infolog lines back:
       relocation (`start:` line) and the three `start check:` lines all fine in the same run.
       QTPFS with norm (31 Dec, `using QTPFS`): WENT STRAIGHT at 1.5 and at 2.5, drift 0%, so QTPFS does not route over roads even
       when normalised. Stay on HAPFS (modrules pathFinderSystem 0, no qtpfs mod option). Same run: no "got nowhere" at all.
-      NEXT: build it for real: at startup set the ground type to 1/best-road and every road grade <= 1.0, folk
-      maxVelocity x best-road; untested: QTPFS with norm, canals/rail (own types, same rule), the map's other types.
-      Decision pending: route folk along roads ourselves (own road graph +
-      waypoints; the typemap stays as the speed bonus only).
+      BUILT 31 Dec (code and stub tests only; NOT yet run in the engine): `world_roads.lua` owns GG.Roads and, at Initialize,
+      divides every one of the map's 256 terrain types by 2.5 (ground 1.0 -> 0.4, type 200 = 0.6, type 201 = 1.0; one table,
+      `roadgrades.lua`), and the folk's maxVelocity is x2.5 (0.6 -> 1.5 elmos/frame) in `BaseClasses/Units/Folk.lua`; log lines `[industry] roads: ...`.
+      `spike_roads.lua` is now only the harness (`norm` is ignored there: the world is already normalised; the anchor is off by default).
+      TO CONFIRM IN THE ENGINE: (a) `[industry] roads: normalised:` in the infolog, no WARNING lines; (b) folk walk speed on bare ground
+      unchanged: a 600-elmo walk still ~1037 frames (`ind_road_detour` control line); (c) `ind_road_detour` WITHOUT norm now says FOLLOWED THE ROAD
+      (and `fast`); (d) hunger slowdown unchanged (`/luarules ind_dump` on a cottage, "max speed X of Y": 45.0 of 45.0 at hunger 0, 40.5 at hunger 1); (e) a slow-delivery report
+      does not appear for ordinary walks. Untested: canals/rail (own types, same rule: add a grade). Decision pending: route folk along roads ourselves
+      (own road graph + waypoints) only if (c) fails.
 - [ ] `/luarules ind_road_paint x1 z1 x2 z2 [width] [fast]`, then `/luarules ind_road_clear`: (6) the squares come back
       (probe again: "reads type ... again"), and with a road painted, `ind_save` then `ind_load` (and the engine's
       /save and a load) repaints it from the saved polylines (the engine does not keep typemap changes)

@@ -35,6 +35,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/production_sites.lua",
 	"LuaRules/Gadgets/production_stations.lua",
 	"LuaRules/Gadgets/production_woodland.lua",
+	"LuaRules/Gadgets/world_roads.lua",
 	"LuaRules/Gadgets/spike_roads.lua",
 }
 
@@ -154,7 +155,11 @@ function H.New(opts)
 		world.log[#world.log + 1] = table.concat(parts, " ")
 		if opts.verbose then print(world.log[#world.log]) end
 	end
-	S.GetModOptions = function() return { start = opts.start or "yard" } end -- tests default to the bare yard
+	S.GetModOptions = function() -- tests default to the bare yard; opts.modOptions adds more (strings, as the engine gives them)
+		local o = { start = opts.start or "yard" }
+		for k, v in pairs(opts.modOptions or {}) do o[k] = v end
+		return o
+	end
 	local startPos = opts.startPos or { 1000, 1000 }
 	S.GetTeamStartPosition = function() return startPos[1], 0, startPos[2] end
 	S.GetUnitsInCylinder = function() return {} end
@@ -325,6 +330,7 @@ function H.New(opts)
 	-- (as newer engines do); opts.groundInfoOrder = "last" gives it Zero-K's way round (name, ..., index) and
 	-- "name" the old one (name, ..., receiveTracks: no index).
 	world.terrain, world.terrainSpeeds = {}, { [0] = { 1, 1, 1, 1 }, [1] = { 1, 1, 1, 1 } }
+	for i, v in pairs(opts.terrainSpeeds or {}) do world.terrainSpeeds[i] = v end -- (the map's own types, before the gadgets' Initialize)
 	local function cell(x, z) local c = world.terrainCell or 8 return math.floor(z / c) * 4096 + math.floor(x / c) end
 	S.SetMapSquareTerrainType = function(x, z, t)
 		local k = cell(x, z)
@@ -407,10 +413,12 @@ function H.New(opts)
 	-- Load the shared includes the way LuaRules/main.lua does, then the gadgets
 	RunFile("LuaRules/Includes/utilities.lua", G)
 	for _, path in ipairs(GADGETS) do
+	  if not (opts.without and opts.without[path]) then -- (opts.without = { [path] = true }: that gadget is not loaded)
 		local env = setmetatable({ gadget = {} }, { __index = G })
 		RunFile(path, env)
 		local info = env.gadget:GetInfo()
 		world.gadgets[#world.gadgets + 1] = { path = path, gadget = env.gadget, layer = info.layer or 0 }
+	  end
 	end
 	-- callins run in layer order (stable on load order); loading stays in file order
 	local loadOrder = {}

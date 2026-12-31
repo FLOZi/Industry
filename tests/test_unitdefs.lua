@@ -493,5 +493,20 @@ do
 	check(defs.cottage.customparams.groundplate == "res_cottage_plate.png", "the cottage has its own")
 end
 
+-- the folk's speed: roads are scaled so that none is above 1.0 (LuaRules/Includes/roadgrades.lua), so a folk's
+-- maxVelocity is FASTEST x the old 0.6 elmos a frame, and the ground it walks on is SCALE (= 1 / FASTEST) of normal
+do
+	local Grades = dofile("LuaRules/Includes/roadgrades.lua")
+	check(math.abs(Grades.FASTEST - 2.5) < 1e-12 and math.abs(Grades.SCALE - 0.4) < 1e-12, "the grades give a scale of 0.4 (fastest 2.5)")
+	for _, name in ipairs({ "folk_male", "folk_female", "folk_builder" }) do
+		local def = defs[name]
+		check(def and def.movementclass == "folk", name .. " is of the folk movement class")
+		check(math.abs(def.maxvelocity * Grades.SCALE - 0.6) < 1e-9, name .. ": maxVelocity x scale is the old 0.6 elmos a frame (18 a second): " .. tostring(def and def.maxvelocity))
+		check(math.abs(def.maxvelocity - 1.5) < 1e-9, name .. " has maxVelocity 1.5")
+		check(math.abs(tonumber(def.customparams.groundspeedmod) - Grades.SCALE) < 1e-12, name .. " says what bare ground's speed is (groundspeedmod)")
+	end
+	check(defs.boat.maxvelocity == 1.6, "the boat is moved by its script, not by the terrain: its speed is untouched")
+end
+
 print(failed == 0 and "unitdefs: ok" or (failed .. " failed"))
 os.exit(failed == 0 and 0 or 1)

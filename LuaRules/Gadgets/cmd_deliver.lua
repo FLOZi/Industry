@@ -357,7 +357,10 @@ local function ReportIfSlow(unitID, delivery, x, z)
 	if frame - delivery.started >= SLOW_FRAMES and frame - (delivery.reported or 0) >= SLOW_FRAMES then
 		delivery.reported = frame
 		local data = Spring.GetUnitMoveTypeData and Spring.GetUnitMoveTypeData(unitID)
-		local top = data and data.maxSpeed and data.maxSpeed / GAME_SPEED -- elmos a frame
+		-- (maxSpeed is for the fastest road; bare ground is groundspeedmod of it: roadgrades.lua)
+		local unitDef = UnitDefs[GetUnitDefID(unitID)]
+		local groundMod = tonumber(unitDef and unitDef.customParams and unitDef.customParams.groundspeedmod) or 1
+		local top = data and data.maxSpeed and data.maxSpeed / GAME_SPEED * groundMod -- elmos a frame
 		local elapsed = frame - delivery.started
 		if top and delivery.walked >= SLOW_SHARE * top * elapsed then return end -- long, not slow
 		local rec = delivery.stage == "toSource" and delivery.src or delivery
@@ -366,7 +369,7 @@ local function ReportIfSlow(unitID, delivery, x, z)
 		local _, _, _, speed = Spring.GetUnitVelocity(unitID)
 		local _, ny = Spring.GetGroundNormal(x, z)
 		local worker = GG.State.GetByUnit(unitID)
-		local normal = UnitDefs[GetUnitDefID(unitID)].speed
+		local normal = unitDef and unitDef.speed and unitDef.speed * groundMod
 		Spring.Echo("[industry]   near the stuck unit (100 elmos): " .. WhatIsNear(unitID, x, z, 100))
 		Spring.Echo(string.format("[industry] slow delivery: unit %d (%s) for %d frames at (%.0f, %.0f); target at (%.0f, %.0f) half %d, %.0f from its edge; walked %.0f elmos in that (%.2f a frame; its top is %s, normal %s); moving at %.2f a frame now; hunger %s; ground normal y %.3f, ground height %.0f",
 			unitID, tostring(delivery.stage or "site"), elapsed, x, z, rec.x, rec.z, rec.half, math.sqrt(dx * dx + dz * dz),

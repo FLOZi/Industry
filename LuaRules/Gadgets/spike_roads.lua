@@ -11,9 +11,12 @@ function gadget:GetInfo()
 end
 
 --------------------------------------------------------------------------------
--- A SPIKE, to be run in the engine by the user: nothing here counts as verified until it has been.
--- It does nothing until a command is typed, except to set the speeds of terrain types 200 and 201
--- (nothing on the map uses them) and to repaint saved roads after a load (GG.Roads, game_saveload.lua).
+-- A DEV / REGRESSION HARNESS, to be run in the engine by the user: nothing here counts as verified until it has been.
+-- It does nothing until a command is typed. The real thing is world_roads.lua: it normalises the speeds (no speed above
+-- 1.0, see roadgrades.lua), owns GG.Roads (game_saveload.lua saves and repaints the roads through it) and makes the
+-- RoadPaint object this gadget uses (GG.Roads.Paint). Without it (gadget off) this one falls back to its LEGACY
+-- behaviour: its own RoadPaint, types 200 and 201 at the raw 1.5 and 2.5, and no GG.Roads (so no saved roads).
+-- In a normalised world `norm` (below) is not needed: the world is already like that, and says so.
 -- The logic is in LuaRules/Includes/roadpaint.lua; the tests are tests/test_roadpaint.lua.
 --
 --   /luarules ind_road_probe                  typemap cell size, the map's own types, the folk's movedef
@@ -24,7 +27,8 @@ end
 --                                             already walking, against a control folk
 --   /luarules ind_road_detour [ratio=1.25] [fast] [norm] [x z | x1 z1 x2 z2]   does the pathfinder prefer a quicker road that is
 --                                             longer? A -> B ordered over a dog-leg road A-C-B (ratio x as long), then again with no road
---                                             (fast: type 201, 2.5 x). Its first line names the pathfinder and the anchor state
+--                                             (fast: type 201, 2.5 x). Its first line names the pathfinder and the anchor state.
+--                                             norm: only in the legacy world (see above); the real world is already normalised
 --   /luarules ind_road_anchor [on|off]        the heuristic anchor (below); no argument: report it
 --
 -- THE HEURISTIC ANCHOR. Recoil's HAPFS pathfinder (the default) estimates a route's cost as distance
@@ -37,6 +41,8 @@ end
 -- does is unknown: compare ind_road_anchor on / off.) The square is NOT in the roads' bookkeeping
 -- (ind_road_clear, RemoveRoad, save and load leave it alone); only Shutdown and `anchor off` restore it.
 -- Mod option road_anchor=0 starts with it off. Roads must stay no faster than the anchor.
+-- (31 Dec: the anchor did not help, the bound was already fixed. It is left OFF when world_roads.lua has normalised
+-- the speeds, as then the fastest road is 1.0 = the map's own maximum; `ind_road_anchor on` still paints it.)
 -- Replies go to chat and to the infolog ("[industry] road ...").
 --------------------------------------------------------------------------------
 
@@ -57,7 +63,8 @@ local LEG = 600         -- elmos: the detour experiment's straight line A -> B
 local SAMPLE = 15       -- frames between the detour folk's position samples
 local NEAR_C = 40       -- elmos from the dog-leg's corner: it followed the road
 local ROAD_WIDTH = 32   -- elmos (two 16-elmo cells)
-local Paint             -- the RoadPaint object, made in Initialize
+local Paint             -- the RoadPaint object: world_roads.lua's (GG.Roads.Paint), or our own if that gadget is not there
+local ownPaint = false  -- ... which then is ours to restore at Shutdown
 local anchorAt          -- { x, z } of the heuristic anchor's square, chosen in Initialize
 
 local function Reply(playerID, text)
@@ -132,6 +139,11 @@ local function ChooseAnchor()
 end
 
 local function AnchorSpeed() return RoadPaint.SPEEDS[RoadPaint.ROAD_TYPE_FAST] end
+
+-- Has world_roads.lua normalised the speeds (no speed above 1.0)? Then bare ground is at GG.Roads.GroundSpeed (0.4),
+-- not 1.0, and the grades are at ratio / FASTEST.
+local function Normalised() return GG.Roads and GG.Roads.Normalised and true or false end
+local function GroundMod() return Normalised() and GG.Roads.GroundSpeed or 1 end
 
 local function AnchorState()
 	local a = Paint and Paint.GetAnchor()
@@ -215,7 +227,10 @@ commands.probe = function(playerID)
 	end
 	Reply(playerID, odd .. " types differ from type 0 (" .. shown .. " shown). If the map's own types have speeds other than 1, folk speed varies off-road.")
 	Reply(playerID, "our types after Initialize: 200 -> " .. Raw(Spring.GetTerrainTypeData(RoadPaint.ROAD_TYPE))
-		.. " | 201 -> " .. Raw(Spring.GetTerrainTypeData(RoadPaint.ROAD_TYPE_FAST)) .. " (want 1.5 and 2.5 among them)")
+		.. " | 201 -> " .. Raw(Spring.GetTerrainTypeData(RoadPaint.ROAD_TYPE_FAST))
+		.. (Normalised() and string.format(" (world normalised: want %.3f and %.3f among them, bare ground %.3f)",
+			RoadPaint.GRADES.Speed(RoadPaint.SPEEDS[RoadPaint.ROAD_TYPE]), RoadPaint.GRADES.Speed(RoadPaint.SPEEDS[RoadPaint.ROAD_TYPE_FAST]), GroundMod())
+			or " (legacy world, not normalised: want 1.5 and 2.5 among them)"))
 
 	-- (3) the folk's movedef and its speedModClass
 	local ud = UnitDefNames[FOLK]
@@ -579,8 +594,9 @@ local function TickDetour(e, frame)
 	Reply(e.playerID, string.format("  control: max side drift %.0f elmos = %.0f%%, max from AB %.0f, closest to C %.0f; %d + %d samples every %d frames",
 		c.maxSide, pct(c), c.maxFromAB, c.minToC, r.samples, c.samples, SAMPLE))
 	local v = e.maxSpeed
+	local ground = GroundMod() -- (a normalised world: bare ground is slower than 1.0 and the folk's maxSpeed is for the fastest road)
 	local function When(dist, mod) -- in frames if the folk's speed is known, and always in units of AB at speed 1
-		return string.format("%.2f L%s", dist / g.len / mod, v and string.format(" (%.0f frames)", RoadPaint.Frames(dist, v, mod)) or "")
+		return string.format("%.2f L%s", dist / g.len / mod, v and string.format(" (%.0f frames)", RoadPaint.Frames(dist, v, mod * ground)) or "")
 	end
 	local sp = e.roadSpeed
 	Reply(e.playerID, string.format("  expected: straight at 1.0 = %s; straight at %.1f = %s; dog-leg at 1.0 = %s; dog-leg at %.1f = %s (the road is %s than straight on bare ground if followed)",
@@ -716,6 +732,11 @@ commands.detour = function(playerID, words)
 	e.roadType = fast and RoadPaint.ROAD_TYPE_FAST or RoadPaint.ROAD_TYPE
 	e.roadSpeed = RoadPaint.SPEEDS[e.roadType]
 	local normNote = ""
+	if norm and Normalised() then
+		Reply(playerID, string.format("detour: the world is already normalised by world_roads.lua (bare ground %.3f, road %d at %.3f, no speed above 1.0), so `norm` is not needed and is ignored",
+			GroundMod(), e.roadType, RoadPaint.GRADES.Speed(e.roadSpeed)))
+		norm = false
+	end
 	if norm then
 		local ground = Paint.ReadType(area.a[1], area.a[2])
 		local gc = Paint.ReadType(area.geom.c[1], area.geom.c[2])
@@ -752,35 +773,41 @@ end
 
 function gadget:Initialize()
 	local S = Spring
-	Paint = RoadPaint.New({
-		GetGroundInfo = S.GetGroundInfo,
-		GetTerrainTypeData = S.GetTerrainTypeData,
-		SetMapSquareTerrainType = S.SetMapSquareTerrainType,
-		SetTerrainTypeData = S.SetTerrainTypeData,
-	})
-	if S.SetTerrainTypeData and S.GetGroundInfo and S.SetMapSquareTerrainType then
-		Paint.DefineTypes()
-		local step = Paint.DetectCell(Game.mapSizeX / 2, Game.mapSizeZ / 2)
-		Spring.Echo(string.format("[industry] road spike: typemap cell taken as %d elmos (%s of them read the road type)", step, tostring(Paint.cellRun)))
+	local world = GG.Roads -- world_roads.lua's (layer 5, so it has run)
+	if world and world.Paint then
+		Paint = world.Paint
+		ownPaint = false
+		Spring.Echo(string.format("[industry] road spike: using world_roads.lua's painter; world %s", Normalised() and "normalised (no `norm` needed)" or "NOT normalised"))
 	else
-		Spring.Echo("[industry] road spike: the terrain-type functions are missing here: it will not work")
+		-- LEGACY: no world gadget. Our own painter and the raw speeds (1.5, 2.5); no GG.Roads, so no roads in saves
+		Paint = RoadPaint.New({
+			GetGroundInfo = S.GetGroundInfo,
+			GetTerrainTypeData = S.GetTerrainTypeData,
+			SetMapSquareTerrainType = S.SetMapSquareTerrainType,
+			SetTerrainTypeData = S.SetTerrainTypeData,
+		})
+		ownPaint = true
+		if S.SetTerrainTypeData and S.GetGroundInfo and S.SetMapSquareTerrainType then
+			Paint.DefineTypes()
+			local step = Paint.DetectCell(Game.mapSizeX / 2, Game.mapSizeZ / 2)
+			Spring.Echo(string.format("[industry] road spike: LEGACY (no world_roads.lua): raw speeds 1.5 / 2.5, typemap cell taken as %d elmos (%s of them read the road type)", step, tostring(Paint.cellRun)))
+		else
+			Spring.Echo("[industry] road spike: the terrain-type functions are missing here: it will not work")
+		end
 	end
-	-- the heuristic anchor, as early as we can (see the header); road_anchor=0 as a modoption leaves it off
+	-- the heuristic anchor, as early as we can (see the header); road_anchor=0 as a modoption leaves it off, and so does a
+	-- normalised world (road_anchor=1 puts it on there)
 	if Paint.AnchorOn and S.SetMapSquareTerrainType and S.GetGroundInfo then
 		anchorAt = ChooseAnchor()
 		local opt = (S.GetModOptions() or {}).road_anchor
 		if opt == "0" or opt == 0 then
 			Spring.Echo("[industry] road spike: heuristic anchor left off by the road_anchor=0 modoption (ind_road_anchor on)")
+		elseif Normalised() and not (opt == "1" or opt == 1) then
+			Spring.Echo("[industry] road spike: heuristic anchor left off: the world is normalised (ind_road_anchor on to paint it)")
 		else
 			AnchorOn()
 		end
 	end
-	-- for game_saveload.lua: the road polylines go in the save, and are painted again from it
-	GG.Roads = {
-		Serialize = function() return Paint.Serialize() end,
-		Load = function(text) return Paint.Deserialize(text) end,
-		Paint = Paint,
-	}
 end
 
 -- the typemap may have been rebuilt by now: paint the anchor again, if it is on (idempotent)
@@ -790,8 +817,11 @@ end
 
 function gadget:Shutdown()
 	-- a reload must not leave road squares behind (the engine keeps the typemap)
-	if Paint then Paint.RestoreAll() Paint.AnchorOff() end
-	GG.Roads = nil
+	-- (world_roads.lua restores the roads and the speeds, and owns GG.Roads; the anchor is ours)
+	if Paint then
+		if ownPaint then Paint.RestoreAll() end
+		Paint.AnchorOff()
+	end
 end
 
 function gadget:RecvLuaMsg(msg, playerID)

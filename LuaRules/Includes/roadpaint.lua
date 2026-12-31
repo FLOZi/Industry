@@ -29,9 +29,18 @@ local RoadPaint = {}
 
 RoadPaint.ROAD_STEP = 8        -- elmos: the typemap's cell. Set by P.DetectCell at start (8, 16 or 32): painting
                                -- two 8-elmo steps of one bigger cell would remember the road itself as the "old" type
-RoadPaint.ROAD_TYPE = 200      -- a dirt track: 1.5 x
-RoadPaint.ROAD_TYPE_FAST = 201 -- 2.5 x
-RoadPaint.SPEEDS = { [200] = 1.5, [201] = 2.5 }
+-- The grades (types and their speed ratios to bare ground) are in LuaRules/Includes/roadgrades.lua, the one table
+-- that the unit definitions and world_roads.lua read as well
+local function IncludeGrades()
+	local path = "LuaRules/Includes/roadgrades.lua"
+	if VFS and VFS.Include then return VFS.Include(path, nil, VFS.ZIP) end
+	return dofile(path)
+end
+local Grades = IncludeGrades()
+RoadPaint.GRADES = Grades
+RoadPaint.ROAD_TYPE = Grades.BY_NAME.track.type      -- a dirt track: 1.5 x bare ground
+RoadPaint.ROAD_TYPE_FAST = Grades.BY_NAME.fast.type  -- 2.5 x
+RoadPaint.SPEEDS = Grades.RATIO -- type -> ratio to bare ground (what the speeds were before they were scaled)
 RoadPaint.MAX_TYPE = 255
 
 local ROW = 4096 -- key = iz * ROW + ix (maps up to 32768 elmos)
@@ -154,6 +163,98 @@ function RoadPaint.DetourVerdict(nearC, sidePct, controlPct)
 	return "straight"
 end
 
+-- NORMALISING THE WORLD'S SPEEDS (roadgrades.lua says why). api: GetTerrainTypeData, SetTerrainTypeData.
+-- Reads every terrain type 0..MAX_TYPE (GetTerrainTypeData returns name, hardness, tank, kbot, hover, ship,
+-- receiveTracks), divides the speed of each by Grades.FASTEST (a speed of 0 stays 0), and sets every grade
+-- to ratio / FASTEST (the fastest exactly 1.0), all four move classes. Meant to run once, in Initialize, before
+-- anything is painted. Returns a report:
+--   ok          false if type 0 could not be read (nothing was set)
+--   already     true if the grades already read as normalised (a Lua reload: the engine keeps the data), nothing was set
+--   fastest, scale
+--   maxAfter    the highest speed of any type afterwards (1.0: the fastest grade)
+--   maxBefore   the highest speed of any type that is not one of ours; above: those over 1.0 { type, name, speed }
+--   own         the map's own types { type, name, before = {4}, after = {4} } (named ones, or any speed other than 1)
+--   grades      { type, name, ratio, speed }
+--   ground      type 0's speed after (the kbot one)
+--   original    type -> { 4 speeds } of every type set: RoadPaint.RestoreSpeeds puts them back
+--   unreadable  types whose data could not be read (left alone)
+local EPSILON = 1e-6
+
+function RoadPaint.NormaliseSpeeds(api)
+	local Grades = RoadPaint.GRADES
+	local report = { ok = false, already = false, fastest = Grades.FASTEST, scale = Grades.SCALE,
+		maxBefore = 0, above = {}, own = {}, grades = {}, original = {}, unreadable = {} }
+	local isGrade = {}
+	for _, grade in ipairs(Grades.LIST) do isGrade[grade.type] = grade end
+
+	local data = {}
+	for i = 0, RoadPaint.MAX_TYPE do
+		local r = Pack(api.GetTerrainTypeData(i))
+		if type(r[3]) == "number" and type(r[4]) == "number" and type(r[5]) == "number" and type(r[6]) == "number" then
+			data[i] = { name = r[1], speeds = { r[3], r[4], r[5], r[6] } }
+		else
+			report.unreadable[#report.unreadable + 1] = i
+		end
+	end
+	if not data[0] then return report end
+
+	-- a reload of the gadget finds the grades as it left them (and put back at its Shutdown, so this is a second line)
+	local already = true
+	for _, grade in ipairs(Grades.LIST) do
+		local d, want = data[grade.type], Grades.Speed(grade.ratio)
+		for c = 1, 4 do
+			if not d or math.abs(d.speeds[c] - want) > EPSILON then already = false end
+		end
+	end
+	report.already = already
+
+	for i, d in pairs(data) do
+		if not isGrade[i] then
+			for c = 1, 4 do
+				if d.speeds[c] > report.maxBefore then report.maxBefore = d.speeds[c] end
+				if d.speeds[c] > 1 + EPSILON then
+					report.above[#report.above + 1] = { type = i, name = d.name, speed = d.speeds[c] }
+					break
+				end
+			end
+		end
+	end
+	table.sort(report.above, function(a, b) return a.type < b.type end)
+
+	local function Set(i, speeds)
+		report.original[i] = { data[i] and data[i].speeds[1], data[i] and data[i].speeds[2], data[i] and data[i].speeds[3], data[i] and data[i].speeds[4] }
+		api.SetTerrainTypeData(i, speeds[1], speeds[2], speeds[3], speeds[4])
+	end
+	for i = 0, RoadPaint.MAX_TYPE do
+		local d = data[i]
+		if d and not isGrade[i] then
+			local after = {}
+			for c = 1, 4 do after[c] = d.speeds[c] / Grades.FASTEST end -- (0 stays 0)
+			local named = type(d.name) == "string" and d.name ~= ""
+			local plain = d.speeds[1] == 1 and d.speeds[2] == 1 and d.speeds[3] == 1 and d.speeds[4] == 1
+			if named or not plain then report.own[#report.own + 1] = { type = i, name = d.name, before = d.speeds, after = after } end
+			if not already then Set(i, after) end
+		end
+	end
+	for _, grade in ipairs(Grades.LIST) do
+		local speed = Grades.Speed(grade.ratio)
+		report.grades[#report.grades + 1] = { type = grade.type, name = grade.name, ratio = grade.ratio, speed = speed }
+		if not already then Set(grade.type, { speed, speed, speed, speed }) end
+	end
+	report.ground = already and data[0].speeds[2] or data[0].speeds[2] / Grades.FASTEST
+	report.maxAfter = math.max(already and report.maxBefore or report.maxBefore / Grades.FASTEST, Grades.Speed(Grades.FASTEST))
+	report.ok = true
+	return report
+end
+
+-- Puts back what NormaliseSpeeds changed (a type with nothing recorded is set to 1: the engine's default)
+function RoadPaint.RestoreSpeeds(api, report)
+	for i, o in pairs(report and report.original or {}) do
+		local s = o[1] and o or { 1, 1, 1, 1 }
+		api.SetTerrainTypeData(i, s[1], s[2], s[3], s[4])
+	end
+end
+
 function RoadPaint.New(api)
 	local P = {}
 	local painted = {}   -- key -> { ix =, iz =, old = type before any paint, refs = holders }
@@ -219,8 +320,11 @@ function RoadPaint.New(api)
 		return step
 	end
 
-	function P.DefineTypes()
-		for index, speed in pairs(RoadPaint.SPEEDS) do
+	-- The grades' speeds. `speeds` (optional): type -> speed to set; the default is the raw ratios (1.5, 2.5),
+	-- the LEGACY un-normalised world of the spike; world_roads.lua sets the normalised ones (NormaliseSpeeds).
+	function P.DefineTypes(speeds)
+		for index, ratio in pairs(RoadPaint.SPEEDS) do
+			local speed = speeds and speeds[index] or ratio
 			-- all four speedModClasses (tank, kbot, hover, ship), so it works whichever folk use
 			api.SetTerrainTypeData(index, speed, speed, speed, speed)
 		end

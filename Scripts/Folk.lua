@@ -14,7 +14,8 @@ local pelvis = piece("pelvis")
 local SIG_WALK, SIG_WORK = 1, 2
 local FPS = 30
 local FRAME_MS = 1000 / FPS
-local USUAL_SPEED = unitDef.speed / FPS -- elmos a frame
+-- elmos a frame on bare ground (the unit's top speed is for the fastest road: roadgrades.lua)
+local USUAL_SPEED = unitDef.speed / FPS * (tonumber((unitDef.customParams or {}).groundspeedmod) or 1)
 local PUSHED, STILL = 0.1, 0.03 -- elmos a frame: moved by others at least this fast they take steps, until under this
 local WATCH_FRAMES = 6
 local SLOWEST = 0.2 -- elmos a frame: jostled or held up by less than this, they mark time
