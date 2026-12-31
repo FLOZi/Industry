@@ -214,9 +214,9 @@ Fields and coppices (the fields thread's list):
 - [x] The frame rate as a hole grows, and folk elsewhere don't stop or wander as it does
 - [ ] Press, drying yard, clamp: formed bricks are taken to dry, dried ones to the clamp with firewood; it smokes for two
       minutes with nobody at it; the bricks go to the builder's yard or a warehouse
-- [ ] Folk fetch firewood for the clamp (they did not at first), and it is lit
-- [ ] Holes are up to twice as deep, or as deep as the water or the slope allows (`ind_dig 0` says which); folk still walk in and out
-- [ ] A save and a load (quick, and the engine's from the panel, which lost them at first): the holes are as they were; loading one from before digging fills them in
+- [x] Folk fetch firewood for the clamp (they did not at first), and it is lit
+- [x] Holes are up to twice as deep, or as deep as the water or the slope allows (`ind_dig 0` says which); folk still walk in and out
+- [x] A save and a load (quick, and the engine's from the panel, which lost them at first): the holes are as they were; loading one from before digging fills them in
 - [x] Coppices work as before (their markers share code with the clay pit's now)
 - [x] The ground (`/cheat`, then `/luarules ind_ground`): on Moro River the deposits shown are in sensible places, with
       clay within reach of the town; the three kinds are readable, also where they overlap; the frame rate is as it was
