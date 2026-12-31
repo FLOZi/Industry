@@ -45,6 +45,9 @@ test("the mill has wheat to grind and the bakehouse flour to bake, but nothing i
 	local mill, bakehouse = named(State, "mill"), named(State, "bakehouse")
 	eq(mill:Stock("wheat"), mill:Capacity("wheat")); eq(mill:Stock("flour"), 0)
 	eq(bakehouse:Stock("flour"), bakehouse:Capacity("flour")); eq(bakehouse:Stock("bread"), 0)
+	for _, home in ipairs(ofType(State, "home")) do
+		eq(home:Stock("bread"), math.floor(home:Capacity("bread") * 0.2), "a little bread in each cottage"); truthy(home:Stock("bread") > 0)
+	end
 end)
 
 test("twelve folk, all housed: every home full, one housekeeper each", function()

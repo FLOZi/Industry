@@ -39,6 +39,8 @@ local TOWN = {
 	jobs = { { "mill", 2 }, { "field", 4 }, { "yard", 3 } },
 }
 
+local BREAD_SHARE = 0.2 -- of what a cottage has room for, to start with
+
 -- On the build grid, as if the player had placed it. CreateUnit does not see to that, and off
 -- the grid a building does not line up with the squares it blocks or with its ground plate.
 local function Spawn(defName, x, z, facing)
@@ -76,6 +78,7 @@ local function LayOutTown(x0, z0)
 	for _, offset in ipairs(TOWN.cottages) do
 		local home = Spawn("cottage", x0 + offset[1], z0 + offset[2], offset[3])
 		FillStores(home)
+		home:ReceiveResource("bread", math.floor(home:Capacity("bread") * BREAD_SHARE))
 		home:MoveIn() -- the first to arrive keeps house; the rest have no work yet
 		local oids = {}
 		for oid in pairs(home.residents) do oids[#oids + 1] = oid end
