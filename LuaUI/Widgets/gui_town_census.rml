@@ -17,12 +17,14 @@
 			left: 50%;
 			margin-left: 150dp; /* the goods panel is 260dp wide and centred, so this sits beside it */
 			top: 12dp;
-			width: 400dp;
+			right: 240dp; /* no width: it stretches from there towards the save panel (222dp wide, 12dp in), */
+			min-width: 430dp; /* but no narrower than a small town's row */
+			max-width: 500dp; /* and no wider than four figures in every number need */
 			padding: 6dp 10dp;
 			background-color: #2a2622e0;
 			border: 1dp #7a6f5a;
 		}
-		#row { cursor: pointer; }
+		#row { cursor: pointer; white-space: nowrap; } /* always one line, the toggle too */
 		#row:hover { color: #f2d98a; }
 		.g { margin-right: 16dp; }
 		.g b { color: #f2d98a; }
