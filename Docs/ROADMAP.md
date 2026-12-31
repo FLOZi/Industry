@@ -190,6 +190,11 @@ and paste the chat/infolog lines back:
       `qtpfs=1`. ON follows and OFF goes straight => the max-speed heuristic was the cause: keep the anchor in the real
       roads gadget and keep road speeds <= 2.5. Neither follows => the pathfinder does not draw folk to roads at this
       gain: route folk along roads ourselves with waypoints. Check the anchor's cell is passable ("anchor painted at")
+      RESULT, HAPFS, Moro, 31 Dec: the anchor does NOT help (anchor ON and OFF identical: 983 vs 1037 frames, same drift as
+      the control; ratio 1.6 straight too): the path manager was finalised at 14.2 s of the log, the gadget painted the
+      anchor at 15.2 s, so the max speed was already fixed. `detour fast` (2.5): PARTLY, 767 vs 1037 frames, drift 73% of the
+      offset vs 46% control, came within 76 elmos of C: the pathfinder does react to a big advantage, only biased.
+      Next: keep every speed <= the map's own maximum (1.0) by scaling ground DOWN (x0.667) and the folk up (x1.5)']
 - [ ] `/luarules ind_road_paint x1 z1 x2 z2 [width] [fast]`, then `/luarules ind_road_clear`: (6) the squares come back
       (probe again: "reads type ... again"), and with a road painted, `ind_save` then `ind_load` (and the engine's
       /save and a load) repaints it from the saved polylines (the engine does not keep typemap changes)
