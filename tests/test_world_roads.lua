@@ -200,5 +200,120 @@ test("saved roads go through GG.Roads and come back", function()
 	truthy(w.G.GG.Roads.Paint.Count() > 20)
 end)
 
+
+-- self-healing after the engine's own save is loaded (the engine process restarts: speeds and typemap back at the map's, the Lua state kept)
+
+local function Restart(w, mapSpeeds)
+	for k in pairs(w.terrainSpeeds) do w.terrainSpeeds[k] = nil end
+	w.terrainSpeeds[0], w.terrainSpeeds[1] = { 1, 1, 1, 1 }, { 1, 1, 1, 1 }
+	for i, v in pairs(mapSpeeds or {}) do w.terrainSpeeds[i] = v end
+	for k in pairs(w.terrain) do w.terrain[k] = nil end
+end
+
+local function Painted(w, kind)
+	local n = 0
+	for _, t in pairs(w.terrain) do if t == kind then n = n + 1 end end
+	return n
+end
+
+local function RoadWorld()
+	local w = H.New({ terrainSpeeds = { [3] = { 0.5, 0.5, 0.8, 0.5 } } })
+	w.Start()
+	w.G.GG.Roads.Paint.AddRoad({ { 200, 200 }, { 600, 200 } }, 32, 200)
+	return w
+end
+
+test("nothing lost: the periodic check changes nothing and says nothing", function()
+	local w = RoadWorld()
+	local cells = Painted(w, 200)
+	truthy(cells > 20)
+	w.Step(300)
+	eq(#Lines(w, "WARNING"), 0); eq(#Lines(w, "healed"), 0); eq(#Lines(w, "normalised:"), 1, "not normalised again")
+	near(w.terrainSpeeds[0][2], 0.4); near(w.terrainSpeeds[3][2], 0.2); eq(w.terrainSpeeds[201][2], 1.0)
+	eq(Painted(w, 200), cells); eq(w.G.GG.Roads.Heals(), 0)
+end)
+
+test("an engine restart: one warning, normalised once (scale x0.4 not x0.16), the roads painted again, nothing more afterwards", function()
+	local w = RoadWorld()
+	w.Step(1)
+	local cells = Painted(w, 200)
+	Restart(w, { [3] = { 0.5, 0.5, 0.8, 0.5 } })
+	eq(Painted(w, 200), 0)
+	w.Step(29) -- frame 30: the next check
+	local warn = Lines(w, "WARNING terrain speeds were lost (engine save loaded?): normalising again")
+	eq(#warn, 1, "one warning")
+	near(w.terrainSpeeds[0][2], 0.4); near(w.terrainSpeeds[3][2], 0.2); near(w.terrainSpeeds[3][3], 0.32)
+	near(w.terrainSpeeds[200][2], 0.6); eq(w.terrainSpeeds[201][2], 1.0); eq(w.terrainSpeeds[77][2], 0.4)
+	eq(Painted(w, 200), cells, "every road square painted again")
+	local healed = Lines(w, "healed:")
+	eq(#healed, 1); truthy(healed[1]:find("1 road(s)", 1, true) and not healed[1]:find("none held", 1, true), healed[1])
+	eq(#Lines(w, "normalised:"), 2, "the start and the heal")
+	w.Step(600)
+	eq(#Lines(w, "WARNING"), 1, "no spam"); eq(w.G.GG.Roads.Heals(), 1)
+	near(w.terrainSpeeds[0][2], 0.4, "not scaled again")
+	near(w.G.GG.Roads.GroundSpeed, 0.4)
+end)
+
+test("Shutdown after a heal puts the map's speeds and the typemap back", function()
+	local w = RoadWorld()
+	w.Step(1)
+	Restart(w, { [3] = { 0.5, 0.5, 0.8, 0.5 } })
+	w.Step(29)
+	Gadget(w, "world_roads.lua"):Shutdown()
+	eq(w.terrainSpeeds[0][2], 1); near(w.terrainSpeeds[3][2], 0.5); near(w.terrainSpeeds[3][3], 0.8)
+	eq(w.terrainSpeeds[200][2], 1); eq(w.terrainSpeeds[201][2], 1)
+	eq(Painted(w, 200), 0)
+end)
+
+test("a heal on the very first frame (the first check runs at once)", function()
+	local w = RoadWorld()
+	Restart(w, { [3] = { 0.5, 0.5, 0.8, 0.5 } })
+	w.Step(1)
+	eq(#Lines(w, "normalising again"), 1)
+	near(w.terrainSpeeds[0][2], 0.4)
+end)
+
+test("repeated losses: healed each time (up to the cap), the warning rate-limited, then it gives up once", function()
+	local w = RoadWorld()
+	w.Step(1)
+	for i = 1, 5 do
+		Restart(w); w.Step(30)
+		near(w.terrainSpeeds[0][2], 0.4, "heal " .. i)
+	end
+	eq(#Lines(w, "normalising again"), 1, "rate-limited: one warning inside 900 frames")
+	Restart(w); w.Step(30); Restart(w); w.Step(30)
+	eq(#Lines(w, "not normalising again"), 1)
+	eq(w.terrainSpeeds[0][2], 1, "past the cap it leaves it")
+end)
+
+test("only the typemap lost: the roads are painted again, speeds untouched", function()
+	local w = RoadWorld()
+	w.Step(1)
+	local cells = Painted(w, 200)
+	for k in pairs(w.terrain) do w.terrain[k] = nil end
+	w.Step(29)
+	eq(#Lines(w, "WARNING the typemap lost the roads"), 1)
+	eq(Painted(w, 200), cells)
+	eq(#Lines(w, "normalising again"), 0); near(w.terrainSpeeds[0][2], 0.4)
+end)
+
+test("only the grades lost: they are set again and bare ground is not scaled twice", function()
+	local w = RoadWorld()
+	w.Step(1)
+	w.terrainSpeeds[200] = { 1, 1, 1, 1 }; w.terrainSpeeds[201] = { 1, 1, 1, 1 }
+	w.Step(29)
+	eq(#Lines(w, "WARNING the road grades"), 1)
+	near(w.terrainSpeeds[0][2], 0.4); near(w.terrainSpeeds[200][2], 0.6); eq(w.terrainSpeeds[201][2], 1.0)
+end)
+
+test("bare ground at some other speed: warned once, left alone", function()
+	local w = RoadWorld()
+	w.Step(1)
+	w.terrainSpeeds[0] = { 0.7, 0.7, 0.7, 0.7 }
+	w.Step(300)
+	eq(#Lines(w, "neither the normalised"), 1)
+	near(w.terrainSpeeds[0][2], 0.7)
+end)
+
 print(string.format("world roads: %d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

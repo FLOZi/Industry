@@ -261,6 +261,7 @@ function RoadPaint.New(api)
 	local count = 0
 	local roads = {}     -- id -> { points =, width =, type =, keys = {} }
 	local nextRoad = 1
+	local anchor         -- the heuristic anchor (AnchorOn), kept apart from `painted` and `roads`
 	P.painted, P.roads = painted, roads
 	P.mismatches = 0     -- times SetMapSquareTerrainType's old type disagreed with what ReadType saw
 	P.readMode = nil     -- how the type index was found in GetGroundInfo's returns (set on first read)
@@ -346,6 +347,7 @@ function RoadPaint.New(api)
 		else
 			api.SetMapSquareTerrainType(cx, cz, type_) -- over a painted square: its old type is kept
 		end
+		c.type = type_ -- what it was last painted as (Reapply, Probe)
 		c.refs = c.refs + 1
 		return key
 	end
@@ -421,10 +423,33 @@ function RoadPaint.New(api)
 
 	function P.Count() return count end
 
+	-- The engine's typemap is engine-side state: a process restart (the engine's own save loaded) puts it back to the
+	-- map's, while this Lua state (what is painted, the roads) may live on. Reapply paints every held square as it
+	-- was last painted (the `old` types stay the ones first seen: the map's own, which is what the typemap holds again
+	-- after such a restart) and puts the anchor back if it is on. Returns the number of squares painted.
+	function P.Reapply()
+		local n = 0
+		for _, c in pairs(painted) do
+			api.SetMapSquareTerrainType(c.ix * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2, c.iz * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2, c.type or RoadPaint.ROAD_TYPE)
+			n = n + 1
+		end
+		if anchor and anchor.on then api.SetMapSquareTerrainType(anchor.x, anchor.z, anchor.type) end
+		return n
+	end
+
+	-- One held square: does the typemap still read what was painted there? true / false, or nil if nothing is held
+	-- (or it cannot be read). One GetGroundInfo call: cheap enough to ask every second or so.
+	function P.Probe()
+		local _, c = next(painted)
+		if not c then return nil end
+		local seen = P.ReadType(c.ix * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2, c.iz * RoadPaint.ROAD_STEP + RoadPaint.ROAD_STEP / 2)
+		if seen == nil then return nil end
+		return seen == (c.type or RoadPaint.ROAD_TYPE)
+	end
+
 	-- The heuristic anchor: one square at a fixed type, kept apart from `painted` and `roads` so that
 	-- clearing, saving and loading roads never restore it. Calling AnchorOn again repaints the same
 	-- square (the old type stays the one first seen).
-	local anchor
 	function P.AnchorOn(x, z, type_)
 		type_ = type_ or RoadPaint.ROAD_TYPE_FAST
 		if not anchor then

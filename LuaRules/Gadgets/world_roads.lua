@@ -30,6 +30,32 @@ end
 -- typemap), and Paint, the RoadPaint object that paints and restores squares. spike_roads.lua (the dev harness with
 -- the /luarules ind_road_* commands) uses GG.Roads.Paint and does not make a GG.Roads of its own.
 --
+-- SELF-HEALING AFTER THE ENGINE'S OWN SAVE IS LOADED (hypothesis from the 31 Dec log, not yet confirmed by a fix run)
+-- The terrain-type speeds and the typemap are the ENGINE's state, set from Lua. A quick-save and reload restarts the engine
+-- process: the map's speeds and typemap are back at the map's, while the synced Lua state came back from the save's Lua
+-- heap WITHOUT gadget:Initialize running again (no "Loaded SYNCED gadget" lines in the reloaded session, and game_saveload's
+-- gadget:Save / gadget:Load printed nothing either). So folk (unit definition x FASTEST) walked 2.5 x too fast on bare
+-- ground and roads gave no gain. Hence Check, below: on the first frame and every CHECK_EVERY frames it reads type 0 and the
+-- grades (a few Lua calls), and
+--   * if type 0's kbot speed reads as the UNSCALED map value (what we read x FASTEST), the engine lost it: log one WARNING,
+--     NormaliseSpeeds again (the engine is at the map defaults, so it works as at the start; its `already` test looks at the
+--     grades, which are lost too), take the new report as `report` (so Shutdown restores the right things), and repaint
+--     everything the Paint object holds (Paint.Reapply). The roads live in Paint's Lua tables: if the heap kept them they come
+--     back; if it did not, the log line says "0 squares" and the polylines would have to come from game_saveload's text;
+--   * if only the grades are wrong, set the grades again (nothing is scaled again);
+--   * if the typemap alone is lost (one painted square no longer reads its type), repaint;
+--   * if type 0 reads as neither the scaled nor the unscaled value, somebody else changed it: say so once and touch nothing.
+-- Scaling twice is impossible: types are only scaled when type 0 reads as unscaled, and then it reads as scaled. At most
+-- MAX_HEALS heals are done and each WARNING is rate-limited, so a speed that something keeps resetting cannot spam the log.
+--
+-- THE PATHFINDER'S BOUND (hypothesis; HAPFS source not read here). HAPFS reads the map's fastest speed once, when the
+-- path manager is built: after the map is loaded, before gadgets run, so with the map's own speeds (1.0 on Moro) in a new
+-- game AND in a reloaded one. Lowering speeds afterwards only makes the bound looser (still an upper bound: the search stays
+-- admissible, a little slower); raising was what failed in the spike. The new speeds are at most 1.0 = that bound, exactly
+-- the order of events at a fresh start, which is the case that worked (control 1045 frames). Not confirmed for a mid-game
+-- change: the engine should refresh its path caches for a typemap or terrain-data change (the spike saw them catch up over the
+-- next frames), which the post-heal ind_road_detour run will show.
+--
 -- Everything is logged with the prefix "[industry] roads:".
 --------------------------------------------------------------------------------
 
@@ -69,6 +95,9 @@ end
 
 local function Normalise()
 	report = RoadPaint.NormaliseSpeeds(api)
+	if GG.Roads and report.ok then -- (a heal: the numbers other gadgets read)
+		GG.Roads.Normalised, GG.Roads.Scale, GG.Roads.GroundSpeed, GG.Roads.Report = true, report.scale, report.ground, report
+	end
 	if not report.ok then
 		Log("WARNING could not read terrain type 0 (GetTerrainTypeData returned no speeds): speeds NOT normalised, roads will be ignored by path planning")
 		return
@@ -95,6 +124,89 @@ local function Normalise()
 			report.scale, report.fastest, report.ground, table.concat(grades, ", "), report.fastest, report.maxAfter))
 	end
 end
+
+-- SELF-HEALING (see the header) ---------------------------------------------------------------------------------
+
+local CHECK_EVERY = 30     -- frames between checks (a second): 3 GetTerrainTypeData calls and one GetGroundInfo
+local WARN_GAP = 900       -- frames between two warnings of the same kind
+local MAX_HEALS = 5        -- then give up (and say so once)
+local SPEED_EPS = 1e-4
+local KBOT = 4             -- GetTerrainTypeData returns name, hardness, tank, kbot, hover, ship, receiveTracks
+
+local checked = false      -- the first-frame check has been done
+local heals = 0
+local lastWarn = {}        -- kind -> frame
+local gaveUp = false
+
+local function Warn(kind, frame, text)
+	if lastWarn[kind] and frame - lastWarn[kind] < WARN_GAP then return end
+	lastWarn[kind] = frame
+	Log(text)
+end
+
+local function KbotSpeed(index)
+	local r = { api.GetTerrainTypeData(index) }
+	return type(r[KBOT]) == "number" and r[KBOT] or nil
+end
+
+local function GradesRight()
+	for _, g in ipairs(Grades.LIST) do
+		local s = KbotSpeed(g.type)
+		if not s or math.abs(s - Grades.Speed(g.ratio)) > SPEED_EPS then return false end
+	end
+	return true
+end
+
+-- Returns what it did: nil (nothing wrong), "speeds", "grades" or "typemap"
+local function Check(frame)
+	if not (api and Paint and report and report.ok) or Grades.FASTEST <= 1 then return nil end
+	local ground = KbotSpeed(0)
+	if not ground then return nil end
+	if math.abs(ground - report.ground) <= SPEED_EPS then
+		if not GradesRight() then
+			if heals >= MAX_HEALS then return nil end
+			heals = heals + 1
+			Warn("grades", frame, "WARNING the road grades' speeds were lost (engine save loaded?): set again; bare ground is untouched, nothing scaled")
+			for _, g in ipairs(Grades.LIST) do
+				local s = Grades.Speed(g.ratio)
+				api.SetTerrainTypeData(g.type, s, s, s, s)
+			end
+			Paint.Reapply()
+			return "grades"
+		end
+		if Paint.Probe() == false then
+			if heals >= MAX_HEALS then return nil end
+			heals = heals + 1
+			local n = Paint.Reapply()
+			Warn("typemap", frame, string.format("WARNING the typemap lost the roads (engine save loaded?): %d squares painted again", n))
+			return "typemap"
+		end
+		return nil
+	end
+	if math.abs(ground - report.ground * Grades.FASTEST) > SPEED_EPS then
+		Warn("unexpected", frame, string.format("WARNING bare ground's speed reads %.4f: neither the normalised %.4f nor the map's %.4f; somebody else changed it, left alone",
+			ground, report.ground, report.ground * Grades.FASTEST))
+		return nil
+	end
+	-- the engine is at the map's speeds again: the process was restarted, the Lua state was not
+	if heals >= MAX_HEALS then
+		if not gaveUp then
+			gaveUp = true
+			Log(string.format("WARNING terrain speeds were lost %d times already: not normalising again", heals))
+		end
+		return nil
+	end
+	heals = heals + 1
+	Warn("speeds", frame, "WARNING terrain speeds were lost (engine save loaded?): normalising again")
+	Normalise()
+	local roads, cells = 0, Paint.Count()
+	for _ in pairs(Paint.roads) do roads = roads + 1 end
+	local painted = Paint.Reapply()
+	Log(string.format("healed: %d road(s) and %d painted squares held in Lua state, %d squares painted again%s", roads, cells, painted,
+		cells == 0 and " (none held: if roads existed before the load, the Lua heap did not keep them)" or ""))
+	return "speeds"
+end
+
 
 function gadget:Initialize()
 	local S = Spring
@@ -123,7 +235,18 @@ function gadget:Initialize()
 		Scale = report and report.ok and report.scale or 1,       -- what every terrain speed was multiplied by
 		GroundSpeed = report and report.ok and report.ground or 1, -- bare ground's speed (type 0, kbot) now
 		Report = report,
+		Check = function() return Check(Spring.GetGameFrame()) end, -- (for tests and the dev console)
+		Heals = function() return heals end,
 	}
+end
+
+function gadget:GameFrame(frame)
+	if not checked then
+		checked = true
+		Check(frame)
+	elseif frame % CHECK_EVERY == 0 then
+		Check(frame)
+	end
 end
 
 function gadget:Shutdown()
