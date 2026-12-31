@@ -778,5 +778,68 @@ test("detour with the anchor off says so", function()
 	truthy(w.replies[1]:find("road type 200 (speed 1.5)", 1, true), w.replies[1])
 end)
 
+test("a junction takes the FASTER core, whichever road was laid first: a footpath over a road does not slow the road's core", function()
+	With16(function(e)
+		for order = 1, 2 do
+			local P = RoadPaint.New(e.api)
+			local road = { { 500, 1000 }, { 1100, 1000 } }                  -- 96 wide, 201 core, 202 verge
+			local foot = { { 800, 700 }, { 800, 1300 } }                    -- 32 wide, 200, no verge, across it
+			local idr, idf
+			if order == 1 then idr = P.AddRoad(road, 96, 201, { type = 202, width = 16 }); idf = P.AddRoad(foot, 32, 200)
+			else idf = P.AddRoad(foot, 32, 200); idr = P.AddRoad(road, 96, 201, { type = 202, width = 16 }) end
+			for dz = -32, 32, 16 do eq(e.typeAt(800, 1000 + dz), 201, "the road's core under the footpath, order " .. order) end
+			eq(e.typeAt(800, 800), 200, "the footpath outside the road"); eq(e.typeAt(800, 1200), 200)
+			eq(e.typeAt(600, 1000), 201); eq(e.typeAt(600, 1048), 202, "its verge elsewhere")
+			eq(e.typeAt(800, 1048), 200, "a footpath crossing the verge is a core there: it beats a shoulder (the road's core is untouched)")
+			P.RemoveRoad(idf)
+			eq(e.typeAt(800, 1000), 201); eq(e.typeAt(800, 1048), 202, "the verge is back"); eq(e.typeAt(800, 800), 0)
+			P.RemoveRoad(idr)
+			eq(P.Count(), 0)
+			for _, t in pairs(e.cells) do truthy(t == 3 or t == 0, "left " .. t) end
+		end
+	end)
+end)
+
+test("a road with a note: saved as its note only, made again by the resolver with the SAME id (gaps in the ids kept), a spike road beside it as before", function()
+	With16(function(e)
+		local P = RoadPaint.New(e.api)
+		local function Resolve(meta)
+			local x1, z1, x2, z2, w = meta:match("^(%d+) (%d+) (%d+) (%d+) (%d+)$")
+			if not x1 then return nil, "no" end
+			return { { tonumber(x1), tonumber(z1) }, { tonumber(x2), tonumber(z2) } }, tonumber(w), 201, { type = 202, width = 16 }
+		end
+		P.SetResolver(Resolve)
+		local a = P.AddRoad({ { 500, 1000 }, { 900, 1000 } }, 96, 201, { type = 202, width = 16 }, { meta = "500 1000 900 1000 96" })
+		local spike = P.AddRoad({ { 500, 1400 }, { 900, 1400 } }, 48, 200)
+		local c = P.AddRoad({ { 500, 1600 }, { 900, 1700 } }, 96, 201, { type = 202, width = 16 }, { meta = "500 1600 900 1700 96" })
+		local d = P.AddRoad({ { 500, 1900 }, { 900, 1900 } }, 96, 201, { type = 202, width = 16 }, { meta = "500 1900 900 1900 96" })
+		eq(a, 1); eq(spike, 2); eq(c, 3); eq(d, 4)
+		P.RemoveRoad(a) -- a gap
+		local text = P.Serialize()
+		truthy(text:find('{id=3,m="500 1600 900 1700 96"}', 1, true), text)
+		truthy(not text:find("pts={500.00,1600", 1, true), "a road with a note carries no polyline")
+		local before, n = Snapshot(e), P.Count()
+		local made, skipped = P.Deserialize(text)
+		eq(made, 3); eq(skipped, 0); eq(P.Count(), n); truthy(Same(before, Snapshot(e)), "the same squares")
+		truthy(P.roads[3] and P.roads[4] and not P.roads[1], "the ids of the roads with notes are kept")
+		eq(P.roads[3].meta, "500 1600 900 1700 96")
+		local text2 = P.Serialize() -- (a road without a note is numbered again, after the others: that text then holds)
+		P.Deserialize(text2); eq(P.Serialize(), text2)
+		-- a new road gets an id that is not taken
+		local fresh = P.AddRoad({ { 500, 2100 }, { 900, 2100 } }, 32, 200)
+		truthy(P.roads[fresh] and fresh ~= 3 and fresh ~= 4, "fresh id " .. fresh)
+		-- an id that is taken is not given twice
+		local again = P.AddRoad({ { 500, 2300 }, { 900, 2300 } }, 32, 200, nil, { id = 3 })
+		truthy(again ~= 3)
+		-- no resolver (the road tool's gadget is off): those roads are skipped and counted, the others come back
+		local Q = RoadPaint.New(e.api)
+		made, skipped = Q.Deserialize(text)
+		eq(made, 1); eq(skipped, 2)
+		-- a note that makes no road is skipped, not an error
+		made, skipped = P.Deserialize('{v=1,roads={{id=1,m="rubbish"},{id=2,m=7}}}')
+		eq(made, 0); eq(skipped, 1); eq(P.Count(), 0)
+	end)
+end)
+
 print(string.format("road paint: %d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end
