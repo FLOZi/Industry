@@ -101,12 +101,12 @@ The windmill is pushed round into the wind by one of its folk:
 - [ ] The saw pit is as it was
 
 The game's own trees:
-- [ ] At the start every tree on the map is one of ours (the infolog says how many were replaced), leaves cut out, not black or
+- [x] At the start every tree on the map is one of ours (the infolog says how many were replaced), leaves cut out, not black or
       square, and they sway. None of the map's are left, and no bushes or rocks have gone
-- [ ] The mixture looks right: oak and birch mostly, alder by water, pine in patches if the map has conifers. (Change `MIX` in
+- [x] The mixture looks right: oak and birch mostly, alder by water, pine in patches if the map has conifers. (Change `MIX` in
       `LuaRules/Includes/trees.lua`)
-- [ ] It runs as fast as before with the whole map in view: ours are some 550 to 800 triangles full grown. (Fine
-      on Moro River before its 1700 pines were replaced as well: look again)
+- [x] It runs as fast as before with the whole map in view: ours are some 550 to 800 triangles full grown. (Fine
+      on Moro River, its 1700 pines replaced as well)
 - [ ] In a coppice: a felled trunk while logs are fetched, a sapling by the stump, then two older stages, then full
       grown. It does not change shade or jump about on the way (`/luarules ind_trees grow` hurries them)
 - [ ] After loading our own save, an engine save, and one from before this, the trees are ours and as they were
