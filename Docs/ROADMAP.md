@@ -266,6 +266,12 @@ and paste the chat/infolog lines back:
       READ: gain improves with width (or fp=1/2 differ from default) and coverage shows much "straddling" => H1, footprint over the road's edge: build roads wider. straight reaches ~100% of ideal but the dog-leg does not => H2 corners (turn rate, braking at C). straight also short of ideal with coverage ~100% fully on => H4 (acceleration, or the engine's speed mod is not a plain multiplier); short with much "off"/"straddling" => H3 wobble.
       Compare also bare control frames (should stay ~1045) and "mean speed along the road ... of the nominal" (1.0 = full speed).
       Start layout confirmed: mill (9136,1944), bakehouse (9208,1768), first cottage (9312,1944) logged, ground under them varies by 0.0 (they level their footprint), no stuck at the old mill bank.
+      ROAD WIDTH RESULT 31 Dec (engine, 2.5x grade, dog-leg, real folk): width 32 = 681 frames (gain 1.53x of ideal 2.00, folk centre on the road 63% of samples),
+      48 = 559 (1.87x, centre 92%), 64 = 522 (2.00x of 2.00, centre 100%). Footprint made NO difference: folk_test_fp1 and fp2 both 681 at width 32, so speed is read from the cell under the
+      unit's CENTRE, not its footprint (H1 refuted). The shortfall is the centre spending time off a narrow band (mean speed = share on road x 2.5 + rest x 1.0 fits: 0.63*2.5+0.37 = 1.95 vs 1.92 measured).
+      Straight road, no dog-leg: 32 wide 633 frames (1.65x of 2.50, centre 47%), 64 wide 553 (1.89x, centre 62%); 1.5 grade straight 32: 797 (1.31x of 1.50). So even 64 does not keep the centre
+      on a long straight diagonal road (drift up to 36 elmos from AB): cause unknown (estimator block 32 elmos? diagonal cell painting?). DECISION: paint roads at least 64 wide (4 cells), visible road can be narrower.
+      Open: try 96 on the straight run; spike-only test folk log `folk_looks.lua:75 attempt to index field '?'` (folk_test_fp* have no looks entry): harmless, fix if it bothers.
       (and `fast`); (d) hunger slowdown unchanged (`/luarules ind_dump` on a cottage, "max speed X of Y": 45.0 of 45.0 at hunger 0, 40.5 at hunger 1); (e) a slow-delivery report
       does not appear for ordinary walks. Untested: canals/rail (own types, same rule: add a grade). Decision pending: route folk along roads ourselves
       (own road graph + waypoints) only if (c) fails.
