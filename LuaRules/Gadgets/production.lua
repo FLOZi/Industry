@@ -327,7 +327,7 @@ GG.SupplyInputs = SupplyInputs
 Producer.Supply = function(self)
 	local hands = self:Hands()
 	local inputs = self.recipe.inputs
-	if self.fuelLasts then
+	if self.fuelLasts or self.recipe.burns then -- (burns: a clamp, production_works_bricks.lua)
 		inputs = {}
 		for goods, amount in pairs(self.recipe.inputs) do inputs[goods] = amount end
 		for _, goods in ipairs(Fuel.Kinds(self)) do inputs[goods] = 1 end

@@ -48,7 +48,8 @@ end
 --   /luarules ind_ground [draw <kind> [richness] | undo | clear | list]   show or hide what is in the ground; or draw
 --                                  it, and print the file for the map (LuaRules/Configs/geology/README.md)
 --
---   /luarules ind_dig [loads]               the holes in every clay pit, as if so many more loads (20) had been dug from each
+--   /luarules ind_dig [loads]               the holes in every clay pit, as if so many more loads (20; 0 only
+--                                  tells) had been dug from each, and how big they are
 --
 -- To skip time, use the engine's own /setminspeed and /setmaxspeed.
 --
@@ -360,8 +361,7 @@ commands.ground = function(playerID, words)
 end
 
 commands.dig = function(playerID, words)
-	GG.ClayPits.DigMore(tonumber(words[1]) or 20)
-	Reply(playerID, "dug")
+	for _, line in ipairs(GG.ClayPits.DigMore(tonumber(words[1]) or 20)) do Reply(playerID, line) end
 end
 
 commands.roundtrip = function(playerID)

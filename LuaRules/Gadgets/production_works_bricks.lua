@@ -131,6 +131,19 @@ local function Gentle(x, z)
 	return y >= MIN_NORMAL_Y
 end
 
+-- The steepest that the ground was to begin with, over a hole's worth of it
+local function Slope(x, z, radius)
+	local steepest, step = 0, 16
+	local Height = Spring.GetGroundOrigHeight
+	for px = x - radius, x + radius, step do
+		for pz = z - radius, z + radius, step do
+			local dx, dz = (Height(px + step, pz) - Height(px, pz)) / step, (Height(px, pz + step) - Height(px, pz)) / step
+			steepest = math.max(steepest, math.sqrt(dx * dx + dz * dz))
+		end
+	end
+	return steepest
+end
+
 local function Clay(x, z) return GG.Geology.Richness("clay", x, z) end
 
 -- The markers have changed: keeps the holes that are still inside, lets go of the others, and finds places for more
@@ -156,7 +169,7 @@ Press.Form = function(self)
 		local all = {}
 		EachHole(function(hole) all[#all + 1] = hole end)
 		for _, hole in ipairs(ClayPit.Place({ outline = self.outline, holes = all, things = Things(self.outline), richness = Clay,
-			height = Spring.GetGroundOrigHeight, gentle = Gentle, x = self.xyz[1], z = self.xyz[3], most = ClayPit.MOST - #mine })) do
+			height = Spring.GetGroundOrigHeight, gentle = Gentle, slope = Slope, x = self.xyz[1], z = self.xyz[3], most = ClayPit.MOST - #mine })) do
 			mine[#mine + 1] = hole
 		end
 	end
@@ -591,8 +604,22 @@ function gadget:Shutdown()
 	for hole in pairs(shaped) do SetGround(hole, function(_, height) return height end) end
 end
 
+-- After a load by the engine, which brings back all that synced Lua knew (`shaped` too), but not the pictures on the ground,
+-- and may not show the ground as it is. Setting it to the height it has already does nothing, so it is filled in first.
+local function Afresh()
+	local holes = {}
+	for hole in pairs(shaped) do holes[#holes + 1] = hole end
+	table.sort(holes, function(a, b) return shaped[a].number < shaped[b].number end)
+	for _, hole in ipairs(holes) do
+		SetGround(hole, function(_, height) return height end)
+		shaped[hole].stage = nil
+	end
+	Sweep()
+end
+
 GG.ClayPits = {
 	Sweep = Sweep,
+	Afresh = Afresh, -- (from game_saveload.lua)
 	-- Is there a hole, or the place for one, under a building here? half: { x, z }, of its size
 	InWay = function(x, z, half)
 		local found = false
@@ -603,12 +630,20 @@ GG.ClayPits = {
 		end)
 		return found
 	end,
-	-- For the dev command: each hole of every press is as if so many more loads had been had from it
+	-- For the dev command: each hole of every press is as if so many more loads had been had from it.
+	-- Returns a line about each
 	DigMore = function(loads)
+		local lines = {}
 		State.ForEach(function(obj)
-			for _, hole in ipairs(obj.type == "brickpress" and obj.holes or {}) do hole.dug = hole.dug + loads end
+			for _, hole in ipairs(obj.type == "brickpress" and obj.holes or {}) do
+				hole.dug = hole.dug + loads
+				local radius, depth = ClayPit.Size(hole)
+				lines[#lines + 1] = string.format("hole %d: radius %d of %d, depth %.1f of %.1f%s", hole.number, radius, hole.radius, depth, hole.depth,
+					hole.limit and " (no deeper because of the " .. hole.limit .. ")" or "")
+			end
 		end)
 		Sweep()
+		return lines
 	end,
 }
 
@@ -621,7 +656,7 @@ else
 local TEXTURE = "maindecal_4" -- unittextures/scrub_patch.png: the fourth in graphics.decals in gamedata/resources.lua
 local TINT = { 0.95, 0.62, 0.42 } -- 0.5 leaves the picture as it is
 local WIDER = 1.25 -- than the hole, as its edge is faded
-local HEIGHT_SPARE = 30
+local HEIGHT_SPARE = 45
 
 local decals, spare = {}, {}
 local failed = false

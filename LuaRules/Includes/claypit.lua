@@ -5,6 +5,7 @@
 -- production_works_bricks.lua digs them.
 --
 --   hole    { x, z, radius, depth, richness, dug }   radius and depth are what it will have when it is full grown, and
+--           limit is what keeps it from being deeper, if anything does ("water" or "slope"), and
 --           dug is how many loads have been had from it. It gives clay for ever, but grows no more after FULL loads
 --
 --   ClayPit.Place(options)        new holes for an area, the best places first
@@ -12,9 +13,9 @@
 --   ClayPit.Size(hole)            its radius and depth now
 --   ClayPit.Dip(hole, distance)   how far below the ground as it was, so far from the middle of it
 --
--- Folk have to be able to walk in and out, whichever way it lies: the steepest part of the side is
--- STEEP (rise over run), which on the gentle slopes that holes are dug in leaves them well within what they can climb
--- (maxSlope in GameData/movedefs.lua).
+-- Folk have to be able to walk in and out, whichever way it lies. The steepest that they can climb is 25.5 degrees (maxSlope
+-- in GameData/MoveDefs.lua, which the engine makes half as much again), a rise over run of 0.477. The sides are STEEP at
+-- the most, and less where the ground slopes already, so that the two together stay below CLIMB.
 --------------------------------------------------------------------------------
 
 local FieldShape = VFS.Include("LuaRules/Includes/fieldshape.lua", nil, VFS.ZIP)
@@ -24,15 +25,16 @@ local ClayPit = {}
 ClayPit.FULL = 80
 ClayPit.STAGES = 20
 ClayPit.MOST = 8 -- holes to a pit
-ClayPit.MAX_RADIUS, ClayPit.MIN_RADIUS = 72, 28 -- elmos
-ClayPit.STEEP = 0.28
+ClayPit.MAX_RADIUS, ClayPit.MIN_RADIUS = 88, 28 -- elmos
+ClayPit.STEEP, ClayPit.CLIMB = 0.36, 0.43
 
 local FROM_EDGE, FROM_THING, APART = 8, 16, 8
 local STEP = 16 -- between the places that are looked at
-local ABOVE_WATER, MIN_DEPTH = 4, 3
+local ABOVE_WATER, MIN_DEPTH = 2, 3
 
--- A smooth bowl (half a wave of a cosine) of radius r and depth d is steepest half way up, at pi / 2 * d / r
-local DEPTH = ClayPit.STEEP * 2 / math.pi
+-- The sides are straight, but rounded over this much of the radius at the lip and again at the bottom. So the depth is
+-- (1 - ROUND) x the radius x how steep they are
+local ROUND = 0.2
 
 -- options:
 --   outline             the area
@@ -41,6 +43,7 @@ local DEPTH = ClayPit.STEEP * 2 / math.pi
 --   richness(x, z)      of the clay. 0: none
 --   height(x, z)        of the ground
 --   gentle(x, z)        is it flat enough to dig?
+--   slope(x, z, radius) the steepest rise over run of the ground there, as it was. Left out: it is flat
 --   x, z                where the folk come from: of places as good, the nearest
 --   most                how many
 function ClayPit.Place(options)
@@ -82,7 +85,10 @@ function ClayPit.Place(options)
 		if not best then break end
 		local hole = { x = best.x, z = best.z, radius = math.floor(best.room), richness = best.richness, dug = 0 }
 		-- (not so deep that water would stand in it)
-		hole.depth = math.min(hole.radius * DEPTH, options.height(hole.x, hole.z) - ABOVE_WATER)
+		local slope = options.slope and options.slope(hole.x, hole.z, hole.radius) or 0
+		local steep, dry = math.min(ClayPit.STEEP, ClayPit.CLIMB - slope), options.height(hole.x, hole.z) - ABOVE_WATER
+		hole.depth = math.min(hole.radius * steep * (1 - ROUND), dry)
+		hole.limit = hole.depth == dry and "water" or steep < ClayPit.STEEP and "slope" or nil
 		if hole.depth >= MIN_DEPTH then new[#new + 1] = hole end
 		best.room = 0
 		for _, p in ipairs(hole.depth >= MIN_DEPTH and places or {}) do
@@ -105,7 +111,10 @@ end
 function ClayPit.Dip(hole, distance)
 	local radius, depth = ClayPit.Size(hole)
 	if distance >= radius then return 0 end
-	return depth * (1 + math.cos(math.pi * distance / radius)) / 2
+	local u, full = distance / radius, 1 - ROUND
+	if u < ROUND then return depth * (1 - u * u / (2 * ROUND) / full) end
+	if u > full then return depth * (1 - u) ^ 2 / (2 * ROUND) / full end
+	return depth * (1 - ROUND / 2 - u) / full
 end
 
 return ClayPit

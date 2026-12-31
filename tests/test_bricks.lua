@@ -74,25 +74,27 @@ test("where holes go: on the clay, clear of each other, the edge and what is in 
 	end
 	eq(#place({ richness = function() return 0 end }), 0, "no clay")
 	eq(#place({ gentle = function() return false end }), 0, "too steep")
-	eq(#place({ height = function() return 5 end }), 0, "it would flood")
+	eq(#place({ height = function() return 4 end }), 0, "it would flood")
 	for _, h in ipairs(place({ richness = function(x) return x < 300 and 2 or 0 end })) do truthy(h.x < 300 and h.richness == 2) end
 	eq(#place({ most = 0 }), 0)
+	for _, h in ipairs(place({ slope = function() return 0.2 end })) do truthy(h.limit == "slope" and h.depth <= h.radius * 0.23, "less steep on a slope") end
+	for _, h in ipairs(place({ height = function() return 10 end })) do truthy(h.limit == "water" and h.depth == 8, "not down to the water") end
 end)
 
 test("the shape of a hole: it only ever gets bigger, and can be walked out of", function()
-	local hole = { x = 0, z = 0, radius = 72, depth = 72 * ClayPit.STEEP * 2 / math.pi, dug = 0 }
+	local hole = { x = 0, z = 0, radius = 88, depth = 88 * ClayPit.STEEP * 0.8, dug = 0 }
 	local lastR, lastD = 0, -1
 	for dug = 0, ClayPit.FULL + 20 do
 		hole.dug = dug
 		local r, d = ClayPit.Size(hole)
-		truthy(r >= lastR and d >= lastD and r <= 72, "bigger")
+		truthy(r >= lastR and d >= lastD and r <= 88, "bigger")
 		lastR, lastD = r, d
-		for s = 0, 80, 2 do
+		for s = 0, 96, 2 do
 			local rise = ClayPit.Dip(hole, s) - ClayPit.Dip(hole, s + 2)
 			truthy(rise >= 0 and rise / 2 <= ClayPit.STEEP + 0.001, "steep: " .. rise / 2)
 		end
 	end
-	eq(ClayPit.Dip(hole, 72), 0); truthy(lastD > 12 and lastD < 14, "about the height of a person: " .. lastD)
+	eq(ClayPit.Dip(hole, 88), 0); eq(ClayPit.Dip(hole, 0), lastD); truthy(lastD > 24 and lastD < 27, "nearly twice the height of a person: " .. lastD)
 end)
 
 test("a pit is marked out like a coppice, and only then is anyone taken on", function()
@@ -219,6 +221,33 @@ test("taking a marker away lets go of the holes outside, and keeps the others", 
 	local total = 0
 	State.ForEach(function(o) for _, h in ipairs(o.holes or {}) do if h.dug == 10 then total = total + 1 end end end)
 	eq(total, n, "none is lost")
+end)
+
+test("folk fetch the clamp's firewood as well as its bricks", function()
+	local w, State = started()
+	local p = press(w)
+	local drying = State.classes.dryingyard:Begin("drying_yard", 1900, 0, 1200, 0, true)
+	local clamp = State.classes.clamp:Begin("clamp", 1800, 0, 1200, 0, true)
+	local shelter = State.classes.coppice:Begin("woodmans_shelter", 1700, 0, 1100, 0, true)
+	shelter.resources.firewood = 8
+	drying.resources.driedbricks = 20
+	staff(w, clamp, 2)
+	for _ = 1, 300 do w.Step(20); if clamp.lit then break end end
+	truthy(clamp.lit, "it is lit: " .. clamp:Stock("driedbricks") .. " bricks, " .. clamp:Stock("firewood") .. " firewood")
+end)
+
+test("after the engine has loaded a game, the ground and the pictures on it are made again", function()
+	local w = started()
+	local p = press(w); pit(w, p); w.Step(10)
+	p.holes[1].dug = 80; w.Step(10)
+	local deep = lowest(w)
+	w.heights = {} -- (as if it had not been shown)
+	local before = #w.unsynced
+	send(w, "indresync")
+	eq(lowest(w), deep)
+	local told = 0
+	for i = before + 1, #w.unsynced do if w.unsynced[i][1] == "ClayHole" then told = told + 1 end end
+	eq(told, 1)
 end)
 
 print(passed .. " passed, " .. failed .. " failed")

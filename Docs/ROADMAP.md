@@ -195,15 +195,17 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
-- [ ] Placing a brick press shows the clay, a ring for its markers' reach, and says whether there is clay in it
-- [ ] The clay pit: marked out like a coppice (outline seen with the press or a marker selected); nothing else can be built on it
-- [ ] Folk dig in several places; the ground goes down smoothly (`ind_dig 20`, a few times, to hurry it), with bare clay in the
+- [x] Placing a brick press shows the clay, a ring for its markers' reach, and says whether there is clay in it
+- [x] The clay pit: marked out like a coppice (outline seen with the press or a marker selected); nothing else can be built on it
+- [x] Folk dig in several places; the ground goes down smoothly (`ind_dig 20`, a few times, to hurry it), with bare clay in the
       bottom; they walk in and out of a full-grown hole, and nobody gets stuck at the edge
-- [ ] The frame rate as a hole grows, and folk elsewhere don't stop or wander as it does
+- [x] The frame rate as a hole grows, and folk elsewhere don't stop or wander as it does
 - [ ] Press, drying yard, clamp: formed bricks are taken to dry, dried ones to the clamp with firewood; it smokes for two
       minutes with nobody at it; the bricks go to the builder's yard or a warehouse
-- [ ] A save and a load (quick, and the engine's from the panel): the holes are as they were; loading one from before digging fills them in
-- [ ] Coppices work as before (their markers share code with the clay pit's now)
+- [ ] Folk fetch firewood for the clamp (they did not at first), and it is lit
+- [ ] Holes are up to twice as deep, or as deep as the water or the slope allows (`ind_dig 0` says which); folk still walk in and out
+- [ ] A save and a load (quick, and the engine's from the panel, which lost them at first): the holes are as they were; loading one from before digging fills them in
+- [x] Coppices work as before (their markers share code with the clay pit's now)
 - [x] The ground (`/cheat`, then `/luarules ind_ground`): on Moro River the deposits shown are in sensible places, with
       clay within reach of the town; the three kinds are readable, also where they overlap; the frame rate is as it was
 - [x] `ind_ground draw clay`: left clicks go round it, a right click ends it and it stays; `undo`; `list` prints the file

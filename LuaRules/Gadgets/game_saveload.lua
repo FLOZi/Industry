@@ -133,6 +133,7 @@ end
 -- listening, so what Restore sent then is lost: the widget asks again when it starts ("indresync").
 function SaveLoad.Resend()
 	if GG.Fields then GG.Fields.Afresh() end
+	if GG.ClayPits then GG.ClayPits.Afresh() end
 	for _, obj in ipairs(Objects()) do
 		if obj.unitID then
 			local goods = {}
