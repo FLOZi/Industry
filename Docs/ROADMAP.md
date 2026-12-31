@@ -215,9 +215,15 @@ and paste the chat/infolog lines back:
       drift 0; ratio 1.25 FAST (2.5) 941 vs 967, drift 0. All WENT STRAIGHT, where a followed fast road would take ~500
       frames: QTPFS does not route over the road even at 2.5x. (HAPFS with the settle is still to run, but its earlier
       unsettled `fast` run was only a partial pull.) HAPFS with the settle (31 Dec, real HAPFS log): `fast` 766 vs 1037 frames, drift 73% vs 46%, PARTLY, same as unsettled.
-      NEXT: `/luarules ind_road_detour norm` (and `norm fast`): slows the ground to 1/roadSpeed, road to 1.0 (never above
-      the map max the HAPFS heuristic was built with), boosts the test folk by roadSpeed; run on HAPFS (pathFinderSystem 0). If it
-      FOLLOWS: do this for real at startup, no graph. If not: a light road graph for long trips only.
+      RESULT norm, real HAPFS, 31 Dec: FOLLOWED THE ROAD, both road 1.5 (ground 0.667, road 1.0) and `fast` 2.5 (ground 0.4,
+      road 1.0): drift 92% of the offset, within 18 elmos of the corner, max 22 from the dog-leg; the same run without norm
+      went straight (46% = control). So the cause WAS the max-speed heuristic: keep every type speed <= the map's initial
+      max (1.0) and HAPFS routes over roads. NO road graph needed for roads. Caveat: arrival times (1348 vs 1553; 1595 vs
+      2582) are ~1/ground-speed of the bare times, i.e. the test folk speed boost (SetGroundMoveTypeData maxSpeed) did NOT
+      take effect; irrelevant to the verdict, but in the real thing scale the folk's unitdef speed instead. Cottage
+      relocation (`start:` line) and the three `start check:` lines all fine in the same run.
+      NEXT: build it for real: at startup set the ground type to 1/best-road and every road grade <= 1.0, folk
+      maxVelocity x best-road; untested: QTPFS with norm, canals/rail (own types, same rule), the map's other types.
       Decision pending: route folk along roads ourselves (own road graph +
       waypoints; the typemap stays as the speed bonus only).
 - [ ] `/luarules ind_road_paint x1 z1 x2 z2 [width] [fast]`, then `/luarules ind_road_clear`: (6) the squares come back
