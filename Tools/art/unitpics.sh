@@ -7,6 +7,7 @@ pic() { name=$1; shift; python3 preview.py "$@" --pic "$name" || exit 1; }
 
 pic bakehouse        communal_bakehouse --plate communal_bakehouse_plate.png 7 6
 pic cottage          res_cottage        --plate res_cottage_plate.png 8 6 --fill .92
+pic weavers_cottages res_weavers        --plate res_weavers_plate.png 9 6 --fill .94
 pic mill             post_mill          --plate post_mill_plate.png 9 14 --turn shaft x -14.56
 pic milestone        milestone          --plate milestone_plate.png 3 3
 pic woodmans_shelter woodmans_shelter   --plate woodmans_shelter_plate.png 9 5 --fill .96

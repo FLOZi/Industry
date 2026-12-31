@@ -20,7 +20,7 @@ if (gadgetHandler:IsSyncedCode()) then
 -- starting town and then by newcomers (settlement_arrivals.lua); building one brings nobody. One of
 -- them is its housekeeper (its one worker, who fetches the bread); the rest have no job until
 -- a building has a vacancy, when they are taken on automatically.
--- Its customParams: residents = n, stores = { bread = capacity, firewood = capacity }.
+-- Its customParams: residents = n, stores = { bread = capacity, firewood = capacity }, fires = n (below).
 --
 -- The housekeeper fetches bread for everyone, pulling it from the nearest building that offers it
 -- (bakeries and, for now, warehouses: a home can refuse sources with CanFetchFrom later).
@@ -30,6 +30,7 @@ if (gadgetHandler:IsSyncedCode()) then
 --
 -- A home with anyone in it keeps a fire, which the housekeeper fetches fuel for in the same way, whichever of
 -- food and fuel it is shorter of first. The fire is the household's: it burns no more for four than for one.
+-- A row of several households burns `fires` times as much.
 -- Every FIRE_TICKS ticks it wants another bundle of firewood (or other fuel, which may last longer: GG.Fuel in
 -- production.lua). With one, the home gets a level warmer; without, a level colder (to MAX_COLD). Cold homes
 -- make the town less desirable, so that fewer newcomers are drawn to it. More may come of it later.
@@ -68,6 +69,7 @@ Home.residentCount = 2
 Home.mealClock = 0
 Home.eatTicks = 250
 Home.fireClock = 0 -- since it last wanted fuel
+Home.fires = 1 -- how many cottages' worth of fuel it burns
 Home.fireLasts = 1 -- what is burning now, beside firewood
 Home.burning = "firewood" -- and which goods it is
 Home.fireOut = false -- there was nothing to put on it
@@ -83,6 +85,7 @@ Home.Begin = function(cls, defName, ...)
 	local obj = Building.Begin(cls, defName, ...)
 	if obj then
 		obj.residentCount = tonumber(UnitDefNames[obj.defName].customParams.residents) or 2
+		obj.fires = tonumber(UnitDefNames[obj.defName].customParams.fires)
 	end
 	return obj
 end
@@ -181,7 +184,8 @@ end
 
 -- How long until the fire wants more, in ticks
 local function FireTicks(self)
-	return FIRE_TICKS * self.fireLasts
+	-- (once it is out, a big home gets colder no faster than a small one)
+	return FIRE_TICKS * self.fireLasts / (self.fireOut and 1 or self.fires)
 end
 
 -- The fire wants fuel

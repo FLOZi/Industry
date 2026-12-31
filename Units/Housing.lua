@@ -3,12 +3,14 @@
 --
 -- customParams:
 --   residents = n                   folk who live there
+--   fires     = n                   how many bundles of firewood it burns while a cottage burns one (1)
 --   stores    = { goods = n }       how much bread it keeps, and firewood for the hearth
 --   costs     = { goods = amount }  what the yard delivers before it is built
 --
 -- Models (a footprint square is 16 elmos, a metre 8; see Docs/ART.md):
 --   building/res_cottage.s3o   96 x 40 elmos, in a 6 x 4 footprint: a porch in front, and
 --                              a lean-to behind, have the rest of it. The door faces +z.
+--   building/res_weavers.s3o   112 x 40 elmos, in a 7 x 4 footprint, with a porch in front.
 --   building/res_terrace.s3o   a placeholder, 32 x 48: only half as wide and as deep as its
 --                              4 x 6 footprint. No textures or UVs yet.
 
@@ -48,6 +50,40 @@ local cottage = Building:New{
 	},
 }
 
+-- A row of three under one roof. Dear all at once, but a little cheaper for each who lives there than cottages are, and it
+-- takes far less ground: 10 residents for 2.2 times a cottage's cost (FLOZi, 31 Dec 2026)
+local weavers_cottages = Building:New{
+	description			= "Weavers' Cottages",
+	objectName			= "building/res_weavers.s3o",
+	script				= "Weavers_Cottages.lua",
+	buildTime			= 80,
+	footprintX			= 7,
+	footprintZ			= 4,
+	yardmap				= SolidYardmap(7, 4),
+	collisionVolumeType		= "box", -- up to the ridge: the chimneys and the porch stick out
+	collisionVolumeScales	= "114 50 44",
+	collisionVolumeOffsets	= "0 -1 0", -- (from the model's middle, 26 up)
+	useBuildingGroundDecal		= true,
+	buildingGroundDecalType		= "res_weavers_plate.png",
+	buildingGroundDecalSizeX	= 9, -- in footprint squares: a margin of 1 all round
+	buildingGroundDecalSizeY	= 6,
+	customParams = {
+		object = "home",
+		normaltex = "unittextures/town_stone_normal.png",
+		uniformbin = "stonebuilding",
+		residents = 10,
+		fires = 2, -- three hearths, but not all of them lit all day
+		costs = {
+			bricks = 33,
+			timber = 22,
+		},
+		stores = {
+			bread = 25,
+			firewood = 16,
+		},
+	},
+}
+
 local terrace = Building:New{
 	description			= "Terrace",
 	objectName			= "building/res_terrace.s3o",
@@ -71,5 +107,6 @@ local terrace = Building:New{
 
 return lowerkeys({
 	["cottage"] = cottage,
+	["weavers_cottages"] = weavers_cottages,
 	["terrace"] = terrace,
 })

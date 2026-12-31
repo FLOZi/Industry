@@ -141,6 +141,22 @@ for name, size in pairs({ cottage = { 6, 4 }, terrace = { 4, 6 } }) do
 		end
 	end
 end
+-- the weavers' cottages
+do
+	local def = defs.weavers_cottages
+	check(def.footprintx == 7 and def.footprintz == 4 and def.yardmap == ("y"):rep(28), "fully blocked")
+	check(def.buildinggrounddecalsizex == 9 and def.buildinggrounddecalsizey == 6, "its ground goes all round it")
+	for _, file in ipairs({ "Scripts/" .. def.script, "UnitTextures/" .. def.buildinggrounddecaltype, "UnitPics/weavers_cottages.png" }) do
+		local g = io.open(file, "rb"); check(g, file .. " exists"); if g then g:close() end
+	end
+	local f = assert(io.open("Objects3d/Building/res_weavers.s3o", "rb")); local data = f:read("*a"); f:close()
+	for i = 1, 5 do check(data:find("%z" .. i .. "%z"), "it has stage " .. i) end
+	for i = 1, 6 do check(data:find("smoke" .. i .. "%z"), "and pot " .. i) end
+	check(data:find("town_stone.png", 1, true), "it shares the town's stone")
+	local new, old = def.customparams, defs.cottage.customparams
+	local each, was = new.costs.bricks / new.residents, old.costs.bricks / old.residents
+	check(each < was and each > was * .8 and new.costs.bricks > 2 * old.costs.bricks, "a little cheaper for each, and dear all at once")
+end
 -- the coppice and its parts
 do
 	local shelter, marker, pit = defs.woodmans_shelter, defs.coppice_marker, defs.saw_pit
@@ -522,8 +538,9 @@ do
 		local f = assert(io.open("ModelMaterials_GL4/templates/cus_gl4." .. file .. ".glsl")); local s = f:read("*a"); f:close()
 		check(s:find("#define OPTION_VARY_SHAPE 8\n", 1, true) and s:find("#define OPTION_VARY_COLOUR 13\n", 1, true), "the " .. file .. " shader has the same numbers for them")
 	end
+	check(defs.weavers_cottages.customparams.uniformbin == "stonebuilding", "and the weavers'")
 	-- it bends them by the place in the piece: so what is seen has to have its origin at the model's; and there must be points to bend
-	for _, model in ipairs({ "res_cottage", "communal_bakehouse" }) do
+	for _, model in ipairs({ "res_cottage", "communal_bakehouse", "res_weavers" }) do
 		local f = assert(io.open("Objects3d/Building/" .. model .. ".s3o", "rb")); local d = f:read("*a"); f:close()
 		local int = function(at) return (string.unpack("<i4", d, at + 1)) end
 		local longest = 0
@@ -552,7 +569,7 @@ do
 	dofile("GameData/unitdefs_post.lua")
 	VFS.Include = include
 	local function xyz(text) local x, y, z = tostring(text):match("(%S+)%s+(%S+)%s+(%S+)"); return tonumber(x), tonumber(y), tonumber(z) end
-	for _, name in ipairs({ "cottage", "bakehouse", "woodmans_shelter", "saw_pit", "log_stack", "wood_store", "drying_shed", "milestone", "log_buildersyard" }) do
+	for _, name in ipairs({ "cottage", "weavers_cottages", "bakehouse", "woodmans_shelter", "saw_pit", "log_stack", "wood_store", "drying_shed", "milestone", "log_buildersyard" }) do
 		local ud = defs[name]
 		local x, y, z = xyz(ud.collisionvolumescales)
 		local sx, sy, sz = xyz(ud.selectionvolumescales)

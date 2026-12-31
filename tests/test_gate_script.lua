@@ -29,7 +29,7 @@ local function Unit(file, pieces, opts)
 			u.turns[#u.turns + 1] = { piece = p, angle = angle, speed = speed, time = u.time }
 		end,
 		Sleep = function(ms) coroutine.yield(ms) end,
-		StartThread = function(fn, ...) threads[#threads + 1] = { co = coroutine.create(fn), at = u.time } end,
+		StartThread = function(fn, ...) local args = { ... }; threads[#threads + 1] = { co = coroutine.create(function() return fn(unpack(args)) end), at = u.time } end,
 		Spring = {
 			GetUnitHealth = function() return 1, 1, 0, 0, u.build end,
 			SetUnitHealth = function(_, t) u.build = t.build end,
@@ -388,6 +388,20 @@ do
 
 	-- smoke
 	local before
+	do -- (the weavers' cottages: a pot on each stack)
+		local pieces, names, pots = {}, {}, {}
+		for _, n in ipairs({ "1", "2", "3", "4", "5", "smoke1", "smoke2", "smoke3", "smoke4", "smoke5", "smoke6" }) do names[#names + 1] = n; pieces[n] = #names end
+		local w = Unit("Building.lua", pieces, { build = 1, name = "cottage" })
+		w.env.Spring.GetUnitPosition = function() return 532, 0, 48.5 end
+		w.env.Spring.GetUnitPiecePosDir = function(_, p) pots[names[p]] = (pots[names[p]] or 0) + 1; return 0, 60, 0, 0, 0, 1 end
+		w.env.Spring.SpawnCEG = function() end
+		w.env.include("Weavers_Cottages.lua")
+		for _ = 1, 10 do w.env.SetFire("firewood"); w.Run(333) end
+		local n = 0; for _, puffs in pairs(pots) do n = n + 1; check(puffs < 8, "thin smoke from each: " .. puffs) end
+		check(n == 3 and pots.smoke6 and (pots.smoke1 or pots.smoke2), "three pots smoke: " .. n)
+		w.env.SetFire(false); w.Run(1000); pots = {}; w.Run(2000); check(not next(pots), "and none when the fire is out")
+		w.env.SetFire("firewood"); w.Run(1000); n = 0; for _ in pairs(pots) do n = n + 1 end; check(n == 3, "and all again: " .. n)
+	end
 	u = Cottage(100); u.Run(5000); u.env.SetFire(false); u.Run(1000); check(u.puffs == 0, "a cold hearth does not smoke")
 	for _ = 1, 30 do u.env.SetFire("firewood"); u.Run(333) end
 	check(u.puffs > 10 and u.puffs < 21, "thin smoke while it burns: " .. u.puffs)

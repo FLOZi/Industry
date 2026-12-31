@@ -125,7 +125,9 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   of its own, with its own place in the menu. The cottage's lean-to is an option too, so its footprint is 6 x 4: 40 elmos of house, with
   room for a porch in front and the lean-to behind. The engine's placement preview shows every option at once.
 - The cottage's firewood is seen by its wall, a faggot for each bundle (`faggot1` to `faggot8`).
-- The cottage has `smoke1` to `smoke4`, one for each pot, and `Scripts/Cottage.lua` smokes from one of them while the hearth
+- The weavers' cottages (`Tools/art/weavers/`) share `town_stone.png` too: most of theirs is its bottom right quarter, and their gables are under
+  the options. They have `smoke1` to `smoke6`, and a pot on each stack smokes.
+- The cottage has `smoke1` to `smoke4`, one for each pot, and `Scripts/Hearth.lua` smokes from one of them while the hearth
   is lit. `settlement.lua` tells it which fuel is burning (`SetFire`), and `SMOKES` there says which effect that has:
   only `effects/hearth_smoke.lua` so far, for wood. For coal, add a darker one.
 - The date stone on the +x gable is blank, and its figures are pieces: `year3_4` is a 4 in the third

@@ -1,4 +1,4 @@
--- Smoke from the hearth of a home: one thin puff at a time (Scripts/Cottage.lua). Much less than from the bakehouse's
+-- Smoke from the hearth of a home: one thin puff at a time (Scripts/Hearth.lua). Much less than from the bakehouse's
 -- oven (chimney_smoke.lua), as there will be streets of these. Pale, as wood smoke is: that of coal should be darker.
 return {
 	["hearth_smoke"] = {

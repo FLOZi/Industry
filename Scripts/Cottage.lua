@@ -4,15 +4,10 @@
 include "Building.lua"
 include "Options.lua"
 include "Piles.lua"
+include "Hearth.lua"
 
 local ALL_POTS, END_POTS = { 1, 2, 3, 4 }, { 1, 4 }
-local PUFF = 520 -- ms between puffs, give or take
--- What the smoke of each fuel looks like. One that is not here smokes as wood does
-local SMOKES = { firewood = "hearth_smoke" }
 local HOLDS = 8
-
-local burning = false -- the goods on the fire, or false
-local smoking = false
 
 local from = {}
 for i = 1, HOLDS do from[i] = i end
@@ -42,29 +37,6 @@ function script.Create()
 	piles.Watch()
 end
 
--- Which pot: neighbours differ, and it is the same one after a game is loaded
-local function Pot()
-	local pots = Choice("stack") == "none" and END_POTS or ALL_POTS
-	local x, _, z = Spring.GetUnitPosition(unitID)
-	return piece("smoke" .. pots[1 + math.floor(x / 16 + z / 16) % #pots])
-end
-
-local function Smoke()
-	Sleep(math.random(0, PUFF)) -- so that a street does not puff in step
-	local mouth = Pot()
-	while burning do
-		local x, y, z = Spring.GetUnitPiecePosDir(unitID, mouth)
-		Spring.SpawnCEG(SMOKES[burning] or SMOKES.firewood, x, y, z)
-		Sleep(PUFF + math.random(0, 260))
-	end
-	smoking = false
-end
-
--- Called by settlement.lua every tick, with the goods that is burning, or false if the fire is out
-function SetFire(goods)
-	burning = goods
-	if goods and not smoking then
-		smoking = true
-		StartThread(Smoke)
-	end
+function Mouths()
+	return { OnePot(Choice("stack") == "none" and END_POTS or ALL_POTS) }
 end

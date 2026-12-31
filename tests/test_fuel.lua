@@ -38,6 +38,15 @@ test("a home burns a bundle at a time, for the household", function()
 	empty.resources.firewood = 3; for _ = 1, 800 do empty:Tick() end; eq(empty:Stock("firewood"), 3, "nobody home, no fire")
 end)
 
+test("a row of several households burns more, but gets cold no faster", function()
+	local w = started()
+	w.def.cottage.customParams.fires = "2"
+	local h = home(w); eq(h.fires, 2); h.resources.firewood = 4
+	w.Step(FIRE + 20); eq(h:Stock("firewood"), 2, "two while another home burns one"); eq(h.cold, 0)
+	h.resources.firewood = 0; w.Step(FIRE / 2 + 20); eq(h.cold, 1, "out")
+	w.Step(FIRE / 2 + 20); eq(h.cold, 1, "no colder yet"); w.Step(FIRE / 2 + 20); eq(h.cold, 2)
+end)
+
 test("with nothing to burn it gets colder, and fewer are drawn to the town; and warm again", function()
 	local w = started()
 	local D = w.G.GG.Desirability
