@@ -325,11 +325,6 @@ do
 		u.env.Spring.GetUnitPieceMap = function() return cottage end
 		u.env.Spring.GetUnitPosition = function() return x, 0, 48.5 end
 		u.env.Spring.GetUnitPiecePosDir = function(_, p) u.pots[name[p]] = true; return 10, 48, 20, 0, 0, 1 end
-		u.box = { Collision = { 98, 40, 44, 0, 0, 0, 2, 1, 2 }, Selection = { 104, 44, 50, 0, 0, 0, 2, 1, 2 } }
-		for volume, data in pairs(u.box) do
-			u.env.Spring["GetUnit" .. volume .. "VolumeData"] = function() return unpack(data) end
-			u.env.Spring["SetUnit" .. volume .. "VolumeData"] = function(_, ...) for i, v in ipairs({ ... }) do data[i] = v end end
-		end
 		u.env.Spring.SpawnCEG = function(n) u.puffs = u.puffs + 1; u.kinds[n] = true end
 		u.env.GG = { GetObjectFromID = function() return { Stock = function(_, goods) return goods == "firewood" and stock or 0 end } end }
 		u.env.include("Cottage.lua")
@@ -355,10 +350,8 @@ do
 	u.env.AddUnitBuildProgress(30); check(u.Options() == "porch_leanto_1" and u.Seen("1") and not u.Seen("2"), "walls: " .. u.Options())
 	u.env.AddUnitBuildProgress(50); check(u.Options() == "porch_leanto_1 porch_leanto_3 stack_mid_3", "roof: " .. u.Options())
 	u.env.AddUnitBuildProgress(30); check(u.Options() == "butt_yes_4 door_wood_4 porch_leanto_1 porch_leanto_3 stack_mid_3 stack_mid_4", "done: " .. u.Options())
-	-- a lean-to goes up with the rest, and is in the box that is clicked on
-	check(u.box.Collision[3] == 44 and u.box.Collision[6] == 0, "the unitdef's box for one without")
-	u = Cottage(100, 0.01); for _ = 1, 2 do u.env.Dress(Looks.Whole("cottage", { back = "leanto" })) end; u.Run(100)
-	check(u.box.Collision[3] == 53 and u.box.Collision[6] == -4.5 and u.box.Selection[3] == 59 and u.box.Selection[6] == -4.5, "deeper, once, and only at the back")
+	-- a lean-to goes up with the rest
+	u = Cottage(100, 0.01); u.env.Dress(Looks.Whole("cottage", { back = "leanto" })); u.Run(100)
 	u.env.AddUnitBuildProgress(30); check(u.Seen("option_back_leanto_1") and not u.Seen("option_back_leanto_2"), "its walls")
 	u.env.AddUnitBuildProgress(80); check(u.Seen("option_back_leanto_4") and not u.Seen("option_back_plain_4"), "and no gutter where the roofs meet")
 	-- every choice that has pieces is in the config, every slot has a piece, and the odds come out

@@ -575,8 +575,10 @@ do
 		local sx, sy, sz = xyz(ud.selectionvolumescales)
 		check(ud.collisionvolumetype == "box" and ud.selectionvolumetype == "box", name .. " has boxes")
 		check(sx and sx > x and sy > y and sz > z and sx <= x + 8, name .. "'s box to click on is slightly larger")
-		check(ud.selectionvolumeoffsets == ud.collisionvolumeoffsets, "and in the same place")
+		if name ~= "cottage" then check(ud.selectionvolumeoffsets == ud.collisionvolumeoffsets, "and in the same place") end
 	end
+	local _, _, deep = xyz(defs.cottage.selectionvolumescales); local _, _, back = xyz(defs.cottage.selectionvolumeoffsets)
+	check(back - deep / 2 <= -31 and back + deep / 2 >= 23, "a cottage's lean-to can be clicked on")
 	check(defs.field_post.selectionvolumescales == "16 32 16", "one with a selection volume of its own keeps it")
 	-- the cottage's box stands on the ground and reaches the ridge
 	local f = assert(io.open("Objects3d/Building/res_cottage.s3o", "rb")); local d = f:read("*a"); f:close()

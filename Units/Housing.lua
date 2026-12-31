@@ -26,9 +26,12 @@ local cottage = Building:New{
 	footprintX			= 6,
 	footprintZ			= 4,
 	yardmap				= SolidYardmap(6, 4),
-	collisionVolumeType		= "box", -- up to the ridge: the chimneys and a porch stick out (Cottage.lua adds a lean-to)
+	collisionVolumeType		= "box", -- up to the ridge: the chimneys, a porch and a lean-to stick out
 	collisionVolumeScales	= "98 40 44",
 	collisionVolumeOffsets	= "0 0 0", -- (from the model's middle, 20 up)
+	selectionVolumeType		= "box", -- to click on: with room for a lean-to, whether it has one or not (only unsynced Lua can change it)
+	selectionVolumeScales	= "104 44 56",
+	selectionVolumeOffsets	= "0 0 -4",
 	-- worn ground, the path to the door and (seen while it is being built) the floor
 	useBuildingGroundDecal		= true,
 	buildingGroundDecalType		= "res_cottage_plate.png",
