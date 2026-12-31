@@ -20,3 +20,5 @@ pic log_buildersyard log_buildersyard   --plate yard_ground.png 9 9 --fill .96
 # these have none of their own: the scrub that grows along a fence
 pic field_gate       field_gate         --plate scrub_patch.png 5 3
 pic field_post       field_post         --plate scrub_patch.png 1.8 1.8 --fill .8
+# only a peg, so it is shown with what it marks out
+python3 timber/marker_pic.py || exit 1

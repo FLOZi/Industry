@@ -202,6 +202,9 @@ do
 	for name, def in pairs({ marker = marker, pit = pit }) do
 		check(def.customparams.partof == "woodmans_shelter" and def.customparams.nobuild, "the " .. name .. " is a part of it")
 	end
+	local pic = io.open("UnitPics/coppice_marker.png", "rb") -- (found by its name)
+	check(pic, "the marker has a build picture")
+	if pic then pic:close() end
 	for name, def in pairs({ woodmans_shelter = shelter, saw_pit = pit }) do
 		local x, z = def.footprintx, def.footprintz
 		check(def.yardmap == ("o"):rep(x * z), name .. "'s yardmap fits its footprint")

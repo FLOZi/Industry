@@ -103,7 +103,8 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   seen from both sides needs both modelled.
 - The build pictures in `UnitPics/` (128 x 128, `<NAME>.png`) are drawn from the models by
   `Tools/art/unitpics.sh`: add a line there for a new building. Those of units without a textured
-  model are still placeholders.
+  model are still placeholders. The coppice marker's (`Tools/art/timber/marker_pic.py`) has its peg larger
+  than it is beside the trees.
 
 ## The communal bakehouse
 
