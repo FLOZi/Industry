@@ -132,6 +132,7 @@ local bakehouse = Building:New{
 		maxworkers = 3, -- one to bake, and two for flour, firewood and taking the bread away
 		fuelLasts = 5,
 		normaltex = "unittextures/town_stone_normal.png",
+		uniformbin = "stonebuilding", -- each a little unlike the next (cus_defs.lua)
 		costs = {
 			bricks = 20,
 			timber = 10,

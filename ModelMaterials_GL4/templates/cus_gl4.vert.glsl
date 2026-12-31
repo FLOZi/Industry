@@ -73,12 +73,13 @@ layout(std140, binding=1) readonly buffer UniformsBuffer {
 #define OPTION_TREADS_V 6
 
 #define OPTION_HEALTH_TEXTURING 7
-#define OPTION_HEALTH_DISPLACE 8
+#define OPTION_VARY_SHAPE 8
 #define OPTION_HEALTH_TEXRAPTORS 9
 
 #define OPTION_MODELSFOG 10
 
 #define OPTION_TREEWIND 11
+#define OPTION_VARY_COLOUR 13
 
 %%GLOBAL_OPTIONS%%
 
@@ -107,8 +108,7 @@ vec3 cameraDir = -1.0 * vec3(cameraView[0].z,cameraView[1].z,cameraView[2].z);
 //[1]-healthMod, customparams.healthlookmod, 0.4 for scavengers
 //[2]-vertDisplacement, for scavs, its min(10.0, 5.5 + (footprintx+footprintz) /12 )
 //[3]-tracks speed = floor(4 * speed + 0.5) / 4
-uniform float baseVertexDisplacement = 0.0; // this is for the scavengers,
-const float vertexDisplacement = 6.0; // Strength of vertex displacement on health change
+uniform float baseVertexDisplacement = 0.0; // (Industry) for OPTION_VARY_SHAPE: the most that a point is moved, in elmos
 
 uniform sampler2D texture1;
 uniform vec4 treadRect;
@@ -229,6 +229,26 @@ vec3 hash31(float p) {
 	p3 += dot(p3, p3.yzx + 19.19);
 	return fract((p3.xxy + p3.yzz) * p3.zyx);
 }
+
+// <building variation> (Industry: Tools/art/town/variation.py runs what is between these two lines)
+// Each building a little unlike the next. The number that makes it so is from where it stands, and not from its ID, so that it is
+// the same after a game is loaded
+float BuildingSeed(vec2 place) {
+	vec2 cell = mod(floor(place / 8.0 + 0.5), 1024.0);
+	return cell.x + 37.0 * cell.y;
+}
+
+// Old walls lean and ridges sag. The bends are long ones, so that windows and doors keep their shape, and what stands on the
+// ground stays on it. It goes by the place in the piece, so all the pieces that are seen must have their origins at the model's.
+// Long edges need points along them to bend: Tools/art/town/subdivide.py
+vec3 VaryShape(vec3 p, float seed, float amount) {
+	vec3 at = p / 45.0 + 64.0 * hash31(seed);
+	vec3 bend = vec3(Perlin3D(at), Perlin3D(at + 17.3), Perlin3D(at + 31.7));
+	bend.xz *= clamp(0.25 + p.y / 25.0, 0.25, 1.0);
+	bend.y *= clamp(p.y / 20.0, 0.0, 1.0);
+	return p + amount * bend;
+}
+// </building variation>
 
 /***********************************************************************/
 // aoterm_fogFactor_selfIllumMod_healthFraction functions
@@ -527,20 +547,19 @@ void main(void)
 		DoWindVertexMove(piecePos);
 	}
 
-	#ifdef ENABLE_OPTION_HEALTH_DISPLACE
-	if (BITMASK_FIELD(bitOptions, OPTION_HEALTH_DISPLACE)) {
-		if (aoterm_fogFactor_selfIllumMod_healthFraction.w < 0.95 || baseVertexDisplacement > 0.01){
-			vec3 seedVec = 0.1 * piecePos.xyz;
-			seedVec.y += 1024.0 * hash11(float(UNITID));
-			float damageAmount = (1.0 - aoterm_fogFactor_selfIllumMod_healthFraction.w) * 0.8;
-			piecePos.xyz +=
-				max(damageAmount , baseVertexDisplacement) *
-				vertexDisplacement *							//vertex displacement value
-				Perlin3D(seedVec) * normalize(piecePos.xyz);
-
+	// (Industry: this was OPTION_HEALTH_DISPLACE, which bent units out of shape as they were damaged)
+	uvCoords.w = 0.0;
+	if (BITMASK_FIELD(bitOptions, OPTION_VARY_SHAPE) || BITMASK_FIELD(bitOptions, OPTION_VARY_COLOUR)) {
+		#if USEQUATERNIONS == 1
+			vec2 place = transforms[instData.x + 0u].trSc.xz;
+		#else
+			vec2 place = mat[instData.x][3].xz;
+		#endif
+		uvCoords.w = BuildingSeed(place);
+		if (BITMASK_FIELD(bitOptions, OPTION_VARY_SHAPE)) {
+			piecePos.xyz = VaryShape(piecePos.xyz, uvCoords.w, baseVertexDisplacement);
 		}
 	}
-	#endif
 
 	vec4 modelPos = vec4(pos, 1.0); // model-space position	
 

@@ -6,14 +6,15 @@ local OPTION_FLASHLIGHTS		= 16	-- All emissive (tex2.red) will strobe in brightn
 local OPTION_TREADS_U     	 	= 32	-- Treads that scroll left-right (texture U coord)
 local OPTION_TREADS_V			= 64	-- Treads that scroll up-down (texture V coord)
 local OPTION_HEALTH_TEXTURING	= 128	-- Gradually overlays wreck texture as unit gets damaged (units only)
-local OPTION_HEALTH_DISPLACE	= 256	-- Gradually bends vertices out of shape as unit gets damaged
+local OPTION_VARY_SHAPE			= 256	-- (Industry; was HEALTH_DISPLACE) Bends each building a little differently, by where it stands
 local OPTION_HEALTH_TEXRAPTORS	= 512	-- Progressive blood pooling on damaged raptors based on low heightmap values stored in alpha channel of normal map
 local OPTION_MODELSFOG			= 1024	-- Applies linear fog effect to units based on zoom level
 local OPTION_TREEWIND			= 2048	-- Makes trees sway gently in the breeze
 local OPTION_PBROVERRIDE		= 4096	-- Forces Recoil default tex2 (non PBR) behaviour
+local OPTION_VARY_COLOUR		= 8192	-- (Industry) Makes each building a little lighter or darker, warmer or cooler, by where it stands
 
 local defaultBitShaderOptions = OPTION_SHADOWMAPPING + OPTION_NORMALMAPPING + OPTION_MODELSFOG
--- Not OPTION_HEALTH_TEXTURING or OPTION_HEALTH_DISPLACE: a building starts as a site with next to
+-- Not OPTION_HEALTH_TEXTURING: a building starts as a site with next to
 -- no health and does not gain any as it goes up, so it would look wrecked when it is finished
 -- Not OPTION_VERTEX_AO: it takes the shade of each vertex from the last digits of its texture
 -- coordinate, which our models do not have baked in, so it would shade them at random
@@ -22,7 +23,8 @@ local defaultUnitBitShaderOptions = defaultBitShaderOptions
 local uniformBins = {
 	-- Special overriding uniformBins go here, i.e. so that you can set different uniforms:
 		-- bitOptions				- Determines which of the above options are enabled for units assigned to this uniformBin
-		-- baseVertexDisplacement	- If using OPTION_HEALTH_DISPLACE and OPTION_HEALTH_TEXTURING determines the starting distortion
+		-- baseVertexDisplacement	- (Industry) If using OPTION_VARY_SHAPE: the most that any point is moved, in elmos
+		-- colourVariation			- (Industry) If using OPTION_VARY_COLOUR: how much, 0.1 being up to a tenth lighter or darker
 		-- brightnessFactor			- How bright the units in this uniformBin will appear
 		-- treadRect				- Defines the region (in pixels) on the texture that the tank treads belong to; left, top, width, height
 		-- treadLinkWidth, 			- Defines the width (in pixels) of a single track link on the texture
@@ -51,6 +53,15 @@ local uniformBins = {
 	fence = {
 		bitOptions = defaultUnitBitShaderOptions,
 		baseVertexDisplacement = 0.0,
+		brightnessFactor = 1.0,
+	},
+
+	-- (Industry) Stone buildings, each a little unlike the next. A model for this needs its long edges divided (Tools/art/town/subdivide.py)
+	-- and all the pieces that are seen with their origins at the model's own
+	stonebuilding = {
+		bitOptions = defaultUnitBitShaderOptions + OPTION_VARY_SHAPE + OPTION_VARY_COLOUR,
+		baseVertexDisplacement = 1.6,
+		colourVariation = 0.09,
 		brightnessFactor = 1.0,
 	},
 

@@ -162,6 +162,10 @@ Cottages with options (`building_looks.lua`, `Scripts/Options.lua`):
 - [ ] After a save and a load each looks as it did
 - [ ] The firewood by the wall goes up and down with the stock, and smoke comes only from pots that are there
 - [x] The preview when placing one shows every option at once: fine
+- [ ] No shader errors in the infolog (search for `CUS GL4` and `cus_gl4`), and units, trees and shadows all look as they did
+- [ ] Cottages and the bakehouse lean, sag and vary in colour a little, and are the same after a load. Shadows go with them. Too much or
+      too little? (`stonebuilding` in `LuaRules/Configs/cus_defs.lua`)
+- [ ] One being built does not jump or change colour as it goes up, or when it is finished
 - [ ] Stage 2 has chimney breasts under the stacks, tops to the gables and the roof's timbers
 - [ ] The cottage is clicked on by a box round it, a little larger than itself, and so are the other buildings with a box
 

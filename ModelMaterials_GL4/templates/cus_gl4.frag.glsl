@@ -25,13 +25,14 @@
 #define OPTION_TREADS_V 6
 
 #define OPTION_HEALTH_TEXTURING 7
-#define OPTION_HEALTH_DISPLACE 8
+#define OPTION_VARY_SHAPE 8
 #define OPTION_HEALTH_TEXRAPTORS 9
 
 #define OPTION_MODELSFOG 10
 
 #define OPTION_TREEWIND 11
 #define OPTION_PBROVERRIDE 12
+#define OPTION_VARY_COLOUR 13
 
 
 %%GLOBAL_OPTIONS%%
@@ -105,6 +106,7 @@ uniform float gamma = 1.0;
 //uniform float floatOptions[4];
 
 uniform float baseVertexDisplacement = 0.0; // this is for the scavengers,
+uniform float colourVariation = 0.0; // (Industry) for OPTION_VARY_COLOUR: 0.1 is up to a tenth lighter or darker
 uniform int drawPass = 1;
 /***********************************************************************/
 // Options
@@ -346,6 +348,20 @@ float Perlin3D( vec3 P ) {
 	return ( final * 1.1547005383792515290182975610039 );  // scale things to a strict -1.0->1.0 range  *= 1.0/sqrt(0.75)
 }
 
+
+// <building variation> (Industry: see the vertex shader)
+// Some stone is paler and some browner. What slopes (the roof) has a shade of its own, as slates come from another quarry
+vec3 VaryColour(vec3 colour, float seed, float amount, float up) {
+	vec3 p = fract(vec3(seed) * vec3(0.1031, 0.1030, 0.0973) + 0.37);
+	p += dot(p, p.yzx + 19.19);
+	vec3 walls = fract((p.xxy + p.yzz) * p.zyx) * 2.0 - 1.0;
+	p = fract(p * 7.13);
+	p += dot(p, p.yzx + 19.19);
+	vec3 roof = fract((p.xxy + p.yzz) * p.zyx) * 2.0 - 1.0;
+	vec3 vary = mix(walls, roof, smoothstep(0.3, 0.6, up)) * amount;
+	return colour * (1.0 + vary.x) * vec3(1.0 + 0.5 * vary.y, 1.0 + 0.15 * vary.z, 1.0 - 0.5 * vary.y);
+}
+// </building variation>
 
 float hash11(float p) {
 	const float HASHSCALE1 = 0.1031;
@@ -835,6 +851,10 @@ void main(void){
 		}
 	*/
 	#endif
+
+	if (BITMASK_FIELD(bitOptions, OPTION_VARY_COLOUR)) {
+		texColor1.rgb = VaryColour(texColor1.rgb, floor(uvCoords.w + 0.5), colourVariation, worldNormal.y);
+	}
 
 	#ifdef TREE_RANDOMIZATION
 		float funitID = float(unitID);

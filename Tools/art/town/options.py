@@ -81,7 +81,7 @@ def firewood():
 
 def frame():
     """for stage 2, before there is a roof: a chimney breast under each of the end stacks, tops for the gables, and the roof's timbers.
-    It is all hidden once the slates are on"""
+    It is all hidden once the slates are on (and well below them, as the shader bends the roof)"""
     n = 'to2'; y = lambda z, d=0.: RI - S * abs(z) - d
     for s in (-1, 1):
         x0, x1, w = s * 42.4, s * 46.4, 3.911; face = lambda P, T, inner=True: quad(n, P if s < 0 else P[::-1], T if s < 0 else T[::-1])
@@ -94,11 +94,11 @@ def frame():
         xb = s * 45.6; P = [V(xb, 0, 2.5), V(xb, 0, -2.5), V(xb, f, -2.5), V(xb, f, 2.5)]; T = patch('dark', 5, 4); quad(n, P if s < 0 else P[::-1], T)
         for z in (-2.5, 2.5): quad(n, [V(x0, 0, z), V(xb, 0, z), V(xb, f, z), V(x0, f, z)], patch('shade', 3, f), True)
         for t in (-1, 1):                                                      # the tops of the gables, a hair under where the slates will be
-            a, b = s * 46.4, s * 48.; P = [V(a, y(20, .15), t * 20.), V(b, y(20, .15), t * 20.), V(b, y(0, .15), 0), V(a, y(0, .15), 0)]; k = (b > a) == (t > 0); T = patch('shade', 27, 1.6); T = [T[1], T[2], T[3], T[0]]; quad(n, P if k else P[::-1], T if k else T[::-1])
+            a, b = s * 46.4, s * 48.; P = [V(a, y(20, .5), t * 20.), V(b, y(20, .5), t * 20.), V(b, y(0, .5), 0), V(a, y(0, .5), 0)]; k = (b > a) == (t > 0); T = patch('shade', 27, 1.6); T = [T[1], T[2], T[3], T[0]]; quad(n, P if k else P[::-1], T if k else T[::-1])
     for x in np.linspace(-37.6, 37.6, 9):                                      # rafters, a ridge board and a purlin to each slope
-        for t in (-1, 1): beam(n, (x, y(19.4, 1.1), t * 19.4), (x, y(.3, 1.1), t * .3), 1.2, 1.5, caps=False)
-    box(n, (0, RI - 2.6, 0), (84.8, 2.2, .8), side='plank', skip='lr')
-    for t in (-1, 1): box(n, (0, y(10, 3.6), t * 10.), (92.8, 1.6, 1.4), side='plank', skip='lr')
+        for t in (-1, 1): beam(n, (x, y(19.4, 2.7), t * 19.4), (x, y(.3, 2.7), t * .3), 1.2, 1.5, caps=False)
+    box(n, (0, RI - 4.4, 0), (84.8, 2.4, .8), side='plank', skip='lr')
+    for t in (-1, 1): box(n, (0, y(10, 5.4), t * 10.), (92.8, 1.6, 1.4), side='plank', skip='lr')
 
 def paint_sheet():
     """town_options.png, its normals and roughness"""
@@ -125,13 +125,7 @@ def weld(L_):
             if key not in seen: seen[key] = len(v); v.append(key)
             i.append(seen[key])
     return np.array(v, '<f4').reshape(-1, 8), np.array(i, '<i4')
-def write(path, base, kids, head):
-    """an .s3o: base, and its children (name, (vertices, triangles), place)"""
-    b = bytearray(52); put = lambda x: (len(b), b.extend(x))[0]
-    def node(name, g, kids, at=(0., 0., 0.)):
-        v, i = g; o = put(bytes(52)); n = put(name.encode() + b'\0'); b.extend(bytes(-len(b) % 4)); pv = put(v.tobytes()) if len(v) else 0; pi = put(i.tobytes()) if len(i) else 0; ks = [node(k, g_, [], p) for k, g_, p in kids]; c = put(struct.pack('<%di' % len(ks), *ks)) if ks else 0
-        b[o:o + 52] = struct.pack('<10i3f', n, len(ks), c, len(v), pv, 0, 0, len(i), pi, 0, *at); return o
-    r = node('base', base, kids); t = [put(x.encode() + b'\0') for x in ('town_stone.png', 'town_stone2.png')]; b.extend(bytes(-len(b) % 4)); b[:52] = struct.pack('<12si5f4i', b'Spring unit\0', 0, *head, r, 0, *t); open(path, 'wb').write(b)
+from subdivide import write
 
 if __name__ == '__main__':
     old = open(ART_DIR + 'town/cottage_plain.s3o', 'rb').read(); was = pieces(old); head = struct.unpack('<5f', old[16:36])
@@ -150,4 +144,4 @@ if __name__ == '__main__':
     kids += [(n, g, (0., 0., 0.)) for n, g in kept.items()] + [(n, weld(t), (0., 0., 0.)) for n, t in out.items()]
     for part, stage in (('stakes', '4'), ('to2', '2')):                        # (these are not options, but parts of a stage)
         v, i = weld(out[part]); kids = [k for k in kids if k[0] != part]; at = [k[0] for k in kids].index(stage); (a, b), p = kids[at][1:]; kids[at] = (stage, (np.concatenate([a, v]), np.concatenate([b, i + len(a)])), p)
-    write(ART_OBJ + 'res_cottage.s3o', (np.zeros((0, 8), '<f4'), np.zeros(0, '<i4')), kids, head); print({n: len(g[1]) // 3 for n, g, _ in kids})
+    write(ART_OBJ + 'res_cottage.s3o', ('town_stone.png', 'town_stone2.png'), (np.zeros((0, 8), '<f4'), np.zeros(0, '<i4')), kids, head); print({n: len(g[1]) // 3 for n, g, _ in kids})

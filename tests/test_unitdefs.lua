@@ -508,6 +508,41 @@ do
 	check(defs.boat.maxvelocity == 1.6, "the boat is moved by its script, not by the terrain: its speed is untouched")
 end
 
+-- the shader settings that units ask for exist, and the options in them are the shader's
+do
+	local bins = dofile("LuaRules/Configs/cus_defs.lua")
+	for name, def in pairs(defs) do
+		local bin = def.customparams and def.customparams.uniformbin
+		check(not bin or bins[bin], name .. "'s uniformbin is in cus_defs.lua")
+	end
+	check(defs.cottage.customparams.uniformbin == "stonebuilding" and defs.bakehouse.customparams.uniformbin == "stonebuilding", "cottages and bakehouses differ")
+	local stone, plain = bins.stonebuilding, bins.defaultunit
+	check(stone.bitOptions == plain.bitOptions + 256 + 8192 and stone.baseVertexDisplacement > 0 and stone.colourVariation > 0, "in shape and in colour")
+	for _, file in ipairs({ "vert", "frag" }) do
+		local f = assert(io.open("ModelMaterials_GL4/templates/cus_gl4." .. file .. ".glsl")); local s = f:read("*a"); f:close()
+		check(s:find("#define OPTION_VARY_SHAPE 8\n", 1, true) and s:find("#define OPTION_VARY_COLOUR 13\n", 1, true), "the " .. file .. " shader has the same numbers for them")
+	end
+	-- it bends them by the place in the piece: so what is seen has to have its origin at the model's; and there must be points to bend
+	for _, model in ipairs({ "res_cottage", "communal_bakehouse" }) do
+		local f = assert(io.open("Objects3d/Building/" .. model .. ".s3o", "rb")); local d = f:read("*a"); f:close()
+		local int = function(at) return (string.unpack("<i4", d, at + 1)) end
+		local longest = 0
+		local function Walk(at)
+			local verts, vp, n, tp = int(at + 12), int(at + 16), int(at + 28), int(at + 32)
+			local ox, oy, oz = string.unpack("<fff", d, at + 41)
+			check(n == 0 or (ox == 0 and oy == 0 and oz == 0), model .. ": a piece that is seen is at the origin")
+			for t = 0, n / 3 - 1 do
+				local p = {}
+				for k = 0, 2 do p[k] = { string.unpack("<fff", d, vp + 32 * int(tp + 4 * (3 * t + k)) + 1) } end
+				for k = 0, 2 do local a, b = p[k], p[(k + 1) % 3]; longest = math.max(longest, (a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2 + (a[3] - b[3]) ^ 2) end
+			end
+			for i = 0, int(at + 4) - 1 do Walk(int(int(at + 8) + 4 * i)) end
+		end
+		Walk(int(36))
+		check(longest <= 15.01 ^ 2, model .. ": Tools/art/town/subdivide.py has divided its long edges: " .. longest ^ 0.5)
+	end
+end
+
 -- volumes, as unitdefs_post leaves them (last, as it turns customParams into strings)
 do
 	UnitDefs = defs

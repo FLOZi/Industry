@@ -34,6 +34,7 @@ local cottage = Building:New{
 	customParams = {
 		object = "home",
 		normaltex = "unittextures/town_stone_normal.png",
+		uniformbin = "stonebuilding", -- each a little unlike the next (cus_defs.lua)
 		residents = 4,
 		costs = {
 			bricks = 15,
