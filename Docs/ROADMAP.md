@@ -733,6 +733,13 @@ art thread's.
   commands (see "To confirm in the engine"). Tested against the stub only: whether the strip speeds folk is for the engine.
 - Roads first. Spike how a road changes folk speed before committing to a design. A site rule
   for a part that must not be near a road (see Phase 7's rules, `siterules.lua`) comes with them.
+- DECISION (FLOZi, 31 Dec 2026, from the crown runs): a true road is 96 elmos wide (6 squares: a 4-square core and a verge of one square each side, 1.8x on the
+  verge), wide enough for a horse and cart, or two folk abreast each way. A footpath is 32 (one-way, partial speed-up), tracks 48 or more without a crown (a crown does nothing for them).
+  The verge must be drawn as a worn edge (the design rule: no speed-up that is not shown).
+- IDEA (FLOZi, 31 Dec 2026), NOT DESIGNED: the player lays roads and footpaths with their own tool, with no builders and no yard. Questions to settle first: does it cost goods, or only
+  money later (Phase 9); is laying instant or drawn out; can a road be removed or upgraded (footpath to road); how does a line become a polyline (click points, drag, snapping to
+  buildings' doors); what a road does to a building or field in its way (refuse, or the site rule above); the preview (the painted band, with the verge shown, before it is laid).
+  The painter (`roadpaint.lua` `AddRoad` and `RemoveRoad`) and the save format already do the storage; the tool would be a command in `0_api_commands.lua` style with an unsynced preview.
 - Then canals and boats, then rail.
 - New unitdefs and models: road pieces, canal segments, a lock, bridges, track pieces
   (straight, curve, points), a locomotive and wagons, and a wharf or station. Boats and the
