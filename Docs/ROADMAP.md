@@ -203,6 +203,11 @@ and paste the chat/infolog lines back:
       control run was cut off. CAVEAT, all runs above: the folk were spawned and ordered on the frame the road was
       painted, before either pathfinder had seen the change, so NO verdict so far is valid. Fixed: the detour now waits
       450 frames after painting and after removing the road before spawning. REDO the whole matrix (HAPFS and QTPFS).
+      REDONE on QTPFS with the 450-frame settle, 31 Dec: ratio 1.25 (road 1.5) 948 vs 967 frames, drift 0; ratio 1.6 954 vs 975,
+      drift 0; ratio 1.25 FAST (2.5) 941 vs 967, drift 0. All WENT STRAIGHT, where a followed fast road would take ~500
+      frames: QTPFS does not route over the road even at 2.5x. (HAPFS with the settle is still to run, but its earlier
+      unsettled `fast` run was only a partial pull.) Decision pending: route folk along roads ourselves (own road graph +
+      waypoints; the typemap stays as the speed bonus only).
 - [ ] `/luarules ind_road_paint x1 z1 x2 z2 [width] [fast]`, then `/luarules ind_road_clear`: (6) the squares come back
       (probe again: "reads type ... again"), and with a road painted, `ind_save` then `ind_load` (and the engine's
       /save and a load) repaints it from the saved polylines (the engine does not keep typemap changes)
