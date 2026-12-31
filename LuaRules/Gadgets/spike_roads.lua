@@ -25,10 +25,16 @@ end
 --   /luarules ind_road_race [x1 z1 x2 z2]     two folk walk the same distance, one along a strip, one beside
 --   /luarules ind_road_midwalk [along|across] [x1 z1 x2 z2]   a strip is painted in front of a folk
 --                                             already walking, against a control folk
---   /luarules ind_road_detour [ratio=1.25] [fast] [norm] [x z | x1 z1 x2 z2]   does the pathfinder prefer a quicker road that is
+--   /luarules ind_road_detour [ratio=1.25] [fast] [norm] [width=32] [fp=N] [straight] [x z | x1 z1 x2 z2]
+--                                             does the pathfinder prefer a quicker road that is
 --                                             longer? A -> B ordered over a dog-leg road A-C-B (ratio x as long), then again with no road
 --                                             (fast: type 201, 2.5 x). Its first line names the pathfinder and the anchor state.
 --                                             norm: only in the legacy world (see above); the real world is already normalised
+--                                             width=N: the road's width in elmos (16..128, default 32 = two typemap cells)
+--                                             fp=N: the test folk is folk_test_fp<N> (Units/SpikeFolk.lua, footprintX/Z = N, N = 1..3; the
+--                                               real folk's own footprint is 1: fp=1 is a control). There is no per-unit footprint setter in Lua.
+--                                             straight: the road runs straight along AB (no dog-leg: separates cornering from the rest)
+--                                             The verdict lines give "gain Gx of ideal Ix" and the share of samples fully on / straddling / off the road.
 --   /luarules ind_road_anchor [on|off]        the heuristic anchor (below); no argument: report it
 --
 -- THE HEURISTIC ANCHOR. Recoil's HAPFS pathfinder (the default) estimates a route's cost as distance
@@ -62,7 +68,8 @@ local TIMEOUT = 12000   -- frames
 local LEG = 600         -- elmos: the detour experiment's straight line A -> B
 local SAMPLE = 15       -- frames between the detour folk's position samples
 local NEAR_C = 40       -- elmos from the dog-leg's corner: it followed the road
-local ROAD_WIDTH = 32   -- elmos (two 16-elmo cells)
+local ROAD_WIDTH = 32   -- elmos (two 16-elmo cells): the default of `width=`
+local FP_MAX = 3        -- the largest `fp=` (folk_test_fp1 .. 3, Units/SpikeFolk.lua)
 local Paint             -- the RoadPaint object: world_roads.lua's (GG.Roads.Paint), or our own if that gadget is not there
 local ownPaint = false  -- ... which then is ours to restore at Shutdown
 local anchorAt          -- { x, z } of the heuristic anchor's square, chosen in Initialize
@@ -441,8 +448,8 @@ end
 
 local active = {} -- running experiments
 
-local function Spawn(x, z)
-	local id = Spring.CreateUnit(FOLK, x, Spring.GetGroundHeight(x, z), z, 0, 0)
+local function Spawn(x, z, def)
+	local id = Spring.CreateUnit(def or FOLK, x, Spring.GetGroundHeight(x, z), z, 0, 0)
 	return id
 end
 
@@ -453,8 +460,8 @@ end
 -- A folk of an experiment: raw unit, no State object. manager_workers, settlement and the others
 -- key everything on State.GetByUnit(unitID) and ignore a unit without an object (their UnitDestroyed
 -- handlers check `if object`), so raw units are safe and nothing counts them as residents.
-local function NewFolk(label, from, goal)
-	local id = Spawn(from[1], from[2])
+local function NewFolk(label, from, goal, def)
+	local id = Spawn(from[1], from[2], def)
 	if not id then return nil end
 	Order(id, goal[1], goal[2])
 	return { label = label, id = id, from = from, goal = goal, peak = 0, deviation = 0 }
@@ -504,9 +511,10 @@ end
 -- detour: one folk at a time, A -> B, first over the dog-leg road, then (road removed) over bare ground
 local function DetourSpawn(e)
 	e.phaseStart = Spring.GetGameFrame()
-	local f = NewFolk(e.phase, e.a, e.b)
+	local f = NewFolk(e.phase, e.a, e.b, e.folkDef)
 	if not f then return false end
 	f.samples, f.maxSide, f.maxFromAB, f.maxFromPath, f.minToC = 0, 0, 0, 0, math.huge
+	f.onRoad, f.straddle, f.offRoad, f.centreOn, f.unknown = 0, 0, 0, 0, 0 -- the road coverage samples (DetourSample)
 	e.maxSpeed = e.maxSpeed or SpeedOf(f)
 	if e.norm and e.maxSpeed and Spring.SetGroundMoveTypeData then
 		local k = e.roadSpeed
@@ -525,7 +533,7 @@ local SETTLE = 450
 local function DetourPhaseStart(e, phase)
 	e.phase, e.phaseStart = phase, Spring.GetGameFrame()
 	if phase == "road" then
-		e.roadId, e.squares = Paint.AddRoad({ e.a, e.geom.c, e.b }, ROAD_WIDTH, e.roadType)
+		e.roadId, e.squares = Paint.AddRoad(e.straight and { e.a, e.b } or { e.a, e.geom.c, e.b }, e.width, e.roadType)
 	end
 	e.cur = nil
 	e.settleUntil = Spring.GetGameFrame() + SETTLE
@@ -542,6 +550,18 @@ local function DetourSample(e, f)
 	f.maxFromAB = math.max(f.maxFromAB, RoadPaint.DistToSegment(x, z, e.a[1], e.a[2], e.b[1], e.b[2]))
 	f.maxFromPath = math.max(f.maxFromPath, RoadPaint.DistToPath(x, z, { e.a, g.c, e.b }))
 	f.minToC = math.min(f.minToC, math.sqrt((x - g.c[1]) ^ 2 + (z - g.c[2]) ^ 2))
+	-- road coverage: the type under the folk's middle and under the four corners of its footprint (half = xsize x 4 elmos:
+	-- the unitdef's footprint is in 8-elmo squares). All five on the road type: fully on; some: straddling; none: off.
+	local half = e.half or 8
+	local on, total = 0, 0
+	for _, d in ipairs({ { 0, 0 }, { -half, -half }, { half, -half }, { -half, half }, { half, half } }) do
+		local t = Paint.ReadType(x + d[1], z + d[2])
+		total = total + 1
+		if t == e.roadType then on = on + 1 end
+		if type(t) ~= "number" then f.unknown = f.unknown + 1 end
+		if d[1] == 0 and t == e.roadType then f.centreOn = f.centreOn + 1 end
+	end
+	if on == total then f.onRoad = f.onRoad + 1 elseif on > 0 then f.straddle = f.straddle + 1 else f.offRoad = f.offRoad + 1 end
 end
 
 local function TickDetour(e, frame)
@@ -601,12 +621,30 @@ local function TickDetour(e, frame)
 	local sp = e.roadSpeed
 	Reply(e.playerID, string.format("  expected: straight at 1.0 = %s; straight at %.1f = %s; dog-leg at 1.0 = %s; dog-leg at %.1f = %s (the road is %s than straight on bare ground if followed)",
 		When(g.len, 1), sp, When(g.len, sp), When(g.path, 1), sp, When(g.path, sp), g.path / sp < g.len and "quicker" or "slower"))
+	-- the gain: bare-ground time / road time, against what the road would give if the folk walked its length at its full speed
+	local roadLen = e.straight and g.len or g.path
+	local ideal = g.len / (roadLen / sp)
+	local gain = (r.arrived and c.arrived and r.arrived > 0) and (c.arrived / r.arrived) or nil
+	local frac = function(n) return r.samples > 0 and n / r.samples * 100 or 0 end
+	Reply(e.playerID, string.format("  gain %s of ideal %.2fx (%s road %d wide, %s, folk %s footprint %s; realised/ideal %s; mean speed along the road %s of the nominal %.2f)",
+		gain and string.format("%.2fx", gain) or "?", ideal, e.straight and "straight" or "dog-leg", e.width, e.roadType == RoadPaint.ROAD_TYPE and "1.5x" or "2.5x",
+		e.folkDef or FOLK, e.fp and (e.fp .. "") or "default",
+		gain and string.format("%.2f", gain / ideal) or "?",
+		(r.arrived and c.arrived and r.arrived > 0) and string.format("%.2f", (roadLen / r.arrived) / (g.len / c.arrived)) or "?", sp))
+	Reply(e.playerID, string.format("  road coverage over %d samples: %.0f%% fully on the road, %.0f%% straddling its edge, %.0f%% off it (centre on the road %.0f%%; footprint half-width %d elmos%s)",
+		r.samples, frac(r.onRoad), frac(r.straddle), frac(r.offRoad), frac(r.centreOn), e.half or 8, r.unknown > 0 and (", " .. r.unknown .. " unreadable reads") or ""))
 	local text = {
 		followed = "FOLLOWED THE ROAD (the pathfinder prefers faster ground)",
 		straight = "WENT STRAIGHT (pathfinder ignores the speed bonus: roads only make walking faster, they do not attract folk; we would have to route folk along roads ourselves with waypoints)",
 		partly = "PARTLY (cut corners)",
 	}
-	Reply(e.playerID, "detour verdict: " .. text[verdict])
+	if e.straight then
+		Reply(e.playerID, string.format("detour verdict: STRAIGHT ROAD (nothing to follow; the gain above is the speed on a road that is walked end to end, corners excluded: %s)",
+			gain and gain / ideal >= 0.95 and "ALL of the ideal, so the shortfall on the dog-leg is the corner (H2)"
+			or "short of the ideal, so the cause is not the corner: see the road coverage line (H1 footprint / H3 wobble) or acceleration (H4)"))
+	else
+		Reply(e.playerID, "detour verdict: " .. text[verdict])
+	end
 	Finish(e)
 end
 
@@ -717,18 +755,31 @@ end
 
 commands.detour = function(playerID, words)
 	if #active > 0 then return Reply(playerID, "an experiment is still running") end
-	local n, ratio, fast, norm = {}, 1.25, false, false
+	local n, ratio, fast, norm, straight, width, fp = {}, 1.25, false, false, false, ROAD_WIDTH, nil
+	local usage = "usage: ind_road_detour [ratio=1.25 (1 < ratio <= 3)] [fast] [norm] [width=32 (16..128)] [fp=N (1.." .. FP_MAX .. ")] [straight] [x z | x1 z1 x2 z2]"
 	for i, w in ipairs(words) do
 		if w == "fast" then fast = true end
 		if w == "norm" then norm = true end
+		if w == "straight" then straight = true end
 		local r = w:match("^ratio=([%d%.]+)$") or (words[i - 1] == "ratio" and w)
-		if r then ratio = tonumber(r) or ratio
+		local wd, f = w:match("^width=(.*)$"), w:match("^fp=(.*)$")
+		if wd then width = tonumber(wd) or 0
+		elseif f then fp = tonumber(f) or 0
+		elseif r then ratio = tonumber(r) or ratio
 		elseif tonumber(w) and words[i - 1] ~= "ratio" then n[#n + 1] = tonumber(w) end
 	end
-	if ratio <= 1 or ratio > 3 then return Reply(playerID, "usage: ind_road_detour [ratio=1.25 (1 < ratio <= 3)] [fast] [norm] [x z | x1 z1 x2 z2]") end
+	if ratio <= 1 or ratio > 3 or width < 16 or width > 128 or (fp and (fp < 1 or fp > FP_MAX or fp ~= math.floor(fp))) then return Reply(playerID, usage) end
+	local folkDef, half = nil, nil
+	if fp then
+		folkDef = "folk_test_fp" .. fp
+		if not UnitDefNames[folkDef] then return Reply(playerID, "fp=" .. fp .. ": no unit " .. folkDef .. " (Units/SpikeFolk.lua is missing from the game files)") end
+	end
+	local ud = UnitDefNames[folkDef or FOLK]
+	half = ud and ud.xsize and ud.xsize * 4 or 8 -- the footprint's half-width in elmos (xsize counts 8-elmo squares)
 	local area, note = ChooseArea(n, ratio)
 	if not area then return Reply(playerID, note) end
-	local e = { kind = "detour", playerID = playerID, a = area.a, b = area.b, geom = area.geom, results = {}, folk = {}, start = Spring.GetGameFrame() }
+	local e = { kind = "detour", playerID = playerID, a = area.a, b = area.b, geom = area.geom, results = {}, folk = {}, start = Spring.GetGameFrame(),
+		straight = straight, width = width, fp = fp, folkDef = folkDef, half = half }
 	e.roadType = fast and RoadPaint.ROAD_TYPE_FAST or RoadPaint.ROAD_TYPE
 	e.roadSpeed = RoadPaint.SPEEDS[e.roadType]
 	local normNote = ""
@@ -756,8 +807,9 @@ commands.detour = function(playerID, words)
 		if e.roadId then Paint.RemoveRoad(e.roadId) end
 		return Reply(playerID, "could not create the folk")
 	end
-	Reply(playerID, string.format("detour: ratio %.2f, pathfinder %s, anchor %s, road type %d (speed %s); AB %.0f elmos, dog-leg via C (%.0f, %.0f) %.0f elmos long, offset %.0f; road of %d squares (width %d) painted A-C-B; folk ordered A -> B. Then the same with no road. %s",
-		ratio, PathfinderText(), AnchorState(), e.roadType, tostring(e.roadSpeed), e.geom.len, e.geom.c[1], e.geom.c[2], e.geom.path, e.geom.h, e.squares, ROAD_WIDTH, note or ""))
+	Reply(playerID, string.format("detour: ratio %.2f, pathfinder %s, anchor %s, road type %d (speed %s); AB %.0f elmos, dog-leg via C (%.0f, %.0f) %.0f elmos long, offset %.0f; road of %d squares (width %d) painted %s; folk %s (footprint half-width %d) ordered A -> B. Then the same with no road. %s",
+		ratio, PathfinderText(), AnchorState(), e.roadType, tostring(e.roadSpeed), e.geom.len, e.geom.c[1], e.geom.c[2], e.geom.path, e.geom.h, e.squares, e.width,
+		straight and "STRAIGHT A-B (no dog-leg; C is only used to pick flat ground)" or "A-C-B", folkDef or FOLK, half, note or ""))
 	if norm then Reply(playerID, "detour:" .. normNote) end
 	Reply(playerID, string.format("detour: folk spawn %d frames after each change of the road (the pathfinders catch up with a typemap change over the next frames)", SETTLE))
 	active[#active + 1] = e

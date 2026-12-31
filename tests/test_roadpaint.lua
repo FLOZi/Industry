@@ -352,6 +352,79 @@ for _, cmd in ipairs({ "detour", "detour ratio=1.6", "detour ratio 1.25 1000 200
 	end)
 end
 
+-- run a detour command to its verdict; returns the world, its replies and the width of road painted at the start
+local function DetourRun(cmd)
+	local w, base = Run(cmd)
+	local first = table.concat(w.replies, "\n")
+	local roadCells = 0
+	for _, t in pairs(Cells(w)) do if t == 200 or t == 201 then roadCells = roadCells + 1 end end
+	w.Step(460)
+	local n = 0
+	while n < 6000 and not table.concat(w.replies, "\n"):find("detour verdict") do w.Step(10) n = n + 10 end
+	return w, table.concat(w.replies, "\n"), roadCells, base, first
+end
+
+test("detour width=: the road is that wide (more squares), and the reply says so", function()
+	local _, t32, c32 = DetourRun("detour 1000 2000 1600 2000")
+	local _, t64, c64 = DetourRun("detour width=64 1000 2000 1600 2000")
+	truthy(t32:find("(width 32)", 1, true), t32)
+	truthy(t64:find("(width 64)", 1, true), t64)
+	truthy(c64 > c32 * 1.6, "wider road, more squares: " .. c32 .. " vs " .. c64)
+end)
+
+test("detour: the verdict lines give the gain against the ideal and the road coverage", function()
+	local _, text = DetourRun("detour fast 1000 2000 1600 2000")
+	truthy(text:find("gain [%d%.]+x of ideal 2%.00x"), text) -- ratio 1.25 at 2.5: 600 / (750 / 2.5) = 2.00
+	truthy(text:find("realised/ideal", 1, true), text)
+	local on, strad, off = text:match("road coverage over %d+ samples: (%d+)%% fully on the road, (%d+)%% straddling its edge, (%d+)%% off it")
+	truthy(on, text)
+	eq(tonumber(on) + tonumber(strad) + tonumber(off) >= 99, true, "shares add up")
+	local _, t15 = DetourRun("detour 1000 2000 1600 2000")
+	truthy(t15:find("of ideal 1%.20x"), t15) -- 600 / (750 / 1.5) = 1.2
+end)
+
+test("detour straight: the road runs along AB, no dog-leg, the ideal is the full ratio", function()
+	local w, text, cells = DetourRun("detour straight fast width=48 1000 2000 1600 2000")
+	truthy(text:find("painted STRAIGHT A-B", 1, true), text)
+	truthy(text:find("of ideal 2%.50x"), text) -- 600 / (600 / 2.5)
+	truthy(text:find("detour verdict: STRAIGHT ROAD", 1, true), text)
+	-- 48 wide over 600 elmos in 16-elmo cells (8 here): about 6 x 75 squares, none at the dog-leg's C (z far from 2000)
+	truthy(cells >= 6 * 75 and cells < 8 * 90, "straight strip: " .. cells)
+	for _, t in pairs(Cells(w)) do eq(t, 0, "road not restored") end
+end)
+
+test("detour fp=N: the test folk is folk_test_fpN, footprint half-width in the reply; the real folk is not touched", function()
+	local w, base = Run("detour fp=2 1000 2000 1600 2000")
+	local first = table.concat(w.replies, "\n")
+	truthy(first:find("folk folk_test_fp2 (footprint half-width 16)", 1, true), first)
+	w.Step(460)
+	local spawned
+	for id, u in pairs(w.units) do if u.def.name:find("^folk_test") then spawned = u.def.name end end
+	eq(spawned, "folk_test_fp2")
+	local n = 0
+	while n < 6000 and not table.concat(w.replies, "\n"):find("detour verdict") do w.Step(10) n = n + 10 end
+	truthy(table.concat(w.replies, "\n"):find("footprint 2;", 1, true), table.concat(w.replies, "\n"))
+	local w2, base2 = Run("detour 1000 2000 1600 2000")
+	w2.Step(460)
+	eq(Fresh(w2, base2), 1)
+	for id, u in pairs(w2.units) do if not base[id] and u.def.name:find("^folk_test") then error("a spike folk in the default run") end end
+end)
+
+test("detour: bad width / fp / ratio are refused with the usage, nothing painted", function()
+	for _, cmd in ipairs({ "detour width=8", "detour width=500", "detour fp=0", "detour fp=9", "detour fp=1.5", "detour width=x" }) do
+		local w = Run(cmd)
+		local text = table.concat(w.replies, "\n")
+		truthy(text:find("usage: ind_road_detour", 1, true) and text:find("width=", 1, true) and text:find("straight", 1, true), cmd .. ": " .. text)
+		for _, t in pairs(Cells(w)) do eq(t, 0, cmd .. " painted") end
+	end
+end)
+
+test("detour: the old syntax still works with the new options absent (ratio, fast, norm, coordinates)", function()
+	local _, text = DetourRun("detour ratio=1.6 fast norm 1000 2000 1600 2000")
+	truthy(text:find("detour verdict: WENT STRAIGHT", 1, true), text)
+	truthy(text:find("(width 32)", 1, true), text)
+end)
+
 test("detour: a bad ratio is refused, and nothing is painted", function()
 	local w = Run("detour ratio=0.9")
 	truthy(table.concat(w.replies, "\n"):find("usage"), table.concat(w.replies, "\n"))
