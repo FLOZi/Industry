@@ -508,5 +508,30 @@ do
 	check(defs.boat.maxvelocity == 1.6, "the boat is moved by its script, not by the terrain: its speed is untouched")
 end
 
+-- volumes, as unitdefs_post leaves them (last, as it turns customParams into strings)
+do
+	UnitDefs = defs
+	VFS = VFS or {}
+	local include = VFS.Include
+	VFS.Include = function(path) return dofile(path) end
+	dofile("GameData/unitdefs_post.lua")
+	VFS.Include = include
+	local function xyz(text) local x, y, z = tostring(text):match("(%S+)%s+(%S+)%s+(%S+)"); return tonumber(x), tonumber(y), tonumber(z) end
+	for _, name in ipairs({ "cottage", "bakehouse", "woodmans_shelter", "saw_pit", "log_stack", "wood_store", "drying_shed", "milestone", "log_buildersyard" }) do
+		local ud = defs[name]
+		local x, y, z = xyz(ud.collisionvolumescales)
+		local sx, sy, sz = xyz(ud.selectionvolumescales)
+		check(ud.collisionvolumetype == "box" and ud.selectionvolumetype == "box", name .. " has boxes")
+		check(sx and sx > x and sy > y and sz > z and sx <= x + 8, name .. "'s box to click on is slightly larger")
+		check(ud.selectionvolumeoffsets == ud.collisionvolumeoffsets, "and in the same place")
+	end
+	check(defs.field_post.selectionvolumescales == "16 32 16", "one with a selection volume of its own keeps it")
+	-- the cottage's box stands on the ground and reaches the ridge
+	local f = assert(io.open("Objects3d/Building/res_cottage.s3o", "rb")); local d = f:read("*a"); f:close()
+	local mid = string.unpack("<f", d, 29)
+	local _, y = xyz(defs.cottage.collisionvolumescales); local _, up = xyz(defs.cottage.collisionvolumeoffsets)
+	check(math.abs(mid + up - y / 2) < 1 and math.abs(mid + up + y / 2 - 39.2) < 2, "the cottage's box goes from the ground to the ridge")
+end
+
 print(failed == 0 and "unitdefs: ok" or (failed .. " failed"))
 os.exit(failed == 0 and 0 or 1)

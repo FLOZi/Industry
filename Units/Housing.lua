@@ -23,6 +23,9 @@ local cottage = Building:New{
 	footprintX			= 6,
 	footprintZ			= 3,
 	yardmap				= SolidYardmap(6, 3),
+	collisionVolumeType		= "box", -- up to the ridge: the chimneys and a porch stick out
+	collisionVolumeScales	= "98 40 44",
+	collisionVolumeOffsets	= "0 0 0", -- (from the model's middle, 20 up)
 	-- worn ground, the path to the door and (seen while it is being built) the floor
 	useBuildingGroundDecal		= true,
 	buildingGroundDecalType		= "res_cottage_plate.png",

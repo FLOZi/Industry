@@ -34,6 +34,13 @@ for name, ud in pairs(UnitDefs) do
 	ReplaceStrings(ud, ud.unitname or name)
 	--Spring.Echo(name)
 	local cp = ud.customparams
+	-- A building with a box to be hit has a slightly larger one to be clicked on, unless it says otherwise
+	if cp and cp.baseclass == "Building" and ud.collisionvolumetype == "box" and not ud.selectionvolumescales then
+		local x, y, z = tostring(ud.collisionvolumescales):match("^%s*(%S+)%s+(%S+)%s+(%S+)%s*$")
+		ud.selectionvolumetype = "box"
+		ud.selectionvolumescales = string.format("%g %g %g", x + 6, y + 4, z + 6)
+		ud.selectionvolumeoffsets = ud.collisionvolumeoffsets
+	end
 	-- convert all customparams subtables back into strings for Spring
 	if cp then
 		-- The engine does not tell Lua the name of a building's ground plate: gfx_sites.lua needs it

@@ -1,8 +1,9 @@
 """The cottage's options: things that some cottages have and some do not. python3 town/options.py, then town/atlas.py
 
 Pieces are option_<slot>_<choice>_<stage>: of each slot one choice is seen (or none), from that stage of the building on.
-LuaRules/Configs/building_looks.lua has the odds. The model is the game's own (it needs no Rhino file): the green door and the
-middle stack are cut out of the stages they were in, and the rest is made here. The new textures are a sheet of their own,
+LuaRules/Configs/building_looks.lua has the odds. The model starts as cottage_plain.s3o, which is what
+../cottage/build.py and chimneys.py made (so no Rhino file is needed): the green door and the middle stack are cut out of the stages
+they were in, and the rest is made here. The new textures are a sheet of their own,
 town_options.png, which goes in the bottom left quarter of town_stone.png."""
 import os, sys; sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), p) for p in ('.', '../windmill', '../folk', '../artlib')]
 import struct
@@ -78,6 +79,27 @@ def firewood():
                     p = c + side * np.cos(t) * d + V(0, 1, 0) * np.sin(t) * d; e, f = R.uniform(4.4, 5.3, 2); log(n, p + a * e, p - a * f, w, w * R.uniform(.75, .95))
                 for q in (-2.5, 2.5): round_(n, c + a * (q - .2), c + a * (q + .2), r * .98, r * .98, 7, 'sawn')
 
+def frame():
+    """for stage 2, before there is a roof: a chimney breast under each of the end stacks, tops for the gables, and the roof's timbers.
+    It is all hidden once the slates are on"""
+    n = 'to2'; y = lambda z, d=0.: RI - S * abs(z) - d
+    for s in (-1, 1):
+        x0, x1, w = s * 42.4, s * 46.4, 3.911; face = lambda P, T, inner=True: quad(n, P if s < 0 else P[::-1], T if s < 0 else T[::-1])
+        f = 4.6                                                              # the fireplace: how high; it is 5 wide
+        for z0, z1, a, b in ((-w, -2.5, 0, f), (2.5, w, 0, f), (-w, w, f, 13.), (-w, w, 13., 24.5), (-w, w, 24.5, y(w))): face([V(x0, a, z1), V(x0, a, z0), V(x0, b, z0), V(x0, b, z1)], patch('rubble', z1 - z0, b - a))
+        P, T = [V(x0, y(w), w), V(x0, y(w), -w), V(x0, y(0), 0)], patch('rubble', 7.8, 3.8)[:3]; tri(n, P if s < 0 else P[::-1], T if s < 0 else T[::-1])
+        for z in (-w, w):                                                      # its sides
+            for a, b in ((0, 12.), (12., 24.), (24., y(w))): P, T = [V(min(x0, x1), a, z), V(max(x0, x1), a, z), V(max(x0, x1), b, z), V(min(x0, x1), b, z)], patch('rubble', 4, b - a); quad(n, P if z > 0 else P[::-1], T if z > 0 else T[::-1])
+        box(n, (s * 44.4, f, 0), (7.4, 1.5, 4.6), rot('y', np.pi / 2), side='dressed', skip='')                                       # a lintel, and soot
+        xb = s * 45.6; P = [V(xb, 0, 2.5), V(xb, 0, -2.5), V(xb, f, -2.5), V(xb, f, 2.5)]; T = patch('dark', 5, 4); quad(n, P if s < 0 else P[::-1], T)
+        for z in (-2.5, 2.5): quad(n, [V(x0, 0, z), V(xb, 0, z), V(xb, f, z), V(x0, f, z)], patch('shade', 3, f), True)
+        for t in (-1, 1):                                                      # the tops of the gables, a hair under where the slates will be
+            a, b = s * 46.4, s * 48.; P = [V(a, y(20, .15), t * 20.), V(b, y(20, .15), t * 20.), V(b, y(0, .15), 0), V(a, y(0, .15), 0)]; k = (b > a) == (t > 0); T = patch('shade', 27, 1.6); T = [T[1], T[2], T[3], T[0]]; quad(n, P if k else P[::-1], T if k else T[::-1])
+    for x in np.linspace(-37.6, 37.6, 9):                                      # rafters, a ridge board and a purlin to each slope
+        for t in (-1, 1): beam(n, (x, y(19.4, 1.1), t * 19.4), (x, y(.3, 1.1), t * .3), 1.2, 1.5, caps=False)
+    box(n, (0, RI - 2.6, 0), (84.8, 2.2, .8), side='plank', skip='lr')
+    for t in (-1, 1): box(n, (0, y(10, 3.6), t * 10.), (92.8, 1.6, 1.4), side='plank', skip='lr')
+
 def paint_sheet():
     """town_options.png, its normals and roughness"""
     import material
@@ -112,23 +134,20 @@ def write(path, base, kids, head):
     r = node('base', base, kids); t = [put(x.encode() + b'\0') for x in ('town_stone.png', 'town_stone2.png')]; b.extend(bytes(-len(b) % 4)); b[:52] = struct.pack('<12si5f4i', b'Spring unit\0', 0, *head, r, 0, *t); open(path, 'wb').write(b)
 
 if __name__ == '__main__':
-    old = open(GAME_OBJ + 'res_cottage.s3o', 'rb').read(); was = pieces(old); head = struct.unpack('<5f', old[16:36])
+    old = open(ART_DIR + 'town/cottage_plain.s3o', 'rb').read(); was = pieces(old); head = struct.unpack('<5f', old[16:36])
     geo = {n: (np.frombuffer(q[4], '<f4').reshape(-1, 8), np.frombuffer(q[5], '<i4').reshape(-1, 3), q[3]) for n, q in was.items()}
     def cut(n, pick):
         """takes the triangles that pick(corners) says out of a piece"""
         v, f, at = geo[n]; k = np.array([bool(pick(v[t])) for t in f]); part = lambda f: (lambda u, i: (v[u], i.reshape(-1).astype('<i4')))(*np.unique(f, return_inverse=True)); a, b = part(f[~k]), part(f[k]); geo[n] = (a[0], a[1].reshape(-1, 3), at); return b
     kept = {}
-    if 'option_door_green_4' in was: # (it has been done before: take off the stakes as well)
-        v, f, at = geo['4']; geo['4'] = (v, f[[not (-26 < v[t][:, 0].min() and v[t][:, 0].max() < -16 and v[t][:, 2].min() > 24) for t in f]], at)
-        kept = {n: (geo[n][0], geo[n][1].reshape(-1)) for n in ('option_door_green_4', 'option_stack_mid_3', 'option_stack_mid_4')}
-    else:
-        kept['option_door_green_4'] = cut('4', lambda t: abs(t[:, 0]).max() < 5.7 and t[:, 2].min() > 18 and t[:, 1].max() < 19)
-        kept['option_stack_mid_3'] = cut('3', lambda t: abs(t[:, 0]).max() < 4.9 and abs(t[:, 2]).max() < 4.9)
-        kept['option_stack_mid_4'] = cut('4', lambda t: abs(t[:, 0]).max() < 1.3 and abs(t[:, 2]).max() < 3 and t[:, 1].min() > 45)
-        assert len(kept['option_door_green_4'][1]) == 6 and len(kept['option_stack_mid_4'][1]) == 44 * 3, {k: len(v[1]) // 3 for k, v in kept.items()}
+    kept['option_door_green_4'] = cut('4', lambda t: abs(t[:, 0]).max() < 5.7 and t[:, 2].min() > 18 and t[:, 1].max() < 19)
+    kept['option_stack_mid_3'] = cut('3', lambda t: abs(t[:, 0]).max() < 4.9 and abs(t[:, 2]).max() < 4.9)
+    kept['option_stack_mid_4'] = cut('4', lambda t: abs(t[:, 0]).max() < 1.3 and abs(t[:, 2]).max() < 3 and t[:, 1].min() > 45)
+    assert len(kept['option_door_green_4'][1]) == 6 and len(kept['option_stack_mid_4'][1]) == 44 * 3, {k: len(v[1]) // 3 for k, v in kept.items()}
     for c in ('red', 'blue', 'wood'): door('option_door_%s_4' % c, 'door_' + c)
-    leanto(); hood(); coping(); ridge(); butt(); bench(); firewood(); paint_sheet()
+    leanto(); hood(); coping(); ridge(); butt(); bench(); firewood(); frame(); paint_sheet()
     kids = [(n, (geo[n][0], geo[n][1].reshape(-1)), (0., 0., 0.)) for n in '1234'] + [(n, (np.zeros((0, 8), '<f4'), np.zeros(0, '<i4')), geo[n][2]) for n in ('smoke1', 'smoke2', 'smoke3', 'smoke4')]
     kids += [(n, g, (0., 0., 0.)) for n, g in kept.items()] + [(n, weld(t), (0., 0., 0.)) for n, t in out.items()]
-    v, i = weld(out.pop('stakes')); at = [k[0] for k in kids].index('4'); (a, b), p = kids[at][1:]; kids[at] = ('4', (np.concatenate([a, v]), np.concatenate([b, i + len(a)])), p); kids = [k for k in kids if k[0] != 'stakes']
+    for part, stage in (('stakes', '4'), ('to2', '2')):                        # (these are not options, but parts of a stage)
+        v, i = weld(out[part]); kids = [k for k in kids if k[0] != part]; at = [k[0] for k in kids].index(stage); (a, b), p = kids[at][1:]; kids[at] = (stage, (np.concatenate([a, v]), np.concatenate([b, i + len(a)])), p)
     write(ART_OBJ + 'res_cottage.s3o', (np.zeros((0, 8), '<f4'), np.zeros(0, '<i4')), kids, head); print({n: len(g[1]) // 3 for n, g, _ in kids})

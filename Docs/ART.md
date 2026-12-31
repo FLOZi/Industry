@@ -27,6 +27,8 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   a cottage 6 x 3 and a terrace 4 x 6. (The terrace's placeholder model fills only half its
   footprint each way, and `test.s3o` is 16 elmos across.)
   Walls must sit on the edge of the footprint: workers deliver to the edge, not the middle.
+- **Volumes.** Give a building a box to be hit (`collisionVolumeType = "box"`, scales and offsets, which are from the model's middle) that fits
+  its body. `unitdefs_post.lua` makes the one to be clicked on from it, 6 elmos wider and deeper and 4 taller, unless the unitdef has its own.
 - **Building stages.** Pieces named `1`, `2`, `3`... appear in turn as it is built (the cottage:
   walls, gables, roof, then doors and windows). Any other pieces are always there.
 - **Textures.** Units are drawn by the GL4 custom unit shaders (`LuaRules/Gadgets/cus_gl4.lua`),
