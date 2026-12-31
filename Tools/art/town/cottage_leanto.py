@@ -14,7 +14,7 @@ ZR, YR = 4.5, 34.88; DZ, DY = ZR, YR - O.RI                                   # 
 BACK, BEND, YB, YE = -21.5, -9., 21.92, 14.2                                   # the back wall; where the old back wall was, and the slope eases; how high the roof is at each
 PROF = [(20., 20.), (ZR, YR), (BEND, YB), (BACK, YE)]
 top = lambda z: float(np.interp(z, [p[0] for p in PROF[::-1]], [p[1] for p in PROF[::-1]]))
-CH = dict(vfront=(0, 0, 672, 151), vback=(0, 159, 672, 234), vrear=(0, 401, 672, 99), vgable=(680, 0, 291, 280))      # on the variations' own sheet
+CH = dict(vfront=(0, 0, 672, 151), vback=(0, 159, 672, 234), vrear=(0, 401, 672, 99), vgable=(680, 0, 291, 280), vgabr=(680, 288, 291, 280))      # on the variations' own sheet
 UV.update({k: (1024 + x, 1024 + y, w, h) for k, (x, y, w, h) in CH.items()}); R = O.R
 UV.update(inside=(30, 712, 220, 250), win1=(684, 268, 106, 160)); out = O.out
 at = lambda ch, u, v: (UV[ch][0] + u * PX, UV[ch][1] + UV[ch][3] - v * PX)      # elmos from the chart's lower left
@@ -37,8 +37,9 @@ def rear():
         for s, x_ in ((1, a), (-1, b)): face('1', [V(x_, c, i), V(x_, c, BACK), V(x_, d, BACK), V(x_, d, i)], patch('shade', 1.6, d - c), s < 0)
         quad('1', [V(a, d, BACK), V(b, d, BACK), V(b, d, i), V(a, d, i)], patch('shade', b - a, 1.6)); box('1', ((a + b) / 2, c - .9, BACK + .3), (b - a + 1.6, 1., 1.8), side='dressed', skip='')
 def gables():
-    t = lambda z, y: at('vgable', z - BACK, y); w = 3.911; zs = [BACK, DOOR[0], DOOR[1], BEND, ZR - w, ZR, ZR + w, 11.5, 20.]
+    w = 3.911; zs = [BACK, DOOR[0], DOOR[1], BEND, ZR - w, ZR, ZR + w, 11.5, 20.]
     for s in (-1, 1):
+        t = (lambda z, y: at('vgable', z - BACK, y)) if s < 0 else (lambda z, y: at('vgabr', 20 - z, y))
         for a, b in zip(zs, zs[1:]):
             foot = DOOR[3] if s < 0 and a == DOOR[0] else 0.
             for n, lo, hi in (('1', lambda z: foot, lambda z: min(20., top(z))), ('2', lambda z: min(20., top(z)), top)):
@@ -101,11 +102,22 @@ def frame():
         for (a, ya), (b, yb) in (((19.4, 20.58), (ZR + .3, YR - .3)), ((ZR - .3, YR - .3), (BEND, YB)), ((BEND, YB), (BACK + .8, YE + .5))): beam(n, (x, ya - 2.7, a), (x, yb - 2.7, b), 1.2, 1.5)
     box(n, (0, YR - 4.4, ZR), (84.8, 2.4, .8), side='plank', skip='lr')
     for z in (12.2, -2.2): box(n, (0, top(z) - 5.4, z), (92.8, 1.6, 1.4), side='plank', skip='lr')
+def unmirror():
+    """turns round what has its texture back to front, as normal maps are lit from the wrong side there"""
+    c = {}
+    for n, T in out.items():
+        for i, (p, uv, m) in enumerate(T):
+            g = np.cross(p[1] - p[0], p[2] - p[0]); uv = np.asarray(uv, float); a, b = uv[1] - uv[0], uv[2] - uv[0]; area = a[0] * -b[1] + a[1] * b[0]
+            if abs(area) < 1e-6 or area * (g @ np.sum(m, 0)) > 0: continue
+            k = [k for k, (x, y, w, h) in UV.items() if x - 1 <= uv[:, 0].min() and uv[:, 0].max() <= x + w + 1 and y - 1 <= uv[:, 1].min() and uv[:, 1].max() <= y + h + 1]; assert k, (n, uv); k = min(k, key=lambda k: UV[k][2] * UV[k][3]); assert not k.startswith('v'), k
+            x, y, w, h = UV[k]; T[i] = (p, np.stack([2 * x + w - uv[:, 0], uv[:, 1]], 1), m); c[k] = c.get(k, 0) + 1
+    return c
 def sheet(solid):
     """town_variations.png, its normals and roughness. solid: all its triangles"""
     paint.rng = np.random.default_rng(1847); img = np.empty((1024, 1024, 3), np.float32); img[:] = (128, 122, 110); m = lambda a: a / 8.; put = lambda k, a: paint.put(img, a, *CH[k]); px = lambda k: (CH[k][2] / 56, CH[k][3] / 56)
     put('vfront', paint.roof(*px('vfront'))); put('vback', paint.roof(*px('vback'))); put('vrear', paint.wall(*px('vrear'), [(m(48 - b), m(48 - a), m(c), m(d)) for a, b, c, d in WIN], tone=.97))
-    w, h = px('vgable'); cut = m(BEND - BACK); a, b = paint.wall(cut, h, quoins=(True, False), tone=.93), paint.wall(w - cut, h); H = min(a.shape[0], b.shape[0]); put('vgable', np.concatenate([a[-H:], b[-H:]], 1))      # built on: the old corner is still to be seen
+    w, h = px('vgable'); cut = m(BEND - BACK)
+    for k, left in (('vgable', True), ('vgabr', False)): a, b = paint.wall(cut, h, quoins=(left, not left), tone=.93), paint.wall(w - cut, h); H = min(a.shape[0], b.shape[0]); put(k, np.concatenate([a[-H:], b[-H:]] if left else [b[-H:], a[-H:]], 1))      # built on: the old corner is still to be seen
     T = np.stack([solid[..., 0], -solid[..., 2], solid[..., 1]], -1) / 8; st = 4; s1, s2 = run(ZR + 1e-9), run(BEND)
     def up(L_, front):                                                         # the place and normal this far up a slope
         P = PROF[:2] if front else PROF[:0:-1]
@@ -114,9 +126,10 @@ def sheet(solid):
         gx, gy = np.meshgrid(np.arange(st / 2, w + st / 2, st), np.arange(st / 2, h + st / 2, st)); shape = gx.shape; u, v = gx.reshape(-1) / PX, (h - gy.reshape(-1)) / PX; o, i = np.zeros_like(u), np.ones_like(u)
         if c == 'vrear': P, N = (48 - u, v, o + BACK), (o, o, -i)
         elif c == 'vgable': P, N = (o - 48, v, u + BACK), (-i, o, o)
+        elif c == 'vgabr': P, N = (o + 48, v, 20 - u), (i, o, o)
         else: z, y_, ny, nz = up(v, c == 'vfront'); P, N = (u - 48 if c == 'vfront' else 48 - u, y_, z), (o, ny, nz)
         P, N = np.stack([P[0], -P[2], P[1]], -1) / 8, np.stack([N[0], -N[2], N[1]], -1); q = occl(T, P, N, 220, 1).reshape(shape); q = cv2.GaussianBlur(q, (0, 0), 1.1); q = np.clip(q / np.percentile(q, 90), 0, 1)
-        if c == 'vgable': yy, zz = (h - gy) / PX, gx / PX + BACK; q = np.where(yy > np.interp(zz, [p[0] for p in PROF[::-1]], [p[1] for p in PROF[::-1]]) + .6, np.maximum(q, .8), q)      # (what is above the roof is only seen on the stack)
+        if c.startswith('vga'): yy, zz = (h - gy) / PX, gx / PX + BACK if c == 'vgable' else 20 - gx / PX; q = np.where(yy > np.interp(zz, [p[0] for p in PROF[::-1]], [p[1] for p in PROF[::-1]]) + .6, np.maximum(q, .8), q)      # (what is above the roof is only seen on the stack)
         img[y:y + h, x:x + w] *= (1 - .62 * (1 - np.clip(cv2.resize(q.astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC), 0, 1)))[..., None]
     Image.fromarray(np.dstack([img.clip(0, 255), np.zeros((1024, 1024))]).round().astype(np.uint8), 'RGBA').save(ART_TEX + 'town_variations.png'); t = np.zeros((1024, 1024, 4), np.uint8); t[..., 3] = 255; t[..., 1] = 6; Image.fromarray(t, 'RGBA').save(ART_TEX + 'town_variations2.png')
     material.make('town_variations', [(*CH[k], 1.6, 218 if k in ('vfront', 'vback') else 232, 0, 'soft') for k in CH])
@@ -141,6 +154,7 @@ if __name__ == '__main__':
     for c in ('red', 'blue', 'wood'): O.door('option_door_%s_4' % c, 'door_' + c)
     rear(); gables(); inner(); slates()
     O.leanto(); O.hood(); coping(); O.butt(); O.bench(); O.firewood(); frame()
+    print('turned round:', unmirror())
     sheet(np.array([t[0] for n, T in out.items() if n in '1234' or n.startswith('option_stack_mid') for t in T]))
     for part, stage in (('stakes', '4'), ('to2', '2')): out[stage] += out.pop(part)
     none = (np.zeros((0, 8), '<f4'), np.zeros(0, '<i4')); order = list('1234') + sorted(n for n in out if n not in '1234'); kids = [(n, weld(out[n]), (0., 0., 0.)) for n in order]
