@@ -116,14 +116,20 @@ end
 -- twice as deep as one turned north or south, and used to leave them 8 elmos from its wall: crowded
 -- there, they were pushed into it and could not path out), and spread along it, not stacked.
 local MOVE_IN_MARGIN, MOVE_IN_SPACING = 28, 20
-Home.MoveIn = function(self)
-	local ud = UnitDefNames[self.defName]
-	local halfZ = ((self.facing or 0) % 2 == 1 and ud.xsize or ud.zsize) * 4
-	local n = self.residentCount
+-- Where the folk of a home of this kind, standing at x, z and turned `facing`, start: a list of { x, z }
+Home.MoveInSpots = function(defName, x, z, facing, n)
+	local ud = UnitDefNames[defName]
+	local halfZ = ((facing or 0) % 2 == 1 and ud.xsize or ud.zsize) * 4
+	local spots = {}
 	for i = 1, n do
-		local x = self.xyz[1] + (i - (n + 1) / 2) * MOVE_IN_SPACING
-		local z = self.xyz[3] + halfZ + MOVE_IN_MARGIN
-		local worker = State.classes.worker:Begin(x, Spring.GetGroundHeight(x, z), z)
+		spots[i] = { x + (i - (n + 1) / 2) * MOVE_IN_SPACING, z + halfZ + MOVE_IN_MARGIN }
+	end
+	return spots
+end
+
+Home.MoveIn = function(self)
+	for _, spot in ipairs(Home.MoveInSpots(self.defName, self.xyz[1], self.xyz[3], self.facing, self.residentCount)) do
+		local worker = State.classes.worker:Begin(spot[1], Spring.GetGroundHeight(spot[1], spot[2]), spot[2])
 		if not worker then break end
 		self:AddResident(worker)
 	end

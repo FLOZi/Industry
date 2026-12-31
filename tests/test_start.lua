@@ -137,6 +137,54 @@ test("residents start clear of their cottage, however it is turned, and not stac
 	end
 end)
 
+-- A hillside to the east of the yard (at 1000, 1000 on the test map), steeper than folk climb (17 degrees)
+local function hill(fromX)
+	return {
+		groundNormal = function(x) if x >= fromX then return 0, 0.8, 0.6, 0 end return 0, 1, 0, 0 end, -- 37 degrees
+		testMoveOrder = function(_, x) return x < fromX end,
+	}
+end
+
+test("on level ground the cottages stand where the layout says", function()
+	local w, State = town()
+	local at = {}
+	for _, home in ipairs(ofType(State, "home")) do at[#at + 1] = home.xyz[1] .. "," .. home.xyz[3] end
+	table.sort(at)
+	eq(table.concat(at, " "), "1288,1024 880,856 944,1304", "(the yard is at 1000, 1000)")
+	for _, line in ipairs(w.log) do truthy(not line:find("start: the cottage"), line) end
+end)
+
+test("a cottage meant for a hillside folk cannot climb goes to level ground, with its folk", function()
+	local w, State = town(hill(1180))
+	local homes = ofType(State, "home")
+	eq(#homes, 3)
+	local moved = false
+	for _, home in ipairs(homes) do
+		local hx = 48
+		if home.facing % 2 == 1 then hx = 24 end
+		truthy(home.xyz[1] + hx + 24 < 1180, "cottage " .. home.oid .. " and the ground round it are on the level side, at " .. home.xyz[1])
+		for oid in pairs(home.residents) do
+			local f = State.Get(oid)
+			truthy(f.xyz[1] < 1180, "folk " .. oid .. " starts on level ground, at " .. f.xyz[1])
+		end
+		eq(home:ResidentCount(), 4)
+		if home.facing == 3 then moved = true end
+	end
+	truthy(moved, "the cottage that was turned west is still there")
+	local told = false
+	for _, line in ipairs(w.log) do if line:find("start: the cottage meant for %(1290, 1020%)") then told = true end end
+	truthy(told, "and the infolog says so")
+	-- clear of one another and of the yard and bakehouse
+	for i, a in ipairs(homes) do
+		local fa = { a.xyz[1] - (a.facing % 2 == 1 and 24 or 48), a.xyz[1] + (a.facing % 2 == 1 and 24 or 48), a.xyz[3] - (a.facing % 2 == 1 and 48 or 24), a.xyz[3] + (a.facing % 2 == 1 and 48 or 24) }
+		truthy(not (fa[1] < 1056 and fa[2] > 944 and fa[3] < 1056 and fa[4] > 944), "cottage " .. a.oid .. " is not on the yard")
+		for j = i + 1, #homes do
+			local b = homes[j]
+			truthy(math.abs(a.xyz[1] - b.xyz[1]) >= 48 or math.abs(a.xyz[3] - b.xyz[3]) >= 48, "cottages " .. a.oid .. " and " .. b.oid .. " are apart")
+		end
+	end
+end)
+
 test("the field is formed (a rectangle, not a square), and nothing is owed to any building", function()
 	local w, State = town()
 	local gate = ofType(State, "postfield")[1]

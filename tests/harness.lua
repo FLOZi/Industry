@@ -250,7 +250,7 @@ function H.New(opts)
 		end
 		return snap(x, xs), 0, snap(z, zs)
 	end
-	S.GetGroundNormal = function() return 0, 1, 0, 0 end
+	S.GetGroundNormal = opts.groundNormal or function() return 0, 1, 0, 0 end -- (opts.groundNormal(x, z): a test can make hills)
 	S.GetGroundBlocked = function() return false end
 	-- world.features[id] = {x, z, blocking, def}; put them there yourself
 	world.features = {}
@@ -318,7 +318,7 @@ function H.New(opts)
 		end
 		return 2
 	end
-	S.TestMoveOrder = function() return true end
+	S.TestMoveOrder = opts.testMoveOrder or function() return true end -- (opts.testMoveOrder(defID, x, y, z): a test can make ground unwalkable)
 	-- Typemap, as far as the road spike needs: cells of 8 elmos, type 0 unless set. world.terrain[iz*4096+ix] = type;
 	-- world.terrainSpeeds[type] = {tank, kbot, hover, ship}. GetGroundInfo returns the index first, then the name
 	-- (as newer engines do); opts.groundInfoOrder = "last" gives it Zero-K's way round (name, ..., index) and
