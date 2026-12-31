@@ -156,7 +156,7 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
-- [ ] A sapling sways and the stump beside it does not (it is a feature of its own now)
+- [x] A sapling sways and the stump beside it does not (it is a feature of its own now)
 - [x] Trees: a bare stool and its shadow keep still; pointing at a tree names it ("Oak stool", "Felled oak"), a unit in front
       or behind comes first, fences have no name, and clicks still go through trees. The frame rate in thick woodland
 - [x] A new town: the mill has 20 wheat, the bakehouse 20 flour, and each cottage 2 bread
