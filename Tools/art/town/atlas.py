@@ -1,6 +1,7 @@
 """One sheet for the stone buildings of the starting town, town_stone.png (and town_stone2, town_stone_normal): 2048 x 2048.
 The top left quarter is the cottage's sheet and the top right the bakehouse's, pixel for pixel as their scripts make them. The
-bottom left is for options (options.py), and the bottom right is free.
+bottom left is for options (options.py), with the ends of the weavers' cottages under them; the rest of those is the bottom right
+(../weavers/build.py).
 
 Run it after ../cottage/build.py, ../bakehouse/build.py or options.py: it takes the sheets and models they left in out/, puts the sheets
 in their quarters, and points the models there. A quarter with nothing new in out/ is taken from the game's own sheet."""
@@ -12,6 +13,8 @@ from paths import *
 
 SHEET, SIZE, Q = 'town_stone', 2048, 1024
 QUARTERS = dict(res_cottage=(0, 0), communal_bakehouse=(1, 0), town_options=(0, 1))    # sheet (and the model that goes with it): which quarter (across, down)
+SHORT = dict(town_options=456)                                                # only the top of that quarter is its own
+PARTS = dict(town_weavers=(1024, 1024), town_weavers_ends=(0, 1484))          # sheets that may be missing, and go where they are put
 EMPTY = {'': (128, 122, 110, 0), '2': (0, 0, 230, 255), '_normal': (128, 128, 255, 255)}      # plain stone, dull, flat
 
 def move(d, name, across, down):
@@ -35,8 +38,10 @@ if __name__ == '__main__':
         own = GAME_TEX + SHEET + part + '.png'; sheet = Image.open(own).convert('RGBA') if os.path.exists(own) else Image.new('RGBA', (SIZE, SIZE), colour)
         for name, (x, y) in QUARTERS.items():
             new = ART_TEX + name + part + '.png'
-            if os.path.exists(new): im = Image.open(new).convert('RGBA'); assert im.size == (Q, Q); sheet.paste(im, (x * Q, y * Q)); print('from out/:', name + part)
+            if os.path.exists(new): im = Image.open(new).convert('RGBA'); assert im.size == (Q, Q); im = im.crop((0, 0, Q, SHORT.get(name, Q))); sheet.paste(im, (x * Q, y * Q)); print('from out/:', name + part)
             elif not os.path.exists(own): sys.exit('nothing for ' + name)
+        for name, at in PARTS.items():
+            if os.path.exists(ART_TEX + name + part + '.png'): sheet.paste(Image.open(ART_TEX + name + part + '.png').convert('RGBA'), at); print('from out/:', name + part)
         sheet.save(ART_TEX + SHEET + part + '.png')
     for name, quarter in QUARTERS.items():
         p = ART_OBJ + name + '.s3o'

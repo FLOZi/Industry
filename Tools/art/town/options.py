@@ -136,7 +136,7 @@ def unmirror():
         for i, (p, uv, m) in enumerate(T):
             uv = np.asarray(uv, float); a, b = uv[1] - uv[0], uv[2] - uv[0]; area = a[1] * b[0] - a[0] * b[1]
             if abs(area) < 1e-6 or area * (np.cross(p[1] - p[0], p[2] - p[0]) @ np.sum(m, 0)) > 0: continue
-            k = [k for k, (x, y, w, h) in UV.items() if x - 1 <= uv[:, 0].min() and uv[:, 0].max() <= x + w + 1 and y - 1 <= uv[:, 1].min() and uv[:, 1].max() <= y + h + 1]; k = min(k, key=lambda k: UV[k][2] * UV[k][3]); assert k[:4] != 'back', k
+            k = [k for k, (x, y, w, h) in UV.items() if x - 1 <= uv[:, 0].min() and uv[:, 0].max() <= x + w + 1 and y - 1 <= uv[:, 1].min() and uv[:, 1].max() <= y + h + 1]; k = min(k, key=lambda k: UV[k][2] * UV[k][3]); assert k[:4] != 'back' and k not in ('wfront', 'wback', 'wleft', 'wright', 'wroof', 'lights'), k
             x, y, w, h = UV[k]; T[i] = (p, np.stack([2 * x + w - uv[:, 0], uv[:, 1]], 1), m); c += 1
     return c
 
