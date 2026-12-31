@@ -6,7 +6,7 @@ import numpy as np, cv2
 from PIL import Image
 OUT, K = 12, 24
 def smooth(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
-def plate(name, sx, sz, seed, ground, shade, litter, dust, ruts):
+def plate(name, sx, sz, seed, ground, shade, litter, dust, ruts, tint=(202, 170, 118), chips=((206, 172, 120), (188, 152, 104), (170, 136, 92)), twigs=5200):
     """ground, shade: boxes (x0, z0, x1, z1) that are trodden bare, and that darken what is by them. litter, dust: (x, z, how far)"""
     rng = np.random.default_rng(seed); LX, LZ = sx * 16, sz * 16; W, H = LX * K, LZ * K; Z, X = np.mgrid[0:H, 0:W].astype(np.float32); X = (X + .5) / K - LX / 2; Z = (Z + .5) / K - LZ / 2
     def n(s):
@@ -25,8 +25,8 @@ def plate(name, sx, sz, seed, ground, shade, litter, dust, ruts):
             q = (np.array([p - u - v, p + u - v * rng.uniform(.3, 1), p + u + v, p - u + v * rng.uniform(.3, 1)]) + [LX / 2, LZ / 2]) * K; lo = np.maximum(np.floor(q.min(0)).astype(int) - 6, 0); hi = np.minimum(np.ceil(q.max(0)).astype(int) + 9, [W, H])
             if (hi - lo).min() < 3: continue
             m = np.zeros((hi[1] - lo[1], hi[0] - lo[0]), np.uint8); cv2.fillPoly(m, [np.round((q - lo) * 16).astype(np.int32)], 255, cv2.LINE_AA, 4); m = m / 255.; s = np.s_[lo[1]:hi[1], lo[0]:hi[0]]; sh = np.roll(cv2.GaussianBlur(m, (0, 0), 2), (3, 2), (0, 1)); col[s] = col[s] * (1 - .45 * sh * (1 - m))[..., None] * (1 - m[..., None]) + np.float32(pal[rng.integers(len(pal))]) * rng.uniform(.8, 1.12) * m[..., None]
-    bits(5200, litter, .8, [(86, 68, 50), (104, 84, 62), (72, 58, 44), (120, 96, 70)], .45); bits(3400, litter, .55, [(206, 172, 120), (188, 152, 104), (170, 136, 92)], .5)
-    for x, z, r in dust: k = np.clip(1.15 - np.hypot((X - x) / 1.5, Z - z) / r + .22 * n(1.6) + .12 * crumb, 0, 1) * .9; col = col * (1 - k[..., None]) + np.float32([202, 170, 118]) * (1 + .07 * crumb + .06 * fine)[..., None] * k[..., None]
+    bits(twigs, litter, .8, [(86, 68, 50), (104, 84, 62), (72, 58, 44), (120, 96, 70)], .45); bits(3400, litter, .55, chips, .5)
+    for x, z, r in dust: k = np.clip(1.15 - np.hypot((X - x) / 1.5, Z - z) / r + .22 * n(1.6) + .12 * crumb, 0, 1) * .9; col = col * (1 - k[..., None]) + np.float32(tint) * (1 + .07 * crumb + .06 * fine)[..., None] * k[..., None]
     ao = np.ones((H, W), np.float32)
     for b in shade: ao = np.minimum(ao, .62 + .38 * (1 - np.exp(-far(b) / 5.)))
     col *= cv2.GaussianBlur(ao, (0, 0), 1.2 * K)[..., None]; dist = np.min([far(b) for b in ground], 0); fr = 2.4 * n(4) + 1.5 * n(1.2) + .8 * n(.4) + .45 * n(.14); edge = np.minimum(LX / 2 - abs(X), LZ / 2 - abs(Z)); a = .96 * smooth(-(dist + fr), -7.5, -1.5) * smooth(edge + .7 * n(1), .8, 4.5)
@@ -40,8 +40,9 @@ def plate(name, sx, sz, seed, ground, shade, litter, dust, ruts):
     g = (ba / 255.)[..., None].astype(np.float32); col = col * (1 - g) + blades.astype(np.float32); a = np.maximum(a, g[..., 0] * .95 * smooth(edge, .6, 2.5)); im = cv2.resize(np.dstack([col * a[..., None], a]).astype(np.float32), (LX * OUT, LZ * OUT), interpolation=cv2.INTER_AREA)
     al = im[..., 3]; c = im[..., :3] / np.maximum(al, 1e-3)[..., None]; w = (al > .02).astype(np.float32); d = cv2.GaussianBlur(w, (0, 0), 12)[..., None]; f = cv2.GaussianBlur(c * w[..., None], (0, 0), 12) / np.maximum(d, 1e-4); c = np.where(w[..., None] > 0, c, np.where(d < 1e-3, (92, 84, 62), f)); al[0] = al[-1] = 0; al[:, 0] = al[:, -1] = 0       # what clear pixels bleed
     Image.fromarray(np.dstack([c, al * 255]).round().clip(0, 255).astype(np.uint8), 'RGBA').save(ART_TEX + name + '_plate.png')
-plate('woodmans_shelter', 9, 5, 1855, [(-62, -30, 62, 8), (-26, 8, 46, 31), (-46, 8, -30, 20), (40, 8, 64, 28)], [(-62, -30, -31, 8), (-62, -31, 62, -27), (-20, 16, 38, 29), (42, 15.5, 63, 25.5)], [(-7, 3, 7), (28, -5, 9), (0, 14, 10), (40, 22, 9)], [(46, -5, 5)], [(-6, 12, 60, 12)])
-plate('saw_pit', 7, 5, 1856, [(-46, -20, -2, 24), (-18, -10, 47, 20), (-12, 20, 43, 31), (-6, -27, 36, -10)], [(-46, -20, -40, 24), (-46, -21, -4, -16), (-19, -3, 47, 15), (1, -26, 36, -16)], [(20, 24, 9), (0, 20, 8), (30, 18, 8)], [(27, 4, 11), (31, -7, 8), (20, 18, 7), (2, 17, 6)], [])
-plate('log_stack', 5, 3, 1857, [(-28, -13, 28, 16)], [(-26, -11, 26, 12)], [(-13, 15, 6), (14, 15, 6), (0, -12, 6)], [], [])
-plate('drying_shed', 7, 5, 1858, [(-44, -25, 44, 29)], [(-43, 3, 43, 21), (-43, -21, 43, -3)], [(0, 26, 12), (-38, 0, 8), (38, 4, 8)], [], [(-54, 33, 54, 34)])
-plate('wood_store', 5, 3, 1861, [(-30, -13, 30, 16)], [(-30, -14, 30, 3)], [(0, 8, 10), (22, 11, 5), (-17, 10, 7)], [(22, 11, 3)], [])
+if __name__ == '__main__':
+    plate('woodmans_shelter', 9, 5, 1855, [(-62, -30, 62, 8), (-26, 8, 46, 31), (-46, 8, -30, 20), (40, 8, 64, 28)], [(-62, -30, -31, 8), (-62, -31, 62, -27), (-20, 16, 38, 29), (42, 15.5, 63, 25.5)], [(-7, 3, 7), (28, -5, 9), (0, 14, 10), (40, 22, 9)], [(46, -5, 5)], [(-6, 12, 60, 12)])
+    plate('saw_pit', 7, 5, 1856, [(-46, -20, -2, 24), (-18, -10, 47, 20), (-12, 20, 43, 31), (-6, -27, 36, -10)], [(-46, -20, -40, 24), (-46, -21, -4, -16), (-19, -3, 47, 15), (1, -26, 36, -16)], [(20, 24, 9), (0, 20, 8), (30, 18, 8)], [(27, 4, 11), (31, -7, 8), (20, 18, 7), (2, 17, 6)], [])
+    plate('log_stack', 5, 3, 1857, [(-28, -13, 28, 16)], [(-26, -11, 26, 12)], [(-13, 15, 6), (14, 15, 6), (0, -12, 6)], [], [])
+    plate('drying_shed', 7, 5, 1858, [(-44, -25, 44, 29)], [(-43, 3, 43, 21), (-43, -21, 43, -3)], [(0, 26, 12), (-38, 0, 8), (38, 4, 8)], [], [(-54, 33, 54, 34)])
+    plate('wood_store', 5, 3, 1861, [(-30, -13, 30, 16)], [(-30, -14, 30, 3)], [(0, 8, 10), (22, 11, 5), (-17, 10, 7)], [(22, 11, 3)], [])
