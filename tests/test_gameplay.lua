@@ -600,6 +600,35 @@ test("a building whose middle folk cannot stand on is gone to at its edge, at th
 	end
 end)
 
+test("folk walk over a site until its walls begin, and whoever is in the way of one then is put beside it", function()
+	local cx, cz, built = 1500, 1300, false
+	-- (its walls: 16 thick, and what is inside can be stood on)
+	local function wall(x, z) local dx, dz = math.abs(x - cx), math.abs(z - cz); return dx <= 48 and dz <= 32 and (dx >= 32 or dz >= 16) end
+	local w, State = started({ capacity = 1, testMoveOrder = function(_, x, y, z) return not (built and wall(x, z)) end })
+	local site = State.classes.home:Begin("cottage", cx, 0, cz, 0)
+	local unit = w.units[site.unitID]
+	truthy(unit.passable and not unit.offMap, "walked over, but the ground is taken")
+	local folk = {}
+	for i, at in ipairs({ { 1540, 1300 }, { 1500, 1275 }, { 1500, 1300 }, { 1600, 1300 } }) do
+		folk[i] = State.classes.worker:Begin(at[1], 0, at[2]); local u = w.units[folk[i].unitID]; u.x, u.z = at[1], at[2]
+	end
+	site:ReceiveResource("bricks", 4); truthy(unit.passable, "still, with all of it delivered")
+	built = true; site:BuildStep(1)
+	truthy(not unit.passable and not unit.offMap, "solid")
+	local at = function(i) local u = w.units[folk[i].unitID]; return u.x, u.z end
+	for i = 1, 2 do
+		local x, z = at(i)
+		truthy(math.abs(x - cx) > 48 or math.abs(z - cz) > 32, "out of the wall, and out of the house: " .. x .. ", " .. z)
+		truthy((x - ({ 1540, 1500 })[i]) ^ 2 + (z - ({ 1300, 1275 })[i]) ^ 2 <= 32 ^ 2, "and no farther than it has to be")
+	end
+	eq(at(3), 1500, "whoever is inside can use the door"); eq(at(4), 1600)
+	-- a loaded game: the unit is made again, and solid
+	unit.passable = nil; site:ShowSite(true); truthy(not unit.passable)
+	local other = State.classes.home:Begin("cottage", 1800, 0, cz, 0); w.units[other.unitID].passable = nil
+	other:ShowSite(true); truthy(w.units[other.unitID].passable, "walked over again")
+	truthy(not w.units[State.classes.home:Begin("cottage", 2100, 0, cz, 0, true).unitID].passable, "one placed finished is solid")
+end)
+
 test("a long, narrow building is gone to at its own edge, not at a square of its longer side, and standing there is arriving", function()
 	-- the cottage is 96 x 64 elmos; refused whole, as the shelter of 8 Jan (128 x 64) was: its ring was 44 off its short sides
 	local cx, cz = 1500, 1300

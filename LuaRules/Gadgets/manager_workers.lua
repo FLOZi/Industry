@@ -739,6 +739,51 @@ Building.SiteStage = function(self)
 	return "placed"
 end
 
+-- Until work begins there is nothing on a site but pegs, so folk walk over it. The ground is still taken: nothing else can be placed there.
+-- (The engine keeps the two apart: a building whose solid-object bit is off stays on the blocking map, which is what the test for placing
+-- looks at, and is passed over by the pathfinder and by collisions.) When the walls begin, whoever is where one will be is put beside it.
+Building.SetSolid = function(self, solid)
+	if not self.unitID or solid == not self._walkedOver then return end
+	if not solid then
+		self._walkedOver = true
+		Spring.SetUnitBlocking(self.unitID, nil, false)
+		return
+	end
+	self._walkedOver = nil
+	Spring.SetUnitBlocking(self.unitID, false, true) -- off and on again, so that the pathfinder hears of it
+	Spring.SetUnitBlocking(self.unitID, true, true)
+	self:ClearWalls()
+end
+
+local OUT_STEP, OUT_MOST, OUT_WAYS = 8, 96, 16 -- elmos from where they are, and directions tried
+Building.ClearWalls = function(self)
+	local ud = UnitDefNames[self.defName]
+	local x, _, z = Spring.GetUnitPosition(self.unitID)
+	local hx, hz = ud.xsize * 4, ud.zsize * 4
+	if Spring.GetUnitBuildFacing(self.unitID) % 2 == 1 then hx, hz = hz, hx end
+	for _, unitID in ipairs(Spring.GetUnitsInRectangle(x - hx, z - hz, x + hx, z + hz)) do
+		local worker = State.GetByUnit(unitID)
+		if worker and worker.type == "worker" then
+			local defID = Spring.GetUnitDefID(unitID)
+			local ux, _, uz = Spring.GetUnitPosition(unitID)
+			local function Fits(px, pz) return Spring.TestMoveOrder(defID, px, Spring.GetGroundHeight(px, pz), pz) end
+			local dist = Fits(ux, uz) and OUT_MOST or 0 -- (on the floor, or where nothing is built)
+			while dist < OUT_MOST do
+				dist = dist + OUT_STEP
+				for i = 0, OUT_WAYS - 1 do
+					local angle = 2 * math.pi * i / OUT_WAYS
+					local px, pz = ux + dist * math.sin(angle), uz + dist * math.cos(angle)
+					if (math.abs(px - x) > hx or math.abs(pz - z) > hz) and Fits(px, pz) then
+						Spring.SetUnitPosition(unitID, px, pz)
+						dist = OUT_MOST
+						break
+					end
+				end
+			end
+		end
+	end
+end
+
 -- Tells gfx_sites.lua when that changes, or whatever it is if `again`. From the first delivery
 -- until it is finished gfx_sites.lua draws the ground plate, as the engine would fade its own in with
 -- the building: so the engine's is taken away meanwhile, or the plate's soft edges would be drawn
@@ -748,6 +793,8 @@ Building.ShowSite = function(self, again)
 	if stage == self._siteStage and not again then return end
 	local was = self._siteStage
 	self._siteStage = stage
+	if again then self._walkedOver = nil end -- (a loaded game has made the unit again, and solid)
+	self:SetSolid(stage ~= "placed" and stage ~= "delivered")
 	if stage then
 		if stage ~= "placed" then Spring.RemoveObjectDecal(self.unitID) end
 		SendToUnsynced("SiteStage", self.unitID, stage)

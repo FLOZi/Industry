@@ -29,6 +29,7 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   Walls must sit on the edge of the footprint: workers deliver to the edge, not the middle.
   In a yardmap `o` is solid, `u` can be walked on but not built on, and `y` is open ground for both, so never for a building. Homes have a
   fine one (`h`, then a letter for every 8 elmos): solid walls, doors two squares wide and floors to walk on, one way in to each dwelling.
+  Outer walls must be two squares thick, or the pathfinder, which looks at every second one, plans ways through them.
 - **Volumes.** Give a building a box to be hit (`collisionVolumeType = "box"`, scales and offsets, which are from the model's middle) that fits
   its body. `unitdefs_post.lua` makes the one to be clicked on from it, 6 elmos wider and deeper and 4 taller, unless the unitdef has its own.
 - **Building stages.** Pieces named `1`, `2`, `3`... appear in turn as it is built (the cottage:

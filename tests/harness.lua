@@ -215,6 +215,16 @@ function H.New(opts)
 	end
 	S.UnitDetach = function(id) assert(units[id]); units[id].on, units[id].piece = nil, nil end
 	S.GetUnitTransporter = function(id) return units[id] and units[id].on end
+	-- (nil: as it is, as in the engine)
+	S.SetUnitBlocking = function(id, blocking, solid)
+		if solid ~= nil then units[id].passable = not solid end
+		if blocking ~= nil then units[id].offMap = not blocking or units[id].passable end
+	end
+	S.GetUnitsInRectangle = function(x1, z1, x2, z2)
+		local list = {}
+		for id, u in pairs(units) do if u.x >= x1 and u.x <= x2 and u.z >= z1 and u.z <= z2 then list[#list + 1] = id end end
+		table.sort(list); return list
+	end
 	S.SetUnitPosition = function(id, x, z)
 		assert(not units[id].on, "it would be put back on its piece")
 		units[id].x, units[id].y, units[id].z = x, 0, z

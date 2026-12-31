@@ -109,7 +109,33 @@ for name, def in pairs(defs) do
 				if out.front then floor = floor + size end
 			end
 		end end
-		if fine then check(floor * 64 > 90 * 32 * .75, name .. " has room inside: " .. floor) end
+		if fine then
+			check(floor >= 28, name .. " has room inside: " .. floor)
+			-- As the engine's pathfinder sees it: every second square, starting from the first or the second each way, and across a corner
+			-- only if both ways round it are clear. The way in is by the doors, and with those shut there is none
+			local function Inside(px, pz, shut)
+				local function Free(x, z)
+					if x < 1 or x > nx or z < 1 or z > nz then return x > -6 and x < nx + 7 and z > -6 and z < nz + 7 end
+					return At(x, z) and not (shut and (z == nz - 1 or z == nz - 2))
+				end
+				local todo, been, inside = { { px - 4, pz - 4 } }, {}, 0
+				while #todo > 0 do
+					local c = table.remove(todo)
+					if c[1] > 2 and c[1] < nx - 1 and c[2] > 3 and c[2] < nz - 2 then inside = inside + 1 end
+					for dx = -2, 2, 2 do for dz = -2, 2, 2 do
+						local x, z = c[1] + dx, c[2] + dz
+						if not been[z * 100 + x] and Free(x, z) and (dx == 0 or dz == 0 or (Free(x, c[2]) and Free(c[1], z))) then
+							been[z * 100 + x] = true; todo[#todo + 1] = { x, z }
+						end
+					end end
+				end
+				return inside
+			end
+			for px = 1, 2 do for pz = 1, 2 do
+				check(Inside(px, pz, false) > 0, name .. ": the pathfinder finds the way in")
+				check(Inside(px, pz, true) == 0, name .. ": the pathfinder sees no way through its walls")
+			end end
+		end
 	end
 end
 check(defs.cottage and defs.terrace, "cottage and terrace are defined")

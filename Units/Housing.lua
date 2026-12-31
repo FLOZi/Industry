@@ -18,6 +18,8 @@
 -- through walls and buildings go on top). With an "h" in front there are four letters to a footprint square, 8 elmos each. The first line
 -- is the back (-z) and the left is -x, as seen from the front. Walls are solid; doors, two squares wide, and floors can be walked on, so
 -- that folk may rest at home some day. There is one way in to each dwelling, so nobody takes a short cut through one.
+-- THE OUTER WALLS HAVE TO BE TWO SQUARES THICK. The engine's pathfinder looks at every second square (PATH_NODE_SPACING), and which ones
+-- depends on where the building stands: it plans a way straight through a wall of one square, and whoever takes it is stuck there.
 local function SolidYardmap(x, z)
 	return string.rep("o", x * z)
 end
@@ -25,22 +27,22 @@ end
 local COTTAGE_YARDMAP = "h"
 	.. "oooooooooooo" -- the lean-to, whether it has one or not
 	.. "oooooooooooo"
-	.. "ouuuuuuuuuuo"
-	.. "ouuuuuuuuuuo"
-	.. "ouuuuuuuuuuo"
-	.. "ouuuuuuuuuuo"
+	.. "oouuuuuuuuoo"
+	.. "oouuuuuuuuoo"
+	.. "oouuuuuuuuoo"
 	.. "ooooouuooooo" -- the door
+	.. "ooooouuooooo"
 	.. "uuuuuuuuuuuu" -- in front of it, or in the porch
 
 local WEAVERS_YARDMAP = "h"
 	.. "uuuuuuuuuuuuuu"
 	.. "oooooooooooooo" -- (the back door is shut)
-	.. "ouuuouuuuouuuo"
-	.. "ouuuouuuuouuuo"
-	.. "ouuuouuuuouuuo"
-	.. "ouuuouuuuouuuo"
-	.. "ouuoouuoooouuo" -- the doors: the first is by way of the porch
-	.. "uouuuuuuuuuuuu" -- the porch, with its door on the right
+	.. "oooooooooooooo"
+	.. "oouuouuuuouuoo" -- (the walls between them are one square: there is nothing to go through them for)
+	.. "oouuouuuuouuoo"
+	.. "oouuouuooouuoo" -- the doors: the first is by way of the porch
+	.. "oouuouuooouuoo"
+	.. "oouuuuuuuuuuuu" -- the porch, with its door on the right
 
 local cottage = Building:New{
 	description			= "Cottage",

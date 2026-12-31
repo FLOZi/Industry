@@ -176,9 +176,12 @@ Cottages with options (`building_looks.lua`, `Scripts/Options.lua`):
 - [x] One being built does not jump or change colour as it goes up, or when it is finished
 - [x] Stage 2 has chimney breasts under the stacks, tops to the gables and the roof's timbers
 - [x] The cottage is clicked on by a box round it, a little larger than itself, and so are the other buildings with a box
-- [ ] Homes are solid now (their yardmaps were open ground: folk walked through the walls, and a building could go on top). Folk go round
-      them, fetch and deliver as before, and none is stuck by one or inside. In the way of a new home, nobody is caught in a wall
-- [ ] Buildings differ more in shape and colour than they did (`stonebuilding`: 2.3 and 0.14, from 1.6 and 0.09)
+- [x] Homes are solid (their yardmaps were open ground), and folk go round them, fetch and deliver as before
+- [ ] Nobody is stuck at a wall: seen once at the weavers' cottages. The pathfinder looks at every second square, so it saw no wall where one
+      was a single square thick. They are two thick now. In an infolog: `got nowhere`, and the `stuck:` lines after it
+- [ ] Folk walk over a site until work on its walls begins, and nobody is caught in one when it does (`Building.SetSolid`, `ClearWalls`). Nothing
+      else can be placed on a site meanwhile
+- [x] Buildings differ enough in shape and colour (`stonebuilding`: 2.3 and 0.14)
 
 Newcomers and the town:
 - [x] Newcomers on a map other than Moro River arrive at the nearest map edge to the team start
