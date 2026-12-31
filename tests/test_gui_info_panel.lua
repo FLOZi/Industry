@@ -153,6 +153,58 @@ test("the tooltip is above the pointer when there is no room for it below", func
 	Spring.GetMouseState = mouse
 end)
 
+-- A camera to the south of the ground that is pointed at (at, 0, at), looking down at 45 degrees. The engine
+-- finds no unit there, and does not tell of the trees
+local function Trees(features)
+	local model = Hovering()
+	local at = { 1000, 1000 }
+	FeatureDefs = {
+		{ name = "tree_oak_mature_1", tooltip = "Oak", customParams = { tipheight = "92", tipradius = "28" } },
+		{ name = "tree_oak_stool_1", tooltip = "Oak stool", customParams = { tipheight = "3", tipradius = "8.6" } },
+		{ name = "tree_oak_felled", tooltip = "Felled oak", customParams = { tipheight = "8", tipradius = "8.6", tiplength = "92" } },
+		{ name = "fence_stake", tooltip = "Fence", customParams = { fence = "1" } },
+	}
+	Spring.TraceScreenRay = function(_, _, onlyCoords)
+		if onlyCoords then return "ground", { at[1], 0, at[2] } end
+		return "ground", { at[1], 0, at[2] }
+	end
+	Spring.GetCameraPosition = function() return at[1], 2000, at[2] + 2000 end
+	Spring.GetFeaturesInRectangle = function(x1, z1, x2, z2)
+		local ids = {}
+		for id, f in ipairs(features) do if f.x >= x1 and f.x <= x2 and f.z >= z1 and f.z <= z2 then ids[#ids + 1] = id end end
+		return ids
+	end
+	Spring.GetFeatureDefID = function(id) return features[id].def end
+	Spring.GetFeaturePosition = function(id) return features[id].x, 0, features[id].z end
+	Spring.GetFeatureHeading = function(id) return features[id].heading or 0 end
+	return function(x, z) at[1], at[2] = x, z; widget:Update(); return model.tip end
+end
+
+test("a tree is named, and nothing more, wherever it is pointed at", function()
+	local Tip = Trees({ { def = 1, x = 1000, z = 1000 } })
+	eq(Tip(1000, 1000), "Oak", "at its foot")
+	eq(Tip(1000, 920), "Oak", "at its top, which hides the ground behind it")
+	eq(Tip(1000, 800), "", "over it"); eq(Tip(1000, 1080), "", "before it"); eq(Tip(1060, 1000), "", "beside it")
+end)
+
+test("a stool between trees, a felled tree along its trunk, and not a fence", function()
+	local Tip = Trees({ { def = 1, x = 1000, z = 1000 }, { def = 2, x = 1000, z = 1040 }, { def = 4, x = 1500, z = 1500 },
+		{ def = 3, x = 2000, z = 2000 }, { def = 3, x = 3000, z = 3000, heading = 16384 } })
+	eq(Tip(1000, 1040), "Oak stool"); eq(Tip(1000, 980), "Oak")
+	eq(Tip(1500, 1500), "", "a fence")
+	eq(Tip(2080, 2000), "Felled oak"); eq(Tip(1950, 2000), "", "the other way")
+	eq(Tip(3000, 2920), "Felled oak", "turned"); eq(Tip(3080, 3000), "")
+end)
+
+test("a unit before the trees round it, and no tree when the pointer is on the sky", function()
+	local Tip = Trees({ { def = 1, x = 1000, z = 1000 } })
+	local trace = Spring.TraceScreenRay
+	Spring.TraceScreenRay = function(_, _, onlyCoords) if onlyCoords then return trace(0, 0, true) end return "unit", 42 end
+	eq(Tip(1000, 1000), "Thing<br/>Health 1 / 1")
+	Spring.TraceScreenRay = function() end
+	eq(Tip(1000, 1000), "")
+end)
+
 test("without cmd_distIcon.lua there is no stock, and no error", function()
 	local model = Hovering()
 	WG.industry = nil; selected = 42

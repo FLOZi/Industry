@@ -228,6 +228,10 @@ do
 	VFS = VFS or {}
 	local include = VFS.Include
 	VFS.Include = dofile
+	local called = {
+		mature = "%s", pole = "%s", sapling = "%s sapling", regrowth = "%s sapling", young = "Young %s", growing = "Young %s",
+		stool = "%s stool", shoots = "%s coppice", regrown = "%s coppice", coppice = "%s coppice", felled = "Felled %s",
+	}
 	for name, def in pairs(dofile("Features/Trees.lua")) do
 		seen = seen + 1
 		local f = io.open("Objects3d/" .. def.object, "rb")
@@ -238,7 +242,12 @@ do
 			check(data:find("trees.png", 1, true) and data:find("trees2.png", 1, true), name .. " uses the trees' picture")
 		end
 		check(def.customParams.treeshader == "yes" and def.customParams.normaltex, name .. " is drawn as a tree")
-		check((def.customParams.uniformbin == "treestill") == (name:find("_felled$") ~= nil), name .. ": all but the felled sway")
+		check((def.customParams.uniformbin == "treestill") == (name:find("_felled$") ~= nil or name:find("_stool_") ~= nil), name .. ": all but the felled and the stools sway")
+		local kind, stage = name:match("^tree_(%l+)_(%l+)")
+		local expected = called[stage]:format(kind == "pine" and "Scots pine" or kind):gsub("^%l", string.upper)
+		check(def.description == expected, name .. " is called " .. expected .. ", not " .. tostring(def.description))
+		check(def.noselect and def.customParams.tipheight > 0 and def.customParams.tipradius >= 5, name .. " can be pointed at, but not clicked")
+		check((def.customParams.tiplength ~= nil) == (stage == "felled"), name .. ": only the felled lie down")
 		check(def.blocking == (name:find("_mature_") ~= nil or name:find("_pole_") ~= nil or name:find("^tree_%l+_coppice_") ~= nil), name .. ": only the grown ones are in the way")
 	end
 	VFS.Include = include

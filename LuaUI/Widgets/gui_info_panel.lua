@@ -219,13 +219,66 @@ local function TipLines(kind, id)
 	return lines
 end
 
+-- TREES UNDER THE POINTER
+-- The engine doesn't tell of them, as they are noselect (Features/Trees.lua): a click goes through them, to
+-- the folk and buildings behind. So we look for them, by the customParams that say how big they are. Whatever
+-- has none (a fence, say) has no tooltip.
+local TALLEST = 130 -- elmos. More than any tree, even on a slope
+local FURTHEST = 600 -- how far before the ground that is pointed at we look, when the camera is low
+local ASIDE = 120 -- a felled tree reaches so far from its place
+
+-- How near the line from p to p + d comes to the one from q to q + e, squared. Neither is endless
+local function Apart(px, py, pz, dx, dy, dz, qx, qy, qz, ex, ey, ez)
+	local rx, ry, rz = px - qx, py - qy, pz - qz
+	local dd, ee, de = dx * dx + dy * dy + dz * dz, ex * ex + ey * ey + ez * ez, dx * ex + dy * ey + dz * ez
+	local dr, er = dx * rx + dy * ry + dz * rz, ex * rx + ey * ry + ez * rz
+	local function Clamp(x) return math.max(0, math.min(x, 1)) end
+	local across = dd * ee - de * de
+	local s = across > 0.0001 * dd * ee and Clamp((de * er - dr * ee) / across) or 0
+	local t = Clamp((de * s + er) / ee)
+	s = Clamp((de * t - dr) / dd)
+	local x, y, z = rx + dx * s - ex * t, ry + dy * s - ey * t, rz + dz * s - ez * t
+	return x * x + y * y + z * z
+end
+
+-- The tree that is pointed at, or nil. Of several, the one whose middle is nearest to the pointer
+local function TreeAt(mx, my)
+	local what, ground = Spring.TraceScreenRay(mx, my, true)
+	if what ~= "ground" then return nil end
+	local x, y, z = ground[1], ground[2], ground[3]
+	local cx, cy, cz = Spring.GetCameraPosition()
+	-- the last of the line from the camera to the ground, where it is low enough to meet a tree
+	local dx, dy, dz = cx - x, cy - y, cz - z
+	local part = math.min(1, TALLEST / math.max(dy, 1), FURTHEST / math.max(math.sqrt(dx * dx + dz * dz), 1))
+	dx, dy, dz = dx * part, dy * part, dz * part
+	if dx * dx + dy * dy + dz * dz < 1 then return nil end
+	local best, bestApart = nil, 1
+	for _, id in ipairs(Spring.GetFeaturesInRectangle(math.min(x, x + dx) - ASIDE, math.min(z, z + dz) - ASIDE,
+			math.max(x, x + dx) + ASIDE, math.max(z, z + dz) + ASIDE)) do
+		local cp = FeatureDefs[Spring.GetFeatureDefID(id)].customParams or {}
+		local radius, height, length = tonumber(cp.tipradius), tonumber(cp.tipheight), tonumber(cp.tiplength)
+		if radius and height then
+			local fx, fy, fz = Spring.GetFeaturePosition(id)
+			local ex, ey, ez = 0, height, 0
+			if length then -- it lies on the ground
+				local angle = Spring.GetFeatureHeading(id) * math.pi / 32768
+				ex, ey, ez = length * math.cos(angle), 0, -length * math.sin(angle)
+			end
+			local apart = Apart(x, y, z, dx, dy, dz, fx, fy, fz, ex, ey, ez) / (radius * radius)
+			if apart < bestApart then best, bestApart = id, apart end
+		end
+	end
+	return best
+end
+
 local tipDebug = 0 -- how many times we have said why a tooltip was hidden (a few is enough)
 
 local function Hover()
 	local mx, my = Spring.GetMouseState()
-	-- only for a unit or a feature under the pointer, not the ground or the sky
+	-- only for a unit, a feature or a tree under the pointer, not the ground or the sky
 	local kind, id = Spring.TraceScreenRay(mx, my)
-	if (kind ~= "unit" and kind ~= "feature") or not id then return "", 0, 0 end
+	if kind ~= "unit" and kind ~= "feature" then kind, id = "feature", TreeAt(mx, my) end
+	if not id then return "", 0, 0 end
 	if OverUI(mx, my) then
 		if tipDebug < 5 then
 			tipDebug = tipDebug + 1

@@ -86,7 +86,7 @@ local uniformBins = {
 		baseVertexDisplacement = 0.0,
 		brightnessFactor = 1.0,
 	},
-	-- (Industry) a tree that has been felled: leaves cut out like the others, but no swaying
+	-- (Industry) a tree that has been felled, or the bare stool of a coppice: leaves cut out like the others, but no swaying
 	treestill = {
 		bitOptions = defaultBitShaderOptions + OPTION_PBROVERRIDE,
 		baseVertexDisplacement = 0.0,
