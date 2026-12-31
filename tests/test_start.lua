@@ -185,6 +185,103 @@ test("a cottage meant for a hillside folk cannot climb goes to level ground, wit
 	end
 end)
 
+-- The mill (128 x 144) and the bakehouse are put where the ground under them is nearly flat, as the cottages are put where
+-- it is level (31 Dec: the mill stood on a 10 degree hillside, and whatever the engine did to the ground there left banks of 28 to
+-- 49 degrees all round it, so that folk could not get near).
+local function footprintOf(w, o, half)
+	local hx, hz = half[1], half[2]
+	if o.facing % 2 == 1 then hx, hz = hz, hx end
+	return { o.xyz[1] - hx, o.xyz[1] + hx, o.xyz[3] - hz, o.xyz[3] + hz }
+end
+local function heightRange(height, f)
+	local low, high = math.huge, -math.huge
+	for x = f[1], f[2], 8 do
+		for z = f[3], f[4], 8 do
+			local h = height(x, z)
+			low, high = math.min(low, h), math.max(high, h)
+		end
+	end
+	return high - low
+end
+
+test("a mill meant for a hillside of ground that is not flat goes to ground that is, and says so", function()
+	-- a gentle slope (6 degrees: the folk's own limit is 17) west of x = 800, level to the east of it; the mill is meant for (686, 980)
+	local function height(x) return x < 800 and (800 - x) * 0.1 or 0 end
+	local w, State = town({ realMill = true, groundHeight = height })
+	local mill = named(State, "mill")
+	truthy(mill.xyz[1] ~= 686 or mill.xyz[3] ~= 980, "it is not where the layout says: " .. mill.xyz[1] .. ", " .. mill.xyz[3])
+	truthy(heightRange(height, footprintOf(w, mill, { 64, 72 })) <= 6, "the ground under it is flat to within 6 elmos")
+	local told = false
+	for _, line in ipairs(w.log) do if line:find("start: the mill meant for %(686, 980%)") and line:find("elmos off", 1, true) then told = true end end
+	truthy(told, "and the infolog says so")
+		local gate = ofType(State, "postfield")[1]
+	eq(gate.xyz[1], 568, "the field stays where it was meant to be (the yard is at 1000, 1000)")
+	eq(w.Log("tried to AssignWorker"), 0)
+	eq(named(State, "mill").workerCount, 2, "and it has its two workers")
+end)
+
+test("on level ground the mill and the bakehouse stand where the layout says, and the infolog checks the ground round them", function()
+	local w, State = town({ realMill = true })
+	local mill, bakehouse = named(State, "mill"), named(State, "bakehouse")
+	eq(mill.xyz[1] .. "," .. mill.xyz[3], "688,984"); eq(bakehouse.xyz[1] .. "," .. bakehouse.xyz[3], "1048,856")
+	local checks = {}
+	for _, line in ipairs(w.log) do
+		truthy(not line:find("start: the mill") and not line:find("start: the bakehouse"), line)
+		if line:find("start check: mill", 1, true) or line:find("start check: bakehouse", 1, true) then checks[#checks + 1] = line end
+	end
+	eq(#checks, 2)
+	for _, line in ipairs(checks) do truthy(not line:find("NOT walkable", 1, true), line) end
+end)
+
+-- The Moro River map's own ground round the start (tests/fixtures/moro_start_heights.lua, read from the .smf)
+local function moroTown()
+	local fx = dofile("tests/fixtures/moro_start_heights.lua")
+	local function v(i, j) local row = fx.rows[j + 1]; return (row and row[i + 1] or 0) / 10 end
+	local function height(x, z)
+		local fi, fj = (x - fx.x0) / fx.step, (z - fx.z0) / fx.step
+		local i, j = math.floor(fi), math.floor(fj)
+		local a, b = fi - i, fj - j
+		return v(i, j) * (1 - a) * (1 - b) + v(i + 1, j) * a * (1 - b) + v(i, j + 1) * (1 - a) * b + v(i + 1, j + 1) * a * b
+	end
+	local function normal(x, z)
+		local dx, dz = (height(x + 8, z) - height(x - 8, z)) / 16, (height(x, z + 8) - height(x, z - 8)) / 16
+		local len = math.sqrt(dx * dx + 1 + dz * dz)
+		return -dx / len, 1 / len, -dz / len, 0
+	end
+	local w, State = town({ realMill = true, mapSize = 10240, startPos = { 9359, 1802 }, groundHeight = height, groundNormal = normal,
+		testMoveOrder = function(_, x, y, z) local _, ny = normal(x, z); return ny >= math.cos(math.rad(17)) end })
+	return w, State, height
+end
+
+test("on the Moro River map the mill is off its hillside, on flat ground south of where it was meant to be, with its field where it was", function()
+	local w, State, height = moroTown()
+	local mill = named(State, "mill")
+	-- meant for (9045, 1782), where the ground under it falls 34 elmos
+	truthy(mill.xyz[3] > 1900 and mill.xyz[3] < 2100, "south of the hillside, 100 to 300 elmos down the map: z " .. mill.xyz[3])
+	truthy(math.abs(mill.xyz[1] - 9045) < 200, "and not far to either side: x " .. mill.xyz[1])
+	truthy(heightRange(height, footprintOf(w, mill, { 64, 72 })) <= 6, "flat under it")
+	local gate = ofType(State, "postfield")[1]
+	eq(math.floor(gate.xyz[1]) .. "," .. math.floor(gate.xyz[3]), "8920,1800", "the field is where it was")
+	-- the bakehouse and every cottage are on ground that is flat to within 6 elmos too (the cottages were not, by the old rule)
+	truthy(heightRange(height, footprintOf(w, named(State, "bakehouse"), { 40, 24 })) <= 6, "the bakehouse")
+	for _, home in ipairs(ofType(State, "home")) do
+		truthy(heightRange(height, footprintOf(w, home, { 48, 24 })) <= 6, "the cottage at " .. home.xyz[1] .. ", " .. home.xyz[3])
+	end
+	-- none on another
+	local half = { cottage = { 48, 24 }, bakehouse = { 40, 24 }, mill = { 64, 72 }, log_buildersyard = { 56, 56 } }
+	local list = all(State, function(o) return half[o.defName] and o.unitID end)
+	for i, a in ipairs(list) do
+		local fa = footprintOf(w, a, half[a.defName])
+		for j = i + 1, #list do
+			local fb = footprintOf(w, list[j], half[list[j].defName])
+			truthy(fa[2] + 16 <= fb[1] or fb[2] + 16 <= fa[1] or fa[4] + 16 <= fb[3] or fb[4] + 16 <= fa[3], a.defName .. " and " .. list[j].defName .. " are clear of each other")
+		end
+	end
+	local told = false
+	for _, line in ipairs(w.log) do if line:find("start: the mill meant for", 1, true) then told = true end end
+	truthy(told, "the infolog says the mill moved")
+end)
+
 test("the infolog says, for each cottage, whether its folk can stand where they start", function()
 	local w = town()
 	local checks = 0

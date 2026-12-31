@@ -77,7 +77,8 @@ function H.New(opts)
 		{ name = "log_buildersyard", xsize = 14, zsize = 14, buildTime = 1, customParams = { object = "yard", keeps = "{bricks=100,timber=100}", stores = "{bricks=500,timber=500}" } },
 		{ name = "test", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=10}" } },
 		{ name = "mixedtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=6,timber=5}" } },
-		{ name = "mill", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "producer", costs = "{bricks=4}",
+		{ name = "mill", xsize = opts.realMill and 16 or 4, zsize = opts.realMill and 18 or 4, -- (opts.realMill: the windmill's real footprint, 128 x 144)
+			 buildTime = opts.buildTime or 5, customParams = { object = "producer", costs = "{bricks=4}",
 			stores = "{wheat=6,flour=6}", recipe = "{inputs={wheat=2},output='flour',amount=1,work=6}" } },
 		-- only part of its footprint is solid, as the real windmill's
 		{ name = "tailmill", xsize = 16, zsize = 18, buildTime = opts.buildTime or 5, customParams = { object = "producer", costs = "{bricks=4}",
@@ -238,7 +239,7 @@ function H.New(opts)
 	S.GetUnitIsBeingBuilt = function(id) return units[id] and units[id].building and true or false end
 	-- opts.stopShort: units end their move that far outside the radius asked for, as the engine can
 	S.SetUnitMoveGoal = function(id, x, y, z, radius) world.moveGoals = (world.moveGoals or 0) + 1; units[id].goal = { x = x, z = z, radius = radius + (opts.stopShort or 0) } end
-	S.GetGroundHeight = function() return 0 end
+	S.GetGroundHeight = opts.groundHeight or function() return 0 end -- (opts.groundHeight(x, z): a test can make slopes and mounds)
 	-- as CGameHelper::Pos2BuildPos: a 16-elmo grid, half a step over for an odd footprint
 	S.Pos2BuildPos = function(defID, x, y, z, facing)
 		local ud = G.UnitDefs[defID]
@@ -302,7 +303,7 @@ function H.New(opts)
 	S.GetFeaturePosition = function(id) return world.features[id].x, 0, world.features[id].z end
 	world.masks = {} -- masks["x,z"], by 16-elmo square; 1 unless set
 	S.SetSquareBuildingMask = function(x, z, mask)
-		assert(x >= 0 and z >= 0 and x < 512 and z < 512, "square is off the map")
+		assert(x >= 0 and z >= 0 and x < (opts.mapSize or 8192) / 16 and z < (opts.mapSize or 8192) / 16, "square is off the map")
 		world.masks[("%d,%d"):format(x, z)] = mask
 	end
 	-- only the building mask, not slope or what is in the way. 0: blocked, 2: open
@@ -343,7 +344,7 @@ function H.New(opts)
 		if order == "name" then return "type" .. t, 0, 0.5, 1, 1, 1, 1, true end
 		return t, "type" .. t, 0, 0.5, 1, 1, 1, 1, true
 	end
-	G.Game = { mapSizeX = 8192, mapSizeZ = 8192, mapName = opts.mapName or "Test Map" }
+	G.Game = { mapSizeX = opts.mapSize or 8192, mapSizeZ = opts.mapSize or 8192, mapName = opts.mapName or "Test Map" }
 	G.CMD = G.CMD or { STOP = 0, MOVE = 10 }
 	S.InsertUnitCmdDesc = function() end
 	S.FindUnitCmdDesc = function() return nil end

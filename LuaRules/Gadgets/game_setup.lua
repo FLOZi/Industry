@@ -42,14 +42,21 @@ local TOWN = {
 local BREAD_SHARE = 0.2 -- of what a cottage has room for, to start with
 
 --------------------------------------------------------------------------------
--- WHERE THE COTTAGES GO
+-- WHERE THE BUILDINGS GO
 -- The offsets above were laid out by eye on the Moro River map, and the second cottage stood on a
 -- hillside of 22 to 34 degrees: folk climb 17 (GameData/MoveDefs.lua), so its four residents started on
 -- ground that no path leaves, and "got nowhere" for good (infolog, 30 Dec: the unit at (9636, 1794) beside
 -- the cottage at (9656, 1824), in every run). So each cottage is put where it is meant to be if the ground
 -- there is good, and otherwise at the nearest spot that is: level all round it, with a level way to the
 -- yard from where its folk start, clear of what else is in the town.
+-- The same goes for the mill and the bakehouse (31 Dec). HYPOTHESIS, not yet seen in the engine: a building
+-- that is not `levelGround = false` flattens the ground under its footprint, and on a hillside that leaves
+-- a steep bank all round it. The mill, meant for a slope of 10 degrees on average (33 elmos of height over
+-- its 128 x 144), stood on a mound whose banks were 28 to 49 degrees (infolog, f=9091: the folk at (8973, 1811)
+-- could not get within the goal radius of the roundhouse). So a building must also stand where the
+-- ground under it is nearly flat to begin with: MAX_HEIGHT_RANGE.
 --------------------------------------------------------------------------------
+local MAX_HEIGHT_RANGE = 6 -- elmos between the highest and lowest ground under a footprint
 local MIN_NORMAL_Y = math.cos(math.rad(14)) -- a little less than the folk can climb
 local MARGIN = 24 -- of level ground round a footprint
 local CLEARANCE = 40 -- between one building and another
@@ -98,33 +105,71 @@ local function LevelWay(ax, az, bx, bz)
 	return true
 end
 
+-- Highest less lowest ground in the rectangle (at every 16 elmos, and at its far edges)
+local function HeightRange(r)
+	local low, high = math.huge, -math.huge
+	local x = r[1]
+	while true do
+		local z = r[3]
+		while true do
+			local h = Spring.GetGroundHeight(x, z)
+			low, high = math.min(low, h), math.max(high, h)
+			if z >= r[4] then break end
+			z = math.min(z + 16, r[4])
+		end
+		if x >= r[2] then break end
+		x = math.min(x + 16, r[2])
+	end
+	return high - low
+end
+
 local folkDefID = UnitDefNames["folk_male"].id
-local function CottageFits(defName, x, z, facing, reserved, yardX, yardZ)
+
+-- Where folk go to reach a building that is not a home: the middle of each side, ARRIVE_OFF off it
+local ARRIVE_OFF = 20
+local function ApproachSpots(defName, x, z, facing)
+	local f = Footprint(defName, x, z, facing)
+	return { { x, f[3] - ARRIVE_OFF }, { f[2] + ARRIVE_OFF, z }, { x, f[4] + ARRIVE_OFF }, { f[1] - ARRIVE_OFF, z } }
+end
+
+local function Walkable(spot)
+	return Level(spot[1], spot[2]) and Spring.TestMoveOrder(folkDefID, spot[1], Spring.GetGroundHeight(spot[1], spot[2]), spot[2])
+end
+
+-- Where a home's folk start, or where folk are to stand at any other building
+local function StandingSpots(defName, x, z, facing)
+	local residents = tonumber(UnitDefNames[defName].customParams.residents)
+	if residents then return State.classes.home.MoveInSpots(defName, x, z, facing, residents) end
+	return ApproachSpots(defName, x, z, facing)
+end
+
+local function Fits(defName, x, z, facing, reserved, yardX, yardZ)
 	local footprint = Footprint(defName, x, z, facing)
 	local around = { footprint[1] - MARGIN, footprint[2] + MARGIN, footprint[3] - MARGIN, footprint[4] + MARGIN }
-	if not LevelAll(around) then return false end
+	if not LevelAll(around) or HeightRange(footprint) > MAX_HEIGHT_RANGE then return false end
 	for _, other in ipairs(reserved) do
 		if Overlap(footprint, other, CLEARANCE) then return false end
 	end
-	local residents = tonumber(UnitDefNames[defName].customParams.residents) or 2
-	for _, spot in ipairs(State.classes.home.MoveInSpots(defName, x, z, facing, residents)) do
-		if not (Level(spot[1], spot[2]) and Spring.TestMoveOrder(folkDefID, spot[1], Spring.GetGroundHeight(spot[1], spot[2]), spot[2])) then
-			return false
-		end
+	local spots = StandingSpots(defName, x, z, facing)
+	local nearest
+	for _, spot in ipairs(spots) do
+		if not Walkable(spot) then return false end
+		if not nearest or (spot[1] - yardX) ^ 2 + (spot[2] - yardZ) ^ 2 < (nearest[1] - yardX) ^ 2 + (nearest[2] - yardZ) ^ 2 then nearest = spot end
 	end
-	local first = State.classes.home.MoveInSpots(defName, x, z, facing, 1)[1]
-	return LevelWay(first[1], first[2], yardX, yardZ)
+	-- a home's folk all leave from the first spot
+	local from = UnitDefNames[defName].customParams.residents and spots[1] or nearest
+	return LevelWay(from[1], from[2], yardX, yardZ)
 end
 
--- Where to put a cottage meant for x, z: there, or the nearest place round it that suits (nil if there is none)
-local function CottageSpot(defName, x, z, facing, reserved, yardX, yardZ)
+-- Where to put a building meant for x, z: there, or the nearest place round it that suits (nil if there is none)
+local function BuildingSpot(defName, x, z, facing, reserved, yardX, yardZ)
 	local ud = UnitDefNames[defName]
 	for r = 0, SEARCH_MAX, SEARCH_STEP do
 		local directions = r == 0 and 1 or SEARCH_DIRECTIONS
 		for i = 0, directions - 1 do
 			local angle = 2 * math.pi * i / directions
 			local px, _, pz = Spring.Pos2BuildPos(ud.id, x + r * math.cos(angle), 0, z + r * math.sin(angle), facing)
-			if CottageFits(defName, px, pz, facing, reserved, yardX, yardZ) then return px, pz, r end
+			if Fits(defName, px, pz, facing, reserved, yardX, yardZ) then return px, pz, r end
 		end
 	end
 end
@@ -159,56 +204,85 @@ local function Yard(x, z)
 	return yard
 end
 
--- To the infolog, for each cottage: where its folk start, whether the engine lets folk stand there, and
+-- To the infolog, for each building: where its folk stand, whether the engine lets folk stand there, and
 -- whether it finds them a path to the yard. Not yet run in the engine, so nothing about it counts as
 -- verified (Spring.RequestPath's answer is only guessed at: its type is logged too).
+local function WalkNotes(spots)
+	local walk = {}
+	for _, spot in ipairs(spots) do
+		local _, ny = Spring.GetGroundNormal(spot[1], spot[2])
+		walk[#walk + 1] = (Spring.TestMoveOrder(folkDefID, spot[1], Spring.GetGroundHeight(spot[1], spot[2]), spot[2]) and "walkable" or "NOT walkable")
+			.. string.format(" (slope %.0f)", math.deg(math.acos(math.min(ny or 1, 1))))
+	end
+	return table.concat(walk, ", ")
+end
+
+local function PathNote(fromX, fromZ, yardX, yardZ)
+	if not Spring.RequestPath then return "no Spring.RequestPath" end
+	local p = Spring.RequestPath("folk", fromX, Spring.GetGroundHeight(fromX, fromZ), fromZ, yardX, Spring.GetGroundHeight(yardX, yardZ), yardZ)
+	local points = (type(p) == "table" or type(p) == "userdata") and p.GetPathWayPoints and p:GetPathWayPoints()
+	return type(p) .. (type(points) == "table" and string.format(", %d waypoints, the last at (%.0f, %.0f)", #points, (points[#points] or {})[1] or -1, (points[#points] or {})[3] or -1) or "")
+end
+
 local function CheckStart(homes, yardX, yardZ)
 	for _, home in ipairs(homes) do
 		local ok, err = pcall(function()
 			local spots = State.classes.home.MoveInSpots(home.defName, home.xyz[1], home.xyz[3], home.facing, home.residentCount)
 			local firstSpot, lastSpot = spots[1], spots[#spots]
-			local walk = {}
-			for _, spot in ipairs(spots) do
-				local _, ny = Spring.GetGroundNormal(spot[1], spot[2])
-				walk[#walk + 1] = (Spring.TestMoveOrder(folkDefID, spot[1], Spring.GetGroundHeight(spot[1], spot[2]), spot[2]) and "walkable" or "NOT walkable")
-					.. string.format(" (slope %.0f)", math.deg(math.acos(math.min(ny or 1, 1))))
-			end
-			local path = "no Spring.RequestPath"
-			if Spring.RequestPath then
-				local p = Spring.RequestPath("folk", firstSpot[1], Spring.GetGroundHeight(firstSpot[1], firstSpot[2]), firstSpot[2],
-					yardX, Spring.GetGroundHeight(yardX, yardZ), yardZ)
-				local points = (type(p) == "table" or type(p) == "userdata") and p.GetPathWayPoints and p:GetPathWayPoints()
-				path = type(p) .. (type(points) == "table" and string.format(", %d waypoints, the last at (%.0f, %.0f)", #points, (points[#points] or {})[1] or -1, (points[#points] or {})[3] or -1) or "")
-			end
 			Spring.Echo(string.format("[industry] start check: cottage at (%.0f, %.0f) facing %d: folk start at (%.0f, %.0f) to (%.0f, %.0f), %s; path to the yard: %s",
-				home.xyz[1], home.xyz[3], home.facing or 0, firstSpot[1], firstSpot[2], lastSpot[1], lastSpot[2], table.concat(walk, ", "), path))
+				home.xyz[1], home.xyz[3], home.facing or 0, firstSpot[1], firstSpot[2], lastSpot[1], lastSpot[2], WalkNotes(spots), PathNote(firstSpot[1], firstSpot[2], yardX, yardZ)))
 		end)
 		if not ok then Spring.Echo("[industry] start check: failed: " .. tostring(err)) end
 	end
 end
 
+-- The same for a building that is not a home: the spots on its four sides (N, E, S, W) where folk are to stand,
+-- and the ground's height range under its footprint (what MAX_HEIGHT_RANGE is about)
+local function CheckBuilding(building, yardX, yardZ)
+	local ok, err = pcall(function()
+		local x, z, facing = building.xyz[1], building.xyz[3], building.facing or 0
+		local spots = ApproachSpots(building.defName, x, z, facing)
+		Spring.Echo(string.format("[industry] start check: %s at (%.0f, %.0f): ground under it varies by %.1f elmos; folk stand at N (%.0f, %.0f) %s; path from there to the yard: %s",
+			building.defName, x, z, HeightRange(Footprint(building.defName, x, z, facing)), spots[1][1], spots[1][2],
+			WalkNotes(spots), PathNote(spots[1][1], spots[1][2], yardX, yardZ)))
+	end)
+	if not ok then Spring.Echo("[industry] start check: failed: " .. tostring(err)) end
+end
+
 local function LayOutTown(x0, z0)
 	local yard = Yard(x0, z0)
 
-	-- room taken by what is not a cottage (the cottages are added as they are placed)
+	-- room taken so far (the buildings are added as they are placed)
 	local reserved = { Footprint("log_buildersyard", x0, z0, 0) }
-	local function Reserve(defName, x, z, facing)
-		local px, _, pz = Spring.Pos2BuildPos(UnitDefNames[defName].id, x, 0, z, facing or 0)
-		reserved[#reserved + 1] = Footprint(defName, px, pz, facing or 0)
-	end
-	Reserve("bakehouse", x0 + TOWN.bakehouse[1], z0 + TOWN.bakehouse[2])
-	Reserve("mill", x0 + TOWN.mill[1], z0 + TOWN.mill[2])
 	reserved[#reserved + 1] = { x0 + TOWN.field.gate[1] - TOWN.field.width, x0 + TOWN.field.gate[1], z0 + TOWN.field.gate[2], z0 + TOWN.field.gate[2] + TOWN.field.depth }
+
+	-- Where each building goes: the mill and the bakehouse first, as they are big and have fewer places to be.
+	-- (The field stays where it is: nothing ties the mill to it but the walk, and a field is not levelled.)
+	local function Site(what, defName, offset, facing)
+		local wantX, wantZ = x0 + offset[1], z0 + offset[2]
+		local px, _, pz = Spring.Pos2BuildPos(UnitDefNames[defName].id, wantX, 0, wantZ, facing or 0)
+		local sx, sz, moved = BuildingSpot(defName, wantX, wantZ, facing or 0, reserved, x0, z0)
+		if not sx then
+			sx, sz, moved = px, pz, 0
+			Spring.Echo(string.format("[industry] start: no level ground for the %s meant for (%.0f, %.0f); it stays there", what, wantX, wantZ))
+		elseif moved > 0 then
+			Spring.Echo(string.format("[industry] start: the %s meant for (%.0f, %.0f) is on ground that is steep or not level; it goes to (%.0f, %.0f), %d elmos off", what, wantX, wantZ, sx, sz, moved))
+		end
+		reserved[#reserved + 1] = Footprint(defName, sx, sz, facing or 0)
+		return sx, sz
+	end
+	local millX, millZ = Site("mill", "mill", TOWN.mill)
+	local bakeX, bakeZ = Site("bakehouse", "bakehouse", TOWN.bakehouse)
 
 	local residents, homes = {}, {}
 	for _, offset in ipairs(TOWN.cottages) do
 		local wantX, wantZ = x0 + offset[1], z0 + offset[2]
-		local cx, cz, moved = CottageSpot("cottage", wantX, wantZ, offset[3], reserved, x0, z0)
+		local cx, cz, moved = BuildingSpot("cottage", wantX, wantZ, offset[3], reserved, x0, z0)
 		if not cx then
 			cx, cz, moved = wantX, wantZ, 0
 			Spring.Echo(string.format("[industry] start: no level ground for the cottage meant for (%.0f, %.0f); it stays there", wantX, wantZ))
 		elseif moved > 0 then
-			Spring.Echo(string.format("[industry] start: the cottage meant for (%.0f, %.0f) is on ground the folk cannot walk on; it goes to (%.0f, %.0f), %d elmos off", wantX, wantZ, cx, cz, moved))
+			Spring.Echo(string.format("[industry] start: the cottage meant for (%.0f, %.0f) is on ground that is steep or not level; it goes to (%.0f, %.0f), %d elmos off", wantX, wantZ, cx, cz, moved))
 		end
 		local home = Spawn("cottage", cx, cz, offset[3])
 		homes[#homes + 1] = home
@@ -227,16 +301,18 @@ local function LayOutTown(x0, z0)
 
 	CheckStart(homes, x0, z0)
 
-	local mill = FillStores(Spawn("mill", x0 + TOWN.mill[1], z0 + TOWN.mill[2]))
+	local mill = FillStores(Spawn("mill", millX, millZ))
 	local gx, gz = x0 + TOWN.field.gate[1], z0 + TOWN.field.gate[2]
 	local w, d = TOWN.field.width, TOWN.field.depth
 	local field = Spawn("field_gate", gx, gz)
 	Spawn("field_post", gx - w, gz)
 	Spawn("field_post", gx - w, gz + d)
 	Spawn("field_post", gx, gz + d)
-	FillStores(Spawn("bakehouse", x0 + TOWN.bakehouse[1], z0 + TOWN.bakehouse[2]))
+	local bakehouse = FillStores(Spawn("bakehouse", bakeX, bakeZ))
+	CheckBuilding(mill, x0, z0)
+	CheckBuilding(bakehouse, x0, z0)
 
-	local workplaces = { mill = mill, field = field, yard = yard }
+local workplaces = { mill = mill, field = field, yard = yard }
 	local next = 1
 	for _, job in ipairs(TOWN.jobs) do
 		for _ = 1, job[2] do
