@@ -182,6 +182,14 @@ and paste the chat/infolog lines back:
       the "detour over / with road / control / expected / detour verdict" lines. Read: FOLLOWED THE ROAD = it came within 40
       of C, folk are drawn to roads; WENT STRAIGHT = roads only speed walking, we must route folk by waypoints; PARTLY = it
       cut the corner (max drift towards C is given as % of the offset). Compare arrival frames with the "expected" times
+      30 Dec result: WENT STRAIGHT at 1.25 and 1.6. Suspect: HAPFS's heuristic uses the map's max terrain speed, taken once
+      from the typemap as loaded, so a road painted later is over-rated. `spike_roads` now paints one far corner square
+      at type 201 at Initialize (the "heuristic anchor"; `ind_road_anchor on|off`, modoption `road_anchor=0` for off).
+      Matrix, each line prints pathfinder + anchor state: (a) `ind_road_detour` (anchor ON); (b) `ind_road_anchor off`,
+      `ind_road_detour`; (c) `ind_road_anchor on`, `ind_road_detour fast` (0.5 L vs L); (d) repeat all with mod option
+      `qtpfs=1`. ON follows and OFF goes straight => the max-speed heuristic was the cause: keep the anchor in the real
+      roads gadget and keep road speeds <= 2.5. Neither follows => the pathfinder does not draw folk to roads at this
+      gain: route folk along roads ourselves with waypoints. Check the anchor's cell is passable ("anchor painted at")
 - [ ] `/luarules ind_road_paint x1 z1 x2 z2 [width] [fast]`, then `/luarules ind_road_clear`: (6) the squares come back
       (probe again: "reads type ... again"), and with a road painted, `ind_save` then `ind_load` (and the engine's
       /save and a load) repaints it from the saved polylines (the engine does not keep typemap changes)

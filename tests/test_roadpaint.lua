@@ -154,6 +154,14 @@ local function Walker(w)
 	end
 end
 
+-- the typemap without the heuristic anchor's cell (the gadget paints that one at start, on purpose)
+local function AnchorKey() return 1023 * 4096 + 1023 end -- (8184, 8184) in the stub's 8-elmo cells
+local function Cells(w)
+	local t = {}
+	for k, v in pairs(w.terrain) do if k ~= AnchorKey() then t[k] = v end end
+	return t
+end
+
 local function Ids(w) local t = {} for id in pairs(w.units) do t[id] = true end return t end
 local function Count(w) local n = 0 for _ in pairs(w.units) do n = n + 1 end return n end
 -- raw units (no State object: the game's own newcomers have one) that exist now and did not in `before`
@@ -174,7 +182,7 @@ test("probe replies and leaves the typemap as it was", function()
 	truthy(text:find("cell along x"), text)
 	truthy(text:find("12 .. 12") == nil)
 	truthy(text:find("1.5") and text:find("2.5"), "the road types' speeds are shown")
-	for _, t in pairs(w.terrain) do eq(t, 0, "left a painted square") end
+	for _, t in pairs(Cells(w)) do eq(t, 0, "left a painted square") end
 end)
 
 local function Run(cmd, opts)
@@ -191,14 +199,14 @@ test("race: two folk walk, both arrive, and everything is cleaned up", function(
 	local w, base = Run("race 1000 2000 1800 2000")
 	eq(Fresh(w, base), 2)
 	local painted = 0
-	for _, t in pairs(w.terrain) do if t == 200 then painted = painted + 1 end end
+	for _, t in pairs(Cells(w)) do if t == 200 then painted = painted + 1 end end
 	truthy(painted > 100, "strip painted: " .. painted)
 	w.Step(400)
 	local text = table.concat(w.replies, "\n")
 	truthy(text:find("race over"), text)
 	truthy(text:find("ratio strip/off = 1.00"), text) -- the stub has no terrain speeds
 	eq(Fresh(w, base), 0, "test folk removed")
-	for _, t in pairs(w.terrain) do eq(t, 0, "strip not restored") end
+	for _, t in pairs(Cells(w)) do eq(t, 0, "strip not restored") end
 end)
 
 test("race with no coordinates picks a line near the yard", function()
@@ -212,16 +220,16 @@ end)
 for _, mode in ipairs({ "along", "across" }) do
 	test("midwalk " .. mode .. ": strip painted mid-walk, then reported and removed", function()
 		local w, base = Run("midwalk " .. mode .. " 1000 2000 1800 2000")
-		for _, t in pairs(w.terrain) do eq(t, 0, "painted at the start") end
+		for _, t in pairs(Cells(w)) do eq(t, 0, "painted at the start") end
 		w.Step(60)
 		local mid = 0
-		for _, t in pairs(w.terrain) do if t == 200 then mid = mid + 1 end end
+		for _, t in pairs(Cells(w)) do if t == 200 then mid = mid + 1 end end
 		truthy(mid > 0, "painted after 40%")
 		w.Step(400)
 		local text = table.concat(w.replies, "\n")
 		truthy(text:find("midwalk %(" .. mode .. "%): test folk arrived"), text)
 		eq(Fresh(w, base), 0)
-		for _, t in pairs(w.terrain) do eq(t, 0, "not restored") end
+		for _, t in pairs(Cells(w)) do eq(t, 0, "not restored") end
 	end)
 end
 
@@ -231,10 +239,10 @@ test("paint and clear commands", function()
 	w.callAll("RecvLuaMsg", "industry_road paint 100 100 300 100 24 fast", 0)
 	truthy(w.replies[#w.replies]:find("type 201"), w.replies[#w.replies])
 	local n = 0
-	for _, t in pairs(w.terrain) do if t == 201 then n = n + 1 end end
+	for _, t in pairs(Cells(w)) do if t == 201 then n = n + 1 end end
 	truthy(n > 50)
 	w.callAll("RecvLuaMsg", "industry_road clear", 0)
-	for _, t in pairs(w.terrain) do eq(t, 0) end
+	for _, t in pairs(Cells(w)) do eq(t, 0) end
 end)
 
 test("commands need /cheat", function()
@@ -243,7 +251,7 @@ test("commands need /cheat", function()
 	w.cheats = false
 	w.callAll("RecvLuaMsg", "industry_road paint 100 100 300 100", 0)
 	truthy(w.replies[#w.replies]:find("need /cheat"))
-	for _, t in pairs(w.terrain) do eq(t, 0) end
+	for _, t in pairs(Cells(w)) do eq(t, 0) end
 end)
 
 test("the roads are in the save, and a load repaints them", function()
@@ -252,7 +260,7 @@ test("the roads are in the save, and a load repaints them", function()
 	local GG = w.G.GG
 	w.callAll("RecvLuaMsg", "industry_road paint 100 100 300 100 24", 0)
 	local before = 0
-	for _, t in pairs(w.terrain) do if t == 200 then before = before + 1 end end
+	for _, t in pairs(Cells(w)) do if t == 200 then before = before + 1 end end
 	local text = GG.SaveLoad.Capture()
 	truthy(text:find("roads="), "roads in the save")
 	-- paint something else, then load: the saved road only
@@ -260,13 +268,13 @@ test("the roads are in the save, and a load repaints them", function()
 	local ok, err = GG.SaveLoad.Restore(text)
 	truthy(ok, err)
 	local after = 0
-	for k, t in pairs(w.terrain) do if t == 200 then after = after + 1 end end
+	for k, t in pairs(Cells(w)) do if t == 200 then after = after + 1 end end
 	eq(after, before, "only the saved road is painted")
 	-- a save from before roads: they go
 	local old = text:gsub(',roads=%b""', "")
 	truthy(not old:find("roads="))
 	truthy(GG.SaveLoad.Restore(old))
-	for _, t in pairs(w.terrain) do eq(t, 0) end
+	for _, t in pairs(Cells(w)) do eq(t, 0) end
 end)
 
 test("race with no coordinates: scans the whole map and says where it chose", function()
@@ -288,7 +296,7 @@ test("a 16-elmo typemap: roads paint and restore cleanly (the engine's cell was 
 	local id2 = RP.AddRoad({ { 1000, 1010 }, { 1600, 1110 } }, 24)
 	RP.RemoveRoad(id)
 	RP.RemoveRoad(id2)
-	for _, t in pairs(w.terrain) do eq(t, 0, "restored") end
+	for _, t in pairs(Cells(w)) do eq(t, 0, "restored") end
 end)
 
 test("DogLeg: the dog-leg has the requested length ratio, C over the midpoint, either side", function()
@@ -323,7 +331,7 @@ for _, cmd in ipairs({ "detour", "detour ratio=1.6", "detour ratio 1.25 1000 200
 		local text = table.concat(w.replies, "\n")
 		truthy(text:find("detour: ratio"), text)
 		local mid = 0
-		for _, t in pairs(w.terrain) do if t == 200 then mid = mid + 1 end end
+		for _, t in pairs(Cells(w)) do if t == 200 then mid = mid + 1 end end
 		truthy(mid > 50, "road painted in phase 1: " .. mid)
 		eq(Fresh(w, base), 1)
 		local n = 0
@@ -334,7 +342,7 @@ for _, cmd in ipairs({ "detour", "detour ratio=1.6", "detour ratio 1.25 1000 200
 		truthy(text:find("detour verdict: WENT STRAIGHT"), text) -- the stub walks straight
 		truthy(text:find("expected: straight at 1.0"), text)
 		eq(Fresh(w, base), 0, "folk removed")
-		for _, t in pairs(w.terrain) do eq(t, 0, "road not restored") end
+		for _, t in pairs(Cells(w)) do eq(t, 0, "road not restored") end
 		-- another can start after this one
 		w.replies = {}
 		w.callAll("RecvLuaMsg", "industry_road detour", 0)
@@ -345,7 +353,7 @@ end
 test("detour: a bad ratio is refused, and nothing is painted", function()
 	local w = Run("detour ratio=0.9")
 	truthy(table.concat(w.replies, "\n"):find("usage"), table.concat(w.replies, "\n"))
-	for _, t in pairs(w.terrain) do eq(t, 0) end
+	for _, t in pairs(Cells(w)) do eq(t, 0) end
 end)
 
 test("detour: a second command while one runs is refused", function()
@@ -353,6 +361,64 @@ test("detour: a second command while one runs is refused", function()
 	w.replies = {}
 	w.callAll("RecvLuaMsg", "industry_road detour", 0)
 	truthy(table.concat(w.replies, "\n"):find("still running"))
+end)
+
+test("anchor: painted once at start, outside the roads, logged once", function()
+	local w = H.New()
+	w.Start()
+	eq(w.terrain[AnchorKey()], 201)
+	eq(w.Log("heuristic anchor painted at %(8184, 8184%), type 201 speed 2.5"), 1)
+	eq(w.G.GG.Roads.Paint.Count(), 0, "not a road square")
+	eq(w.G.GG.Roads.Serialize(), "{v=1,roads={}}")
+end)
+
+test("anchor: ind_road_clear and a load leave it; off restores the old type, on repaints", function()
+	local w = H.New()
+	w.Start()
+	w.callAll("RecvLuaMsg", "industry_road paint 100 100 300 100 24", 0)
+	w.callAll("RecvLuaMsg", "industry_road clear", 0)
+	eq(w.terrain[AnchorKey()], 201, "clear left it")
+	truthy(w.G.GG.SaveLoad.Restore(w.G.GG.SaveLoad.Capture()))
+	eq(w.terrain[AnchorKey()], 201, "load left it")
+	w.terrain[AnchorKey() + 0] = 201
+	w.replies = {}
+	w.callAll("RecvLuaMsg", "industry_road anchor off", 0)
+	eq(w.terrain[AnchorKey()] or 0, 0, "old type back")
+	truthy(table.concat(w.replies, "\n"):find("anchor OFF"), table.concat(w.replies, "\n"))
+	w.callAll("RecvLuaMsg", "industry_road anchor on", 0)
+	eq(w.terrain[AnchorKey()], 201)
+	truthy(w.replies[#w.replies]:find("anchor ON"), w.replies[#w.replies])
+	eq(w.Log("heuristic anchor painted"), 1, "logged once")
+	w.callAll("RecvLuaMsg", "industry_road anchor sideways", 0)
+	truthy(w.replies[#w.replies]:find("usage"))
+end)
+
+test("detour fast paints type 201, and the first line names the pathfinder and the anchor", function()
+	local w, base = Run("detour fast 1000 2000 1600 2000")
+	local first = w.replies[1]
+	truthy(first:find("detour: ratio 1.25", 1, true), first)
+	truthy(first:find("pathfinder HAPFS (qtpfs=nil", 1, true), first)
+	truthy(first:find("anchor ON", 1, true), first)
+	truthy(first:find("road type 201 (speed 2.5)", 1, true), first)
+	local n = 0
+	for _, t in pairs(Cells(w)) do if t == 201 then n = n + 1 end end
+	truthy(n > 50, "fast road painted: " .. n)
+	local k = 0
+	while k < 3000 and not table.concat(w.replies, "\n"):find("detour verdict") do w.Step(10) k = k + 10 end
+	truthy(table.concat(w.replies, "\n"):find("straight at 2.5", 1, true))
+	for _, t in pairs(Cells(w)) do eq(t, 0, "road not restored") end
+	eq(w.terrain[AnchorKey()], 201, "anchor survived the detour")
+end)
+
+test("detour with the anchor off says so", function()
+	local w = H.New()
+	w.Start()
+	Walker(w)
+	w.callAll("RecvLuaMsg", "industry_road anchor off", 0)
+	w.replies = {}
+	w.callAll("RecvLuaMsg", "industry_road detour ratio=1.6 1000 2000 1600 2000", 0)
+	truthy(w.replies[1]:find("anchor OFF", 1, true), w.replies[1])
+	truthy(w.replies[1]:find("road type 200 (speed 1.5)", 1, true), w.replies[1])
 end)
 
 print(string.format("road paint: %d passed, %d failed", passed, failed))

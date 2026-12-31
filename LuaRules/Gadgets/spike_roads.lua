@@ -1,7 +1,7 @@
 function gadget:GetInfo()
 	return {
 		name = "Spike: roads",
-		desc = "Phase 8 spike: does a painted terrain-type strip make folk walk faster? /luarules ind_road_probe, ind_road_paint, ind_road_clear, ind_road_race, ind_road_midwalk, ind_road_detour (need /cheat)",
+		desc = "Phase 8 spike: does a painted terrain-type strip make folk walk faster? /luarules ind_road_probe, ind_road_paint, ind_road_clear, ind_road_race, ind_road_midwalk, ind_road_detour, ind_road_anchor (need /cheat)",
 		author = "Industry",
 		date = "30 December 2026",
 		license = "GNU GPL v2",
@@ -22,13 +22,26 @@ end
 --   /luarules ind_road_race [x1 z1 x2 z2]     two folk walk the same distance, one along a strip, one beside
 --   /luarules ind_road_midwalk [along|across] [x1 z1 x2 z2]   a strip is painted in front of a folk
 --                                             already walking, against a control folk
---   /luarules ind_road_detour [ratio=1.25] [x z | x1 z1 x2 z2]   does the pathfinder prefer a quicker road that is
+--   /luarules ind_road_detour [ratio=1.25] [fast] [x z | x1 z1 x2 z2]   does the pathfinder prefer a quicker road that is
 --                                             longer? A -> B ordered over a dog-leg road A-C-B (ratio x as long), then again with no road
+--                                             (fast: type 201, 2.5 x). Its first line names the pathfinder and the anchor state
+--   /luarules ind_road_anchor [on|off]        the heuristic anchor (below); no argument: report it
+--
+-- THE HEURISTIC ANCHOR. Recoil's HAPFS pathfinder (the default) estimates a route's cost as distance
+-- x (1 / maxSpeedMod), maxSpeedMod being the map-wide MAXIMUM terrain speed per movedef, worked out ONCE
+-- when the path manager is finalised, from the typemap as loaded. Our road types are painted later, so
+-- the estimate over-rates roads and the search is biased to the straight line (ind_road_detour, 30 Dec:
+-- folk went straight even when the road was quicker). So at Initialize, the earliest we can act, ONE
+-- square far from play is painted with the fastest type we use (201) and left there: if that one-off
+-- calculation runs after Initialize it sees a fast square and the estimate becomes admissible. (Whether it
+-- does is unknown: compare ind_road_anchor on / off.) The square is NOT in the roads' bookkeeping
+-- (ind_road_clear, RemoveRoad, save and load leave it alone); only Shutdown and `anchor off` restore it.
+-- Mod option road_anchor=0 starts with it off. Roads must stay no faster than the anchor.
 -- Replies go to chat and to the infolog ("[industry] road ...").
 --------------------------------------------------------------------------------
 
 local PREFIX = "industry_road "
-local COMMANDS = {"probe", "paint", "clear", "race", "midwalk", "detour"}
+local COMMANDS = {"probe", "paint", "clear", "race", "midwalk", "detour", "anchor"}
 
 if gadgetHandler:IsSyncedCode() then
 --SYNCED
@@ -45,6 +58,7 @@ local SAMPLE = 15       -- frames between the detour folk's position samples
 local NEAR_C = 40       -- elmos from the dog-leg's corner: it followed the road
 local ROAD_WIDTH = 32   -- elmos (two 16-elmo cells)
 local Paint             -- the RoadPaint object, made in Initialize
+local anchorAt          -- { x, z } of the heuristic anchor's square, chosen in Initialize
 
 local function Reply(playerID, text)
 	Spring.Echo("[industry] road " .. text)
@@ -78,6 +92,71 @@ local function YardPosition()
 	end
 	local x, _, z = Spring.GetTeamStartPosition(0)
 	return x, z
+end
+
+-- The heuristic anchor ------------------------------------------------------------------------------
+
+-- A square in a map corner that no gameplay uses: dry, flat, and one the folk's movedef can stand on
+-- (the engine's max speed counts only squares the movedef can use, so a water or cliff square would
+-- be useless). The corner farthest from the start position first, then insets of 8, 24 ... 200 elmos.
+local function ChooseAnchor()
+	local sx, sz = Game.mapSizeX, Game.mapSizeZ
+	local px, _, pz = Spring.GetTeamStartPosition(0)
+	px, pz = px or sx / 2, pz or sz / 2
+	local corners = { { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } }
+	local function Corner(c, inset)
+		return (c[1] > 0 and 0 or sx) + c[1] * inset, (c[2] > 0 and 0 or sz) + c[2] * inset
+	end
+	table.sort(corners, function(a, b)
+		local ax, az = Corner(a, 0)
+		local bx, bz = Corner(b, 0)
+		return (ax - px) ^ 2 + (az - pz) ^ 2 > (bx - px) ^ 2 + (bz - pz) ^ 2
+	end)
+	local folkDef = UnitDefNames[FOLK]
+	local best, bestNy
+	for _, c in ipairs(corners) do
+		for inset = 8, 200, 16 do
+			local x, z = Corner(c, inset)
+			local ok = Spring.GetGroundHeight(x, z) >= 0
+			if ok and folkDef and Spring.TestMoveOrder then ok = Spring.TestMoveOrder(folkDef.id, x, Spring.GetGroundHeight(x, z), z) end
+			if ok then
+				local ny = 1
+				if Spring.GetGroundNormal then local _, n = Spring.GetGroundNormal(x, z) ny = n or 1 end
+				if ny >= 0.99 then return { x, z } end -- flat enough: take the first
+				if not bestNy or ny > bestNy then best, bestNy = { x, z }, ny end
+			end
+		end
+	end
+	if best then return best end
+	return { sx - 8, sz - 8 } -- nothing found (or the queries are not ready): the very corner
+end
+
+local function AnchorSpeed() return RoadPaint.SPEEDS[RoadPaint.ROAD_TYPE_FAST] end
+
+local function AnchorState()
+	local a = Paint and Paint.GetAnchor()
+	return a and a.on and "ON" or "OFF"
+end
+
+local function AnchorOn()
+	anchorAt = anchorAt or ChooseAnchor()
+	local first = not Paint.GetAnchor()
+	local a = Paint.AnchorOn(anchorAt[1], anchorAt[2], RoadPaint.ROAD_TYPE_FAST)
+	if first then
+		Spring.Echo(string.format("[industry] road spike: heuristic anchor painted at (%.0f, %.0f), type %d speed %s",
+			a.x, a.z, a.type, tostring(AnchorSpeed())))
+	end
+	return a
+end
+
+-- The pathfinder in use, for the logs: the modoption that ModRules.lua reads, and what the engine says if it does
+local function PathfinderText()
+	local opts = Spring.GetModOptions() or {}
+	local engine = Game and Game.pathFinderSystem
+	if engine == nil and Spring.GetGameRulesParam then engine = Spring.GetGameRulesParam("pathFinderSystem") end
+	local inferred = (opts.qtpfs == "1") and "QTPFS" or "HAPFS"
+	return string.format("%s (qtpfs=%s%s)", inferred, tostring(opts.qtpfs),
+		engine ~= nil and (", engine reports pathFinderSystem=" .. tostring(engine)) or ", inferred from the modoption")
 end
 
 local commands = {}
@@ -173,6 +252,24 @@ end
 commands.clear = function(playerID)
 	local n = Paint.RestoreAll()
 	Reply(playerID, n .. " squares restored to their old type; reads the same again if the numbers match (ind_road_probe)")
+end
+
+-- anchor -------------------------------------------------------------------------------------------------
+
+commands.anchor = function(playerID, words)
+	local what = words[1]
+	if what == "on" then
+		AnchorOn()
+	elseif what == "off" then
+		local a = Paint.AnchorOff()
+		if a then Spring.Echo(string.format("[industry] road spike: heuristic anchor at (%.0f, %.0f) restored to type %s", a.x, a.z, tostring(a.old))) end
+	elseif what then
+		return Reply(playerID, "usage: ind_road_anchor [on|off]")
+	end
+	local a = Paint.GetAnchor()
+	Reply(playerID, string.format("anchor %s%s; pathfinder %s", AnchorState(),
+		a and string.format(" at (%.0f, %.0f), type %d speed %s, old type %s", a.x, a.z, a.type, tostring(AnchorSpeed()), tostring(a.old)) or " (never painted)",
+		PathfinderText()))
 end
 
 -- the walks -----------------------------------------------------------------------------------------
@@ -380,7 +477,7 @@ end
 local function DetourPhaseStart(e, phase)
 	e.phase, e.phaseStart = phase, Spring.GetGameFrame()
 	if phase == "road" then
-		e.roadId, e.squares = Paint.AddRoad({ e.a, e.geom.c, e.b }, ROAD_WIDTH, RoadPaint.ROAD_TYPE)
+		e.roadId, e.squares = Paint.AddRoad({ e.a, e.geom.c, e.b }, ROAD_WIDTH, e.roadType)
 	end
 	local f = NewFolk(phase, e.a, e.b)
 	if not f then return false end
@@ -445,8 +542,9 @@ local function TickDetour(e, frame)
 	local function When(dist, mod) -- in frames if the folk's speed is known, and always in units of AB at speed 1
 		return string.format("%.2f L%s", dist / g.len / mod, v and string.format(" (%.0f frames)", RoadPaint.Frames(dist, v, mod)) or "")
 	end
-	Reply(e.playerID, string.format("  expected: straight at 1.0 = %s; straight at 1.5 = %s; dog-leg at 1.0 = %s; dog-leg at 1.5 = %s (the road is %s than straight on bare ground if followed)",
-		When(g.len, 1), When(g.len, 1.5), When(g.path, 1), When(g.path, 1.5), g.path / 1.5 < g.len and "quicker" or "slower"))
+	local sp = e.roadSpeed
+	Reply(e.playerID, string.format("  expected: straight at 1.0 = %s; straight at %.1f = %s; dog-leg at 1.0 = %s; dog-leg at %.1f = %s (the road is %s than straight on bare ground if followed)",
+		When(g.len, 1), sp, When(g.len, sp), When(g.path, 1), sp, When(g.path, sp), g.path / sp < g.len and "quicker" or "slower"))
 	local text = {
 		followed = "FOLLOWED THE ROAD (the pathfinder prefers faster ground)",
 		straight = "WENT STRAIGHT (pathfinder ignores the speed bonus: roads only make walking faster, they do not attract folk; we would have to route folk along roads ourselves with waypoints)",
@@ -563,23 +661,26 @@ end
 
 commands.detour = function(playerID, words)
 	if #active > 0 then return Reply(playerID, "an experiment is still running") end
-	local n, ratio = {}, 1.25
+	local n, ratio, fast = {}, 1.25, false
 	for i, w in ipairs(words) do
+		if w == "fast" then fast = true end
 		local r = w:match("^ratio=([%d%.]+)$") or (words[i - 1] == "ratio" and w)
 		if r then ratio = tonumber(r) or ratio
 		elseif tonumber(w) and words[i - 1] ~= "ratio" then n[#n + 1] = tonumber(w) end
 	end
-	if ratio <= 1 or ratio > 3 then return Reply(playerID, "usage: ind_road_detour [ratio=1.25 (1 < ratio <= 3)] [x z | x1 z1 x2 z2]") end
+	if ratio <= 1 or ratio > 3 then return Reply(playerID, "usage: ind_road_detour [ratio=1.25 (1 < ratio <= 3)] [fast] [x z | x1 z1 x2 z2]") end
 	local area, note = ChooseArea(n, ratio)
 	if not area then return Reply(playerID, note) end
 	local e = { kind = "detour", playerID = playerID, a = area.a, b = area.b, geom = area.geom, results = {}, folk = {}, start = Spring.GetGameFrame() }
+	e.roadType = fast and RoadPaint.ROAD_TYPE_FAST or RoadPaint.ROAD_TYPE
+	e.roadSpeed = RoadPaint.SPEEDS[e.roadType]
 	if not DetourPhaseStart(e, "road") then
 		if e.roadId then Paint.RemoveRoad(e.roadId) end
 		return Reply(playerID, "could not create the folk")
 	end
 	e.maxSpeed = SpeedOf(e.cur)
-	Reply(playerID, string.format("detour: ratio %.2f, AB %.0f elmos, dog-leg via C (%.0f, %.0f) %.0f elmos long, offset %.0f; road of %d squares (type %d, width %d) painted A-C-B; folk ordered A -> B. Then the same with no road. %s",
-		ratio, e.geom.len, e.geom.c[1], e.geom.c[2], e.geom.path, e.geom.h, e.squares, RoadPaint.ROAD_TYPE, ROAD_WIDTH, note or ""))
+	Reply(playerID, string.format("detour: ratio %.2f, pathfinder %s, anchor %s, road type %d (speed %s); AB %.0f elmos, dog-leg via C (%.0f, %.0f) %.0f elmos long, offset %.0f; road of %d squares (width %d) painted A-C-B; folk ordered A -> B. Then the same with no road. %s",
+		ratio, PathfinderText(), AnchorState(), e.roadType, tostring(e.roadSpeed), e.geom.len, e.geom.c[1], e.geom.c[2], e.geom.path, e.geom.h, e.squares, ROAD_WIDTH, note or ""))
 	active[#active + 1] = e
 end
 
@@ -606,6 +707,16 @@ function gadget:Initialize()
 	else
 		Spring.Echo("[industry] road spike: the terrain-type functions are missing here: it will not work")
 	end
+	-- the heuristic anchor, as early as we can (see the header); road_anchor=0 as a modoption leaves it off
+	if Paint.AnchorOn and S.SetMapSquareTerrainType and S.GetGroundInfo then
+		anchorAt = ChooseAnchor()
+		local opt = (S.GetModOptions() or {}).road_anchor
+		if opt == "0" or opt == 0 then
+			Spring.Echo("[industry] road spike: heuristic anchor left off by the road_anchor=0 modoption (ind_road_anchor on)")
+		else
+			AnchorOn()
+		end
+	end
 	-- for game_saveload.lua: the road polylines go in the save, and are painted again from it
 	GG.Roads = {
 		Serialize = function() return Paint.Serialize() end,
@@ -614,9 +725,14 @@ function gadget:Initialize()
 	}
 end
 
+-- the typemap may have been rebuilt by now: paint the anchor again, if it is on (idempotent)
+function gadget:GameStart()
+	if Paint and Paint.GetAnchor() and Paint.GetAnchor().on then Paint.AnchorOn(anchorAt[1], anchorAt[2], RoadPaint.ROAD_TYPE_FAST) end
+end
+
 function gadget:Shutdown()
 	-- a reload must not leave road squares behind (the engine keeps the typemap)
-	if Paint then Paint.RestoreAll() end
+	if Paint then Paint.RestoreAll() Paint.AnchorOff() end
 	GG.Roads = nil
 end
 

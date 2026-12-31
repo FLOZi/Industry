@@ -16,6 +16,9 @@
 --   Paint.Serialize() / Paint.Deserialize(s)  the road polylines (never the squares); Deserialize
 --                                             restores everything, then repaints from the text
 --   Paint.Count()                             painted squares
+--   Paint.AnchorOn(x, z, type) / AnchorOff() / GetAnchor()   ONE square held at `type`, outside the road
+--                                             bookkeeping: RestoreAll, Serialize, Deserialize never touch it;
+--                                             AnchorOff puts back the type it had (see spike_roads.lua)
 --
 -- The typemap is NOT kept by the engine's save: repaint from Serialize's text after a load.
 -- A square remembers the type it had BEFORE ANY paint (`old`), however many paints overlap it, and
@@ -313,6 +316,34 @@ function RoadPaint.New(api)
 	end
 
 	function P.Count() return count end
+
+	-- The heuristic anchor: one square at a fixed type, kept apart from `painted` and `roads` so that
+	-- clearing, saving and loading roads never restore it. Calling AnchorOn again repaints the same
+	-- square (the old type stays the one first seen).
+	local anchor
+	function P.AnchorOn(x, z, type_)
+		type_ = type_ or RoadPaint.ROAD_TYPE_FAST
+		if not anchor then
+			local seen = P.ReadType(x, z)
+			local old = api.SetMapSquareTerrainType(x, z, type_)
+			if type(old) ~= "number" then old = seen end
+			anchor = { x = x, z = z, type = type_, old = old or 0 }
+		else
+			api.SetMapSquareTerrainType(anchor.x, anchor.z, anchor.type)
+		end
+		anchor.on = true
+		return anchor
+	end
+
+	function P.AnchorOff()
+		if anchor and anchor.on then
+			api.SetMapSquareTerrainType(anchor.x, anchor.z, anchor.old)
+			anchor.on = false
+		end
+		return anchor
+	end
+
+	function P.GetAnchor() return anchor end
 
 	function P.Serialize()
 		local ids = {}
