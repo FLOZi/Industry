@@ -436,8 +436,8 @@ Status: done, confirmed in the engine.
 - The starting town is written (`game_setup.lua`, mod option `start`). Three cottages of four
   residents each (12 folk), a rectangular field (a gate and three posts, 320 x 240), a mill,
   a bakehouse and the builder's yard, laid out around the team's start position. Each cottage's first resident is
-  its housekeeper; the other nine are assigned at the start: two to the mill, four to the
-  field, three to the yard. Nobody works in the bakehouse. The mill has
+  its housekeeper; the other nine are assigned at the start (`TOWN.jobs` in `game_setup.lua`): three to the bakehouse, two to the
+  mill, two to the field, two to the yard (see "The bread chain at the start" below). The mill has
   wheat in store, the bakehouse flour, and it and the homes firewood; each home has a little bread (a fifth of its room for it). `start = yard` gives the old bare yard with ten homeless folk,
   which most tests use.
 - Newcomers (`settlement_arrivals.lua`). Free beds (places in finished homes, less the
@@ -454,9 +454,21 @@ Status: done, confirmed in the engine.
   and `ind_arrive [n]` are the dev commands. The same numbers are on screen in the census panel
   (`gui_town_census.lua`, with the gadget `ui_town_census.lua`), beside the goods panel: folk,
   beds free, jobs filled and empty, and a drop-down of folk by workplace type. The town's `arrivals` object is saved with the game.
-- The town starts with four open jobs, on purpose: three at the bakehouse, and one in the field
-  (five places and four workers). So four newcomers turn up soon, and there is no bread until the
-  player builds them a home.
+- The town starts with three open jobs (the field has five places and two workers), so newcomers turn up, homeless, until the
+  player builds them homes. (It was four open jobs on purpose, with the bakehouse empty: that left everyone hungry, below.)
+- The bread chain at the start (31 Dec; HYPOTHESIS until FLOZi sees it in the engine). The log (f=25918): all 12 folk at hunger 3, cottages
+  at bread 0/10, the bakehouse full of flour and wood with `workers 0`, the mill full with two idle. Cause: `game_setup.lua` gave the
+  bakehouse nobody (Phase 6 wanted it to draw newcomers), and the labour pool only moves idle workers between buildings of *different*
+  priority, so the mill's two sat idle for good (its flour store was full because nothing took flour). Arithmetic, from the unitdefs
+  (30 frames a second, a tick is 10 frames): a meal is every 250 ticks = 2500 frames and each folk eats one bread, so 12 folk want 12
+  a meal. Bread costs 30 worker-ticks of baking plus half a 2-flour trip (carry 5, flour weighs 2) to the mill, about 390 elmos away
+  (round trip 520 frames at 1.5 elmos a frame). Three bakers give B <= 13.4 breads a meal, from (3 - 260B/2500) x 250 >= 30B. The
+  mill (flour 20 ticks, 2 wheat a trip from a field 130 elmos off) needs 1.4 of its 2 places for 12 flour. The field (15 rows of 320 elmos
+  = 300 wheat a harvest) is far ahead of that with two hands. So 12 folk can be fed with about 10% to spare, 16 could not (the bakehouse
+  would need 3.6 hands; it has 3), which is why the count stays at 12 and no fourth cottage was added. A bakehouse nearer the mill
+  (200 elmos: B <= 17) is the lever if more folk are wanted. Each cottage starts with 2 bread; the first bread is baked within about
+  500 frames, well before the first meal at f=2500. Check in `ind_dump`: bakehouse `workers 3/3`, bread in the cottages, every
+  resident hunger 0, mill workers not idle, over the first few meals. Not checked: the real walking times and the field's yield.
 - Not in this phase: starvation, disease, folk leaving, and the player weighting or
   enforcing who works where.
 
