@@ -298,5 +298,22 @@ test("bricks are taken from the clamp to the builder's yard, and to a warehouse"
 	end
 end)
 
+test("a kiln is filled, fired and emptied like a clamp, and there can be three", function()
+	local w, State = started()
+	press(w)
+	local drying = State.classes.dryingyard:Begin("drying_yard", 1900, 0, 1200, 0, true)
+	local shelter = State.classes.coppice:Begin("woodmans_shelter", 1700, 0, 1000, 0, true)
+	shelter.resources.firewood = 8
+	drying.resources.driedbricks = 40
+	local kiln = State.classes.clamp:Begin("brick_kiln", 1800, 0, 1200, 0, true)
+	staff(w, kiln, 3)
+	for _ = 1, 600 do w.Step(20); if kiln:Stock("bricks") > 0 then break end end
+	eq(kiln:Stock("bricks"), 39); eq(kiln:Stock("driedbricks"), 0); eq(kiln:Stock("firewood"), 0)
+	truthy(kiln:Offers("bricks") and not kiln.lit)
+	truthy(State.classes.clamp:Begin("brick_kiln", 1700, 0, 1200, 0, true) and State.classes.clamp:Begin("brick_kiln", 1800, 0, 1000, 0, true))
+	eq(State.classes.clamp:Begin("brick_kiln", 1800, 0, 1300, 0, true), nil, "no more than three")
+	truthy(State.classes.clamp:Begin("clamp", 1900, 0, 1300, 0, true), "a clamp is counted apart")
+end)
+
 print(passed .. " passed, " .. failed .. " failed")
 os.exit(failed == 0 and 0 or 1)

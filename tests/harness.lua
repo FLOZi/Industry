@@ -127,6 +127,8 @@ function H.New(opts)
 		{ name = "clay_marker", xsize = 2, zsize = 2, walkable = true, buildingMask = 0, buildTime = 0, customParams = { object = "claymarker", partof = "brick_press", within = "40", nobuild = "true" } },
 		{ name = "drying_yard", xsize = 6, zsize = 6, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "dryingyard", partof = "brick_press", within = "16", max = "3", costs = "{timber=2}",
 			stores = "{formedbricks=40}", dries = "{input='formedbricks',output='driedbricks',ticks=60}" } },
+		{ name = "brick_kiln", xsize = 8, zsize = 8, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "clamp", partof = "brick_press", within = "16", max = "3", maxworkers = "3", costs = "{bricks=2,timber=2}",
+			stores = "{driedbricks=40,firewood=16,bricks=78}", recipe = "{inputs={driedbricks=40},output='bricks',amount=39,work=40,burns=8}" } },
 		{ name = "clamp", xsize = 6, zsize = 6, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "clamp", partof = "brick_press", within = "16", max = "2", maxworkers = "2", costs = "{timber=2}",
 			stores = "{driedbricks=20,firewood=12,bricks=36}", recipe = "{inputs={driedbricks=20},output='bricks',amount=18,work=60,burns=6}" } },
 		{ name = "mill_wheel", xsize = 4, zsize = 4, minWaterDepth = 5, maxWaterDepth = 40, buildTime = opts.buildTime or 5, customParams = { object = "sitepart", partof = "anchormill", within = "12", costs = "{bricks=2}" } },

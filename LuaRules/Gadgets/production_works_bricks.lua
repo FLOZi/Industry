@@ -15,7 +15,7 @@ end
 -- builds on (gadgets load in file name order).
 --
 --   clay  ->  formed bricks  ->  dried bricks  ->  bricks
---   (pit)     (brick press)      (drying yard)     (clamp, with fuel)
+--   (pit)     (brick press)      (drying yard)     (clamp or kiln, with fuel)
 --
 -- BRICK PRESS, the anchor. A producer whose folk get its input for themselves: they dig it, in ground marked out
 -- with pegs as a coppice's is (production_areas.lua). Two of them stay at the press while there is clay to press, and
@@ -36,7 +36,7 @@ end
 --
 -- CLAMP: a stack of bricks with fuel among them, that is lit and left. A producer (workpart) that takes a whole
 -- batch and all its fuel at once (recipe.burns: as much as so many bundles of firewood), and then needs nobody:
--- recipe.work is how many ticks it burns.
+-- recipe.work is how many ticks it burns. The kiln is a clamp too, with better numbers (Units/Bricks.lua).
 --
 -- Fields that hold oids:  brickpress markers[i] (production_areas.lua)
 --

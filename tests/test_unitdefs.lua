@@ -163,7 +163,7 @@ check(post.buildingmask == 0, "a post can go on a field")
 check(post.customparams.partof == "field_gate", "and is chosen from the gate's menu")
 for name, def in pairs(defs) do
 	check(name == "field_post" or name == "saw_pit" or name == "log_stack" or name == "wood_store" or name == "drying_shed" -- (which SitePart.Begin keeps off fields)
-		or name == "drying_yard" or name == "clamp"
+		or name == "drying_yard" or name == "clamp" or name == "brick_kiln"
 		or name == "coppice_marker" or name == "clay_marker" -- (FieldPlan.Try does)
 		or (def.buildingmask or 1) == 1, name .. " can't be built on a field")
 end
@@ -211,12 +211,21 @@ end
 -- the brickworks
 do
 	local press, marker, yard, clamp = defs.brick_press, defs.clay_marker, defs.drying_yard, defs.clamp
+	local kiln = defs.brick_kiln
 	for _, def in pairs({ press, marker, yard, clamp }) do
-		check(not (def.customparams.costs and def.customparams.costs.bricks), "nothing in the brickworks takes bricks")
+		check(not (def.customparams.costs and def.customparams.costs.bricks), "nothing that a town needs to begin making bricks takes bricks")
 		check(def == marker or def.yardmap == ("o"):rep(def.footprintx * def.footprintz), "its yardmap fits its footprint")
 	end
 	check(press.customparams.geologyreach == marker.customparams.within, "the press shows how far off its markers can be")
-	for _, def in pairs({ marker, yard, clamp }) do check(def.customparams.partof == "brick_press" and def.customparams.nobuild, "a part of the press") end
+	for _, def in pairs({ marker, yard, clamp, kiln }) do check(def.customparams.partof == "brick_press" and def.customparams.nobuild, "a part of the press") end
+	local k, c = kiln.customparams.recipe, clamp.customparams.recipe
+	check(kiln.customparams.costs.bricks > 0, "a kiln has to be earned")
+	check(kiln.yardmap == ("o"):rep(kiln.footprintx * kiln.footprintz), "the kiln's yardmap fits its footprint")
+	check(k.amount / k.work > c.amount / c.work and k.burns / k.amount < c.burns / c.amount
+		and k.amount / k.inputs.driedbricks > c.amount / c.inputs.driedbricks, "a kiln is faster, burns less for each brick and spoils fewer")
+	check(kiln.customparams.stores.driedbricks >= k.inputs.driedbricks and kiln.customparams.stores.bricks >= k.amount
+		and kiln.customparams.stores.firewood >= k.burns, "it has room for a batch")
+	check(yard.customparams.stores.formedbricks >= k.inputs.driedbricks, "and one yard can dry one")
 	local r, stores = clamp.customparams.recipe, clamp.customparams.stores
 	check(stores.driedbricks >= r.inputs.driedbricks and stores.bricks >= r.amount and stores.firewood >= r.burns, "a clamp has room for a batch")
 	check(yard.customparams.dries.input == press.customparams.recipe.output and r.inputs[yard.customparams.dries.output], "each makes what the next wants")

@@ -210,12 +210,13 @@ Fields and coppices (the fields thread's list):
 - [ ] Clay pits (a new one: holes there already keep their shape): brown, darker at the bottom, with a bank of spoil along the downhill
       side; the picture sits on the hole and the bank is where the picture has it; mostly deeper than before (`ind_dig 80`)
 - [ ] Folk still walk in and out of them on every side, over the bank too
+- [ ] A brick kiln can be built from the press's menu for 40 bricks and 6 timber; it is filled, lit, smokes and is emptied as the clamp is
 - [x] Placing a brick press shows the clay, a ring for its markers' reach, and says whether there is clay in it
 - [x] The clay pit: marked out like a coppice (outline seen with the press or a marker selected); nothing else can be built on it
 - [x] Folk dig in several places; the ground goes down smoothly (`ind_dig 20`, a few times, to hurry it), with bare clay in the
       bottom; they walk in and out of a full-grown hole, and nobody gets stuck at the edge
 - [x] The frame rate as a hole grows, and folk elsewhere don't stop or wander as it does
-- [ ] Press, drying yard, clamp: formed bricks are taken to dry, dried ones to the clamp with firewood; it smokes for two
+- [x] Press, drying yard, clamp: formed bricks are taken to dry, dried ones to the clamp with firewood; it smokes for two
       minutes with nobody at it; the bricks go to the builder's yard or a warehouse
 - [x] Folk fetch firewood for the clamp (they did not at first), and it is lit
 - [x] Holes are up to twice as deep, or as deep as the water or the slope allows (`ind_dig 0` says which); folk still walk in and out
@@ -723,7 +724,8 @@ art thread's.
 - Done, with test models: the brickworks (`production_works_bricks.lua`). A brick press (the anchor), a clay pit marked out
   like a coppice (`production_areas.lua`, shared by both) in which folk dig several holes that grow wider and deeper
   (`claypit.lua`: shape and limits), drying yards and clamps. None of it costs bricks.
-- Next: the kiln, a faster clamp that needs less fuel; coal to burn. Models: press, drying yard, clamp, a spade and a barrow.
+- Done: the kiln, a faster clamp that needs less fuel, and costs bricks.
+- Next: coal to burn. Models: press, drying yard, clamp, kiln, a spade and a barrow.
 
 ## Phase 8: transport
 

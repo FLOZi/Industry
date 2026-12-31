@@ -2,7 +2,8 @@
 -- site. The press is the anchor: markers round some clay say where its folk may dig. See
 -- LuaRules/Gadgets/production_works_bricks.lua, and Production.lua for what the customParams mean.
 --
--- Nothing here is made of bricks: a town that has run out of them has to be able to begin again.
+-- Nothing here is made of bricks but the kiln, which only does what the clamp does better: a town that has run out of
+-- them has to be able to begin again.
 --
 -- PLACEHOLDER MODELS: all but the markers are the test model.
 
@@ -131,9 +132,48 @@ local clamp = Building:New{
 	},
 }
 
+-- Twice the batch in two thirds of the time, for a third more fuel, and hardly any spoilt. How many there can be depends on the size
+-- that its model comes to: 3, or 2 if it is a big one
+local brick_kiln = Building:New{
+	description			= "Brick Kiln",
+	objectName			= "building/test.s3o",
+	buildPic			= "test.png",
+	script				= "Clamp.lua", -- (smoke)
+	buildTime			= 60,
+	footprintX			= 4,
+	footprintZ			= 4,
+	yardmap				= SolidYardmap(4, 4),
+	buildingMask		= 0,
+	customParams = {
+		object = "clamp", -- it is worked in the same way
+		partof = "brick_press",
+		within = 16,
+		max = 3,
+		nobuild = true,
+		maxworkers = 3,
+		costs = {
+			bricks = 40,
+			timber = 6,
+		},
+		stores = {
+			driedbricks = 40,
+			firewood = 16,
+			bricks = 78,
+		},
+		recipe = {
+			inputs = { driedbricks = 40 },
+			output = "bricks",
+			amount = 39,
+			work = 240,
+			burns = 8,
+		},
+	},
+}
+
 return lowerkeys({
 	["brick_press"] = brick_press,
 	["clay_marker"] = clay_marker,
 	["drying_yard"] = drying_yard,
 	["clamp"] = clamp,
+	["brick_kiln"] = brick_kiln,
 })
