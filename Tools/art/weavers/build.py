@@ -1,6 +1,7 @@
 """Weavers' cottages: a row of three, two storeys, after Forest Farm, near where FLOZi's family lived. python3 weavers/build.py, then town/atlas.py,
 then town/subdivide.py. 112 x 40 elmos in a footprint of 7 x 4: a porch has the rest of it, in front.
-Pieces: 1 the ground floor, 2 the floor above it, 3 gables, stacks and timbers, 4 the slates, 5 windows, doors, gutters and pots; smoke1 to smoke6.
+Pieces: 1 the ground floor, 2 the floor above it, 3 gables, stacks and timbers, 4 the slates, 5 windows, doors, gutters and pots; smoke1 to smoke6;
+faggot1 to faggot16, its firewood, along the back; and its options (../town/options.py says how those are named).
 Its textures are on two sheets, the bottom right quarter of town_stone.png (town_weavers) and the lower half of the options' (town_weavers_ends)."""
 import os, sys, inspect; sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), p) for p in ('.', '../town', '../windmill', '../folk', '../artlib')]
 import numpy as np, cv2
@@ -21,7 +22,8 @@ wide = lambda n: n * PI - MU
 UP, DN = (23.5, 33.), (6.5, 15.2)
 # windows (from the left, how many lights, foot, head) and doors (from, to, head, chart), as seen from outside
 WIN = dict(F=[(-52, 8, *UP), (-12, 6, *UP), (27, 5, *UP), (-31.4, 3, *DN), (-1, 4, *DN), (36, 4, *DN)], B=[(-46, 3, *UP), (-6, 3, *UP), (31, 4, *UP), (-44, 2, *DN), (-13, 2, *DN), (24, 2, *DN)], L=[(6, 2, *UP)], R=[(-14, 1, *DN)], PF=[(-45.6, 2, 6.2, 13.4)])
-DOOR = dict(F=[(-15, -6, 0, 17., 'door_green'), (22, 31, 0, 17., 'door_wood')], B=[(3, 12, 0, 17., 'door_wood')], L=[], R=[(-4.5, 4.5, FL + .8, 34.2, 'door_wood')], PF=[], PL=[], PR=[(-29.6, -22.4, 0, 14.2, 'door_red')])
+COLOURS = ('green', 'red', 'blue', 'wood')
+DOOR = dict(F=[(-44.5, -35.5, 0, 17., 'doorl'), (-15, -6, 0, 17., 'doorm'), (22, 31, 0, 17., 'doorr')], B=[(3, 12, 0, 17., 'door_wood')], L=[], R=[(-4.5, 4.5, FL + .8, 34.2, 'door_wood')], PF=[], PL=[], PR=[(-29.6, -22.4, 0, 14.2, 'door_red')])
 SIDE = dict(F=lambda u, y, d: V(u, y, HZ - d), B=lambda u, y, d: V(-u, y, d - HZ), L=lambda u, y, d: V(d - HX, y, u), R=lambda u, y, d: V(HX - d, y, -u),
             PF=lambda u, y, d: V(u, y, 31 - d), PL=lambda u, y, d: V(-50 + d, y, u), PR=lambda u, y, d: V(-34 - d, y, -u))
 OUT = dict(F=V(0, 0, 1), B=V(0, 0, -1), L=V(-1, 0, 0), R=V(1, 0, 0), PF=V(0, 0, 1), PL=V(-1, 0, 0), PR=V(1, 0, 0))
@@ -68,7 +70,8 @@ def wall(side, u0, u1, cuts):
         x, y, w, h = UV['lights']; f = w / 8; s = R.integers(0, 9 - k)
         for i in range(k): u = a + i * PI; quad('5', [P(u, y0, .95), P(u + PI - MU, y0, .95), P(u + PI - MU, y1, .95), P(u, y1, .95)], [(x + (s + i) * f, y + h), (x + (s + i + 1) * f, y + h), (x + (s + i + 1) * f, y), (x + (s + i) * f, y)])
     for a, b, y0, y1, c in DOOR[side]:
-        x, y, w, h = UV[c]; quad('5', [P(a, y0, 1.), P(b, y0, 1.), P(b, y1, 1.), P(a, y1, 1.)], [(x, y + h), (x + w, y + h), (x + w, y), (x, y)]); bx('1' if y0 < 2 else '2', side, a - 1.2, b + 1.2, y0 - (.9 if y0 else 0), y0 + (.9 if not y0 else 0), -2.4 if not y0 else -.8, .9, 'wdressed')
+        for n, ch in [('5', c)] if c in UV else [('option_%s_%s_5' % (c, q), 'door_' + q) for q in COLOURS]: x, y, w, h = UV[ch]; quad(n, [P(a, y0, 1.), P(b, y0, 1.), P(b, y1, 1.), P(a, y1, 1.)], [(x, y + h), (x + w, y + h), (x + w, y), (x, y)])
+        bx('1' if y0 < 2 else '2', side, a - 1.2, b + 1.2, y0 - (.9 if y0 else 0), y0 + (.9 if not y0 else 0), -2.4 if not y0 else -.8, .9, 'wdressed')
 def inside():
     """party walls and the upper floor, seen while it is being built"""
     for c in (-18.67, 18.67):
@@ -123,6 +126,46 @@ def loft():
     box('3', (HX + 1.6, 37.6, 0), (9.6, 1.8, 1.6), side='plank', skip=''); beam('5', (HX + 5.4, 34.6, 0), (HX + 5.4, 37.6, 0), .7, ch='iron')
     bx('2', 'R', -6.1, -4.5, FL + .8, 34.2, -.2, 1.2, 'wdressed'); bx('2', 'R', 4.5, 6.1, FL + .8, 34.2, -.2, 1.2, 'wdressed')
 
+def option(name, make):
+    """what make() adds to the stages is made pieces of an option's instead"""
+    had = {n: len(t) for n, t in out.items()}; make()
+    for n in list(out):
+        if n.isdigit() and len(out[n]) > had.get(n, 0): out.setdefault('option_%s_%s' % (name, n), []).extend(out[n][had.get(n, 0):]); del out[n][had.get(n, 0):]
+def hoods():
+    for a, b in ((-15, -6), (22, 31)):
+        n = 'option_hoods_yes_5'; c = (a + b) / 2; box(n, (c, 18.6, HZ + 2.3), (13.4, 1.0, 5.4), rot('x', .10), side='wdressed', skip='')
+        for q in (-5.3, 5.3): beam(n, (c + q, 15.6, HZ + .1), (c + q, 18.4, HZ + 3.4), 1.1, 1.3, 'wdressed', True)
+def coping():
+    n = 'option_gable_coped_4'
+    for sx in (-1, 1):
+        for t in (-1, 1):
+            x = sx * (HX - .7); p, q = V(x, slate(HZ + 1.6) + .7, t * (HZ + 1.6)), V(x, slate(4.) + .7, t * 4.); N = 4
+            for k in range(N): v = R.uniform(-.12, .12); beam(n, p + (q - p) * k / N, p + (q - p) * (k + .985) / N, 3.6 + v, 2.3 + v, 'wdressed', True)
+            box(n, (x, EA - 3.2, t * (HZ + 1.1)), (3.8, 3.0, 3.0), side='wdressed', skip=''); box(n, (x, EA - 4.9, t * (HZ + .5)), (3.4, 1.8, 1.8), side='wdressed', skip='')
+def bare_end():
+    """where there is no stack at the right hand end: the last of the ridge stones, and a saddle stone on the gable's peak"""
+    n = 'option_endstack_no_4'; r = slate(0); a, b, y0, y1 = 50., HX + .6, r - 1.1, r + .75
+    for q in (1, -1):
+        P = [V(a, y0 + .55, q * 1.7), V(b, y0 + .55, q * 1.7), V(b, y1, 0), V(a, y1, 0)]; T = patch('wdressed', b - a, 2.4); quad(n, P[::q], T[::q]); P = [V(a, y0 - .2, q * 1.7), V(b, y0 - .2, q * 1.7), V(b, y0 + .55, q * 1.7), V(a, y0 + .55, q * 1.7)]; T = patch('wshade', b - a, .8); quad(n, P[::q], T[::q])
+        x = HX - .7; beam(n, V(x, slate(4.2) + .7, q * 4.2), V(x, slate(-.2 * q) + .7, -.2 * q), 3.7, 2.4, 'wdressed', True)
+def moved(name, make, d):
+    """one of the cottage's options, put where it goes here"""
+    was = {n: out.pop(n) for n in list(out) if n.startswith('option_' + name)}; make()
+    for n in [n for n in out if n.startswith('option_' + name)]: out[n[:-1] + '5'] = [(p + V(*d), uv, m) for p, uv, m in out.pop(n)]
+    out.update(was)
+def firewood():
+    """faggot1 to faggot16: the size of the cottage's, and lying along the back wall in two stacks, four high"""
+    r, i = 1.22, 0
+    for x in (25.2, 14.9): 
+        for s in (-3.4, 3.4): O.log('5', (x + s, -.5, -HZ - 5.6), (x + s, 10.2 + R.uniform(-.5, .5), -HZ - 5.3), .45, .36)
+    for y in range(4):
+        for x in (25.2, 14.9):
+            for z in range(2):
+                i += 1; n = 'faggot%d' % i; c = V(x + R.uniform(-.2, .2), .15 + r + y * 2.3, -HZ - 1.35 - z * 2.55); t0 = R.uniform(0, 6.3); w_ = R.uniform(-.03, .03); a = V(np.cos(w_), R.uniform(-.012, .012), np.sin(w_)); side = V(-np.sin(w_), 0, np.cos(w_))
+                for d, t, w in [(0., 0., .5)] + [(r * .66, t0 + q * 2 * np.pi / 7 + R.uniform(-.14, .14), R.uniform(.34, .5)) for q in range(7)]:
+                    p = c + side * np.cos(t) * d + V(0, 1, 0) * np.sin(t) * d; e, f = R.uniform(4.3, 5.0, 2); O.log(n, p + a * e, p - a * f, w, w * R.uniform(.75, .95))
+                for q in (-2.5, 2.5): O.round_(n, c + a * (q - .2), c + a * (q + .2), r * .98, r * .98, 7, 'sawn')
+
 def coursed(f):
     """paint.wall with bigger blocks in evener courses, as they are here, and paint.roof with thicker slates"""
     s = inspect.getsource(f)
@@ -155,7 +198,8 @@ def sheets(T):
 
 if __name__ == '__main__':
     for side, a in (('F', HX), ('B', HX), ('L', HZ), ('R', HZ)): wall(side, -a, a, [FL] if a == HX else [FL, EA])
-    inside(); timbers(); stack(-52.6, 8.6, (-1.9, 1.9)); stack(18.67, 11.6, (-3.4, 0, 3.4)); stack(52.6, 6.8, (0,), 35.6); slates(); eaves(); porch(); loft()
-    print('turned round:', unmirror()); sheets(np.array([t[0] for n in out for t in out[n]]))
-    none = (np.zeros((0, 8), '<f4'), np.zeros(0, '<i4')); kids = [(n, weld(out[n]), (0., 0., 0.)) for n in '12345'] + [('smoke%d' % (i + 1), none, p) for i, p in enumerate(sorted(SMOKE))]
+    inside(); timbers(); stack(-52.6, 8.6, (-1.9, 1.9)); stack(18.67, 11.6, (-3.4, 0, 3.4)); option('endstack_yes', lambda: stack(52.6, 6.8, (0,), 35.6)); slates(); eaves(); option('porch_leanto', porch); loft()
+    bare_end(); hoods(); coping(); moved('butt', O.butt, (62.0, 0, 0)); moved('bench', O.bench, (-14.1, 0, 0)); firewood()
+    print('turned round:', unmirror()); sheets(np.array([t[0] for n in out if n.isdigit() for t in out[n]]))
+    none = (np.zeros((0, 8), '<f4'), np.zeros(0, '<i4')); kids = [(n, weld(out[n]), (0., 0., 0.)) for n in [*'12345', *sorted(n for n in out if not n.isdigit())]] + [('smoke%d' % (i + 1), none, p) for i, p in enumerate(sorted(SMOKE))]
     write(ART_OBJ + 'res_weavers.s3o', ('town_stone.png', 'town_stone2.png'), none, kids, (72., 66., 0., 26., 0.)); print({n: len(g[1]) // 3 for n, g, _ in kids})

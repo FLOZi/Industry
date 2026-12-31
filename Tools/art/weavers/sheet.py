@@ -2,9 +2,24 @@
 import os, sys; sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), p) for p in ('.', '../town', '../folk', '../artlib')]
 from options_sheet import *
 PLATE = (*ground_plate('res_weavers_plate.png', 9, 6), 0., 0.) if os.path.exists(find('UnitTextures/', 'res_weavers_plate.png')) else None
-def row(x=0., z=0., yaw=0., stage=5):
-    T, t, _ = model(find('Objects3d/Building/', 'res_weavers.s3o'), lambda n: not n.isdigit() or int(n) <= stage); M = turn('y', yaw); T = T.copy(); T[..., :3] = T[..., :3] @ M.T; T[..., 3:6] = T[..., 3:6] @ M.T; return T, textures(*t), x, z
+PLAINEST = dict(doorl='red', doorm='green', doorr='wood', porch='leanto', endstack='yes')
+def row(x=0., z=0., yaw=0., stage=5, wood=0, **look):
+    seen = {'option_%s_%s' % q for q in dict(PLAINEST, **look).items()}
+    def on(n): return stage == 5 and int(n[6:]) <= wood if n.startswith('faggot') else n.rsplit('_', 1)[0] in seen and int(n[-1]) <= stage if n.startswith('option') else not n.isdigit() or int(n) <= stage
+    T, t, _ = model(find('Objects3d/Building/', 'res_weavers.s3o'), on); M = turn('y', yaw); T = T.copy(); T[..., :3] = T[..., :3] @ M.T; T[..., 3:6] = T[..., 3:6] @ M.T; return T, textures(*t), x, z
+def options():
+    """the options: out/weavers_options_sheet.png"""
+    o = Image.new('RGB', (2100, 2700), GROUND); d = ImageDraw.Draw(o); F = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 22)
+    def show(S, yaw, pitch, k, w, h, cx, cy, x, y, t): o.paste(draw(S, yaw, pitch, k, w, h, cx, cy), (x, y)); d.text((x + 14, y + 10), t, font=F, fill=(250, 246, 230))
+    A = [({}, 'as now'), (dict(porch='none', doorl='blue', hoods='yes', doorr='red'), 'no porch, hoods, blue and red doors'), (dict(gable='coped', endstack='no', doorm='wood', bench='yes'), 'copings, no right-hand stack, bench'), (dict(porch='none', endstack='no', gable='coped', butt='yes', bench='yes', doorl='green', doorm='blue', doorr='green'), 'no porch or right stack; copings, butt, bench')]
+    for i, (k, t) in enumerate(A): show([PLATE, row(**k), man('man', i, 14, 40, 20)], .38, .3, 7.3, 1050, 640, 510, 520, 1050 * (i % 2), 640 * (i // 2), t)
+    show([PLATE, row(porch='none', hoods='yes', butt='yes', bench='yes', gable='coped', doorr='blue', endstack='no')], .62, .3, 9.5, 1050, 620, 330, 540, 0, 1280, 'close to, with no right-hand stack')
+    show([PLATE, row(wood=11, gable='coped'), man('woman', 0, -34, -40, 160)], 2.75, .3, 7.4, 1050, 620, 540, 500, 1050, 1280, 'the back: its firewood, a faggot for each bundle (11 of 16)')
+    rng = np.random.default_rng(5); pick = lambda a: a[rng.integers(len(a))]; S = []; c = ['green', 'red', 'wood', 'blue']
+    for i in range(6): k = dict(doorl=pick(c), doorm=pick(c), doorr=pick(c), porch=pick(['leanto', 'none']), endstack=pick(['yes', 'yes', 'no']), gable=pick(['plain', 'coped']), **{q: pick(['yes', 'no', 'no']) for q in ('hoods', 'butt', 'bench')}); x, z = (i % 3) * 145 - 145, (i // 3) * 115; S += [(PLATE[0], PLATE[1], x, z), row(x, z, **k)]
+    show(S, .3, .6, 3.9, 2100, 800, 1000, 380, 0, 1900, 'six picked at random'); o.save(ART_OUT + 'weavers_options_sheet.png')
 if __name__ == '__main__':
+    options()
     o = Image.new('RGB', (2100, 3460), GROUND); d = ImageDraw.Draw(o); F = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 22); G = [PLATE] if PLATE else []
     def show(S, yaw, pitch, k, w, h, cx, cy, x, y, t): o.paste(draw(S, yaw, pitch, k, w, h, cx, cy), (x, y)); d.text((x + 14, y + 10), t, font=F, fill=(250, 246, 230))
     show([*G, row(), man('man', 0, 14, 38, 20), man('woman', 1, -20, 40, -30)], .42, .2, 12., 2100, 1080, 1010, 870, 0, 0, "weavers' cottages, from the front")
