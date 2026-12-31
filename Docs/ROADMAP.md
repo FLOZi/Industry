@@ -239,6 +239,10 @@ and paste the chat/infolog lines back:
       `spike_roads.lua` is now only the harness (`norm` is ignored there: the world is already normalised; the anchor is off by default).
       TO CONFIRM IN THE ENGINE: (a) `[industry] roads: normalised:` in the infolog, no WARNING lines; (b) folk walk speed on bare ground
       unchanged: a 600-elmo walk still ~1037 frames (`ind_road_detour` control line); (c) `ind_road_detour` WITHOUT norm now says FOLLOWED THE ROAD
+      CONFIRMED IN THE ENGINE 31 Dec (user log): (a) normalised line present, no WARNING, Moro's 256 types were all 1.0 before scaling; (b) bare control 1045 frames (was ~1037);
+      (c) `ind_road_detour` and `fast` without norm: FOLLOWED THE ROAD, drift 92%/91%, within 20 elmos of the corner; (d) hunger 3 shows max speed 31.5 of 45.0 (0.7, unchanged).
+      Road gain is smaller than the ratio: with road 923 frames (1.13x vs bare, ideal 1.2x) at 1.5, 681 frames (1.53x, ideal 2x) at 2.5. Cause unknown (footprint straddling a 32-wide road? corner?): try a wider road in the spike.
+      Start layout confirmed: mill (9136,1944), bakehouse (9208,1768), first cottage (9312,1944) logged, ground under them varies by 0.0 (they level their footprint), no stuck at the old mill bank.
       (and `fast`); (d) hunger slowdown unchanged (`/luarules ind_dump` on a cottage, "max speed X of Y": 45.0 of 45.0 at hunger 0, 40.5 at hunger 1); (e) a slow-delivery report
       does not appear for ordinary walks. Untested: canals/rail (own types, same rule: add a grade). Decision pending: route folk along roads ourselves
       (own road graph + waypoints) only if (c) fails.
