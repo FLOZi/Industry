@@ -1247,6 +1247,20 @@ test("folk held up for a long time are reported, with how far they walked and ho
 	truthy(lines[1]:find("walked %d+ elmos in that") and lines[1]:find("hunger %d"), lines[1])
 end)
 
+test("someone who got nowhere has what is round them logged, a few times at most", function()
+	local step, _, _, _, _, w = snagged(false)
+	for _ = 1, 20000 do step() end
+	local ground, broken, asides = 0, 0, 0
+	for _, line in ipairs(w.log) do
+		if line:find("stuck: ground here", 1, true) then ground = ground + 1 end
+		if line:find("could not be found out", 1, true) then broken = broken + 1 end
+		if line:find("steps aside", 1, true) then asides = asides + 1 end
+	end
+	truthy(asides > 3, "they got nowhere " .. asides .. " times")
+	truthy(ground >= 1 and ground <= 3, ground .. " reports of the surroundings (one unit: three at most)")
+	eq(broken, 0, "and nothing the stub engine lacks broke it")
+end)
+
 test("nobody steps aside while all is well", function()
 	local w, State, yard = started({ capacity = 1 })
 	local asides, echo = 0, w.G.Spring.Echo

@@ -159,6 +159,34 @@ local function Yard(x, z)
 	return yard
 end
 
+-- To the infolog, for each cottage: where its folk start, whether the engine lets folk stand there, and
+-- whether it finds them a path to the yard. Not yet run in the engine, so nothing about it counts as
+-- verified (Spring.RequestPath's answer is only guessed at: its type is logged too).
+local function CheckStart(homes, yardX, yardZ)
+	for _, home in ipairs(homes) do
+		local ok, err = pcall(function()
+			local spots = State.classes.home.MoveInSpots(home.defName, home.xyz[1], home.xyz[3], home.facing, home.residentCount)
+			local firstSpot, lastSpot = spots[1], spots[#spots]
+			local walk = {}
+			for _, spot in ipairs(spots) do
+				local _, ny = Spring.GetGroundNormal(spot[1], spot[2])
+				walk[#walk + 1] = (Spring.TestMoveOrder(folkDefID, spot[1], Spring.GetGroundHeight(spot[1], spot[2]), spot[2]) and "walkable" or "NOT walkable")
+					.. string.format(" (slope %.0f)", math.deg(math.acos(math.min(ny or 1, 1))))
+			end
+			local path = "no Spring.RequestPath"
+			if Spring.RequestPath then
+				local p = Spring.RequestPath("folk", firstSpot[1], Spring.GetGroundHeight(firstSpot[1], firstSpot[2]), firstSpot[2],
+					yardX, Spring.GetGroundHeight(yardX, yardZ), yardZ)
+				local points = (type(p) == "table" or type(p) == "userdata") and p.GetPathWayPoints and p:GetPathWayPoints()
+				path = type(p) .. (type(points) == "table" and string.format(", %d waypoints, the last at (%.0f, %.0f)", #points, (points[#points] or {})[1] or -1, (points[#points] or {})[3] or -1) or "")
+			end
+			Spring.Echo(string.format("[industry] start check: cottage at (%.0f, %.0f) facing %d: folk start at (%.0f, %.0f) to (%.0f, %.0f), %s; path to the yard: %s",
+				home.xyz[1], home.xyz[3], home.facing or 0, firstSpot[1], firstSpot[2], lastSpot[1], lastSpot[2], table.concat(walk, ", "), path))
+		end)
+		if not ok then Spring.Echo("[industry] start check: failed: " .. tostring(err)) end
+	end
+end
+
 local function LayOutTown(x0, z0)
 	local yard = Yard(x0, z0)
 
@@ -172,7 +200,7 @@ local function LayOutTown(x0, z0)
 	Reserve("mill", x0 + TOWN.mill[1], z0 + TOWN.mill[2])
 	reserved[#reserved + 1] = { x0 + TOWN.field.gate[1] - TOWN.field.width, x0 + TOWN.field.gate[1], z0 + TOWN.field.gate[2], z0 + TOWN.field.gate[2] + TOWN.field.depth }
 
-	local residents = {}
+	local residents, homes = {}, {}
 	for _, offset in ipairs(TOWN.cottages) do
 		local wantX, wantZ = x0 + offset[1], z0 + offset[2]
 		local cx, cz, moved = CottageSpot("cottage", wantX, wantZ, offset[3], reserved, x0, z0)
@@ -183,6 +211,7 @@ local function LayOutTown(x0, z0)
 			Spring.Echo(string.format("[industry] start: the cottage meant for (%.0f, %.0f) is on ground the folk cannot walk on; it goes to (%.0f, %.0f), %d elmos off", wantX, wantZ, cx, cz, moved))
 		end
 		local home = Spawn("cottage", cx, cz, offset[3])
+		homes[#homes + 1] = home
 		reserved[#reserved + 1] = Footprint("cottage", home.xyz[1], home.xyz[3], offset[3])
 		FillStores(home)
 		home:ReceiveResource("bread", math.floor(home:Capacity("bread") * BREAD_SHARE))
@@ -195,6 +224,8 @@ local function LayOutTown(x0, z0)
 			if not worker.workplaceOid then residents[#residents + 1] = worker end
 		end
 	end
+
+	CheckStart(homes, x0, z0)
 
 	local mill = FillStores(Spawn("mill", x0 + TOWN.mill[1], z0 + TOWN.mill[2]))
 	local gx, gz = x0 + TOWN.field.gate[1], z0 + TOWN.field.gate[2]

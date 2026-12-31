@@ -185,6 +185,23 @@ test("a cottage meant for a hillside folk cannot climb goes to level ground, wit
 	end
 end)
 
+test("the infolog says, for each cottage, whether its folk can stand where they start", function()
+	local w = town()
+	local checks = 0
+	for _, line in ipairs(w.log) do
+		if line:find("start check: cottage", 1, true) then
+			checks = checks + 1
+			truthy(line:find("walkable", 1, true) and not line:find("NOT walkable", 1, true), line)
+		end
+		truthy(not line:find("start check: failed", 1, true), line)
+	end
+	eq(checks, 3)
+	local w2 = town(hill(1180)) -- (the hill is only steep, not unwalkable, to the stub: it still checks)
+	local told = 0
+	for _, line in ipairs(w2.log) do if line:find("start check: cottage", 1, true) then told = told + 1 end end
+	eq(told, 3)
+end)
+
 test("the field is formed (a rectangle, not a square), and nothing is owed to any building", function()
 	local w, State = town()
 	local gate = ofType(State, "postfield")[1]

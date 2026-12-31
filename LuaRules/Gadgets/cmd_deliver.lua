@@ -145,6 +145,103 @@ local ASIDE_NEAR = 10 -- near enough to it
 local ASIDE_DIST, ASIDE_MORE, ASIDE_MOST = 40, 16, 104 -- how far away it is: more at each try
 local ASIDE_ANGLES = { 90, -90, 135, -135, 180 } -- from the way they were going; the next one at each try
 
+-- WHAT IS AROUND SOMEONE WHO GOT NOWHERE. "Within 40 elmos: nothing" says only that no unit is that close; the
+-- jams in the infologs of 30 Dec had nothing else to go on (one at the east cottage, which proved to be on a
+-- hillside; two at the cottage by the yard and at the mill that are still unexplained). So, for the first
+-- few at each place (a 64-elmo square) and each unit, and only so many in a game, what is round them in the
+-- engine's own eyes: the ground in eight directions (. walkable, s too steep, x the engine refuses it for
+-- some other reason), what feature and building is near and how the buildings are turned, what the
+-- engine's move says of itself, and whether it can find a path from here to where they are going. Every
+-- engine call is one that may not be there, so all of it is guarded and a failure only shortens the report.
+local DUMPS_PER_PLACE, DUMPS_PER_UNIT, DUMPS_IN_ALL, PLACE_SIZE = 2, 3, 30, 64
+local dumped = { places = {}, units = {}, total = 0 }
+local DIRECTIONS = { { "N", 0, -1 }, { "NE", 1, -1 }, { "E", 1, 0 }, { "SE", 1, 1 }, { "S", 0, 1 }, { "SW", -1, 1 }, { "W", -1, 0 }, { "NW", -1, -1 } }
+local MAX_NORMAL_Y = math.cos(math.rad(17)) -- what folk climb (GameData/MoveDefs.lua)
+
+local function GroundSymbol(defID, x, z)
+	if x < 0 or z < 0 or x >= Game.mapSizeX or z >= Game.mapSizeZ then return "edge" end
+	local _, ny = Spring.GetGroundNormal(x, z)
+	if ny and ny < MAX_NORMAL_Y then return string.format("s%.0f", math.deg(math.acos(math.min(ny, 1)))) end
+	if Spring.TestMoveOrder and not Spring.TestMoveOrder(defID, x, GetGroundHeight(x, z), z) then return "x" end
+	return "."
+end
+
+local function Say(text) Spring.Echo("[industry]   stuck: " .. text) end
+
+local function StuckSurroundings(unitID, rec, x, z)
+	local defID = GetUnitDefID(unitID)
+	local ud = UnitDefs[defID]
+	local _, ny = Spring.GetGroundNormal(x, z)
+	local ring = {}
+	for _, d in ipairs(DIRECTIONS) do
+		local len = math.sqrt(d[2] * d[2] + d[3] * d[3])
+		ring[#ring + 1] = string.format("%s %s %s", d[1], GroundSymbol(defID, x + d[2] / len * 24, z + d[3] / len * 24), GroundSymbol(defID, x + d[2] / len * 56, z + d[3] / len * 56))
+	end
+	Say(string.format("ground here %s, normal y %.3f, height %.1f; ground 24 and 56 elmos off: %s", GroundSymbol(defID, x, z), ny or -1, GetGroundHeight(x, z), table.concat(ring, "; ")))
+
+	if GetFeaturesInCylinder then
+		local list = {}
+		for _, id in ipairs(GetFeaturesInCylinder(x, z, 80) or {}) do
+			local fd = FeatureDefs[Spring.GetFeatureDefID(id)]
+			local fx, _, fz = Spring.GetFeaturePosition(id)
+			list[#list + 1] = string.format("%s at (%.0f, %.0f)%s", fd and fd.name or "?", fx, fz, GetFeatureBlocking(id) and " blocking" or "")
+		end
+		Say("features within 80: " .. (#list > 0 and table.concat(list, ", ", 1, math.min(#list, 10)) or "none"))
+	end
+
+	local buildings = {}
+	for _, id in ipairs(GetUnitsInCylinder(x, z, 160) or {}) do
+		local bd = UnitDefs[GetUnitDefID(id)]
+		if id ~= unitID and bd and (bd.speed or 0) == 0 then
+			local bx, _, bz = GetUnitPosition(id)
+			local facing = Spring.GetUnitBuildFacing(id) or 0
+			local w, d = bd.xsize * 8, bd.zsize * 8
+			if facing % 2 == 1 then w, d = d, w end
+			buildings[#buildings + 1] = string.format("%s#%d at (%.0f, %.0f) facing %d, %dx%d elmos, so x %.0f-%.0f z %.0f-%.0f, yardmap %s, unit blocking %s",
+				bd.name, id, bx, bz, facing, w, d, bx - w / 2, bx + w / 2, bz - d / 2, bz + d / 2,
+				bd.yardmap and string.sub(tostring(bd.yardmap), 1, 1) .. "..." or "?",
+				Spring.GetUnitBlocking and tostring((Spring.GetUnitBlocking(id))) or "?")
+		end
+	end
+	Say("buildings within 160: " .. (#buildings > 0 and table.concat(buildings, "; ", 1, math.min(#buildings, 6)) or "none"))
+
+	local data = Spring.GetUnitMoveTypeData and Spring.GetUnitMoveTypeData(unitID)
+	if data then
+		local keys = {}
+		for k, v in pairs(data) do if type(v) ~= "table" then keys[#keys + 1] = k end end
+		table.sort(keys)
+		local parts = {}
+		for _, k in ipairs(keys) do parts[#parts + 1] = k .. "=" .. tostring(data[k]) end
+		Say("the engine's move data: " .. table.concat(parts, " "))
+	end
+	local vx, _, vz, speed = Spring.GetUnitVelocity(unitID)
+	Say(string.format("velocity (%.2f, %.2f), %.2f a frame; the unit's footprint %s x %s, move class %s",
+		vx or 0, vz or 0, speed or 0, tostring(ud and ud.xsize), tostring(ud and ud.zsize), tostring(ud and ud.moveDef and ud.moveDef.name or (ud and ud.moveDef))))
+
+	if Spring.RequestPath then
+		local moveDef = ud and ud.moveDef and (ud.moveDef.name or ud.moveDef.id) or "folk"
+		local path = Spring.RequestPath(moveDef, x, GetGroundHeight(x, z), z, rec.x, GetGroundHeight(rec.x, rec.z), rec.z)
+		local points
+		if type(path) == "table" or type(path) == "userdata" then
+			local get = path.GetPathWayPoints
+			if get then points = get(path) end
+		end
+		Say(string.format("path from here to the target: %s%s", type(path),
+			type(points) == "table" and string.format(", %d waypoints, the last at (%.0f, %.0f)", #points, (points[#points] or {})[1] or -1, (points[#points] or {})[3] or -1) or ""))
+	end
+end
+
+-- Rate limited: see above
+local function ReportSurroundings(unitID, rec, x, z)
+	local place = math.floor(x / PLACE_SIZE) .. "," .. math.floor(z / PLACE_SIZE)
+	if dumped.total >= DUMPS_IN_ALL or (dumped.places[place] or 0) >= DUMPS_PER_PLACE or (dumped.units[unitID] or 0) >= DUMPS_PER_UNIT then return end
+	dumped.total = dumped.total + 1
+	dumped.places[place] = (dumped.places[place] or 0) + 1
+	dumped.units[unitID] = (dumped.units[unitID] or 0) + 1
+	local ok, err = pcall(StuckSurroundings, unitID, rec, x, z)
+	if not ok then Say("(the rest could not be found out: " .. tostring(err) .. ")") end
+end
+
 local function StepAside(unitID, rec, x, z, frame)
 	local try = rec.asideTries or 0
 	rec.asideTries = try + 1
@@ -153,6 +250,7 @@ local function StepAside(unitID, rec, x, z, frame)
 	rec.hereX = nil
 	Spring.Echo(string.format("[industry] unit %d got nowhere at (%.0f, %.0f) on its way to (%.0f, %.0f), so it steps aside (try %d). Within 40 elmos: %s",
 		unitID, x, z, rec.x, rec.z, rec.asideTries, WhatIsNear(unitID, x, z, 40)))
+	ReportSurroundings(unitID, rec, x, z)
 	local ahead = math.atan2(rec.x - x, rec.z - z)
 	local dist = math.min(ASIDE_DIST + try * ASIDE_MORE, ASIDE_MOST)
 	for i = 0, #ASIDE_ANGLES - 1 do
