@@ -600,6 +600,37 @@ test("a building whose middle folk cannot stand on is gone to at its edge, at th
 	end
 end)
 
+test("a long, narrow building is gone to at its own edge, not at a square of its longer side, and standing there is arriving", function()
+	-- the cottage is 96 x 48 elmos; refused whole, as the shelter of 8 Jan (128 x 64) was: its ring was 44 off its short sides
+	local cx, cz = 1500, 1300
+	local function refused(x, z) return math.abs(x - cx) <= 48 and math.abs(z - cz) <= 24 end
+	local w, State, yard = started({ capacity = 1, testMoveOrder = function(_, x, y, z) return not refused(x, z) end })
+	local before = {}
+	State.ForEach(function(o) before[o.oid] = true end)
+	assert(w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.cottage.id, { cx, 0, cz, 0 }, {}), "yard refused the site")
+	local site
+	State.ForEach(function(o) if not before[o.oid] and o.type ~= "task" and o.unitID then site = site or o end end)
+	truthy(site, "a site")
+	local goals, asides, echo = {}, 0, w.G.Spring.Echo
+	w.G.Spring.Echo = function(text, ...)
+		if tostring(text):find("steps aside") then asides = asides + 1 end
+		return echo(text, ...)
+	end
+	w.StepUntil(function()
+		for _, u in pairs(w.units) do
+			local g = u.goal
+			if g and g.radius == 5 and math.abs(g.x - cx) <= 76 and math.abs(g.z - cz) <= 76 then goals[#goals + 1] = g end
+		end
+		return site.finished
+	end, 9000, "built")
+	truthy(#goals > 0, "sent to spots on its edge")
+	for _, g in ipairs(goals) do
+		local off = math.max(math.abs(g.x - cx) - 48, math.abs(g.z - cz) - 24)
+		truthy(off >= 11 and off <= 13, string.format("12 off the footprint, not off a square of 96: (%d, %d) is %d off", g.x, g.z, off))
+	end
+	eq(asides, 0, "nobody got nowhere while standing at it")
+end)
+
 test("producer: more workers make it faster, none make it stop", function()
 	local function flourAfter(workers, frames)
 		local w, State = started({ capacity = 2 })

@@ -54,19 +54,23 @@ local function Place(unitID)
 	local x, _, z = GetUnitPosition(unitID)
 	local defID = GetUnitDefID(unitID)
 	local ud = UnitDefs[defID]
-	if not ud then return x, z, 0 end
+	if not ud then return x, z, 0, 0, 0 end
 	local solid = solidParts[defID]
 	if solid == nil then
 		solid = ud.customParams and ud.customParams.solid and table.unserialize(ud.customParams.solid) or false
 		solidParts[defID] = solid
 	end
 	if not solid then
-		return x, z, math.max(ud.xsize or 0, ud.zsize or 0) * 4 -- xsize is in 8-elmo squares
+		-- (the 4th and 5th: the half-width in x and in z as it stands, for the spot on its edge: a 128x64 shelter is not 128 square)
+		local hx, hz = (ud.xsize or 0) * 4, (ud.zsize or 0) * 4
+		if Spring.GetUnitBuildFacing(unitID) % 2 == 1 then hx, hz = hz, hx end
+		return x, z, math.max(hx, hz) -- xsize is in 8-elmo squares
+			, hx, hz
 	end
 	-- its place is given for a building that faces south (0); 1 is east, 2 north, 3 west
 	local dx, dz = solid.x, solid.z
 	for _ = 1, Spring.GetUnitBuildFacing(unitID) do dx, dz = dz, -dx end
-	return x + dx, z + dz, solid.size / 2
+	return x + dx, z + dz, solid.size / 2, solid.size / 2, solid.size / 2
 end
 
 -- rec = {x, z, half}: the target's centre and half-width
@@ -83,8 +87,15 @@ end
 local STALL_FRAMES = 90
 local STALL_DIST = 8
 local GIVE_UP_DIST = 150 -- elmos from the target's edge
+local EDGE_GOAL_SLACK = 4 -- on top of the goal's radius (STOP_DIST)
 local function Arrived(rec, x, z)
 	if AtTarget(x, z, rec) then return true end
+	-- Standing on the spot it was sent to (an edge goal: see EdgeGoal) is arriving, however the target's own
+	-- box is drawn: the unit of 8 Jan stood on its goal 20.2 from a 20 elmo test and "got nowhere" (hypothesis: that was why)
+	if rec.edgeX and rec.goalX == rec.edgeX and rec.goalZ == rec.edgeZ
+		and (x - rec.edgeX) ^ 2 + (z - rec.edgeZ) ^ 2 <= (STOP_DIST + EDGE_GOAL_SLACK) ^ 2 then
+		return true
+	end
 	local frame = Spring.GetGameFrame()
 	if not rec.winFrame then
 		rec.winX, rec.winZ, rec.winFrame = x, z, frame
@@ -303,15 +314,25 @@ local function EdgeGoal(unitID, rec, x, z)
 	rec.edgeChecked = true
 	local defID = GetUnitDefID(unitID)
 	if CanStand(defID, rec.x, rec.z) then return nil end
-	local reach = rec.half + EDGE_OFF
+	-- the footprint as it is (a rectangle: x 8592-8720 z 2400-2464 for the shelter), not a square of its longer side, which put
+	-- the ring 44 elmos off its short sides and its corners 76 off the middle both ways
+	local hx, hz = rec.half, rec.half
+	local tid = rec.targetOid and GG.State.UnitOf(rec.targetOid)
+	if tid and ValidUnitID(tid) then
+		local _, _, _, px, pz = Place(tid)
+		if px and pz and px > 0 and pz > 0 and math.max(px, pz) == rec.half then hx, hz = px, pz end
+	end
+	local reachX, reachZ = hx + EDGE_OFF, hz + EDGE_OFF
 	local best, bestD
 	local function try(px, pz)
 		local d = (px - x) ^ 2 + (pz - z) ^ 2
 		if (not bestD or d < bestD) and CanStand(defID, px, pz) then best, bestD = { px, pz }, d end
 	end
-	for t = -reach, reach, EDGE_STEP do
-		try(rec.x + t, rec.z - reach); try(rec.x + t, rec.z + reach)
-		try(rec.x - reach, rec.z + t); try(rec.x + reach, rec.z + t)
+	for t = -reachX, reachX, EDGE_STEP do
+		try(rec.x + t, rec.z - reachZ); try(rec.x + t, rec.z + reachZ)
+	end
+	for t = -reachZ, reachZ, EDGE_STEP do
+		try(rec.x - reachX, rec.z + t); try(rec.x + reachX, rec.z + t)
 	end
 	if best then rec.edgeX, rec.edgeZ = best[1], best[2] end
 	return rec.edgeX, rec.edgeZ

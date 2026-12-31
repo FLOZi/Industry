@@ -35,6 +35,9 @@ Jams ("got nowhere") and slow deliveries, 31 Dec (read from three infologs; none
       A building the player places on a slope is not covered: it is flattened too (same hypothesis), with banks round it.
 - [ ] Still unexplained: folk by the first cottage (9195-9215, 1696-1724). Their
       `[industry]   stuck:` lines (ground, features, buildings, move data, path) say what is there; `start check:` lines say whether each cottage's folk can walk to the yard.
+- [ ] A long, narrow building (the woodmans shelter, 128 x 64, f=21875) was gone to at a square ring of its longer side: the goal (8732, 2356) was 44 off its
+      short side, and the unit that stood on it (5 off) was 20.2 from the square arrival test (limit 20), so it "got nowhere". HYPOTHESIS from the code and log numbers:
+      `cmd_deliver.lua` now rings the real rectangle (12 off) and counts standing on the edge goal as arrived. Look for no `got nowhere` at a building's edge, and a `stuck:` goal ~12 off.
 - "slow delivery" counted as slow any trip over 2400 frames; the starving walk at 0.7 (12.6 of 18 elmos a second), so long hauls qualified. It now only reports folk who were not walking.
 
 Worker allocation (Phase 7; the buttons crashed on first try, fixed in `fb17a10`):
