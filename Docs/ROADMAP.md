@@ -165,11 +165,12 @@ Cottages with options (`building_looks.lua`, `Scripts/Options.lua`):
 - [ ] Cottages are one square deeper (6 x 4). About one in three has a lean-to along the back; it goes up with the rest, can be clicked on,
       and folk do not walk through it, or through porches. The placement preview shows the lean-to and porch, whichever comes
 - [ ] The new town's three cottages still have room round them
-- [ ] Weavers' cottages (`weavers_cottages`): in the yard's build menu, with a picture; 33 bricks and 22 timber, ten residents. Five stages:
+- [x] Weavers' cottages (`weavers_cottages`): in the yard's build menu, with a picture; 33 bricks and 22 timber, ten residents. Five stages:
       ground floor, upper floor, gables and timbers, slates, and the rest
 - [ ] Three of its pots smoke, one on each stack, while there is a fire. It burns two bundles while a cottage burns one (`fires`)
 - [ ] One housekeeper keeps ten folk in bread and firewood: HYPOTHESIS. If not, let a home have more housekeepers
-- [ ] No shader errors in the infolog (search for `CUS GL4` and `cus_gl4`), and units, trees and shadows all look as they did
+- [x] No Lua or shader errors in the infolog (31 Dec), and cottages with a lean-to look right
+- [ ] Units, trees and shadows all look as they did before the shader was changed
 - [ ] Cottages and the bakehouse lean, sag and vary in colour a little, and are the same after a load. Shadows go with them. Too much or
       too little? (`stonebuilding` in `LuaRules/Configs/cus_defs.lua`)
 - [ ] One being built does not jump or change colour as it goes up, or when it is finished
