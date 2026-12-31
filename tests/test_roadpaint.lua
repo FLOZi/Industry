@@ -548,6 +548,79 @@ test("detour straight: the road runs along AB, no dog-leg, the ideal is the full
 	for _, t in pairs(Cells(w)) do eq(t, 0, "road not restored") end
 end)
 
+-- the cross-section options (16-elmo cells, as on Moro)
+local function ShoulderRun(cmd)
+	local w = H.New()
+	w.Start()
+	Walker(w)
+	w.terrainCell = 16
+	w.G.GG.Roads.Paint.DetectCell(2048, 2048)
+	w.replies = {}
+	w.callAll("RecvLuaMsg", "industry_road " .. cmd, 0)
+	local first = table.concat(w.replies, "\n")
+	local count = {}
+	for _, t in pairs(Cells(w)) do count[t] = (count[t] or 0) + 1 end
+	local speed = w.terrainSpeeds[202] and w.terrainSpeeds[202][2]
+	local speed203 = w.terrainSpeeds[203] and w.terrainSpeeds[203][2]
+	w.Step(460)
+	local n = 0
+	while n < 6000 and not table.concat(w.replies, "\n"):find("detour verdict") do w.Step(10) n = n + 10 end
+	return w, table.concat(w.replies, "\n"), count, first, speed, speed203
+end
+
+test("detour shoulder: core and shoulder painted, 0.72 in the engine, the replies say 'with 16 shoulders at 1.8x', all restored", function()
+	local w, text, count, first, speed = ShoulderRun("detour straight fast width=96 shoulder 1000 2000 1600 2000")
+	truthy(count[201] and count[202] and count[201] > count[202] / 2, "core " .. tostring(count[201]) .. " shoulder " .. tostring(count[202]))
+	truthy(first:find("road 96 wide", 1, true) or first:find("width 96 with 16 shoulders at 1.8x", 1, true), first)
+	truthy(text:find("with 16 shoulders at 1.8x", 1, true), text)
+	truthy(first:find("Cross-section", 1, true), first)
+	truthy(math.abs(speed - 0.72) < 1e-9, "engine speed " .. tostring(speed))
+	truthy(text:find("crown: folk centre on the CORE", 1, true), text)
+	truthy(text:find("the ideal is the CORE grade", 1, true) and text:find("of ideal 2%.50x"), text)
+	truthy(text:find("road coverage over", 1, true))
+	for _, t in pairs(Cells(w)) do eq(t, 0, "road not restored") end
+	truthy(math.abs(w.terrainSpeeds[202][2] - 0.72) < 1e-9, "the shoulder speed is back at the default")
+end)
+
+test("detour shoulder=R and shoulderw=N: the ratio and the width are used; the ratio is back at the default afterwards", function()
+	local w, text, count, first, speed = ShoulderRun("detour straight fast width=96 shoulder=1.4 shoulderw=32 1000 2000 1600 2000")
+	truthy(math.abs(speed - 0.56) < 1e-9, "1.4 / 2.5 = 0.56, got " .. tostring(speed))
+	truthy(text:find("with 32 shoulders at 1.4x", 1, true), text)
+	truthy(count[201] and count[202], "both painted")
+	truthy(math.abs(w.terrainSpeeds[202][2] - 0.72) < 1e-9, "default again")
+	for _, t in pairs(Cells(w)) do eq(t, 0) end
+	-- the track's shoulder (203): default 1.25 -> 0.5
+	local _, t2, c2, f2, _, s203 = ShoulderRun("detour straight width=48 shoulder 1000 2000 1600 2000")
+	truthy(c2[200] and c2[203], "track core and its shoulder")
+	truthy(math.abs(s203 - 0.5) < 1e-9, "203 at 0.5, got " .. tostring(s203))
+	truthy(t2:find("with 16 shoulders at 1.25x", 1, true), t2)
+end)
+
+test("detour shoulder: a road too narrow for a core says so and is all core", function()
+	local w, text, count, first = ShoulderRun("detour straight fast width=40 shoulder 1000 2000 1600 2000")
+	truthy(first:find("SHOULDER NOT USED", 1, true), first)
+	truthy(count[201] and not count[202], "all core")
+	truthy(not text:find("with 16 shoulders", 1, true) and not text:find("crown:", 1, true), text)
+end)
+
+test("detour shoulder: bad values are refused with the usage, nothing painted, nothing changed", function()
+	for _, cmd in ipairs({ "detour fast shoulder=x", "detour fast shoulder=1", "detour fast shoulder=2.5", "detour fast shoulder=3", "detour fast shoulder=0.5",
+		"detour shoulder=1.5", "detour shoulder=1.6", "detour fast shoulderw=4", "detour fast shoulderw=60", "detour fast shoulder shoulderw=x" }) do
+		local w, base = Run(cmd)
+		local text = table.concat(w.replies, "\n")
+		truthy(text:find("usage: ind_road_detour", 1, true) and text:find("shoulder", 1, true), cmd .. ": " .. text)
+		for _, t in pairs(Cells(w)) do eq(t, 0, cmd .. " painted") end
+		truthy(math.abs(w.terrainSpeeds[202][2] - 0.72) < 1e-9 and math.abs(w.terrainSpeeds[203][2] - 0.5) < 1e-9, cmd .. ": speeds untouched")
+		eq(Fresh(w, base), 0, cmd .. ": no folk")
+	end
+end)
+
+test("detour without shoulder: no shoulder text, no shoulder cells (the old behaviour)", function()
+	local w, text, count = ShoulderRun("detour straight fast width=96 1000 2000 1600 2000")
+	truthy(count[201] and not count[202], "core only")
+	truthy(not text:find("shoulders at", 1, true) and not text:find("crown:", 1, true), text)
+end)
+
 test("detour fp=N: the test folk is folk_test_fpN, footprint half-width in the reply; the real folk is not touched", function()
 	local w, base = Run("detour fp=2 1000 2000 1600 2000")
 	local first = table.concat(w.replies, "\n")

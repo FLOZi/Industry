@@ -110,10 +110,11 @@ end
 -- The rule: the core is never narrower than one typemap cell, so there are shoulders only if
 -- width - 2 x shoulderw >= one cell (with 16-elmo cells and a 16 shoulder: width >= 48 = three cells); a narrower road
 -- is all core (no shoulder), and the caller is told.
-function RoadPaint.ShoulderWidth(width, shoulderw)
+function RoadPaint.ShoulderWidth(width, shoulderw, step)
+	step = step or RoadPaint.ROAD_STEP -- (another gadget's copy of this module has not detected the cell: P.Step() says it)
 	if not shoulderw or shoulderw <= 0 then return nil, "no shoulder asked" end
-	if (width or 0) - 2 * shoulderw < RoadPaint.ROAD_STEP then
-		return nil, string.format("width %s is too narrow for 2 x %s shoulders and a core of at least one %d-elmo cell: all core", tostring(width), tostring(shoulderw), RoadPaint.ROAD_STEP)
+	if (width or 0) - 2 * shoulderw < step then
+		return nil, string.format("width %s is too narrow for 2 x %s shoulders and a core of at least one %d-elmo cell: all core", tostring(width), tostring(shoulderw), step)
 	end
 	return shoulderw
 end
@@ -483,6 +484,7 @@ function RoadPaint.New(api)
 	end
 
 	function P.Count() return count end
+	function P.Step() return RoadPaint.ROAD_STEP end -- the typemap cell this painter works in (DetectCell sets it)
 
 	-- The engine's typemap is engine-side state: a process restart (the engine's own save loaded) puts it back to the
 	-- map's, while this Lua state (what is painted, the roads) may live on. Reapply paints every held square as it

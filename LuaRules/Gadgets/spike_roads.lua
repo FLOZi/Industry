@@ -25,7 +25,7 @@ end
 --   /luarules ind_road_race [x1 z1 x2 z2]     two folk walk the same distance, one along a strip, one beside
 --   /luarules ind_road_midwalk [along|across] [x1 z1 x2 z2]   a strip is painted in front of a folk
 --                                             already walking, against a control folk
---   /luarules ind_road_detour [ratio=1.25] [fast] [norm] [width=32] [fp=N] [straight] [x z | x1 z1 x2 z2]
+--   /luarules ind_road_detour [ratio=1.25] [fast] [norm] [width=32] [fp=N] [straight] [shoulder[=R]] [shoulderw=N] [x z | x1 z1 x2 z2]
 --                                             does the pathfinder prefer a quicker road that is
 --                                             longer? A -> B ordered over a dog-leg road A-C-B (ratio x as long), then again with no road
 --                                             (fast: type 201, 2.5 x). Its first line names the pathfinder and the anchor state.
@@ -34,6 +34,11 @@ end
 --                                             fp=N: the test folk is folk_test_fp<N> (Units/SpikeFolk.lua, footprintX/Z = N, N = 1..3; the
 --                                               real folk's own footprint is 1: fp=1 is a control). There is no per-unit footprint setter in Lua.
 --                                             straight: the road runs straight along AB (no dog-leg: separates cornering from the rest)
+--                                             shoulder / shoulder=R: a CROSS-SECTION: the outer cells of the band get a slower grade (type 202 for
+--                                               fast, 203 for the track) so the pathfinder prefers the centreline. R = the shoulder's speed ratio to bare
+--                                               ground, 1 < R < the road's own (default 1.8 for fast, 1.25 for the track). Put back to the default after the run.
+--                                             shoulderw=N: the shoulder's width in elmos, 8..48, default 16 (one typemap cell). With shoulder only if
+--                                               width - 2 x N is at least one cell (48 for 16-elmo cells); a narrower road is all core, and says so.
 --                                             The verdict lines give "gain Gx of ideal Ix" and the share of samples fully on / straddling / off the road.
 --   /luarules ind_road_anchor [on|off]        the heuristic anchor (below); no argument: report it
 --
@@ -69,6 +74,8 @@ local LEG = 600         -- elmos: the detour experiment's straight line A -> B
 local SAMPLE = 15       -- frames between the detour folk's position samples
 local NEAR_C = 40       -- elmos from the dog-leg's corner: it followed the road
 local ROAD_WIDTH = 32   -- elmos (two 16-elmo cells): the default of `width=`
+local SHOULDER_W = 16   -- elmos: the default of `shoulderw=` (one typemap cell on each side)
+local SHOULDER_W_MAX = 48
 local FP_MAX = 3        -- the largest `fp=` (folk_test_fp1 .. 3, Units/SpikeFolk.lua)
 local Paint             -- the RoadPaint object: world_roads.lua's (GG.Roads.Paint), or our own if that gadget is not there
 local ownPaint = false  -- ... which then is ours to restore at Shutdown
@@ -151,6 +158,26 @@ local function AnchorSpeed() return RoadPaint.SPEEDS[RoadPaint.ROAD_TYPE_FAST] e
 -- not 1.0, and the grades are at ratio / FASTEST.
 local function Normalised() return GG.Roads and GG.Roads.Normalised and true or false end
 local function GroundMod() return Normalised() and GG.Roads.GroundSpeed or 1 end
+
+-- The grades table that world_roads.lua (and so its heal) reads: VFS.Include does not share tables between gadgets, so a
+-- shoulder's ratio is changed in THAT one (GG.Roads.Grades); in the legacy world it is our own.
+local function WorldGrades() return GG.Roads and GG.Roads.Grades or RoadPaint.GRADES end
+
+-- Set the speed ratio of the shoulder of core type `coreType` (nil: back to the default), in the grades table and in the engine
+-- (normalised world: ratio / FASTEST; legacy: the raw ratio). Returns true, or false and the reason.
+local function SetShoulderRatio(coreType, ratio)
+	local G = WorldGrades()
+	local grade = G.SHOULDER_OF[coreType]
+	if not grade then return false, "no shoulder grade for type " .. tostring(coreType) end
+	local ok, why = G.SetRatio(grade.name, ratio or G.DEFAULT_RATIO[grade.name])
+	if not ok then return false, why end
+	local speed = Normalised() and G.Speed(grade.ratio) or grade.ratio
+	if Spring.SetTerrainTypeData then Spring.SetTerrainTypeData(grade.type, speed, speed, speed, speed) end
+	return true, grade
+end
+
+-- the typemap cell of the painter in use (this file's own RoadPaint copy never ran DetectCell)
+local function CellStep() return Paint and Paint.Step and Paint.Step() or RoadPaint.ROAD_STEP end
 
 local function AnchorState()
 	local a = Paint and Paint.GetAnchor()
@@ -492,6 +519,7 @@ end
 
 local function Finish(e)
 	NormOff(e)
+	if e.shoulder then SetShoulderRatio(e.roadType, nil) end -- the shoulder's ratio back to its default
 	for _, f in ipairs(e.folk) do
 		if f.id and Spring.ValidUnitID(f.id) then Spring.DestroyUnit(f.id, false, true) end
 	end
@@ -515,6 +543,7 @@ local function DetourSpawn(e)
 	if not f then return false end
 	f.samples, f.maxSide, f.maxFromAB, f.maxFromPath, f.minToC = 0, 0, 0, 0, math.huge
 	f.onRoad, f.straddle, f.offRoad, f.centreOn, f.unknown = 0, 0, 0, 0, 0 -- the road coverage samples (DetourSample)
+	f.centreCore, f.centreShoulder = 0, 0 -- ... of which the centre was on the core / on the shoulder (centreOn counts both)
 	e.maxSpeed = e.maxSpeed or SpeedOf(f)
 	if e.norm and e.maxSpeed and Spring.SetGroundMoveTypeData then
 		local k = e.roadSpeed
@@ -533,7 +562,8 @@ local SETTLE = 450
 local function DetourPhaseStart(e, phase)
 	e.phase, e.phaseStart = phase, Spring.GetGameFrame()
 	if phase == "road" then
-		e.roadId, e.squares = Paint.AddRoad(e.straight and { e.a, e.b } or { e.a, e.geom.c, e.b }, e.width, e.roadType)
+		local shoulder = e.shoulder and { type = e.shoulder.type, width = e.shoulder.w } or nil
+		e.roadId, e.squares, e.shoulderSquares, e.shoulderWhy = Paint.AddRoad(e.straight and { e.a, e.b } or { e.a, e.geom.c, e.b }, e.width, e.roadType, shoulder)
 	end
 	e.cur = nil
 	e.settleUntil = Spring.GetGameFrame() + SETTLE
@@ -556,12 +586,20 @@ local function DetourSample(e, f)
 	local on, total = 0, 0
 	for _, d in ipairs({ { 0, 0 }, { -half, -half }, { half, -half }, { -half, half }, { half, half } }) do
 		local t = Paint.ReadType(x + d[1], z + d[2])
+		local isShoulder = e.shoulder and t == e.shoulder.type
 		total = total + 1
-		if t == e.roadType then on = on + 1 end
+		if t == e.roadType or isShoulder then on = on + 1 end -- core and shoulder are both "road"
 		if type(t) ~= "number" then f.unknown = f.unknown + 1 end
-		if d[1] == 0 and t == e.roadType then f.centreOn = f.centreOn + 1 end
+		if d[1] == 0 and t == e.roadType then f.centreOn = f.centreOn + 1; f.centreCore = f.centreCore + 1 end
+		if d[1] == 0 and isShoulder then f.centreOn = f.centreOn + 1; f.centreShoulder = f.centreShoulder + 1 end
 	end
 	if on == total then f.onRoad = f.onRoad + 1 elseif on > 0 then f.straddle = f.straddle + 1 else f.offRoad = f.offRoad + 1 end
+end
+
+-- " with 16 shoulders at 1.8x" for the replies ("" if the road has none)
+local function RoadText(e)
+	if not (e.shoulder and e.shoulderSquares and e.shoulderSquares > 0) then return "" end
+	return string.format(" with %d shoulders at %.3gx", e.shoulder.w, e.shoulder.ratio)
 end
 
 local function TickDetour(e, frame)
@@ -626,13 +664,17 @@ local function TickDetour(e, frame)
 	local ideal = g.len / (roadLen / sp)
 	local gain = (r.arrived and c.arrived and r.arrived > 0) and (c.arrived / r.arrived) or nil
 	local frac = function(n) return r.samples > 0 and n / r.samples * 100 or 0 end
-	Reply(e.playerID, string.format("  gain %s of ideal %.2fx (%s road %d wide, %s, folk %s footprint %s; realised/ideal %s; mean speed along the road %s of the nominal %.2f)",
-		gain and string.format("%.2fx", gain) or "?", ideal, e.straight and "straight" or "dog-leg", e.width, e.roadType == RoadPaint.ROAD_TYPE and "1.5x" or "2.5x",
+	Reply(e.playerID, string.format("  gain %s of ideal %.2fx (%s road %d wide%s, %s, folk %s footprint %s; realised/ideal %s; mean speed along the road %s of the nominal %.2f; the ideal is the CORE grade)",
+		gain and string.format("%.2fx", gain) or "?", ideal, e.straight and "straight" or "dog-leg", e.width, RoadText(e), e.roadType == RoadPaint.ROAD_TYPE and "1.5x" or "2.5x",
 		e.folkDef or FOLK, e.fp and (e.fp .. "") or "default",
 		gain and string.format("%.2f", gain / ideal) or "?",
 		(r.arrived and c.arrived and r.arrived > 0) and string.format("%.2f", (roadLen / r.arrived) / (g.len / c.arrived)) or "?", sp))
 	Reply(e.playerID, string.format("  road coverage over %d samples: %.0f%% fully on the road, %.0f%% straddling its edge, %.0f%% off it (centre on the road %.0f%%; footprint half-width %d elmos%s)",
 		r.samples, frac(r.onRoad), frac(r.straddle), frac(r.offRoad), frac(r.centreOn), e.half or 8, r.unknown > 0 and (", " .. r.unknown .. " unreadable reads") or ""))
+	if e.shoulder and e.shoulderSquares and e.shoulderSquares > 0 then
+		Reply(e.playerID, string.format("  crown: folk centre on the CORE %.0f%%, on the SHOULDER %.0f%%, off the road %.0f%% of %d samples; max drift from the AB line %.0f elmos (half the width %.0f; no shoulder: about half the width)",
+			frac(r.centreCore), frac(r.centreShoulder), 100 - frac(r.centreOn), r.samples, r.maxFromAB, e.width / 2))
+	end
 	local text = {
 		followed = "FOLLOWED THE ROAD (the pathfinder prefers faster ground)",
 		straight = "WENT STRAIGHT (pathfinder ignores the speed bonus: roads only make walking faster, they do not attract folk; we would have to route folk along roads ourselves with waypoints)",
@@ -756,19 +798,35 @@ end
 commands.detour = function(playerID, words)
 	if #active > 0 then return Reply(playerID, "an experiment is still running") end
 	local n, ratio, fast, norm, straight, width, fp = {}, 1.25, false, false, false, ROAD_WIDTH, nil
-	local usage = "usage: ind_road_detour [ratio=1.25 (1 < ratio <= 3)] [fast] [norm] [width=32 (16..128)] [fp=N (1.." .. FP_MAX .. ")] [straight] [x z | x1 z1 x2 z2]"
+	local shoulder, shoulderRatio, shoulderw = false, nil, nil
+	local usage = "usage: ind_road_detour [ratio=1.25 (1 < ratio <= 3)] [fast] [norm] [width=32 (16..128)] [fp=N (1.." .. FP_MAX .. ")] [straight] [shoulder[=R] (1 < R < the road's own ratio; default 1.8 fast, 1.25 track)] [shoulderw=N (8.." .. SHOULDER_W_MAX .. ", default " .. SHOULDER_W .. ")] [x z | x1 z1 x2 z2]"
 	for i, w in ipairs(words) do
 		if w == "fast" then fast = true end
 		if w == "norm" then norm = true end
 		if w == "straight" then straight = true end
+		if w == "shoulder" then shoulder = true end
+		local sr, sw = w:match("^shoulder=(.*)$"), w:match("^shoulderw=(.*)$")
+		if sr then shoulder, shoulderRatio = true, tonumber(sr) or 0 end
+		if sw then shoulder, shoulderw = true, tonumber(sw) or 0 end
 		local r = w:match("^ratio=([%d%.]+)$") or (words[i - 1] == "ratio" and w)
 		local wd, f = w:match("^width=(.*)$"), w:match("^fp=(.*)$")
-		if wd then width = tonumber(wd) or 0
+		if sr or sw then -- (done above)
+		elseif wd then width = tonumber(wd) or 0
 		elseif f then fp = tonumber(f) or 0
 		elseif r then ratio = tonumber(r) or ratio
 		elseif tonumber(w) and words[i - 1] ~= "ratio" then n[#n + 1] = tonumber(w) end
 	end
 	if ratio <= 1 or ratio > 3 or width < 16 or width > 128 or (fp and (fp < 1 or fp > FP_MAX or fp ~= math.floor(fp))) then return Reply(playerID, usage) end
+	local shoulderGrade
+	if shoulder then
+		local G = WorldGrades()
+		shoulderGrade = G.SHOULDER_OF[fast and RoadPaint.ROAD_TYPE_FAST or RoadPaint.ROAD_TYPE]
+		local core = G.BY_NAME[shoulderGrade.shoulderOf].ratio
+		if shoulderRatio and (shoulderRatio ~= shoulderRatio or shoulderRatio <= 1 or shoulderRatio >= core) then
+			return Reply(playerID, string.format("shoulder=%s: the shoulder's ratio must be above 1 and below the road's own %.2f. %s", tostring(shoulderRatio), core, usage))
+		end
+		if shoulderw and (shoulderw < 8 or shoulderw > SHOULDER_W_MAX or shoulderw ~= shoulderw) then return Reply(playerID, usage) end
+	end
 	local folkDef, half = nil, nil
 	if fp then
 		folkDef = "folk_test_fp" .. fp
@@ -782,6 +840,19 @@ commands.detour = function(playerID, words)
 		straight = straight, width = width, fp = fp, folkDef = folkDef, half = half }
 	e.roadType = fast and RoadPaint.ROAD_TYPE_FAST or RoadPaint.ROAD_TYPE
 	e.roadSpeed = RoadPaint.SPEEDS[e.roadType]
+	local shoulderNote = ""
+	if shoulder then
+		local ok, grade = SetShoulderRatio(e.roadType, shoulderRatio)
+		if not ok then return Reply(playerID, "shoulder: " .. tostring(grade) .. ". " .. usage) end
+		e.shoulder = { type = grade.type, ratio = grade.ratio, w = shoulderw or SHOULDER_W }
+		if RoadPaint.ShoulderWidth(width, e.shoulder.w, CellStep()) then
+			shoulderNote = string.format(" Cross-section: core type %d, shoulders %d elmos wide type %d at %.3gx bare ground (engine speed %.3f).",
+				e.roadType, e.shoulder.w, grade.type, grade.ratio, Normalised() and WorldGrades().Speed(grade.ratio) or grade.ratio)
+		else
+			shoulderNote = string.format(" SHOULDER NOT USED: width %d is too narrow for 2 x %d shoulders and a core of at least one %d-elmo cell (width >= %d): all core.",
+				width, e.shoulder.w, CellStep(), 2 * e.shoulder.w + CellStep())
+		end
+	end
 	local normNote = ""
 	if norm and Normalised() then
 		Reply(playerID, string.format("detour: the world is already normalised by world_roads.lua (bare ground %.3f, road %d at %.3f, no speed above 1.0), so `norm` is not needed and is ignored",
@@ -798,18 +869,20 @@ commands.detour = function(playerID, words)
 		local s = 1 / e.roadSpeed
 		Spring.SetTerrainTypeData(ground, s, s, s, s)
 		Spring.SetTerrainTypeData(e.roadType, 1, 1, 1, 1)
+		if e.shoulder then local sh = e.shoulder.ratio / e.roadSpeed; Spring.SetTerrainTypeData(e.shoulder.type, sh, sh, sh, sh) end
 		e.norm = { ground = ground, orig = (type(orig[1]) == "number") and orig or nil }
 		normNote = string.format(" NORM: ground type %d (was %s) set to %.3f, road type %d set to 1.0, test folk x%.2f; ground at A/C/B is %s/%s/%s.",
 			ground, orig[1] and string.format("%.2f", orig[1]) or "unknown", s, e.roadType, e.roadSpeed, tostring(ground), tostring(gc), tostring(gb))
 	end
 	if not DetourPhaseStart(e, "road") then
 		NormOff(e)
+		if e.shoulder then SetShoulderRatio(e.roadType, nil) end
 		if e.roadId then Paint.RemoveRoad(e.roadId) end
 		return Reply(playerID, "could not create the folk")
 	end
-	Reply(playerID, string.format("detour: ratio %.2f, pathfinder %s, anchor %s, road type %d (speed %s); AB %.0f elmos, dog-leg via C (%.0f, %.0f) %.0f elmos long, offset %.0f; road of %d squares (width %d) painted %s; folk %s (footprint half-width %d) ordered A -> B. Then the same with no road. %s",
-		ratio, PathfinderText(), AnchorState(), e.roadType, tostring(e.roadSpeed), e.geom.len, e.geom.c[1], e.geom.c[2], e.geom.path, e.geom.h, e.squares, e.width,
-		straight and "STRAIGHT A-B (no dog-leg; C is only used to pick flat ground)" or "A-C-B", folkDef or FOLK, half, note or ""))
+	Reply(playerID, string.format("detour: ratio %.2f, pathfinder %s, anchor %s, road type %d (speed %s); AB %.0f elmos, dog-leg via C (%.0f, %.0f) %.0f elmos long, offset %.0f; road of %d squares (width %d%s) painted %s; folk %s (footprint half-width %d) ordered A -> B. Then the same with no road. %s%s",
+		ratio, PathfinderText(), AnchorState(), e.roadType, tostring(e.roadSpeed), e.geom.len, e.geom.c[1], e.geom.c[2], e.geom.path, e.geom.h, e.squares, e.width, RoadText(e),
+		straight and "STRAIGHT A-B (no dog-leg; C is only used to pick flat ground)" or "A-C-B", folkDef or FOLK, half, note or "", shoulderNote))
 	if norm then Reply(playerID, "detour:" .. normNote) end
 	Reply(playerID, string.format("detour: folk spawn %d frames after each change of the road (the pathfinders catch up with a typemap change over the next frames)", SETTLE))
 	active[#active + 1] = e
