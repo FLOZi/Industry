@@ -94,11 +94,11 @@ The windmill is pushed round into the wind by one of its folk:
 - [x] Their feet do not slide, sink or float (it is level under the tail; on a steep slope look at the very ends of the arc),
       and the legs stop with the tail. Too fast or too slow? (`TURN_SPEED` in `Scripts/Post_Mill.lua`: both go by it)
 - [x] Done, they are let go where they stand and walk back to the mill: not stuck, not jumping, no steps on the spot
-- [ ] The other goes on working, and the sails turn as before. With both out fetching, or none, the mill waits
-- [ ] Nobody gets stuck on the way to the tail or behind the steps
+- [x] The other goes on working, and the sails turn as before. With both out fetching, or none, the mill waits
+- [x] Nobody gets stuck on the way to the tail or behind the steps
 - [x] Removing the mill in the middle of a push leaves them alive and on the ground
 - [x] Save and load in the middle of a push: they are beside the tail and go on with it. Other mills are turned at once
-- [ ] The saw pit is as it was
+- [x] The saw pit is as it was
 
 The game's own trees:
 - [x] At the start every tree on the map is one of ours (the infolog says how many were replaced), leaves cut out, not black or
@@ -107,10 +107,10 @@ The game's own trees:
       `LuaRules/Includes/trees.lua`)
 - [x] It runs as fast as before with the whole map in view: ours are some 550 to 800 triangles full grown. (Fine
       on Moro River, its 1700 pines replaced as well)
-- [ ] In a coppice: a felled trunk while logs are fetched, a sapling by the stump, then two older stages, then full
+- [x] In a coppice: a felled trunk while logs are fetched, a sapling by the stump, then two older stages, then full
       grown. It does not change shade or jump about on the way (`/luarules ind_trees grow` hurries them)
-- [ ] After loading our own save, an engine save, and one from before this, the trees are ours and as they were
-- [ ] Folk walk between them without being caught
+- [x] After loading our own save, an engine save, and one from before this, the trees are ours and as they were
+- [x] Folk walk between them without being caught
 
 Composite sites (Phase 7). The windmill's only part, the Waterwheel, is disabled (not returned by
 `Units/Production.lua`) while the user is satisfied with composites; anything below that needs a part
