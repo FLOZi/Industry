@@ -93,7 +93,7 @@ function H.New(opts)
 		-- (opts.fuel: homes and the bakehouse need a fire)
 		{ name = "bakehouse", xsize = 10, zsize = 6, buildTime = opts.buildTime or 5, customParams = { object = "producer", costs = "{bricks=4}",
 			maxworkers = opts.fuel and "3" or nil, fuellasts = opts.fuel and "2" or nil,
-			stores = opts.fuel and "{flour=6,bread=6,firewood=4}" or "{flour=6,bread=6}", recipe = "{inputs={flour=1},output='bread',amount=2,work=6}" } },
+			stores = opts.fuel and ("{flour=6,bread=6,firewood=" .. (opts.bakehouseFirewood or 4) .. "}") or "{flour=6,bread=6}", recipe = "{inputs={flour=1},output='bread',amount=2,work=6}" } },
 		{ name = "field_4", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "field", costs = "{bricks=4}", stores = "{wheat=16}" } },
 		{ name = "warehouse", xsize = 5, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "warehouse", costs = "{bricks=4}",
 			stores = "{bricks=100,timber=100,logs=100,wheat=100,flour=100,bread=100,firewood=100}" } },
@@ -542,6 +542,30 @@ function H.New(opts)
 	end
 
 	function world.Start() callAll("GameStart") end
+
+	-- The starting town's jobs as they were before 31 Dec (nobody in the bakehouse, four on the field, three at the yard),
+	-- for the tests whose fixtures are built on an empty bakehouse (labour, arrivals). Call it after Start.
+	function world.OldStartJobs()
+		local State = world.G.GG.State
+		local bakehouse, field, yard
+		State.ForEach(function(o)
+			if o.defName == "bakehouse" then bakehouse = o elseif o.type == "postfield" then field = o elseif o.type == "yard" then yard = o end
+		end)
+		local gone = {}
+		for oid in pairs(bakehouse.workers) do gone[#gone + 1] = oid end
+		table.sort(gone)
+		for _, oid in ipairs(gone) do
+			bakehouse:UnassignWorker(oid)
+			State.Get(oid):Dismissed()
+		end
+		local jobless = {}
+		State.ForEach(function(o) if o.type == "worker" and o.homeOid and not o.workplaceOid then jobless[#jobless + 1] = o end end)
+		table.sort(jobless, function(a, b) return a.oid < b.oid end)
+		for _, worker in ipairs(jobless) do
+			local place = field.workerCount < 4 and field or yard
+			if place.workerCount < (place == field and 4 or 3) then place:AssignWorker(worker) end
+		end
+	end
 
 	-- Types a dev command as a player would (via /ind_xxx -> Lua message); returns the last reply
 	function world.Command(text)

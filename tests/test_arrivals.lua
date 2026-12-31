@@ -15,6 +15,7 @@ local function started(opts)
 	opts.residents = opts.residents or 4
 	local w = H.New(opts)
 	w.Start()
+	if opts.start == "town" then w.OldStartJobs() end -- (these fixtures are built on an empty bakehouse: see harness.lua)
 	local GG = w.G.GG
 	return w, GG.State, GG.Arrivals
 end

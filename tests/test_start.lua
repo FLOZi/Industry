@@ -13,6 +13,7 @@ local function truthy(v, msg) if not v then error(msg or "expected truthy", 2) e
 local function town(opts)
 	opts = opts or {}
 	opts.start = "town"; opts.residents = 4
+	if opts.fuel == nil then opts.fuel = true end -- (the real bakehouse has three places and burns firewood)
 	local w = H.New(opts)
 	w.Start()
 	return w, w.G.GG.State
@@ -35,7 +36,7 @@ test("the town: three cottages, a bakehouse, a mill, a field and the yard", func
 	eq(#ofType(State, "yard"), 1); eq(#all(State, function(o) return o.defName == "mill" end), 1)
 	local bakehouse = named(State, "bakehouse")
 	truthy(bakehouse and bakehouse.finished and not bakehouse.yearBuilt, "a bakehouse, from before the game began")
-	eq(bakehouse.workerCount, 0, "with nobody in it yet")
+	eq(bakehouse.workerCount, 3, "and its three places are filled from the start")
 	eq(#ofType(State, "postfield"), 1); eq(#ofType(State, "fieldpost"), 3)
 	eq(#all(State, function(o) return o.defName == "terrace" end), 0, "no terraces")
 end)
@@ -63,11 +64,12 @@ test("twelve folk, all housed: every home full, one housekeeper each", function(
 	end
 end)
 
-test("the other nine are at work: two at the mill, four on the field, three at the yard", function()
+test("the other nine are at work: three at the bakehouse, two at the mill, two on the field, two at the yard", function()
 	local w, State = town()
+	eq(named(State, "bakehouse").workerCount, 3)
 	eq(named(State, "mill").workerCount, 2)
-	eq(ofType(State, "postfield")[1].workerCount, 4)
-	eq(ofType(State, "yard")[1].workerCount, 3)
+	eq(ofType(State, "postfield")[1].workerCount, 2)
+	eq(ofType(State, "yard")[1].workerCount, 2)
 	local jobless = all(State, function(o) return o.type == "worker" and not o.workplaceOid end)
 	eq(#jobless, 0, "nobody is left without a job")
 	for _, f in ipairs(ofType(State, "worker")) do
@@ -327,6 +329,21 @@ test("the town runs: nobody is reassigned, no errors, everyone gets somewhere", 
 	for _, f in ipairs(ofType(State, "worker")) do eq(f.workplaceOid, before[f.oid], "folk " .. f.oid .. " keeps its job") end
 	eq(w.Log("tried to AssignWorker"), 0)
 	truthy(ofType(State, "postfield")[1].state ~= nil)
+end)
+
+test("the bread chain runs from the start: the bakehouse bakes, the cottages get bread, nobody goes hungry (stub engine: hypothesis for the real one)", function()
+	local w, State = town({ capacity = 2, bakehouseFirewood = 40 }) -- (the real one holds 20, a bundle for five batches)
+	local bakehouse = named(State, "bakehouse")
+	truthy(bakehouse.workerCount > 0, "workers in the bakehouse")
+	-- three meals (eatTicks 250 ticks of 10 frames)
+	w.StepUntil(function() return ofType(State, "home")[1].breadEaten >= 4 end, 9000, "a first meal")
+	w.Step(7500)
+	local homes = ofType(State, "home")
+	for _, home in ipairs(homes) do
+		truthy(home.breadEaten >= 4 * 3, "cottage " .. home.oid .. " has eaten at least three full meals: " .. home.breadEaten)
+	end
+	for _, f in ipairs(ofType(State, "worker")) do eq(f.hunger, 0, "folk " .. f.oid .. " is not hungry") end
+	truthy(bakehouse:Stock("bread") + homes[1]:Stock("bread") + homes[2]:Stock("bread") + homes[3]:Stock("bread") > 0, "and there is bread about")
 end)
 
 test("a town can be saved and loaded", function()

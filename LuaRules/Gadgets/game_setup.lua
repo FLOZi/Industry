@@ -19,11 +19,21 @@ local State = GG.State
 --
 -- Placed relative to the team's start position (the yard stands on it), in elmos; x is east
 -- and z is south. A town starts finished and working: three cottages with four folk each (12
--- in all), every cottage's first resident keeping house, and the other nine given work:
--- two at the mill, four on the field, three at the yard. Nobody is recruited: every folk has a
--- home, so every folk eats.
--- The bakehouse is there but nobody works in it: its three open jobs are what first draws newcomers,
--- and they will need somewhere to live.
+-- in all), every cottage's first resident keeping house, and the other nine given work, as
+-- TOWN.jobs says (the one place to change the start allocation, and the folk count with it: the
+-- cottages' own `residents`, in Units/Housing.lua, times the number of cottages below). Nobody is
+-- recruited: every folk has a home, so every folk eats.
+--
+-- WHY THESE NUMBERS (31 Dec; the arithmetic is in Docs/ROADMAP.md, "The bread chain at the start"):
+-- the mill and the bakehouse start with their stores full, so the bread chain has to run from the
+-- first frame, and a bakehouse with nobody in it bakes nothing. Everybody eats a bread every 250
+-- ticks (2500 frames), so 12 folk want 12 bread per meal. The bakehouse (3 places) bakes about 13
+-- at most at the mill's distance (a bread is 30 worker-ticks of baking and half a 2-flour trip to
+-- the mill), the mill (2 places) grinds 12 with room to spare, and the field (a harvest of 300
+-- wheat) needs only two hands to stay far ahead of that. So: three at the bakehouse, two at the
+-- mill, two on the field, two at the yard (a porter and a builder), and the three housekeepers.
+-- More than 13 folk could not be fed by this layout, so the count stays at 12.
+-- Housing more folk, a fourth cottage, would starve them until the bakehouse stands near the mill.
 --------------------------------------------------------------------------------
 -- (made for the Moro River map, where the river runs along the top left and the start
 -- position is south-east of it: the field is on the left just below the river)
@@ -36,7 +46,8 @@ local TOWN = {
 	-- the east side, towards the mill, and the field lies west and south of it.
 	field = { gate = { -440, 0 }, width = 320, depth = 240 },
 	-- how many of the cottages' other residents work where, in this order
-	jobs = { { "mill", 2 }, { "field", 4 }, { "yard", 3 } },
+	-- (the first cottage's three go to the bakehouse, which stands beside it)
+	jobs = { { "bakehouse", 3 }, { "mill", 2 }, { "field", 2 }, { "yard", 2 } },
 }
 
 local BREAD_SHARE = 0.2 -- of what a cottage has room for, to start with
@@ -312,14 +323,15 @@ local function LayOutTown(x0, z0)
 	CheckBuilding(mill, x0, z0)
 	CheckBuilding(bakehouse, x0, z0)
 
-local workplaces = { mill = mill, field = field, yard = yard }
+	local workplaces = { bakehouse = bakehouse, mill = mill, field = field, yard = yard }
 	local next = 1
 	for _, job in ipairs(TOWN.jobs) do
 		for _ = 1, job[2] do
 			local worker = residents[next]
 			if not worker then return end
 			next = next + 1
-			workplaces[job[1]]:AssignWorker(worker)
+			local place = workplaces[job[1]]
+			if place.workerCount < place.maxWorkers then place:AssignWorker(worker) end -- (else they wait for the labour pool)
 		end
 	end
 end
