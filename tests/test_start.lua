@@ -40,6 +40,13 @@ test("the town: three cottages, a bakehouse, a mill, a field and the yard", func
 	eq(#all(State, function(o) return o.defName == "terrace" end), 0, "no terraces")
 end)
 
+test("the mill has wheat to grind and the bakehouse flour to bake, but nothing is made yet", function()
+	local w, State = town()
+	local mill, bakehouse = named(State, "mill"), named(State, "bakehouse")
+	eq(mill:Stock("wheat"), mill:Capacity("wheat")); eq(mill:Stock("flour"), 0)
+	eq(bakehouse:Stock("flour"), bakehouse:Capacity("flour")); eq(bakehouse:Stock("bread"), 0)
+end)
+
 test("twelve folk, all housed: every home full, one housekeeper each", function()
 	local w, State = town()
 	local folk = ofType(State, "worker")

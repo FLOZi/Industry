@@ -149,11 +149,11 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
-- [ ] Firewood: the shelter's panel has five steps from 0% to 100%, and the coppice changes to match as trees are cut
+- [x] Firewood: the shelter's panel has five steps from 0% to 100%, and the coppice changes to match as trees are cut
       (stools, shoots, poles); folk carry faggots; the shelter holds firewood as well as logs
-- [ ] Housekeepers fetch firewood as well as bread, from a shelter or a warehouse; a home's panel says how warm it is
-- [ ] The bakehouse has three places, uses firewood, and stops without any ("no fuel for the fire")
-- [ ] Balance: does the town's first wood last until a shelter is working? One shelter's 25% for the first town?
+- [x] Housekeepers fetch firewood as well as bread, from a shelter or a warehouse; a home's panel says how warm it is
+- [x] The bakehouse has three places, uses firewood, and stops without any ("no fuel for the fire")
+- [x] Balance: does the town's first wood last until a shelter is working? One shelter's 25% for the first town?
 - [ ] An old save: homes and the bakehouse have firewood when it is loaded
 - [x] Log stack and drying shed are in the shelter's menu, one of each; the shelter's logs go to
       the stack once it is three quarters full, the pit's third worker takes timber to the shed, the pit fetches
@@ -363,7 +363,8 @@ Status: done, confirmed in the engine.
   residents each (12 folk), a rectangular field (a gate and three posts, 320 x 240), a mill,
   a bakehouse and the builder's yard, laid out around the team's start position. Each cottage's first resident is
   its housekeeper; the other nine are assigned at the start: two to the mill, four to the
-  field, three to the yard. Nobody works in the bakehouse. `start = yard` gives the old bare yard with ten homeless folk,
+  field, three to the yard. Nobody works in the bakehouse. The mill has
+  wheat in store, the bakehouse flour, and it and the homes firewood. `start = yard` gives the old bare yard with ten homeless folk,
   which most tests use.
 - Newcomers (`settlement_arrivals.lua`). Free beds (places in finished homes, less the
   homeless already here) and open jobs (vacancies in finished workplaces other than the yard,

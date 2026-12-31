@@ -50,11 +50,16 @@ local function Spawn(defName, x, z, facing)
 	return class:Begin(defName, x, Spring.GetGroundHeight(x, z), z, facing, true)
 end
 
--- The town has been there a while: there is wood by the fire
-local function FillFuel(building)
-	for _, goods in ipairs(GG.Fuel.Kinds(building)) do
-		building:ReceiveResource(goods, building:Free(goods))
+-- The town has been there a while: there is wood by the fire, and what the mill and the bakehouse work with
+-- (or the bakehouse stands idle until the first harvest has been milled)
+local function FillStores(building)
+	for _, goods in ipairs(GG.Goods.List()) do
+		local isInput = building.recipe and building.recipe.inputs[goods]
+		if building:Free(goods) > 0 and (isInput or GG.Goods.Fuel(goods) > 0) then
+			building:ReceiveResource(goods, building:Free(goods))
+		end
 	end
+	return building
 end
 
 local function Yard(x, z)
@@ -70,7 +75,7 @@ local function LayOutTown(x0, z0)
 	local residents = {}
 	for _, offset in ipairs(TOWN.cottages) do
 		local home = Spawn("cottage", x0 + offset[1], z0 + offset[2], offset[3])
-		FillFuel(home)
+		FillStores(home)
 		home:MoveIn() -- the first to arrive keeps house; the rest have no work yet
 		local oids = {}
 		for oid in pairs(home.residents) do oids[#oids + 1] = oid end
@@ -81,14 +86,14 @@ local function LayOutTown(x0, z0)
 		end
 	end
 
-	local mill = Spawn("mill", x0 + TOWN.mill[1], z0 + TOWN.mill[2])
+	local mill = FillStores(Spawn("mill", x0 + TOWN.mill[1], z0 + TOWN.mill[2]))
 	local gx, gz = x0 + TOWN.field.gate[1], z0 + TOWN.field.gate[2]
 	local w, d = TOWN.field.width, TOWN.field.depth
 	local field = Spawn("field_gate", gx, gz)
 	Spawn("field_post", gx - w, gz)
 	Spawn("field_post", gx - w, gz + d)
 	Spawn("field_post", gx, gz + d)
-	FillFuel(Spawn("bakehouse", x0 + TOWN.bakehouse[1], z0 + TOWN.bakehouse[2]))
+	FillStores(Spawn("bakehouse", x0 + TOWN.bakehouse[1], z0 + TOWN.bakehouse[2]))
 
 	local workplaces = { mill = mill, field = field, yard = yard }
 	local next = 1
