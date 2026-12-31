@@ -189,9 +189,18 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
-- [ ] The ground (`/cheat`, then `/luarules ind_ground`): on Moro River the deposits shown are in sensible places, with
+- [ ] Placing a brick press shows the clay, a ring for its markers' reach, and says whether there is clay in it
+- [ ] The clay pit: marked out like a coppice (outline seen with the press or a marker selected); nothing else can be built on it
+- [ ] Folk dig in several places; the ground goes down smoothly (`ind_dig 20`, a few times, to hurry it), with bare clay in the
+      bottom; they walk in and out of a full-grown hole, and nobody gets stuck at the edge
+- [ ] The frame rate as a hole grows, and folk elsewhere don't stop or wander as it does
+- [ ] Press, drying yard, clamp: formed bricks are taken to dry, dried ones to the clamp with firewood; it smokes for two
+      minutes with nobody at it; the bricks go to the builder's yard or a warehouse
+- [ ] A save and a load (quick, and the engine's from the panel): the holes are as they were; loading one from before digging fills them in
+- [ ] Coppices work as before (their markers share code with the clay pit's now)
+- [x] The ground (`/cheat`, then `/luarules ind_ground`): on Moro River the deposits shown are in sensible places, with
       clay within reach of the town; the three kinds are readable, also where they overlap; the frame rate is as it was
-- [ ] `ind_ground draw clay`: left clicks go round it, a right click ends it and it stays; `undo`; `list` prints the file
+- [x] `ind_ground draw clay`: left clicks go round it, a right click ends it and it stays; `undo`; `list` prints the file
 - [x] A sapling sways and the stump beside it does not (it is a feature of its own now)
 - [x] Trees: a bare stool and its shadow keep still; pointing at a tree names it ("Oak stool", "Felled oak"), a unit in front
       or behind comes first, fences have no name, and clicks still go through trees. The frame rate in thick woodland
@@ -653,8 +662,10 @@ art thread's.
   `GG.Geology.Richness(kind, x, z)`). A map's are in `LuaRules/Configs/geology/<map>.lua` (its README says how to draw
   them in the game); a map without a file has them made up, the same every time. A building with
   `customParams.geology = "clay"` has them shown while it is placed. Nothing runs out, for now.
-- Next: the brickworks. A brick press (the anchor), a clay pit marked out like a coppice in which folk dig several holes
-  that grow wider and deeper, a drying yard, and a clamp to fire them in. The kiln is a later improvement on the clamp.
+- Done, with test models: the brickworks (`production_works_bricks.lua`). A brick press (the anchor), a clay pit marked out
+  like a coppice (`production_areas.lua`, shared by both) in which folk dig several holes that grow wider and deeper
+  (`claypit.lua`: shape and limits), drying yards and clamps. None of it costs bricks.
+- Next: the kiln, a faster clamp that needs less fuel; coal to burn. Models: press, drying yard, clamp, a spade and a barrow.
 
 ## Phase 8: transport
 

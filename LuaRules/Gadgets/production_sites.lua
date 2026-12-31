@@ -163,6 +163,7 @@ SitePart.Begin = function(cls, defName, x, y, z, facing, noBuild, anchorOid)
 			if math.floor(GG.BuildingMask.Get(sx, sz) / 2) % 2 == 1 then return Refuse("it can't go on a field") end
 		end
 	end
+	if GG.ClayPits and GG.ClayPits.InWay(x, z, half) then return Refuse("they dig for clay there") end
 	local part = Building.Begin(cls, defName, x, y, z, facing, noBuild)
 	if part then part.anchorOid = anchor.oid end
 	return part
@@ -226,7 +227,7 @@ end
 
 -- What another site's anchor makes, or has in its stores, is for its own parts
 WorkPart.CanFetchFrom = function(self, source, goods)
-	if source.type == "storepart" then return source.anchorOid == self.anchorOid end
+	if source.TakesFrom then return source.anchorOid == self.anchorOid end
 	return source.defName ~= UnitDefNames[self.defName].customParams.partof or source.oid == self.anchorOid
 end
 

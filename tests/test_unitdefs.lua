@@ -113,7 +113,8 @@ check(post.buildingmask == 0, "a post can go on a field")
 check(post.customparams.partof == "field_gate", "and is chosen from the gate's menu")
 for name, def in pairs(defs) do
 	check(name == "field_post" or name == "saw_pit" or name == "log_stack" or name == "wood_store" or name == "drying_shed" -- (which SitePart.Begin keeps off fields)
-		or name == "coppice_marker" -- (FieldPlan.Try does)
+		or name == "drying_yard" or name == "clamp"
+		or name == "coppice_marker" or name == "clay_marker" -- (FieldPlan.Try does)
 		or (def.buildingmask or 1) == 1, name .. " can't be built on a field")
 end
 check(gate.customparams.costs.timber == 2 and post.customparams.costs.timber == 1, "the gate's costs are its own")
@@ -156,6 +157,19 @@ do
 	local new, old = def.customparams, defs.cottage.customparams
 	local each, was = new.costs.bricks / new.residents, old.costs.bricks / old.residents
 	check(each < was and each > was * .8 and new.costs.bricks > 2 * old.costs.bricks, "a little cheaper for each, and dear all at once")
+end
+-- the brickworks
+do
+	local press, marker, yard, clamp = defs.brick_press, defs.clay_marker, defs.drying_yard, defs.clamp
+	for _, def in pairs({ press, marker, yard, clamp }) do
+		check(not (def.customparams.costs and def.customparams.costs.bricks), "nothing in the brickworks takes bricks")
+		check(def == marker or def.yardmap == ("o"):rep(def.footprintx * def.footprintz), "its yardmap fits its footprint")
+	end
+	check(press.customparams.geologyreach == marker.customparams.within, "the press shows how far off its markers can be")
+	for _, def in pairs({ marker, yard, clamp }) do check(def.customparams.partof == "brick_press" and def.customparams.nobuild, "a part of the press") end
+	local r, stores = clamp.customparams.recipe, clamp.customparams.stores
+	check(stores.driedbricks >= r.inputs.driedbricks and stores.bricks >= r.amount and stores.firewood >= r.burns, "a clamp has room for a batch")
+	check(yard.customparams.dries.input == press.customparams.recipe.output and r.inputs[yard.customparams.dries.output], "each makes what the next wants")
 end
 -- the coppice and its parts
 do

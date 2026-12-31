@@ -6,11 +6,11 @@
 -- two always agree. Pure Lua, no Spring dependency.
 --
 -- Coppices are laid out the same way, with markers for posts and no gate among the corners
--- (production_woodland.lua), and may not overlap fields or each other. "Field" and "post" below
+-- (production_areas.lua), and so are clay pits. They may not overlap fields or each other. "Field" and "post" below
 -- mean either.
 --
 --   plan   {oid, kind, formed, open, corners, outline}: what there is to know about a field
---            kind      "field" or "coppice". Left out: "field"
+--            kind      "field", "coppice" or "claypit". Left out: "field"
 --            corners   {x, z} of every post placed so far, built or not, gate included:
 --                      the middle of it, with gate = true
 --            outline   {x, z} all round the field as it stands, if it has formed. The gate
@@ -73,7 +73,10 @@ local function KindOf(plan) return plan.kind or "field" end
 local NONE = {
 	field = "place a gate first (posts can only be added to a fallow field)",
 	coppice = "build a woodman's shelter first",
+	claypit = "build a brick press first",
 }
+local NAMES = { claypit = "clay pit" }
+local function NameOf(kind) return NAMES[kind] or kind end
 
 local function HasCorner(plan, x, z)
 	for _, c in ipairs(plan.corners) do
@@ -124,7 +127,7 @@ local function Overlapped(plans, plan, shape)
 			-- as it is now, and as it will be when the posts it is waiting for are up
 			for _, otherShape in ipairs({ other.outline, FieldPlan.Shape(other.corners) or {} }) do
 				if #otherShape >= 3 and FieldShape.Overlap(shape, otherShape) then
-					return "it would overlap " .. (KindOf(other) == KindOf(plan) and "another " or "a ") .. KindOf(other), otherShape
+					return "it would overlap " .. (KindOf(other) == KindOf(plan) and "another " or "a ") .. NameOf(KindOf(other)), otherShape
 				end
 			end
 		end
@@ -149,14 +152,14 @@ function FieldPlan.Try(plans, x, z, joining, chosen, kind)
 	end
 	local corners, index = FieldPlan.Insert(plan.corners, x, z)
 	if not corners then
-		return { ok = false, reason = "the " .. kind .. "'s edges would cross", plan = plan }
+		return { ok = false, reason = "the " .. NameOf(kind) .. "'s edges would cross", plan = plan }
 	end
 	-- Inside another, even if there are too few corners yet to overlap it. (Neighbouring fields
 	-- can share a fence, and a post on it may count as inside: those wait for the test below.)
 	for _, other in ipairs(plans) do
 		if other ~= plan and (kind ~= "field" or KindOf(other) ~= "field") and #other.outline >= 3
 			and FieldShape.Contains(other.outline, x, z) then
-			return { ok = false, reason = "that is inside " .. (KindOf(other) == kind and "another " or "a ") .. KindOf(other),
+			return { ok = false, reason = "that is inside " .. (KindOf(other) == kind and "another " or "a ") .. NameOf(KindOf(other)),
 				plan = plan, other = other.outline }
 		end
 	end
@@ -203,7 +206,7 @@ function FieldPlan.TryRemove(plans, oids, x, z)
 	for _, plan in ipairs(changed) do
 		if #plan.corners >= 3 then
 			local shape = FieldPlan.Shape(plan.corners)
-			if not shape then return { ok = false, reason = "the " .. KindOf(plan) .. "'s edges would cross" } end
+			if not shape then return { ok = false, reason = "the " .. NameOf(KindOf(plan)) .. "'s edges would cross" } end
 			local reason = Overlapped(after, plan, shape)
 			if reason then return { ok = false, reason = reason } end
 		end

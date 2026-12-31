@@ -1,7 +1,7 @@
 function gadget:GetInfo()
 	return {
 		name = "Dev Commands",
-		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_sites, ind_roundtrip, ind_fields, ind_save, ind_load, ind_census, ind_arrive, ind_year, ind_trees, ind_ground",
+		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_sites, ind_roundtrip, ind_fields, ind_save, ind_load, ind_census, ind_arrive, ind_year, ind_trees, ind_ground, ind_dig",
 		author = "Industry",
 		date = "24 December 2026",
 		license = "GNU GPL v2",
@@ -48,6 +48,8 @@ end
 --   /luarules ind_ground [draw <kind> [richness] | undo | clear | list]   show or hide what is in the ground; or draw
 --                                  it, and print the file for the map (LuaRules/Configs/geology/README.md)
 --
+--   /luarules ind_dig [loads]               the holes in every clay pit, as if so many more loads (20) had been dug from each
+--
 -- To skip time, use the engine's own /setminspeed and /setmaxspeed.
 --
 -- The unsynced half only turns chat into a Lua message; the synced half does the work.
@@ -55,7 +57,7 @@ end
 
 local PREFIX = "industry "
 -- Every command, for the unsynced half to register. Each needs a commands.<name> below.
-local COMMANDS = {"give", "spawn", "workers", "eat", "dump", "sites", "roundtrip", "fields", "save", "load", "census", "arrive", "year", "trees", "ground"}
+local COMMANDS = {"give", "spawn", "workers", "eat", "dump", "sites", "roundtrip", "fields", "save", "load", "census", "arrive", "year", "trees", "ground", "dig"}
 
 if gadgetHandler:IsSyncedCode() then
 --SYNCED
@@ -355,6 +357,11 @@ end
 
 commands.ground = function(playerID, words)
 	GG.Geology.Command(words, function(text) Reply(playerID, text) end)
+end
+
+commands.dig = function(playerID, words)
+	GG.ClayPits.DigMore(tonumber(words[1]) or 20)
+	Reply(playerID, "dug")
 end
 
 commands.roundtrip = function(playerID)

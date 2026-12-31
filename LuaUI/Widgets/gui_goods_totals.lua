@@ -21,7 +21,9 @@ local context, document, handle
 local totals, order = {}, {} -- goods -> amount, and the goods in the order they were sent
 local shown = { summary = "", all = "", expanded = false, arrow = "[all v]" }
 
+local NAMES = { formedbricks = "Formed bricks", driedbricks = "Dried bricks" }
 local function Name(goods)
+	if NAMES[goods] then return NAMES[goods] end
 	return (goods:gsub("^%l", string.upper))
 end
 

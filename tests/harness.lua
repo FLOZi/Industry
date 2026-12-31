@@ -32,10 +32,12 @@ local GADGETS = {
 	"LuaRules/Gadgets/ui_goods_totals.lua",
 	"LuaRules/Gadgets/ui_town_census.lua",
 	"LuaRules/Gadgets/ui_town_name.lua",
+	"LuaRules/Gadgets/production_areas.lua",
 	"LuaRules/Gadgets/production_fields.lua",
 	"LuaRules/Gadgets/production_sites.lua",
 	"LuaRules/Gadgets/production_stations.lua",
 	"LuaRules/Gadgets/production_woodland.lua",
+	"LuaRules/Gadgets/production_works_bricks.lua",
 	"LuaRules/Gadgets/world_roads.lua",
 	"LuaRules/Gadgets/spike_roads.lua",
 }
@@ -120,6 +122,13 @@ function H.New(opts)
 		{ name = "saw_pit", xsize = 6, zsize = 6, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "workpart", partof = "woodmans_shelter", within = "12", max = "2", costs = "{timber=1}",
 			stores = "{logs=4,timber=6}", recipe = "{inputs={logs=1},output='timber',amount=1,work=6}", maxworkers = "3",
 			stations = "{{at='sawyer',pose='saw'},{at='pitman',pose='pit'}}" } },
+		{ name = "brick_press", xsize = 6, zsize = 6, buildTime = opts.buildTime or 5, customParams = { object = "brickpress", geology = "clay", geologyreach = "40", maxworkers = "4", costs = "{timber=2}",
+			stores = "{clay=10,formedbricks=20}", recipe = "{inputs={clay=1},output='formedbricks',amount=2,work=30}" } },
+		{ name = "clay_marker", xsize = 2, zsize = 2, walkable = true, buildingMask = 0, buildTime = 0, customParams = { object = "claymarker", partof = "brick_press", within = "40", nobuild = "true" } },
+		{ name = "drying_yard", xsize = 6, zsize = 6, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "dryingyard", partof = "brick_press", within = "16", max = "3", costs = "{timber=2}",
+			stores = "{formedbricks=40}", dries = "{input='formedbricks',output='driedbricks',ticks=60}" } },
+		{ name = "clamp", xsize = 6, zsize = 6, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "clamp", partof = "brick_press", within = "16", max = "2", maxworkers = "2", costs = "{timber=2}",
+			stores = "{driedbricks=20,firewood=12,bricks=36}", recipe = "{inputs={driedbricks=20},output='bricks',amount=18,work=60,burns=6}" } },
 		{ name = "mill_wheel", xsize = 4, zsize = 4, minWaterDepth = 5, maxWaterDepth = 40, buildTime = opts.buildTime or 5, customParams = { object = "sitepart", partof = "anchormill", within = "12", costs = "{bricks=2}" } },
 		-- sites of other sizes, for how many builders each gets (test_yardcrew.lua)
 		{ name = "bigsite", xsize = 18, zsize = 18, buildTime = 600, customParams = { object = "building", costs = "{bricks=4}" } },
@@ -249,7 +258,17 @@ function H.New(opts)
 	S.GetUnitIsBeingBuilt = function(id) return units[id] and units[id].building and true or false end
 	-- opts.stopShort: units end their move that far outside the radius asked for, as the engine can
 	S.SetUnitMoveGoal = function(id, x, y, z, radius) world.moveGoals = (world.moveGoals or 0) + 1; units[id].goal = { x = x, z = z, radius = radius + (opts.stopShort or 0) } end
-	S.GetGroundHeight = opts.groundHeight or function() return 0 end -- (opts.groundHeight(x, z): a test can make slopes and mounds)
+	-- world.heights["x z"]: what the ground has been changed to there, every 8 elmos. (In between: as at the nearest)
+	world.heights = {}
+	local ground = opts.groundHeight or function() return 0 end
+	S.SetHeightMapFunc = function(fn, ...) world.inHeightMapFunc = true; fn(...); world.inHeightMapFunc = false end
+	S.SetHeightMap = function(x, z, y)
+		assert(world.inHeightMapFunc and x % 8 == 0 and z % 8 == 0, "SetHeightMap")
+		world.heights[string.format("%d %d", x, z)] = y ~= ground(x, z) and y or nil
+	end
+	S.GetGroundHeight = function(x, z)
+		return next(world.heights) and world.heights[string.format("%d %d", math.floor(x / 8 + 0.5) * 8, math.floor(z / 8 + 0.5) * 8)] or ground(x, z)
+	end -- (opts.groundHeight(x, z): a test can make slopes and mounds)
 	-- as CGameHelper::Pos2BuildPos: a 16-elmo grid, half a step over for an odd footprint
 	S.Pos2BuildPos = function(defID, x, y, z, facing)
 		local ud = G.UnitDefs[defID]
@@ -261,7 +280,7 @@ function H.New(opts)
 		end
 		return snap(x, xs), 0, snap(z, zs)
 	end
-	S.GetGroundOrigHeight = S.GetGroundHeight
+	S.GetGroundOrigHeight = ground
 	S.GetGroundNormal = opts.groundNormal or function() return 0, 1, 0, 0 end -- (opts.groundNormal(x, z): a test can make hills)
 	S.GetGroundBlocked = function() return false end
 	-- world.features[id] = {x, z, blocking, def}; put them there yourself

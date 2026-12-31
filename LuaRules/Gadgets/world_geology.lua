@@ -12,15 +12,17 @@ end
 
 --------------------------------------------------------------------------------
 -- The deposits of the map that is played: from its file in LuaRules/Configs/geology/ (see the README there), or made
--- up for a map that has none. They are worked out afresh each time and not saved. They go by the ground as the map
--- has it, and not as it is now, so that digging changes nothing.
+-- up for a map that has none, which has to wait for the game to start: until then nobody knows where the town will be.
+-- They are not saved, but where the town began is (game_saveload.lua), so that they are the same after a load. They go
+-- by the ground as the map has it, and not as it is now, so that digging changes nothing.
 --
 --   GG.Geology.Richness(kind, x, z)     0: there is none here
 --
 -- Only this gadget knows where that comes from, so it could as well be a picture or the engine's metal map one day.
 --
 -- The overlay is seen while something is being placed whose unitdef has customParams.geology = "clay" (or another
--- kind), and when it is asked for with /luarules ind_ground (dev_commands.lua).
+-- kind), and when it is asked for with /luarules ind_ground (dev_commands.lua). With customParams.geologyreach = n as
+-- well, a ring n squares round it, and whether there is any of it in there.
 --
 -- Synced to unsynced:
 --   GeologyClear
@@ -51,20 +53,26 @@ local function Seed(text)
 	return seed
 end
 
+local ready = false
+local town -- { x, z }: where it began, if they are made up
+
+local function MakeUp(x, z)
+	town = { x, z }
+	deposits = Geology.Generate({ seed = Seed(MapKey()), sizeX = Game.mapSizeX, sizeZ = Game.mapSizeZ,
+		height = Spring.GetGroundOrigHeight, startX = x, startZ = z })
+	ready = true
+	Spring.Echo("[geology] " .. #deposits .. " deposits made up for " .. MapKey() .. ", with the town at " .. x .. ", " .. z)
+end
+
 local function Load()
-	local key = MapKey()
-	local path = "LuaRules/Configs/geology/" .. key .. ".lua"
+	local path = "LuaRules/Configs/geology/" .. MapKey() .. ".lua"
 	hasFile = VFS.FileExists(path, VFS.ZIP)
-	if hasFile then
-		local problems
-		deposits, problems = Geology.Read(VFS.Include(path, nil, VFS.ZIP))
-		for _, problem in ipairs(problems) do Spring.Echo("[geology] " .. path .. ", " .. problem .. ". It is left out") end
-	else
-		local x, _, z = Spring.GetTeamStartPosition(0)
-		deposits = Geology.Generate({ seed = Seed(key), sizeX = Game.mapSizeX, sizeZ = Game.mapSizeZ,
-			height = Spring.GetGroundOrigHeight, startX = x, startZ = z })
-	end
-	Spring.Echo("[geology] " .. #deposits .. " deposits " .. (hasFile and "from " .. path or "made up for " .. key))
+	if not hasFile then return end
+	local problems
+	deposits, problems = Geology.Read(VFS.Include(path, nil, VFS.ZIP))
+	ready = true
+	for _, problem in ipairs(problems) do Spring.Echo("[geology] " .. path .. ", " .. problem .. ". It is left out") end
+	Spring.Echo("[geology] " .. #deposits .. " deposits from " .. path)
 end
 
 local function Send()
@@ -80,6 +88,16 @@ end
 GG.Geology = {
 	Richness = function(kind, x, z) return Geology.Richness(deposits, kind, x, z) end,
 	Deposits = function() return deposits end,
+
+	-- For a saved game: where the town began, as text
+	Serialize = function() return town and town[1] .. " " .. town[2] or "" end,
+	Load = function(text)
+		local x, z = (text or ""):match("^(%S+) (%S+)$")
+		if x and not hasFile then
+			MakeUp(tonumber(x), tonumber(z))
+			Send()
+		end
+	end,
 
 	-- /luarules ind_ground ...   Reply(text) tells the player
 	Command = function(words, Reply)
@@ -129,11 +147,19 @@ function gadget:Initialize()
 	Load()
 end
 
+function gadget:GameFrame()
+	if ready then return end
+	local x, _, z = Spring.GetTeamStartPosition(0)
+	MakeUp(x, z)
+	Send()
+end
+
 
 else
 --UNSYNCED
 
 local GroundLine = VFS.Include("LuaRules/Includes/groundline.lua", nil, VFS.ZIP)
+local FieldShape = VFS.Include("LuaRules/Includes/fieldshape.lua", nil, VFS.ZIP)
 
 -- As a geological map has it: a colour for each, and lines that run different ways, so that two can be told apart
 -- where they overlap
@@ -151,15 +177,24 @@ local drawing -- { kind, richness, outline }: being clicked round
 local asked = false
 
 -- The kind that is wanted for what is being placed
-local kindFor = {}
+local kindFor, reachOf = {}, {}
 for id, ud in pairs(UnitDefs) do
-	kindFor[id] = ud.customParams and ud.customParams.geology or nil
+	local cp = ud.customParams or {}
+	kindFor[id] = cp.geology
+	reachOf[id] = cp.geologyreach and tonumber(cp.geologyreach) * 16 or nil
+end
+local SPARE = 128 -- elmos: that much of a deposit has to be within the reach, for there to be room to work it
+
+-- (their lines follow the ground, which can be dug: they are drawn afresh each time that they are to be seen)
+local function DropLists()
+	for _, deposit in ipairs(deposits) do
+		if deposit.list then gl.DeleteList(deposit.list) end
+		deposit.list = nil
+	end
 end
 
 local function OnClear()
-	for _, deposit in ipairs(deposits) do
-		if deposit.list then gl.DeleteList(deposit.list) end
-	end
+	DropLists()
 	deposits = {}
 end
 
@@ -193,14 +228,42 @@ local function PointedAt()
 	return { x = math.floor(pos[1] / ROUND + 0.5) * ROUND, z = math.floor(pos[3] / ROUND + 0.5) * ROUND }
 end
 
-function gadget:DrawWorld()
+-- What is being placed: the kind of ground it wants, and how far from it that may be
+local function Placing()
 	local _, cmdID = Spring.GetActiveCommand()
-	local wanted = cmdID and cmdID < 0 and kindFor[-cmdID] or nil
-	if not (wanted or showAll or drawing) then return end
+	if cmdID and cmdID < 0 then return kindFor[-cmdID], reachOf[-cmdID] end
+end
+
+local function InReach(kind, x, z, reach)
+	for _, deposit in ipairs(deposits) do
+		if deposit.kind == kind and (FieldShape.Contains(deposit.outline, x, z)
+			or FieldShape.DistanceTo(deposit.outline, x, z) <= reach - SPARE) then return true end
+	end
+	return false
+end
+
+local GOOD, BAD = { 0.5, 1, 0.5 }, { 1, 0.4, 0.35 }
+
+local seen = false
+function gadget:DrawWorld()
+	local wanted, reach = Placing()
+	if not (wanted or showAll or drawing) then
+		seen = false
+		return
+	end
+	if not seen then DropLists() end
+	seen = true
 	gl.DepthTest(true)
+	local at = reach and PointedAt()
+	if at then
+		local colour = InReach(wanted, at.x, at.z, reach) and GOOD or BAD
+		gl.Color(colour[1], colour[2], colour[3], 0.7)
+		gl.LineWidth(2)
+		gl.DrawGroundCircle(at.x, 0, at.z, reach, 64)
+	end
 	for _, deposit in ipairs(deposits) do
 		if showAll or deposit.kind == wanted then
-			deposit.list = deposit.list or gl.CreateList(DrawDeposit, deposit) -- (they follow the ground, point by point: once is enough)
+			deposit.list = deposit.list or gl.CreateList(DrawDeposit, deposit) 
 			gl.CallList(deposit.list)
 		end
 	end
@@ -213,6 +276,18 @@ function gadget:DrawWorld()
 	gl.LineWidth(1)
 	gl.Color(1, 1, 1, 1)
 	gl.DepthTest(false)
+end
+
+function gadget:DrawScreen()
+	local kind, reach = Placing()
+	local at = reach and PointedAt()
+	if not at then return end
+	local good = InReach(kind, at.x, at.z, reach)
+	local colour = good and GOOD or BAD
+	local mx, my = Spring.GetMouseState()
+	gl.Color(colour[1], colour[2], colour[3], 1)
+	gl.Text(good and "There is " .. kind .. " in reach" or "No " .. kind .. " in reach of here", mx + 24, my - 24, 14, "o")
+	gl.Color(1, 1, 1, 1)
 end
 
 function gadget:MousePress(mx, my, button)

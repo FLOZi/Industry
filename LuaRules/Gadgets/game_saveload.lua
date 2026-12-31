@@ -99,7 +99,8 @@ function SaveLoad.Capture()
 	end
 	-- the road spike's polylines (spike_roads.lua): the engine does not keep the typemap, so they are painted again on a load
 	local roads = GG.Roads and GG.Roads.Serialize() or ""
-	return string.format("{format=%d,frame=%d,state=%q,roads=%q}", FORMAT, Spring.GetGameFrame(), State.Serialize(), roads)
+	local geology = GG.Geology and GG.Geology.Serialize() or "" -- where the town began: what is in the ground goes by that
+	return string.format("{format=%d,frame=%d,state=%q,roads=%q,geology=%q}", FORMAT, Spring.GetGameFrame(), State.Serialize(), roads, geology)
 end
 
 -- Makes the unit for an object and binds them. Returns false if the engine would not.
@@ -172,6 +173,7 @@ function SaveLoad.Restore(text)
 	GG.Delay.Clear()
 	-- and its roads: put the typemap back, then paint the saved ones (none, from an older save)
 	if GG.Roads then GG.Roads.Load(file.roads) end
+	if GG.Geology then GG.Geology.Load(file.geology) end
 
 	-- The old units go first, so both games never count against the team's unit limit.
 	-- (Deserialize has forgotten which unit was whose, so the gadgets ignore these deaths.)

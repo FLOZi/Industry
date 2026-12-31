@@ -1,0 +1,675 @@
+function gadget:GetInfo()
+	return {
+		name = "Brickworks",
+		desc = "Clay pits that are dug into the ground, a press, yards where bricks dry, and clamps to fire them in",
+		author = "FLOZi",
+		date = "31 December 2026",
+		license = "GNU GPL v2",
+		layer = 2,
+		enabled = true
+	}
+end
+
+--------------------------------------------------------------------------------
+-- NOTE: this file is named to load AFTER production.lua, production_areas.lua and production_sites.lua, which it
+-- builds on (gadgets load in file name order).
+--
+--   clay  ->  formed bricks  ->  dried bricks  ->  bricks
+--   (pit)     (brick press)      (drying yard)     (clamp, with fuel)
+--
+-- BRICK PRESS, the anchor. A producer whose folk get its input for themselves: they dig it, in ground marked out
+-- with pegs as a coppice's is (production_areas.lua). Two of them stay at the press while there is clay to press, and
+-- the others dig, and take the bricks to dry.
+--
+-- THE CLAY PIT is the ground marked out. In it are several holes (LuaRules/Includes/claypit.lua), as many as there is room
+-- for clear of trees and buildings and where there is clay below (GG.Geology). A few are worked at a time, and more as time
+-- goes by. Each grows wider and deeper, up to a limit, with every load that is had from it. Clay does not run
+-- out. Where it is richer it is dug sooner.
+--
+-- Digging changes the height of the ground, always worked out from the ground as the map has it, so that it comes to the
+-- same however often it is done: see THE GROUND. Holes stay when their press is gone, or the ground is no longer
+-- marked out. The `oldpits` object keeps those, and nothing can be built on them; a press that marks out the
+-- same ground again takes them over.
+--
+-- DRYING YARD: customParams.dries = { input =, output =, ticks = }. Nobody works there. Each lot of bricks that is brought
+-- lies there for so long, and then is dry. customParams.stores[input] is the room for both sorts together.
+--
+-- CLAMP: a stack of bricks with fuel among them, that is lit and left. A producer (workpart) that takes a whole
+-- batch and all its fuel at once (recipe.burns: as much as so many bundles of firewood), and then needs nobody:
+-- recipe.work is how many ticks it burns.
+--
+-- Fields that hold oids:  brickpress markers[i] (production_areas.lua)
+--
+-- To unsynced:
+--   ClayHole      number, x, z, radius   how it is now
+--   ClayHoleGone  number
+--------------------------------------------------------------------------------
+
+if (gadgetHandler:IsSyncedCode()) then
+--SYNCED
+
+local State = GG.State
+local Task = GG.Task
+local Producer = State.classes.producer
+local Building = State.classes.building
+local FieldShape = VFS.Include("LuaRules/Includes/fieldshape.lua", nil, VFS.ZIP)
+local ClayPit = VFS.Include("LuaRules/Includes/claypit.lua", nil, VFS.ZIP)
+local SiteRules = VFS.Include("LuaRules/Includes/siterules.lua", nil, VFS.ZIP)
+
+local CMD_DIG = GG.CustomCommands.GetCmdID("CMD_DIG")
+
+local HANDS = 2 -- at the press
+local DIG_FRAMES = 300 -- for a load, where the clay is ordinary
+local FIRST_HOLES, LOADS_A_HOLE = 2, 40 -- how many holes are worked to begin with, and one more after each so many loads
+local MIN_NORMAL_Y = math.cos(math.rad(9)) -- the steepest ground to dig in
+
+local REACHED = 10 -- elmos from the place to dig
+local STUCK_DIST, STUCK_FRAMES = 16, 300 -- not getting further than this in ten seconds...
+local NEARLY = 40 -- ...will do if they are this near
+
+local function Distance2(ax, az, bx, bz)
+	return (ax - bx) ^ 2 + (az - bz) ^ 2
+end
+
+
+-- OLD PITS
+local OldPits = State.NewClass("oldpits")
+OldPits.Init = function(self)
+	self.holes = {}
+end
+
+local function Old()
+	local found
+	State.ForEach(function(obj) if obj.type == "oldpits" then found = obj end end)
+	return found
+end
+
+-- fn(hole) for all of them, worked or not
+local function EachHole(fn)
+	State.ForEach(function(obj)
+		if obj.type == "oldpits" or obj.type == "brickpress" then
+			for _, hole in ipairs(obj.holes) do fn(hole) end
+		end
+	end)
+end
+
+
+-- BRICK PRESS
+local Press = State.NewClass("brickpress", Producer)
+GG.Areas.Give(Press, "claypit")
+local InitArea = Press.Init
+Press.Init = function(self)
+	InitArea(self)
+	self.holes = {}
+end
+Press.nextHole = 1
+
+-- What is in the way of digging
+local function Things(outline)
+	local xMin, xMax, zMin, zMax = math.huge, -math.huge, math.huge, -math.huge
+	for _, c in ipairs(outline) do
+		xMin, xMax = math.min(xMin, c.x), math.max(xMax, c.x)
+		zMin, zMax = math.min(zMin, c.z), math.max(zMax, c.z)
+	end
+	local things = {}
+	for _, id in ipairs(Spring.GetFeaturesInRectangle(xMin - 32, zMin - 32, xMax + 32, zMax + 32)) do
+		local x, _, z = Spring.GetFeaturePosition(id)
+		things[#things + 1] = { x = x, z = z, half = 0 }
+	end
+	State.ForEach(function(obj)
+		if obj.workers and obj.xyz and not obj.areaOid then
+			local ud = UnitDefNames[obj.defName]
+			local half = SiteRules.Half(ud.xsize * 4, ud.zsize * 4, obj.facing)
+			things[#things + 1] = { x = obj.xyz[1], z = obj.xyz[3], half = math.max(half[1], half[2]) }
+		end
+	end)
+	return things
+end
+
+local function Gentle(x, z)
+	local _, y = Spring.GetGroundNormal(x, z)
+	return y >= MIN_NORMAL_Y
+end
+
+local function Clay(x, z) return GG.Geology.Richness("clay", x, z) end
+
+-- The markers have changed: keeps the holes that are still inside, lets go of the others, and finds places for more
+Press.Form = function(self)
+	self:Outline()
+	local mine, left = {}, {}
+	local old = Old()
+	for _, hole in ipairs(self.holes) do
+		if hole.dug > 0 then -- (else it is only a place for one, and they are chosen afresh)
+			local list = self.formed and FieldShape.Contains(self.outline, hole.x, hole.z) and mine or left
+			list[#list + 1] = hole
+		end
+	end
+	for _, hole in ipairs(old and old.holes or {}) do
+		local list = self.formed and FieldShape.Contains(self.outline, hole.x, hole.z) and Clay(hole.x, hole.z) > 0 and mine or left
+		if list == mine then hole.number = nil end
+		list[#list + 1] = hole
+	end
+	if #left > 0 and not old then old = State.Create(OldPits) end
+	if old then old.holes = left end
+	self.holes = mine
+	if self.formed then
+		local all = {}
+		EachHole(function(hole) all[#all + 1] = hole end)
+		for _, hole in ipairs(ClayPit.Place({ outline = self.outline, holes = all, things = Things(self.outline), richness = Clay,
+			height = Spring.GetGroundOrigHeight, gentle = Gentle, x = self.xyz[1], z = self.xyz[3], most = ClayPit.MOST - #mine })) do
+			mine[#mine + 1] = hole
+		end
+	end
+	for _, hole in ipairs(mine) do
+		if not hole.number then
+			hole.number = self.nextHole
+			self.nextHole = self.nextHole + 1
+		end
+	end
+	self:SendInfo()
+end
+
+-- Nobody is taken on until there is somewhere to dig
+Press.TakesWorkers = function(self)
+	return #self.holes > 0 and Producer.TakesWorkers(self)
+end
+
+Press.Hands = function(self) return HANDS end
+
+Press.InfoLines = function(self)
+	local lines = Producer.InfoLines(self)
+	local line
+	if not self.formed then
+		line = "mark out some clay: " .. #self.markers .. " markers of at least 3"
+	elseif #self.holes == 0 then
+		line = "nowhere to dig here: no clay, or too little room for a hole"
+	else
+		line = "digging in " .. self:Open() .. " of " .. #self.holes .. " places"
+	end
+	table.insert(lines, 1, line)
+	return lines
+end
+
+-- How many of the holes are worked now: the first so many
+Press.Open = function(self)
+	local loads = 0
+	for _, hole in ipairs(self.holes) do loads = loads + hole.dug end
+	return math.min(FIRST_HOLES + math.floor(loads / LOADS_A_HOLE), #self.holes)
+end
+
+Press.HoleOf = function(self, worker)
+	for _, hole in ipairs(worker.hole and self.holes or {}) do
+		if hole.number == worker.hole then return hole end
+	end
+	return nil
+end
+
+-- Is this one out digging, or on the way there?
+local function IsDigging(press, worker)
+	return worker and worker.hole and worker.taskOid and worker.workplaceOid == press.oid or false
+end
+
+-- Is there room for another load of clay, with those that folk have in hand or are off to get?
+Press.HasRoom = function(self)
+	local coming = 0
+	for oid in pairs(self.workers) do
+		local worker = State.Get(oid)
+		if worker and worker:Stock("clay") > 0 then
+			coming = coming + worker:Stock("clay")
+		elseif IsDigging(self, worker) then
+			coming = coming + worker.stores.clay
+		end
+	end
+	return self:Stock("clay") + self:Incoming("clay") + coming + 1 <= self:Capacity("clay")
+end
+
+-- Finds the worker a hole to dig in: of those being worked, one with the fewest folk in it, and then the least dug
+Press.Claim = function(self, worker)
+	worker.hole = nil
+	local folk = {}
+	for oid in pairs(self.workers) do
+		local other = State.Get(oid)
+		if IsDigging(self, other) then folk[other.hole] = (folk[other.hole] or 0) + 1 end
+	end
+	local best, bestKey
+	for i = 1, self:Open() do
+		local hole = self.holes[i]
+		local key = (folk[hole.number] or 0) * 1e5 + hole.dug
+		if not best or key < bestKey then best, bestKey = hole, key end
+	end
+	worker.hole = best and best.number
+	return best
+end
+
+-- Sends the idle workers out to dig, but for those who are wanted at the press. Lowest oid first
+Press.SendWorkers = function(self)
+	local idle = {}
+	for oid in pairs(self.idleWorkers) do idle[#idle + 1] = oid end
+	table.sort(idle)
+	local spare = #idle - (self:CanWork() and HANDS or 0)
+	for _, oid in ipairs(idle) do
+		local worker = State.Get(oid)
+		local steps
+		if worker:Stock("clay") > 0 then
+			steps = self:Free("clay") >= worker:Stock("clay") and { { cmd = "CMD_RETURN" } }
+		elseif spare > 0 and self:HasRoom() and self:Claim(worker) then
+			steps = { { cmd = "CMD_DIG", targetOid = self.oid }, { cmd = "CMD_RETURN" } }
+		end
+		if steps then
+			spare = spare - 1
+			local task = Task:Create(steps, 1, "digging")
+			task.once = true
+			task.buildingOid = self.oid
+			task:AllocateWorker(oid)
+		end
+	end
+end
+
+Press.Tick = function(self)
+	if not self.recipe then return end
+	self:Work()
+	-- (they are no use here, and it is a long time before they are dry)
+	GG.HaulExcess(self, self.recipe.output, math.floor(self:Capacity(self.recipe.output) * 3 / 4))
+	self:SendWorkers()
+end
+
+Press.OnDestroyed = function(self)
+	self:Unmark()
+	self:Form() -- (nothing is marked out now: lets go of the holes)
+	Producer.OnDestroyed(self)
+end
+
+
+-- CLAYMARKER
+local Marker = State.NewClass("claymarker", State.classes.areamarker)
+Marker.kind, Marker.anchorName, Marker.areaName = "claypit", "brick press", "clay pit"
+
+
+-- DRYING YARD
+local StorePart = State.classes.storepart
+local Drying = State.NewClass("dryingyard", StorePart)
+Drying.Init = function(self)
+	self.lots = {} -- { amount, left }: left, in ticks. The oldest first
+end
+
+local dries = {} -- by defName
+Drying.Dries = function(self)
+	dries[self.defName] = dries[self.defName] or table.unserialize(UnitDefNames[self.defName].customParams.dries)
+	return dries[self.defName]
+end
+
+Drying.Capacity = function(self, goods)
+	local d = self:Dries()
+	return (goods == d.input or goods == d.output) and self.stores[d.input] or 0
+end
+
+Drying.Free = function(self, goods)
+	local d = self:Dries()
+	if goods ~= d.input then return 0 end
+	return math.max(self.stores[goods] - self:Stock(goods) - self:Stock(d.output) - self:Incoming(goods), 0)
+end
+
+Drying.Offers = function(self, goods)
+	return self.finished and goods == self:Dries().output
+end
+
+Drying.ReceiveResource = function(self, goods, amount)
+	local wet = self.finished and goods == self:Dries().input
+	if not StorePart.ReceiveResource(self, goods, amount) then return false end
+	if wet then self.lots[#self.lots + 1] = { amount, self:Dries().ticks } end
+	return true
+end
+
+Drying.Tick = function(self)
+	local d = self:Dries()
+	local dry = 0
+	for i = #self.lots, 1, -1 do
+		local lot = self.lots[i]
+		lot[2] = lot[2] - 1
+		if lot[2] <= 0 then
+			dry = dry + lot[1]
+			table.remove(self.lots, i)
+		end
+	end
+	if dry > 0 then
+		self:Consume(d.input, dry)
+		self.resources[d.output] = self:Stock(d.output) + dry
+		SendToUnsynced("SetUnitResourceEvent", self.unitID, d.output, self.resources[d.output])
+	end
+	local wet = self:Stock(d.input)
+	if wet ~= self.lastWet or dry > 0 then
+		self.lastWet = wet
+		self:SendInfo()
+	end
+end
+
+Drying.InfoLines = function(self)
+	local lines = {}
+	for _, line in ipairs(Building.InfoLines(self)) do
+		if not line:find("^workers ") then lines[#lines + 1] = line end
+	end
+	if self.finished then
+		local d = self:Dries()
+		lines[#lines + 1] = "drying " .. self:Stock(d.input) .. ", room for " .. self.stores[d.input] .. " bricks in all"
+		if not self:Anchor() then lines[#lines + 1] = "nothing more comes in: its press is gone" end
+	end
+	return lines
+end
+
+
+-- CLAMP
+local WorkPart = State.classes.workpart
+local Clamp = State.NewClass("clamp", WorkPart)
+Clamp.lit = false
+
+-- As much as so many bundles of firewood, of whatever it has
+local function FuelIn(building)
+	local fuel = 0
+	for _, goods in ipairs(GG.Fuel.Kinds(building)) do fuel = fuel + building:Stock(goods) * GG.Goods.Fuel(goods) end
+	return fuel
+end
+
+Clamp.HasFire = function(self)
+	return self.lit or FuelIn(self) >= self.recipe.burns
+end
+
+Clamp.CanWork = function(self)
+	return self.lit or WorkPart.CanWork(self)
+end
+
+Clamp.Light = function(self)
+	for goods, amount in pairs(self.recipe.inputs) do self:Consume(goods, amount) end
+	local burnt = 0
+	while burnt < self.recipe.burns do burnt = burnt + (GG.Fuel.Burn(self) or self.recipe.burns) end
+	self.lit, self.progress = true, 0
+	self:SendInfo()
+end
+
+Clamp.Work = function(self)
+	if not self.lit and next(self.idleWorkers) and self:CanWork() then self:Light() end
+	self:ShowWorking(self.lit)
+	if not self.lit then return end
+	self.progress = self.progress + 1
+	local step = math.floor(self.progress / self.recipe.work * 20)
+	if step ~= self.lastInfoStep then
+		self.lastInfoStep = step
+		self:SendInfo()
+	end
+	if self.progress >= self.recipe.work then
+		self.lit, self.progress = false, 0
+		self:ReceiveResource(self.recipe.output, self.recipe.amount) -- (there was room when it was lit, and nobody brings any)
+		self:SendInfo()
+	end
+end
+
+Clamp.InfoLines = function(self)
+	local lines = WorkPart.InfoLines(self)
+	if self.finished then table.insert(lines, 2, self.lit and "burning: nobody is needed till it is done" or "it is lit when it is full") end
+	return lines
+end
+
+
+-- CMD_DIG, given to a digger with the press as the target
+-- Runtime only: digging[unitID] = { hole, tx, tz: where they will stand; x, z, frame: where they were when they
+-- last got anywhere; since: when they began to dig }
+local digging = {}
+
+local function AllowDig(unitID, pressID)
+	local worker, press = State.GetByUnit(unitID), State.GetByUnit(pressID)
+	return worker and worker.type == "worker" and press and press.type == "brickpress"
+		and worker.workplaceOid == press.oid and #press.holes > 0 or false
+end
+
+-- Returns true when the worker is finished here
+local function DigStep(unitID, pressID)
+	if not AllowDig(unitID, pressID) then return true end
+	local worker, press = State.GetByUnit(unitID), State.GetByUnit(pressID)
+	if worker:Stock("clay") > 0 then return true end -- (a game saved on the way home)
+	local hole = press:HoleOf(worker) or press:Claim(worker)
+	if not hole then return true end
+	local x, _, z = Spring.GetUnitPosition(unitID)
+	local frame = Spring.GetGameFrame()
+	local job = digging[unitID]
+	if not job or job.hole ~= hole then
+		-- each of them somewhere of their own, in the bottom of it
+		local angle, out = worker.oid * 2.4, ClayPit.Size(hole) * 0.4
+		job = { hole = hole, tx = hole.x + math.cos(angle) * out, tz = hole.z + math.sin(angle) * out, x = x, z = z, frame = frame }
+		digging[unitID] = job
+	end
+	local d = Distance2(x, z, job.tx, job.tz)
+	if not job.since then
+		if d <= REACHED ^ 2 then
+			job.since = frame
+		elseif Distance2(x, z, job.x, job.z) > STUCK_DIST ^ 2 then
+			job.x, job.z, job.frame = x, z, frame
+		elseif frame - job.frame > STUCK_FRAMES then
+			if d > NEARLY ^ 2 then return true end
+			job.since = frame
+		end
+	end
+	worker:Use(job.since and "digging" or nil, job.since ~= nil)
+	if job.since then
+		if frame - job.since < DIG_FRAMES / hole.richness then return false end
+		if worker:ReceiveResource("clay", worker.stores.clay) then hole.dug = hole.dug + worker.stores.clay end
+		return true
+	end
+	if not job.sent or frame - job.sent >= 60 then -- (each order plans a path)
+		job.sent = frame
+		Spring.SetUnitMoveGoal(unitID, job.tx, Spring.GetGroundHeight(job.tx, job.tz), job.tz, 4)
+	end
+	return false
+end
+
+function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
+	if cmdID == CMD_DIG then
+		local allowed = AllowDig(unitID, cmdParams[1])
+		GG.Deliver.result[unitID] = allowed -- see cmd_deliver.lua
+		return allowed
+	end
+	return true
+end
+
+function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
+	if cmdID ~= CMD_DIG then return false end
+	if not DigStep(unitID, cmdParams[1]) then return true, false end
+	digging[unitID] = nil
+	local worker = State.GetByUnit(unitID)
+	if worker then
+		worker.hole = nil
+		worker:TaskNextCmd() -- back to the press
+	end
+	return true, true
+end
+
+function gadget:UnitDestroyed(unitID)
+	digging[unitID] = nil
+end
+
+
+-- THE GROUND
+-- What has been done to it is kept here and not saved. Every so often it is made to match the holes there are: a
+-- game that is loaded brings others, and those that it doesn't have are filled in.
+local SQUARE = 8 -- elmos between the heights that make up the ground
+local SWEEP_FRAMES = 10
+
+local shaped = {} -- shaped[hole] = { stage, number: what unsynced knows it by }
+local nextNumber = 1
+local claims = {} -- claims[name] = what the claim on the building mask was made for
+
+-- The heights of the ground over the hole, as HeightAt(distance from the middle, how high it was) has them
+local function SetGround(hole, HeightAt)
+	Spring.SetHeightMapFunc(function()
+		for x = math.ceil((hole.x - hole.radius) / SQUARE) * SQUARE, hole.x + hole.radius, SQUARE do
+			for z = math.ceil((hole.z - hole.radius) / SQUARE) * SQUARE, hole.z + hole.radius, SQUARE do
+				local distance = math.sqrt(Distance2(x, z, hole.x, hole.z))
+				if distance < hole.radius then
+					Spring.SetHeightMap(x, z, HeightAt(distance, Spring.GetGroundOrigHeight(x, z)))
+				end
+			end
+		end
+	end)
+end
+
+local function FillIn(hole)
+	SetGround(hole, function(_, height) return height end)
+	SendToUnsynced("ClayHoleGone", shaped[hole].number)
+	shaped[hole] = nil
+end
+
+local function Dig(hole)
+	SetGround(hole, function(distance, height) return height - ClayPit.Dip(hole, distance) end)
+	local is = shaped[hole]
+	if not is then
+		is = { number = nextNumber }
+		nextNumber = nextNumber + 1
+		shaped[hole] = is
+	end
+	is.stage = ClayPit.Stage(hole)
+	SendToUnsynced("ClayHole", is.number, hole.x, hole.z, (ClayPit.Size(hole)))
+end
+
+local function ClaimGround()
+	local wanted = {}
+	State.ForEach(function(obj)
+		if obj.type == "brickpress" and obj.formed then
+			local corners = {}
+			for i, c in ipairs(obj.outline) do corners[i] = c.x .. " " .. c.z end
+			local name, key = "claypit " .. obj.oid, table.concat(corners, " ")
+			wanted[name] = true
+			if claims[name] ~= key then
+				claims[name] = key
+				GG.Areas.Claim(name, obj)
+			end
+		elseif obj.type == "oldpits" and #obj.holes > 0 then
+			local xs, zs, size = {}, {}, GG.BuildingMask.SQUARE
+			for _, hole in ipairs(obj.holes) do
+				for sx = math.floor((hole.x - hole.radius) / size), math.floor((hole.x + hole.radius) / size) do
+					for sz = math.floor((hole.z - hole.radius) / size), math.floor((hole.z + hole.radius) / size) do
+						xs[#xs + 1], zs[#zs + 1] = sx, sz
+					end
+				end
+			end
+			local name, key = "oldpits " .. obj.oid, table.concat(xs, " ") .. "/" .. table.concat(zs, " ")
+			wanted[name] = true
+			if claims[name] ~= key then
+				claims[name] = key
+				GG.BuildingMask.Claim(name, xs, zs, { bars = { "normal" } })
+			end
+		end
+	end)
+	local gone = {}
+	for name in pairs(claims) do if not wanted[name] then gone[#gone + 1] = name end end
+	table.sort(gone)
+	for _, name in ipairs(gone) do
+		claims[name] = nil
+		GG.BuildingMask.Release(name)
+	end
+end
+
+local function Sweep()
+	local there = {}
+	EachHole(function(hole) if hole.dug > 0 then there[hole] = true end end)
+	local gone = {}
+	for hole in pairs(shaped) do if not there[hole] then gone[#gone + 1] = hole end end
+	table.sort(gone, function(a, b) return shaped[a].number < shaped[b].number end)
+	for _, hole in ipairs(gone) do FillIn(hole) end -- (before the others, as they can be in the same places)
+	EachHole(function(hole)
+		if there[hole] and not (shaped[hole] and shaped[hole].stage == ClayPit.Stage(hole)) then Dig(hole) end
+	end)
+	ClaimGround()
+end
+
+function gadget:GameFrame(n)
+	if n % SWEEP_FRAMES == 0 then Sweep() end
+end
+
+function gadget:Initialize()
+	Spring.SetCustomCommandDrawData(CMD_DIG, "Digging", {0.8,0.4,0.1,.8}, false)
+end
+
+function gadget:Shutdown()
+	for hole in pairs(shaped) do SetGround(hole, function(_, height) return height end) end
+end
+
+GG.ClayPits = {
+	Sweep = Sweep,
+	-- Is there a hole, or the place for one, under a building here? half: { x, z }, of its size
+	InWay = function(x, z, half)
+		local found = false
+		EachHole(function(hole)
+			local dx = math.max(math.abs(x - hole.x) - half[1], 0)
+			local dz = math.max(math.abs(z - hole.z) - half[2], 0)
+			found = found or dx * dx + dz * dz < hole.radius ^ 2
+		end)
+		return found
+	end,
+	-- For the dev command: each hole of every press is as if so many more loads had been had from it
+	DigMore = function(loads)
+		State.ForEach(function(obj)
+			for _, hole in ipairs(obj.type == "brickpress" and obj.holes or {}) do hole.dug = hole.dug + loads end
+		end)
+		Sweep()
+	end,
+}
+
+
+else
+--UNSYNCED
+
+-- Bare clay in the bottom of each hole. As in gfx_fields.lua, decals that are done with are hidden and used again: the engine
+-- can go on showing one that has been destroyed
+local TEXTURE = "maindecal_4" -- unittextures/scrub_patch.png: the fourth in graphics.decals in gamedata/resources.lua
+local TINT = { 0.95, 0.62, 0.42 } -- 0.5 leaves the picture as it is
+local WIDER = 1.25 -- than the hole, as its edge is faded
+local HEIGHT_SPARE = 30
+
+local decals, spare = {}, {}
+local failed = false
+
+local function OnHole(_, number, x, z, radius)
+	if failed then return end
+	local id = decals[number] or table.remove(spare) or Spring.CreateGroundDecal()
+	if not id then return end -- ground decals are turned off
+	if not decals[number] and not Spring.SetGroundDecalTexture(id, TEXTURE, true) then
+		Spring.Echo("[brickworks] can't draw the clay: scrub_patch.png is not in the decal atlas")
+		Spring.DestroyGroundDecal(id)
+		failed = true
+		return
+	end
+	decals[number] = id
+	local half = radius * WIDER
+	local low, high = math.huge, -math.huge
+	for dx = -half, half, half / 4 do
+		for dz = -half, half, half / 4 do
+			local y = Spring.GetGroundHeight(x + dx, z + dz)
+			low, high = math.min(low, y), math.max(high, y)
+		end
+	end
+	Spring.SetGroundDecalNormal(id, 0, 1, 0)
+	Spring.SetGroundDecalQuadPosAndHeight(id, x - half, z - half, x + half, z - half, x + half, z + half, x - half, z + half, high - low + HEIGHT_SPARE)
+	Spring.SetGroundDecalTextureParams(id, 2 * half, 0) -- the whole picture, once
+	Spring.SetGroundDecalTint(id, TINT[1], TINT[2], TINT[3], 0.5)
+	Spring.SetGroundDecalAlpha(id, 1, 0)
+end
+
+local function OnHoleGone(_, number)
+	local id = decals[number]
+	if not id then return end
+	decals[number] = nil
+	Spring.SetGroundDecalAlpha(id, 0, 0)
+	spare[#spare + 1] = id
+end
+
+function gadget:Initialize()
+	gadgetHandler:AddSyncAction("ClayHole", OnHole)
+	gadgetHandler:AddSyncAction("ClayHoleGone", OnHoleGone)
+end
+
+function gadget:Shutdown()
+	gadgetHandler:RemoveSyncAction("ClayHole")
+	gadgetHandler:RemoveSyncAction("ClayHoleGone")
+	for _, id in pairs(decals) do Spring.DestroyGroundDecal(id) end
+	for _, id in ipairs(spare) do Spring.DestroyGroundDecal(id) end
+end
+
+end

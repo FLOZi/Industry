@@ -14,14 +14,11 @@ if (gadgetHandler:IsSyncedCode()) then
 --SYNCED
 
 --------------------------------------------------------------------------------
--- NOTE: this file is named to load AFTER manager_workers.lua, production.lua and
+-- NOTE: this file is named to load AFTER manager_workers.lua, production.lua, production_areas.lua and
 -- production_sites.lua, which it builds on (gadgets load in file name order).
 --
--- The woodman's shelter is the coppice's object. Markers are chosen from its menu, as posts are
--- from a field's gate, and are the corners of the ground that is its to work: three or more
--- make an outline (LuaRules/Includes/fieldplan.lua). The shelter is not a corner, and need not be
--- inside. Markers are free and stand at once. They can be added at any time, and taken away
--- (the Remove button: cmd_remove.lua). Trees then outside are let go: those not grown are lost.
+-- The woodman's shelter is the coppice's object. Its ground is marked out with pegs (production_areas.lua). When
+-- markers are taken away, trees then outside are let go: those not grown are lost.
 --
 -- Inside the outline is a list of places where a tree is or could be. Each goes round:
 --   GAP       nothing there: room for a tree, to be planted
@@ -62,20 +59,17 @@ if (gadgetHandler:IsSyncedCode()) then
 --
 -- Fields that hold oids:
 --   coppice        markers[i], trees[i].workerOid
---   coppicemarker  coppiceOid
+--   coppicemarker  areaOid
 --------------------------------------------------------------------------------
 
 local State = GG.State
 local Building = State.classes.building
 local Task = GG.Task
 local FieldShape = VFS.Include("LuaRules/Includes/fieldshape.lua", nil, VFS.ZIP)
-local FieldPlan = VFS.Include("LuaRules/Includes/fieldplan.lua", nil, VFS.ZIP)
-local SiteRules = VFS.Include("LuaRules/Includes/siterules.lua", nil, VFS.ZIP)
 local Trees = VFS.Include("LuaRules/Includes/trees.lua", nil, VFS.ZIP)
 
 local CMD_FELL = GG.CustomCommands.GetCmdID("CMD_FELL")
 
-local GRID = 16
 local GAP, GROWING, STANDING, LYING = 0, 1, 2, 3
 local LOGS_PER_TREE = 3
 local GROW_TICKS = 720 -- four minutes, at a tick every 10 frames...
@@ -100,18 +94,8 @@ local SKIP_TICKS = 180
 
 local folkDefID = UnitDefNames["folk_male"].id
 
-local function Snap(x)
-	return math.floor(x / GRID) * GRID + GRID / 2
-end
-
 local function Distance2(ax, az, bx, bz)
 	return (ax - bx) ^ 2 + (az - bz) ^ 2
-end
-
-local function Remove(list, value)
-	for i = #list, 1, -1 do
-		if list[i] == value then table.remove(list, i) end
-	end
 end
 
 
@@ -223,12 +207,12 @@ end
 local Coppice = State.NewClass("coppice", Building)
 Coppice.luaPlaced = true
 Coppice.maxWorkers = 3
-Coppice.formed = false
 Coppice.firewood = 1 -- how many quarters of the trees are for firewood
 Coppice.jobs = 0 -- how many have been given out
+GG.Areas.Give(Coppice, "coppice")
+local InitArea = Coppice.Init
 Coppice.Init = function(self)
-	self.markers = {} -- in order round it
-	self.outline = {}
+	InitArea(self)
 	self.trees = {}
 end
 
@@ -240,8 +224,7 @@ local claimed = {} -- [oid] = true: has a claim on the building mask
 
 local function ClaimGround(coppice)
 	if coppice.formed then
-		local xs, zs = FieldShape.Squares(coppice.outline, GG.BuildingMask.SQUARE)
-		GG.BuildingMask.Claim(ClaimName(coppice.oid), xs, zs, { bars = { "normal" } })
+		GG.Areas.Claim(ClaimName(coppice.oid), coppice)
 		claimed[coppice.oid] = true
 	elseif claimed[coppice.oid] then
 		GG.BuildingMask.Release(ClaimName(coppice.oid))
@@ -333,39 +316,9 @@ Coppice.TakesWorkers = function(self)
 	return self.formed and Building.TakesWorkers(self)
 end
 
-Coppice.Corners = function(self)
-	local corners = {}
-	for i, oid in ipairs(self.markers) do
-		local xyz = State.Get(oid).xyz
-		corners[i] = { x = xyz[1], z = xyz[3] }
-	end
-	return corners
-end
-
--- For fieldplan.lua and the preview
-Coppice.Plan = function(self)
-	return { oid = self.oid, kind = "coppice", formed = self.formed, open = true,
-		corners = self:Corners(), outline = self.outline }
-end
-
-Coppice.AddMarker = function(self, marker)
-	local _, index = FieldPlan.Insert(self:Corners(), marker.xyz[1], marker.xyz[3])
-	if not index then return false end
-	table.insert(self.markers, index, marker.oid)
-	marker.coppiceOid = self.oid
-	self:Form()
-	return true
-end
-
-Coppice.RemoveMarker = function(self, oid)
-	Remove(self.markers, oid)
-	self:Form()
-end
-
 -- The outline from the markers, and the trees from the outline
 Coppice.Form = function(self)
-	self.outline = FieldPlan.Shape(self:Corners()) or {}
-	self.formed = #self.outline >= 3
+	self:Outline()
 	self:FindTrees()
 	self:Assign()
 	ClaimGround(self)
@@ -396,14 +349,7 @@ Coppice.Species = function(self, x, z)
 end
 
 local function NearBuilding(x, z)
-	local near = false
-	State.ForEach(function(obj)
-		if near or not obj.workers or obj.type == "coppicemarker" then return end
-		local ud = UnitDefNames[obj.defName]
-		local half = SiteRules.Half(ud.xsize * 4, ud.zsize * 4, obj.facing)
-		near = math.abs(obj.xyz[1] - x) < half[1] + FROM_BUILDING and math.abs(obj.xyz[3] - z) < half[2] + FROM_BUILDING
-	end)
-	return near
+	return GG.Areas.NearBuilding(x, z, FROM_BUILDING)
 end
 
 -- Could a tree be planted here?
@@ -667,64 +613,18 @@ Coppice.OnDestroyed = function(self)
 	self.markers, self.outline = {}, {}
 	self:FindTrees() -- (lets go of them all)
 	ClaimGround(self)
-	for _, oid in ipairs(markers) do -- they are nothing without it
-		local unitID = State.UnitOf(oid)
-		if unitID then Spring.DestroyUnit(unitID, false, true) end
-	end
+	self.markers = markers
+	self:Unmark()
 end
 
 
 -- COPPICEMARKER
--- As a field's post is, this is a part in the menu (customParams.partof) but not a sitepart:
--- it can be placed before the shelter is built.
-local Marker = State.NewClass("coppicemarker", Building)
-Marker.maxWorkers = 0
-Marker.luaPlaced = true
+local Marker = State.NewClass("coppicemarker", State.classes.areamarker)
+Marker.kind, Marker.anchorName, Marker.areaName = "coppice", "shelter", "coppice"
 
-local function Refuse(reason)
-	Spring.Echo("[woodland] can't place that marker: " .. reason)
-	return nil
-end
-
-Marker.Begin = function(cls, defName, x, y, z, facing)
-	if not x then return nil end
-	x, z = Snap(x), Snap(z)
+Marker.Begin = function(...)
 	RebuildIfLoaded()
-	if type(defName) ~= "string" then defName = UnitDefs[defName].name end
-	local cp = UnitDefNames[defName].customParams
-	local chosen = GG.Sites.Chosen(cp.partof)
-	local result = FieldPlan.Try(GG.FieldPlans(), x, z, false, chosen and chosen.oid, "coppice")
-	if not result.ok then return Refuse(result.reason) end
-	local coppice = State.Get(result.plan.oid)
-	local rules = SiteRules.FromParams(cp, "shelter", "marker")
-	result = SiteRules.Try(rules, { coppice.xyz[1], coppice.xyz[3] }, x, z, GRID)
-	if not result.ok then return Refuse(result.reason) end
-	local marker = Building.Begin(cls, defName, x, y, z, 0, true) -- finished: there is nothing to build
-	if marker then
-		coppice:AddMarker(marker)
-		marker:SendInfo() -- (now that it has a coppice)
-	end
-	return marker
-end
-
-Marker.InfoLines = function(self)
-	return { "a corner of the coppice" }
-end
-
-Marker.SendInfo = function(self)
-	Building.SendInfo(self)
-	GG.Removable.Tell(self, State.Get(self.coppiceOid))
-end
-
--- For the Remove button: see cmd_remove.lua
-Marker.TryRemove = function(self)
-	local result = FieldPlan.TryRemove(GG.FieldPlans(), { self.coppiceOid }, self.xyz[1], self.xyz[3])
-	return result.ok, result.reason
-end
-
-Marker.OnDestroyed = function(self)
-	local coppice = State.Get(self.coppiceOid)
-	if coppice then coppice:RemoveMarker(self.oid) end
+	return Marker.parent.Begin(...)
 end
 
 

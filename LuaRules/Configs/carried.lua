@@ -6,6 +6,9 @@
 -- Goods without an entry can be carried, but are not seen.
 return {
 	bricks = { at = "rshoulder", pose = "hod", models = { "hod" } },
+	formedbricks = { at = "rshoulder", pose = "hod", models = { "hod" } },
+	driedbricks = { at = "rshoulder", pose = "hod", models = { "hod" } },
+	clay = { at = "rshoulder", pose = "sack", models = { "sack" } }, -- (until there is a barrow)
 	timber = { at = "rshoulder", pose = "shoulder", models = { "planks" } },
 	logs = { at = "rshoulder", pose = "shoulder", models = { "log" } },
 	firewood = { at = "rshoulder", pose = "shoulder", models = { "faggot" } },
@@ -19,6 +22,7 @@ return {
 	seedlip = { at = "carry", pose = "sow", models = { "seedlip" } }, -- sowing
 	axe = { at = "carry", pose = "axe", models = { "axe" } }, -- felling
 	planting = { at = "carry", pose = "plant", models = {} }, -- a young tree, by hand
+	digging = { at = "carry", pose = "plant", models = {} }, -- (until there is a spade)
 	-- at a station (production_stations.lua): what they work with is part of the building
 	saw = { at = "carry", pose = "saw", models = {} }, -- on top of the baulk
 	pit = { at = "carry", pose = "pit", models = {} }, -- and under it

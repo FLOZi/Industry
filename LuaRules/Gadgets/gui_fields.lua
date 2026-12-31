@@ -17,7 +17,7 @@ end
 
 --------------------------------------------------------------------------------
 -- While a field post is being placed, draws the outline of the field that it would join, and the
--- same for a coppice's marker:
+-- same for the marker of a coppice or a clay pit:
 --   white   the edges as they are
 --   grey    the edge that would be split
 --   green   the edges that would replace it
@@ -25,8 +25,8 @@ end
 --           of another field that is in the way)
 --
 -- Fields with posts still to be built are shown all the time: a faint line wherever their
--- fence will be and is not yet. A coppice has no fence: its outline is shown while its shelter
--- or any part of it (a marker, a saw pit) is selected.
+-- fence will be and is not yet. A coppice and a clay pit have none: the outline is shown while the building
+-- that it belongs to, or any part of it (a marker, a saw pit), is selected.
 --
 -- The field is the one whose gate the post was chosen from: production_sites.lua says which that
 -- is, as a game rules param.
@@ -57,7 +57,7 @@ local RED   = { 1, 0.25, 0.2, 0.95 }
 
 local postDefID = UnitDefNames["field_post"].id
 -- What is placed at the corners, and of what
-local KIND = { [postDefID] = "field", [UnitDefNames["coppice_marker"].id] = "coppice" }
+local KIND = { [postDefID] = "field", [UnitDefNames["coppice_marker"].id] = "coppice", [UnitDefNames["clay_marker"].id] = "claypit" }
 
 local plans = {} -- in oid order. As fieldplan.lua has them, with planned = {{a, b}, ...}: see Planned
 
@@ -185,7 +185,7 @@ function gadget:DrawWorld()
 			for _, edge in ipairs(plan.planned) do
 				Edge(edge[1], edge[2], PLANNED, 2)
 			end
-			if plan.kind == "coppice" and plan.formed and IsSelected(plan.gateID) then
+			if plan.kind ~= "field" and plan.formed and IsSelected(plan.gateID) then
 				Outline(plan.outline, PLANNED, 2)
 			end
 		end

@@ -68,14 +68,24 @@ local w = H.New({ capacity = 1, mapName = "Some Map V2", files = { ["LuaRules/Co
 w.Start()
 check(w.G.GG.Geology.Richness("clay", 1100, 1100) == 1.5, "the map's file is used")
 local made = H.New({ capacity = 1 })
-made.Start()
+made.Start(); made.Step(1)
+local first = table.concat(Geology.Write(made.G.GG.Geology.Deposits()))
 check(#made.G.GG.Geology.Deposits() > 0, "and without one they are made up")
+made.G.GG.SaveLoad.Quick("g")
+local StartPosition = made.G.Spring.GetTeamStartPosition
+made.G.Spring.GetTeamStartPosition = function() return 0, 0, 0 end
+made.G.GG.Geology.Load("100 100")
+check(table.concat(Geology.Write(made.G.GG.Geology.Deposits())) ~= first, "they go by where the town is")
+check(made.G.GG.SaveLoad.QuickLoad("g") and table.concat(Geology.Write(made.G.GG.Geology.Deposits())) == first, "and a saved game brings the same ones back")
+made.G.Spring.GetTeamStartPosition = StartPosition
+local moro, wrong = Geology.Read(dofile("LuaRules/Configs/geology/1944mororiverv1.lua"))
+check(#moro == 16 and #wrong == 0, "Moro River's file is sound")
 
 local actions, active, aim, lines, colour, strip = {}, nil, { 0, 0 }, 0, nil, nil
 local env
 env = setmetatable({
 	gadget = {},
-	UnitDefs = { [7] = { customParams = { geology = "clay" } }, [8] = { customParams = {} } },
+	UnitDefs = { [7] = { customParams = { geology = "clay" } }, [8] = { customParams = {} }, [9] = { customParams = { geology = "clay", geologyreach = "40" } } },
 	VFS = { ZIP = 1, Include = function(path) return w.G.VFS.Include(path, env) end },
 	GL = { LINE_STRIP = 3 },
 	gl = {
@@ -83,7 +93,8 @@ env = setmetatable({
 		Color = function() end, Vertex = function() end,
 		BeginEnd = function(_, fn, ...) lines = lines + 1; fn(...) end,
 		CreateList = function(fn, ...) local args = { ... }; return function() fn(args[1]) end end,
-		CallList = function(l) l() end,
+		CallList = function(l) l() end, DrawGroundCircle = function() end,
+		Text = function(text) colour = text end,
 	},
 	Spring = {
 		GetActiveCommand = function() if active then return 1, active end return 0 end,
@@ -124,6 +135,9 @@ env.gadget:Update()
 check(draw() == 0, "nothing is shown to begin with")
 active = -8; check(draw() == 0, "nor for a building that wants nothing from the ground")
 active = -7; local clay = draw(); check(clay > 20, "the clay is, for one that wants clay")
+active = -9
+aim = { 700, 1500 }; draw(); env.gadget:DrawScreen(); check(colour == "There is clay in reach", "it says that there is some in reach")
+aim = { 300, 1500 }; env.gadget:DrawScreen(); check(colour == "No clay in reach of here", "or too little of it")
 active = nil; command(""); local all = draw(); check(all > clay, "all of them when asked")
 command(""); check(draw() == 0, "and hidden again")
 

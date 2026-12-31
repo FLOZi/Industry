@@ -19,6 +19,9 @@ local Goods = {}
 
 Goods.defs = {
 	bricks = { name = "Bricks", weight = 5 },
+	clay   = { name = "Clay",   weight = 5 },
+	formedbricks = { name = "Formed Bricks", weight = 5 }, -- pressed, and still wet
+	driedbricks = { name = "Dried Bricks", weight = 5 }, -- to be fired
 	logs   = { name = "Logs",   weight = 5 },
 	timber = { name = "Timber", weight = 5 },
 	wheat  = { name = "Wheat",  weight = 2 },
