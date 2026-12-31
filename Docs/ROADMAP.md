@@ -222,6 +222,8 @@ and paste the chat/infolog lines back:
       2582) are ~1/ground-speed of the bare times, i.e. the test folk speed boost (SetGroundMoveTypeData maxSpeed) did NOT
       take effect; irrelevant to the verdict, but in the real thing scale the folk's unitdef speed instead. Cottage
       relocation (`start:` line) and the three `start check:` lines all fine in the same run.
+      QTPFS with norm (31 Dec, `using QTPFS`): WENT STRAIGHT at 1.5 and at 2.5, drift 0%, so QTPFS does not route over roads even
+      when normalised. Stay on HAPFS (modrules pathFinderSystem 0, no qtpfs mod option). Same run: no "got nowhere" at all.
       NEXT: build it for real: at startup set the ground type to 1/best-road and every road grade <= 1.0, folk
       maxVelocity x best-road; untested: QTPFS with norm, canals/rail (own types, same rule), the map's other types.
       Decision pending: route folk along roads ourselves (own road graph +
