@@ -247,6 +247,7 @@ local function StepAside(unitID, rec, x, z, frame)
 	rec.asideTries = try + 1
 	rec.direct = true -- if it was on the way to a field's gate, no more of that: see WayByGate
 	rec.goalX = nil -- whatever comes next, the order is given afresh
+	rec.edgeChecked = nil -- and the spot to stand at is found afresh, from where it is now
 	rec.hereX = nil
 	Spring.Echo(string.format("[industry] unit %d got nowhere at (%.0f, %.0f) on its way to (%.0f, %.0f), so it steps aside (try %d). Within 40 elmos: %s",
 		unitID, x, z, rec.x, rec.z, rec.asideTries, WhatIsNear(unitID, x, z, 40)))
@@ -280,13 +281,53 @@ local function GettingUnstuck(unitID, rec, frame)
 	return rec.asideUntil ~= nil
 end
 
+-- WHERE TO STAND AT A BUILDING WHOSE MIDDLE CANNOT BE STOOD ON. The goal is the middle of the target (its solid part), with
+-- a radius of its half-width and a little: but when that middle is in a footprint the engine refuses, the closest the
+-- engine's path can bring someone may be farther from the middle than that, and then they have done all they can and
+-- never arrive (the mill of 31 Dec: the roundhouse is 64 across, the radius 37, and the folk beside it, 68 from its middle
+-- on a bank, were told "failed" with one waypoint, their own place). So then the goal is a spot just off the edge, the nearest one
+-- to them that folk can stand on, and the radius is a small one. (Not yet seen in the engine.)
+local EDGE_OFF, EDGE_STEP = 12, 16
+
+local function CanStand(defID, x, z)
+	if x < 0 or z < 0 or x >= Game.mapSizeX or z >= Game.mapSizeZ then return false end
+	local _, ny = Spring.GetGroundNormal(x, z)
+	if ny and ny < MAX_NORMAL_Y then return false end
+	return not Spring.TestMoveOrder or Spring.TestMoveOrder(defID, x, GetGroundHeight(x, z), z)
+end
+
+-- Returns x, z of the spot, or nil to go to the middle as before (it can be stood on, or no spot on the edge can). Kept in rec
+-- until the unit has had to step aside, when it is found afresh from where it is then.
+local function EdgeGoal(unitID, rec, x, z)
+	if rec.edgeChecked then return rec.edgeX, rec.edgeZ end
+	rec.edgeChecked = true
+	local defID = GetUnitDefID(unitID)
+	if CanStand(defID, rec.x, rec.z) then return nil end
+	local reach = rec.half + EDGE_OFF
+	local best, bestD
+	local function try(px, pz)
+		local d = (px - x) ^ 2 + (pz - z) ^ 2
+		if (not bestD or d < bestD) and CanStand(defID, px, pz) then best, bestD = { px, pz }, d end
+	end
+	for t = -reach, reach, EDGE_STEP do
+		try(rec.x + t, rec.z - reach); try(rec.x + t, rec.z + reach)
+		try(rec.x - reach, rec.z + t); try(rec.x + reach, rec.z + t)
+	end
+	if best then rec.edgeX, rec.edgeZ = best[1], best[2] end
+	return rec.edgeX, rec.edgeZ
+end
+
 local function GoTo(unitID, rec)
 	local frame = Spring.GetGameFrame()
 	if GettingUnstuck(unitID, rec, frame) then return end
 	local radius = STOP_DIST
 	local x, z = WayByGate(unitID, rec)
 	if not x then
-		x, z, radius = rec.x, rec.z, rec.half + STOP_DIST
+		local ux, _, uz = GetUnitPosition(unitID)
+		x, z = EdgeGoal(unitID, rec, ux, uz)
+		if not x then
+			x, z, radius = rec.x, rec.z, rec.half + STOP_DIST
+		end
 	end
 	if rec.goalX == x and rec.goalZ == z and frame - rec.goalFrame < REISSUE_FRAMES then return end
 	rec.goalX, rec.goalZ, rec.goalFrame = x, z, frame

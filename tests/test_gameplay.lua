@@ -577,6 +577,29 @@ test("a building that is only partly solid is entered at that part, whichever wa
 	end
 end)
 
+test("a building whose middle folk cannot stand on is gone to at its edge, at the nearest spot they can stand on", function()
+	-- the roundhouse (the solid part, 64 across, its middle at 1500, 1040) is refused by the engine, as the real one is
+	local function refused(x, z, sides) return (math.abs(x - 1500) <= 32 and math.abs(z - 1040) <= 32) or (sides and x > 1520) end
+	for _, sides in ipairs({ false, true }) do -- (true: and steep banks east of it, as round the mill on 31 Dec)
+		local w, State, yard = started({ capacity = 2, testMoveOrder = function(_, x, y, z) return not refused(x, z, sides) end })
+		local farm = makeFarm(w, 16)
+		local mill = w.G.GG.ObjectFactory["producer"]:Begin("tailmill", 1500, 0, 1000, 0, true)
+		mill:AssignWorker(w.G.GG.ObjectFactory["worker"]:Begin(1700, 0, 1200))
+		local worker = State.Get(next(mill.workers))
+		local seen
+		w.StepUntil(function()
+			local goal = w.units[worker.unitID].goal
+			if goal and goal.radius ~= 32 + 5 and math.abs(goal.x - 1500) <= 44 and math.abs(goal.z - 1040) <= 44 then seen = seen or goal end
+			return mill:Stock("flour") >= 1
+		end, 6000, "flour, though the middle of the mill cannot be stood on")
+		truthy(seen, "sent to a spot on its edge, not to its middle")
+		eq(seen.radius, 5)
+		eq(math.max(math.abs(seen.x - 1500), math.abs(seen.z - 1040)), 44, "just off the edge of the roundhouse")
+		truthy(not refused(seen.x, seen.z, sides), "where folk can stand")
+		if sides then truthy(seen.x <= 1520, "on the side that is not a bank: " .. seen.x) end
+	end
+end)
+
 test("producer: more workers make it faster, none make it stop", function()
 	local function flourAfter(workers, frames)
 		local w, State = started({ capacity = 2 })
