@@ -179,9 +179,13 @@ Cottages with options (`building_looks.lua`, `Scripts/Options.lua`):
 - [x] Homes are solid (their yardmaps were open ground), and folk go round them, fetch and deliver as before
 - [ ] Nobody is stuck at a wall: seen once at the weavers' cottages. The pathfinder looks at every second square, so it saw no wall where one
       was a single square thick. They are two thick now. In an infolog: `got nowhere`, and the `stuck:` lines after it
-- [ ] Folk walk over a site until work on its walls begins, and nobody is caught in one when it does (`Building.SetSolid`, `ClearWalls`). Nothing
+- [x] Folk walk over a site until work on its walls begins, and nobody is caught in one when it does (`Building.SetSolid`, `ClearWalls`). Nothing
       else can be placed on a site meanwhile
 - [x] Buildings differ enough in shape and colour (`stonebuilding`: 2.3 and 0.14)
+- [ ] Weavers' cottages have options: door colours, porch, right-hand stack, copings, hoods, water butt, bench. None floats, or is missing
+      as they go up; no hole in the roof without that stack, and no smoke where it would be; the same after a load
+- [ ] Their firewood is seen at the back, a faggot for each bundle, up to 16
+- [ ] The coppice marker's build picture reads well
 
 Newcomers and the town:
 - [x] Newcomers on a map other than Moro River arrive at the nearest map edge to the team start

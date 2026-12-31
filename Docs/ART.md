@@ -118,7 +118,8 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   `Tools/art/town/atlas.py` puts them together and points the models there.
 - **Options** make one building unlike the next: pieces named `option_<slot>_<choice>_<stage>`, such as `option_porch_hood_4`. The
   choices and their odds are in `LuaRules/Configs/building_looks.lua`, the look is saved with the building (`building.look`), and a
-  script that includes `Scripts/Options.lua` shows them. The cottage is the only one so far: `Tools/art/town/options.py` makes them.
+  script that includes `Scripts/Options.lua` shows them. The homes have them: `Tools/art/town/options.py` makes the
+  cottage's and `Tools/art/weavers/build.py` those of the weavers' cottages.
   All of them are seen at once in the engine's own placement preview.
 - **Each stone building is a little unlike the next**, in shape and colour, by the shader: `customParams.uniformbin = "stonebuilding"`
   (`LuaRules/Configs/cus_defs.lua`: `baseVertexDisplacement` is the most a point moves, in elmos, and `colourVariation` how much lighter,
@@ -130,7 +131,8 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   room for a porch in front and the lean-to behind. The engine's placement preview shows every option at once.
 - The cottage's firewood is seen by its wall, a faggot for each bundle (`faggot1` to `faggot8`).
 - The weavers' cottages (`Tools/art/weavers/`) share `town_stone.png` too: most of theirs is its bottom right quarter, and their gables are under
-  the options. They have `smoke1` to `smoke6`, and a pot on each stack smokes.
+  the options. They have `smoke1` to `smoke6`, and a pot on each stack smokes
+  (one stack is an option), and `faggot1` to `faggot16` at the back.
 - The cottage has `smoke1` to `smoke4`, one for each pot, and `Scripts/Hearth.lua` smokes from one of them while the hearth
   is lit. `settlement.lua` tells it which fuel is burning (`SetFire`), and `SMOKES` there says which effect that has:
   only `effects/hearth_smoke.lua` so far, for wood. For coal, add a darker one.

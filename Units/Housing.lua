@@ -10,7 +10,8 @@
 -- Models (a footprint square is 16 elmos, a metre 8; see Docs/ART.md):
 --   building/res_cottage.s3o   96 x 40 elmos, in a 6 x 4 footprint: a porch in front, and
 --                              a lean-to behind, have the rest of it. The door faces +z.
---   building/res_weavers.s3o   112 x 40 elmos, in a 7 x 4 footprint, with a porch in front.
+--   building/res_weavers.s3o   112 x 40 elmos, in a 7 x 4 footprint: a porch in front, and firewood
+--                              behind, have the rest of it.
 --   building/res_terrace.s3o   a placeholder, 32 x 48: only half as wide and as deep as its
 --                              4 x 6 footprint. No textures or UVs yet.
 

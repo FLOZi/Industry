@@ -18,6 +18,18 @@ Looks.cottage = {
 	{ "bench", { "no", 65 }, { "yes", 35 } },
 }
 
+Looks.weavers_cottages = { -- (as seen from the front)
+	{ "doorl", { "red", 30 }, { "green", 30 }, { "wood", 25 }, { "blue", 15 } },
+	{ "doorm", { "green", 35 }, { "red", 25 }, { "wood", 25 }, { "blue", 15 } },
+	{ "doorr", { "wood", 30 }, { "green", 30 }, { "red", 25 }, { "blue", 15 } },
+	{ "porch", { "leanto", 50 }, { "none", 50 } }, -- before the left hand door
+	{ "endstack", { "yes", 65 }, { "no", 35 } }, -- the chimney at the right hand end
+	{ "gable", { "plain", 60 }, { "coped", 40 } },
+	{ "hoods", { "no", 65 }, { "yes", 35 } }, -- over the other two doors
+	{ "butt", { "no", 65 }, { "yes", 35 } },
+	{ "bench", { "no", 65 }, { "yes", 35 } },
+}
+
 local function Pick(slot)
 	local total = 0
 	for i = 2, #slot do total = total + slot[i][2] end

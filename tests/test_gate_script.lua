@@ -381,19 +381,51 @@ do
 
 	-- smoke
 	local before
-	do -- (the weavers' cottages: a pot on each stack)
+	do -- (the weavers' cottages: a pot on each stack, their options, and the wood at the back)
+		local f = assert(io.open("Objects3d/Building/res_weavers.s3o", "rb")); local d = f:read("*a"); f:close()
 		local pieces, names, pots = {}, {}, {}
-		for _, n in ipairs({ "1", "2", "3", "4", "5", "smoke1", "smoke2", "smoke3", "smoke4", "smoke5", "smoke6" }) do names[#names + 1] = n; pieces[n] = #names end
-		local w = Unit("Building.lua", pieces, { build = 1, name = "cottage" })
-		w.env.Spring.GetUnitPosition = function() return 532, 0, 48.5 end
-		w.env.Spring.GetUnitPiecePosDir = function(_, p) pots[names[p]] = (pots[names[p]] or 0) + 1; return 0, 60, 0, 0, 0, 1 end
-		w.env.Spring.SpawnCEG = function() end
-		w.env.include("Weavers_Cottages.lua")
+		for n in d:gmatch("[%w_]+%z") do
+			n = n:sub(1, -2)
+			if (n:match("^option_%a+_%a+_%d$") or n:match("^faggot%d+$") or n:match("^smoke%d$") or n:match("^[1-5]$")) and not pieces[n] then names[#names + 1] = n; pieces[n] = #names end
+		end
+		local function Row(look, build)
+			local w = Unit("Building.lua", pieces, { build = build or 1, name = "cottage" })
+			w.env.Spring.GetUnitPieceMap = function() return pieces end
+			w.env.Spring.GetUnitPosition = function() return 532, 0, 48.5 end
+			w.env.Spring.GetUnitPiecePosDir = function(_, p) pots[names[p]] = (pots[names[p]] or 0) + 1; return 0, 60, 0, 0, 0, 1 end
+			w.env.Spring.SpawnCEG = function() end
+			w.env.GG = { GetObjectFromID = function() return { Stock = function(_, goods) return goods == "firewood" and stock or 0 end } end }
+			w.env.include("Weavers_Cottages.lua"); w.env.StartThread(w.env.script.Create); w.Run(1)
+			w.env.Dress(Looks.Whole("weavers_cottages", look)); pots = {}
+			function w.Seen(what) return pieces[what] and not w.hidden[pieces[what]] end
+			return w
+		end
+		stock = 11
+		local w = Row({}); w.Run(1500)
+		local seen = 0; for i = 1, 16 do check(pieces["faggot" .. i], "faggot" .. i); if w.Seen("faggot" .. i) then seen = seen + 1 end end
+		check(seen == 11, "eleven bundles at the back: " .. seen)
+		check(w.Seen("option_porch_leanto_1") and w.Seen("option_endstack_yes_3") and w.Seen("option_doorm_green_5") and not w.Seen("option_doorm_red_5"), "as it was before there were options")
 		for _ = 1, 10 do w.env.SetFire("firewood"); w.Run(333) end
 		local n = 0; for _, puffs in pairs(pots) do n = n + 1; check(puffs < 8, "thin smoke from each: " .. puffs) end
 		check(n == 3 and pots.smoke6 and (pots.smoke1 or pots.smoke2), "three pots smoke: " .. n)
 		w.env.SetFire(false); w.Run(1000); pots = {}; w.Run(2000); check(not next(pots), "and none when the fire is out")
 		w.env.SetFire("firewood"); w.Run(1000); n = 0; for _ in pairs(pots) do n = n + 1 end; check(n == 3, "and all again: " .. n)
+		w = Row({ endstack = "no", porch = "none" }); w.Run(100); w.env.SetFire("firewood"); w.Run(3000)
+		n = 0; for _ in pairs(pots) do n = n + 1 end
+		check(n == 2 and not pots.smoke6, "no smoke where there is no stack"); check(w.Seen("option_endstack_no_4") and not w.Seen("option_endstack_yes_5") and not w.Seen("option_porch_leanto_1"), "nor a porch")
+		w = Row({}, 0.01); w.Run(100); check(not w.Seen("option_porch_leanto_1"), "a site has none")
+		w.env.AddUnitBuildProgress(20); check(w.Seen("option_porch_leanto_1") and not w.Seen("option_porch_leanto_4"), "the porch goes up with the walls")
+		-- every piece is somebody's, and every choice that should be seen is
+		local known, all = {}, table.concat(names, " ")
+		for _, slot in ipairs(Looks.weavers_cottages) do
+			check(all:find("option_" .. slot[1] .. "_", 1, true), "there is something to see for " .. slot[1])
+			for i = 2, #slot do
+				known[slot[1] .. "_" .. slot[i][1]] = true
+				if slot[1]:find("^door") then check(all:find("option_" .. slot[1] .. "_" .. slot[i][1] .. "_5", 1, true), "a door for " .. slot[1] .. " " .. slot[i][1]) end
+			end
+		end
+		for _, name in ipairs(names) do local what = name:match("^option_(%a+_%a+)_%d$"); check(not what or known[what], "somebody has " .. name) end
+		stock = 0
 	end
 	u = Cottage(100); u.Run(5000); u.env.SetFire(false); u.Run(1000); check(u.puffs == 0, "a cold hearth does not smoke")
 	for _ = 1, 30 do u.env.SetFire("firewood"); u.Run(333) end

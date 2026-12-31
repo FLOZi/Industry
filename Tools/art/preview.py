@@ -25,7 +25,7 @@ def load(name, stages=99, x=0.):
     path = find('Objects3d/Building/', name + '.s3o')
     def shown(piece):
         if piece == 'peg': return False
-        if piece.startswith('option_'): return piece.rsplit('_', 1)[0] in ('option_door_green', 'option_stack_mid', 'option_back_plain') # (the cottage's plainest)
+        if piece.startswith('option_'): return piece.rsplit('_', 1)[0] in ('option_door_green', 'option_stack_mid', 'option_back_plain', 'option_doorl_red', 'option_doorm_green', 'option_doorr_wood', 'option_porch_leanto' if name == 'res_weavers' else '', 'option_endstack_yes') # (the cottage's plainest)
         if piece.startswith('year'): return stages > 9 and piece in ['year%d_%s' % (i + 1, c) for i, c in enumerate(a.show)]
         return not piece.isdigit() or int(piece) <= stages
     t, tex, pieces = model(path, shown, turned if name == a.model else {}); return (t, textures(*tex), x, 0.), pieces
