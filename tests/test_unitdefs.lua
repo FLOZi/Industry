@@ -190,12 +190,16 @@ do
 		local holds, count = table.unserialize(cp.stores)[goods], 12
 		if each then count = holds end
 		local pieceName = ({ logs = "log", firewood = "faggot", timber = "timber" })[goods]
+		local known = {}
 		local function Seen(stock)
 			local hidden, all = {}, 0
 			local env
 			env = setmetatable({
 				script = {}, unitID = 1, unitDef = { name = name, customParams = cp },
-				piece = function(p) return (data:find("%z" .. p .. "%z") or data:find(p .. "%z")) and p or nil end,
+				piece = function(p) 
+					if known[p] == nil then known[p] = data:find(p .. "\0", 1, true) ~= nil end -- (a slow search: once for each)
+					return known[p] and p or nil
+				end,
 				Show = function(p) hidden[p] = nil end, Hide = function(p) hidden[assert(p)] = true end,
 				Sleep = function() coroutine.yield() end, StartThread = function() end,
 				GG = { GetObjectFromID = function() return { Stock = function(_, what) return what == goods and stock or 0 end } end },
@@ -229,7 +233,7 @@ do
 	local include = VFS.Include
 	VFS.Include = dofile
 	local called = {
-		mature = "%s", pole = "%s", sapling = "%s sapling", regrowth = "%s sapling", young = "Young %s", growing = "Young %s",
+		mature = "%s", pole = "%s", sapling = "%s sapling", stump = "%s stump", young = "Young %s", growing = "Young %s",
 		stool = "%s stool", shoots = "%s coppice", regrown = "%s coppice", coppice = "%s coppice", felled = "Felled %s",
 	}
 	for name, def in pairs(dofile("Features/Trees.lua")) do
@@ -242,7 +246,7 @@ do
 			check(data:find("trees.png", 1, true) and data:find("trees2.png", 1, true), name .. " uses the trees' picture")
 		end
 		check(def.customParams.treeshader == "yes" and def.customParams.normaltex, name .. " is drawn as a tree")
-		check((def.customParams.uniformbin == "treestill") == (name:find("_felled$") ~= nil or name:find("_stool_") ~= nil), name .. ": all but the felled and the stools sway")
+		check((def.customParams.uniformbin == "treestill") == (name:find("_felled$") ~= nil or name:find("_stool_") ~= nil or name:find("_stump_") ~= nil), name .. ": all but the felled, the stools and the stumps sway")
 		local kind, stage = name:match("^tree_(%l+)_(%l+)")
 		local expected = called[stage]:format(kind == "pine" and "Scots pine" or kind):gsub("^%l", string.upper)
 		check(def.description == expected, name .. " is called " .. expected .. ", not " .. tostring(def.description))

@@ -20,7 +20,8 @@
 --   Trees.Grown(name)         the full grown one of that kind
 --   Trees.Growing(name, part, cut)  what it looks like when it has done this part (0 to 1) of its growing. cut: it comes
 --                             up beside the stump of the last. Second value: how far from the middle of the place it
---                             stands, the way it faces, so that it moves over bit by bit to where the last one was
+--                             stands, the way it faces, so that it moves over bit by bit to where the last one was.
+--                             Third: the stump, while that is still to be seen in the middle
 --   Trees.Felled(name)
 --   Trees.CanCoppice(name)    does this kind grow again from the stool, in many poles?
 --   Trees.Coppiced(name, part)  what that looks like when it has done this part of its growing. 0: just cut
@@ -86,11 +87,12 @@ function Trees.Growing(name, part, cut)
 	local kind, _, which = Parts(name)
 	local stage, over = "growing", 0.3
 	if part < YOUNG then
-		stage, over = cut and "regrowth" or "sapling", 0 -- (the stump's model has the sapling to one side)
+		stage, over = "sapling", 1
 	elseif part < HALF then
 		stage, over = "young", 0.65
 	end
-	return "tree_" .. kind .. "_" .. stage .. "_" .. which, cut and KINDS[kind].aside * over or 0
+	local stump = cut and stage == "sapling" and "tree_" .. kind .. "_stump_" .. which or nil
+	return "tree_" .. kind .. "_" .. stage .. "_" .. which, cut and KINDS[kind].aside * over or 0, stump
 end
 
 

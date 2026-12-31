@@ -10,7 +10,6 @@ local STAGES = {
 	pole	= { "pole", "%s", true, 0.76 },
 	-- and these are only seen in a coppice
 	sapling		= { "sapling", "%s sapling", false, 0.21 },
-	regrowth	= { "regrowth", "%s sapling", false, 0.21 }, -- a sapling, beside the stump of the one before
 	young		= { "young", "Young %s", false, 0.46 },
 	growing		= { "pole", "Young %s", false, 0.76 }, -- looks like the pole, but is not ready
 }
@@ -75,6 +74,11 @@ for kind, size in pairs(KINDS) do
 		end
 		-- there is nothing left on it for the wind to move (cus_defs.lua)
 		for i = 1, 2 do featureDefs["tree_" .. kind .. "_stool_" .. i].customParams.uniformbin = "treestill" end
+	end
+	-- where one was felled, with a sapling beside it for a while. A feature of its own, so that it keeps still
+	for i = 1, 2 do
+		local stump = Tree("tree_" .. kind .. "_stump_" .. i, kind .. "_stump_" .. i, Called("%s stump", kind), false, size.trunk, 3.2)
+		stump.customParams.uniformbin = "treestill"
 	end
 	local felled = Tree("tree_" .. kind .. "_felled", kind .. "_felled", Called("Felled %s", kind), false, size.trunk, 8)
 	felled.upright = false -- it lies as the ground does

@@ -85,11 +85,6 @@ def stump(name, seed=0):
     """where a tree has been felled for its logs"""
     M = Model(name, seed); G = M.sp['girth']; h = 3.2; M.tube([(0, -1.5, 0), (0, .9, 0), (0, h, 0)], [G * 1.6, G * 1.14, G * 1.02], 9, 0, .07, CUT); return M
 def aside(name): return SPECIES[name]['girth'] * 1.7 + 2.4                    # how far from the middle of its stump the next tree comes up
-def regrowth(name, seed=0):
-    """a sapling beside the stump of the one before it, along +z"""
-    M, N = stump(name, seed), tree(name, 'sapling', seed)
-    for t in N.T: t = t.copy(); t[:, 2] += aside(name); M.T.append(t)
-    return M
 def felled(name, seed=0):
     """on the ground with its limbs lopped, ready to be cut up: it lies along +x from the stump"""
     M = Model(name, seed); s = M.sp; G = s['girth']; L = s['height'] * .68; stump_ = stump(name, seed); M.T += stump_.T; g = M.rng(5); x0 = G * 2.2; ts = np.array([0, .3, .65, 1.]); path = [V(x0 + t * L, G * (1 - .55 * t) * .96, (t * t) * g.uniform(-3, 3)) for t in ts]; R = [G * (1 - .55 * t) for t in ts]
@@ -117,7 +112,7 @@ def everything():
             if SPECIES[n]['stems']:
                 for a in COPPICE: yield '%s_%s_%d' % (n, a if a == 'stool' else 'coppice_' + dict(shoots='1', regrown='2', coppice='3')[a], k + 1), coppice(n, a, k)
         yield n + '_felled', felled(n)
-        for k in range(SEEDS): yield '%s_regrowth_%d' % (n, k + 1), regrowth(n, k)
+        for k in range(SEEDS): yield '%s_stump_%d' % (n, k + 1), stump(n, k)  # (a feature of its own: it stays still while the sapling beside it sways)
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); c = {name: write(M, name) for name, M in everything()}
     for n in NAMES: print(n, {k[len(n) + 1:]: v for k, v in c.items() if k.startswith(n + '_') and not k.endswith('_2')})

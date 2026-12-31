@@ -120,6 +120,7 @@ end
 -- undone, so that the map is as it was at the start, and then made to match the game loaded.
 
 local live = setmetatable({}, { __mode = "k" }) -- live[tree] = its feature's ID
+local stumps = setmetatable({}, { __mode = "k" }) -- stumps[tree] = that of the stump beside a sapling
 local looks = setmetatable({}, { __mode = "k" }) -- looks[tree] = the name of what was last made to show it
 local created = {} -- created[featureID] = true: those that were not on the map
 local removed = {} -- {def, x, y, z, heading}: those that were
@@ -183,15 +184,21 @@ local function Look(tree)
 	return nil
 end
 
+local function Hide(tree)
+	if live[tree] then DestroyFeature(live[tree]) end
+	if stumps[tree] then DestroyFeature(stumps[tree]) end
+	live[tree], stumps[tree] = nil, nil
+end
+
 -- Shows the tree as it is now
 local function Show(tree)
-	if live[tree] then DestroyFeature(live[tree]) end
-	live[tree] = nil
-	local def, over = Look(tree)
+	Hide(tree)
+	local def, over, stump = Look(tree)
 	looks[tree] = def
 	if def then
 		local angle = tree.heading * math.pi / 32768
 		live[tree] = CreateFeature(def, tree.x + over * math.sin(angle), tree.z + over * math.cos(angle), tree.heading)
+		if stump then stumps[tree] = CreateFeature(stump, tree.x, tree.z, tree.heading) end
 	end
 end
 
@@ -201,7 +208,7 @@ local function Match(tree)
 	for _, id in ipairs(Spring.GetFeaturesInRectangle(tree.x - 4, tree.z - 4, tree.x + 4, tree.z + 4)) do
 		if IsTree(id) then own = own or id end
 	end
-	live[tree] = own
+	live[tree], stumps[tree] = own, nil
 	if tree.state == LYING and not tree.goods then tree.goods = "logs" end -- (a save from before there was firewood)
 	-- (a save from when the map's own trees were used)
 	if tree.def and not Trees.Grown(tree.def) then
@@ -417,8 +424,7 @@ Coppice.FindTrees = function(self)
 		if self.formed and FieldShape.Contains(self.outline, tree.x, tree.z) then
 			if tree.state ~= GAP then trees[#trees + 1] = tree end
 		elseif tree.state ~= STANDING and live[tree] then
-			DestroyFeature(live[tree]) -- nobody is going to tend it
-			live[tree] = nil
+			Hide(tree) -- nobody is going to tend it
 		elseif tree.coppiced then
 			tree.coppiced = nil -- it goes on to grow into a tree, one that anybody can fell
 			Show(tree)

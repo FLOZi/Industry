@@ -20,8 +20,8 @@ def scene(file):
         for i, z in enumerate(np.arange(z0, z1, step)):
             for x in np.arange(x0 + (i % 2) * step / 2, x1, step): n = kinds[g.integers(len(kinds))]; v = g.integers(1, 3); its.append(item((n + '_' + stage[g.integers(len(stage))]).replace('#', str(v)), x + g.uniform(-9, 9), z + g.uniform(-9, 9), g.uniform(0, 360)))
     put(['oak', 'oak', 'birch', 'ash', 'rowan'], -190, 420, -260, -90, 58, ['mature_#', 'mature_#', 'pole_#']); put(['oak', 'birch', 'ash', 'hazel', 'hazel', 'alder'], 215, 430, -70, 70, 46, ['coppice_3_#', 'coppice_2_#']); put(['oak', 'birch', 'hazel', 'ash'], 110, 215, -60, 90, 44, ['stool_#', 'coppice_1_#', 'coppice_1_#'])
-    put(['pine'], -340, -200, -200, 0, 54, ['mature_#', 'pole_#']); put(['oak', 'ash', 'birch'], -250, -90, 30, 130, 46, ['sapling_#', 'young_#', 'young_#', 'regrowth_#', 'felled'])
+    put(['pine'], -340, -200, -200, 0, 54, ['mature_#', 'pole_#']); put(['oak', 'ash', 'birch'], -250, -90, 30, 130, 46, ['sapling_#', 'young_#', 'young_#', 'stump_#', 'felled'])
     draw(its, -.15, .72, 2.35, 1900, 1050, 860, 700).save(ART_OUT + file)
 if __name__ == '__main__':
     sheet([(n, ('sapling_1', 'young_1', 'pole_1', 'mature_1', 'mature_2'), (0, 40, 100, 180, 268), 980, 370, 2.4) for n in NAMES], 'trees_growing.png', 2)
-    sheet([(n, ('regrowth_1', 'felled', 'stool_1', 'coppice_1_1', 'coppice_2_1', 'coppice_3_1'), (0, 18, 122, 160, 212, 278), 980, 260, 2.4) for n in NAMES if SPECIES[n]['stems']], 'trees_coppiced.png', 2); scene('trees_wood.png')
+    sheet([(n, ('stump_1', 'felled', 'stool_1', 'coppice_1_1', 'coppice_2_1', 'coppice_3_1'), (0, 18, 122, 160, 212, 278), 980, 260, 2.4) for n in NAMES if SPECIES[n]['stems']], 'trees_coppiced.png', 2); scene('trees_wood.png')

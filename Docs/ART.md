@@ -212,8 +212,8 @@ Oak, birch, ash, alder, rowan, hazel and Scots pine, two of each. A tree has the
 like the last grown older.
 
 - `Features/Trees.lua` makes a feature for each stage. `treeshader = "yes"` has the shader cut the leaves out and sway them.
-  What has been felled, and the bare stool, are in the `treestill` bin (`cus_defs.lua`), which does not sway.
-- Its `description` is the name in the hover tooltip ("Oak", "Oak sapling", "Young oak", "Oak stool", "Oak coppice", "Felled oak").
+  What has been felled, the bare stool and the stump beside a sapling (a feature of its own for this) are in the `treestill` bin (`cus_defs.lua`), which does not sway.
+- Its `description` is the name in the hover tooltip ("Oak", "Oak sapling", "Young oak", "Oak stool", "Oak coppice", "Oak stump", "Felled oak").
   `tipheight` and `tipradius` say how much of the tree can be pointed at. Trees are `noselect`, so `gui_info_panel.lua` looks for them itself.
 - `LuaRules/Gadgets/map_trees.lua` replaces the map's own when a game starts, and `LuaRules/Includes/trees.lua` says which goes where.
 - The shader gives each tree a size (10% either way) and shade of its own. It goes by the way the tree faces, which it keeps as it grows.

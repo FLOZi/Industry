@@ -149,9 +149,10 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
-- [ ] Trees: a bare stool and its shadow keep still; pointing at a tree names it ("Oak stool", "Felled oak"), a unit in front
+- [ ] A sapling sways and the stump beside it does not (it is a feature of its own now)
+- [x] Trees: a bare stool and its shadow keep still; pointing at a tree names it ("Oak stool", "Felled oak"), a unit in front
       or behind comes first, fences have no name, and clicks still go through trees. The frame rate in thick woodland
-- [ ] A new town: the mill has 20 wheat, the bakehouse 20 flour, and each cottage 2 bread
+- [x] A new town: the mill has 20 wheat, the bakehouse 20 flour, and each cottage 2 bread
 - [x] Firewood: the shelter's panel has five steps from 0% to 100%, and the coppice changes to match as trees are cut
       (stools, shoots, poles); folk carry faggots; the shelter holds firewood as well as logs
 - [x] Housekeepers fetch firewood as well as bread, from a shelter or a warehouse; a home's panel says how warm it is

@@ -24,7 +24,7 @@ local function features(w, name)
 end
 -- (patterns for it)
 local GROWN = "^tree_%l+_[mp][ao][tl][ue]" -- mature or pole
-local FELLED, YOUNG = "^tree_%l+_felled$", "^tree_%l+_[rysg]%l+_%d$" -- regrowth, young, sapling, growing
+local FELLED, YOUNG = "^tree_%l+_felled$", "^tree_%l+_[syg][aor]%l+_%d$" -- sapling, young, growing (and not stool or stump)
 -- six map trees in a row, well clear of the yard at 1000, 1000, and one a long way off
 local function started(opts)
 	opts = opts or {}
@@ -484,19 +484,22 @@ test("a tree grows in stages: beside the stump if it was cut, in the middle if i
 	local function seen(cut)
 		local list, last = {}, nil
 		for i = 0, 99 do
-			local name, over = T.Growing("tree_ash_mature_2", i / 100, cut)
+			local name, over, stump = T.Growing("tree_ash_mature_2", i / 100, cut)
+			eq(stump, cut and name:find("sapling") and "tree_ash_stump_2" or nil, "a stump by the sapling, if it was cut")
+			truthy(not stump or w.G.FeatureDefNames[stump])
 			truthy(w.G.FeatureDefNames[name], name); truthy(cut or over == 0)
 			if name ~= last then list[#list + 1] = name:match("_(%l+)_2$") .. (over > 0 and " " .. over or ""); last = name end
 		end
 		return table.concat(list, ", ")
 	end
-	eq(seen(false), "sapling, young, growing"); truthy(seen(true):find("^regrowth, young 5.%d+, growing 2.%d+$"), seen(true))
+	eq(seen(false), "sapling, young, growing"); truthy(seen(true):find("^sapling 8.%d+, young 5.%d+, growing 2.%d+$"), seen(true))
 	truthy(w.G.FeatureDefNames[T.Felled("tree_pine_pole_1")])
 	-- and so they do in the wood, all of one kind and facing one way
 	local s = shelter(w); truthy(wood(w, s)); staff(w, s, 3)
 	local tree
 	w.StepUntil(function() for _, t in ipairs(s.trees) do if t.state == GROWING and t.cut then tree = t end end return tree end, 9000, "one felled")
 	local kind, stages, heading = tree.def:match("^tree_%l+_"), {}, nil
+	local stumps = {} -- [stage] = true: there was one then
 	for _ = 1, 1200 do
 		w.Step(10)
 		if tree.state == STANDING then break end
@@ -504,11 +507,14 @@ test("a tree grows in stages: beside the stump if it was cut, in the middle if i
 			local name = w.G.FeatureDefs[f.def].name
 			if (f.x - tree.x) ^ 2 + (f.z - tree.z) ^ 2 < 200 and name ~= "rock" then
 				eq(name:match("^tree_%l+_"), kind); eq(f.heading, tree.heading)
-				if stages[#stages] ~= name:match("_(%l+)_%d$") then stages[#stages + 1] = name:match("_(%l+)_%d$") end
+				if name:find("_stump_") then
+					eq(f.x, tree.x); eq(f.z, tree.z, "in the middle"); stumps[tree.grown / tree.needs < 0.3] = true
+				elseif stages[#stages] ~= name:match("_(%l+)_%d$") then stages[#stages + 1] = name:match("_(%l+)_%d$") end
 			end
 		end
 	end
-	eq(table.concat(stages, " "), "regrowth young growing"); eq(tree.state, STANDING)
+	eq(table.concat(stages, " "), "sapling young growing"); eq(tree.state, STANDING)
+	eq(stumps[true], true, "a stump beside the sapling"); eq(stumps[false], nil, "and gone when it is older")
 end)
 
 test("a save from when the map's own trees were used", function()
