@@ -22,6 +22,7 @@ local function ShowStages(built) -- 0 to 1
 		Show(parts[stage])
 		stage = stage + 1
 	end
+	if OnStage then OnStage(stage - 1) end -- (Options.lua, if it has any)
 end
 
 function AddUnitBuildProgress(toAdd)
@@ -96,6 +97,8 @@ function script.Create()
 			Hide(j)
 		end
 		ShowStages(buildProgress) -- a loaded game may have it half built already
+	elseif OnStage then
+		OnStage(numParts)
 	end
 	--StartThread(BuildUp)
 	if unitDef.name == "log_buildersyard" then

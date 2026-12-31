@@ -302,29 +302,95 @@ do
 	for i = 1, 30 do check(d:find("faggot" .. i .. "\0", 1, true), "the shelter has a piece faggot" .. i) end
 end
 
--- Cottage.lua: one chimney smokes while there is a fire
-local cottage = { base = 1, ["1"] = 2, ["2"] = 3, ["3"] = 4, ["4"] = 5, smoke1 = 6, smoke2 = 7, smoke3 = 8, smoke4 = 9 }
-local function Cottage(x)
-	local u = Unit("Cottage.lua", cottage, { build = 1, name = "cottage" })
-	u.puffs, u.pots, u.kinds = 0, {}, {}
-	u.env.Spring.GetUnitPosition = function() return x, 0, 48.5 end
-	u.env.Spring.GetUnitPiecePosDir = function(_, p) u.pots[p] = true; return 10, 48, 20, 0, 0, 1 end
-	u.env.Spring.SpawnCEG = function(name) u.puffs = u.puffs + 1; u.kinds[name] = true end
-	return u
-end
-u = Cottage(100); u.Run(5000); u.env.SetFire(false); u.Run(1000); check(u.puffs == 0, "a cold hearth does not smoke")
-for _ = 1, 30 do u.env.SetFire("firewood"); u.Run(333) end
-check(u.puffs > 10 and u.puffs < 21, "thin smoke while it burns: " .. u.puffs)
-check(next(u.pots) and not next(u.pots, next(u.pots)), "from one pot")
-check(u.kinds.hearth_smoke and dofile("effects/hearth_smoke.lua").hearth_smoke.puff.properties, "wood smoke")
-u.env.SetFire(false); u.Run(1000); before = u.puffs; u.Run(3000); check(u.puffs == before, "none when the fire is out")
-u.env.SetFire("peat"); u.Run(3000); check(u.puffs > before, "a fuel with no smoke of its own smokes as wood does")
+-- Cottage.lua: its options, its firewood, and one chimney that smokes while there is a fire
 do
-	local seen = {}
-	for i = 0, 3 do local c = Cottage(100 + 16 * i); c.env.SetFire("firewood"); c.Run(3000); seen[next(c.pots)] = true end
-	for p = 6, 9 do check(seen[p], "neighbours smoke from different pots") end
+	local Looks = dofile("LuaRules/Configs/building_looks.lua")
+	-- the pieces that the model really has
 	local f = assert(io.open("Objects3d/Building/res_cottage.s3o", "rb")); local d = f:read("*a"); f:close()
-	for i = 1, 4 do check(d:find("smoke" .. i .. "\0", 1, true), "the cottage has a piece smoke" .. i) end
+	local cottage, name = {}, {}
+	for n in d:gmatch("[%w_]+%z") do
+		n = n:sub(1, -2)
+		if n:match("^option_%a+_%a+_%d$") or n:match("^faggot%d$") or n:match("^smoke%d$") or n:match("^[1-4]$") or n == "base" then
+			if not cottage[n] then name[#name + 1] = n; cottage[n] = #name end
+		end
+	end
+	for i = 1, 4 do check(cottage["smoke" .. i] and cottage[tostring(i)], "the cottage has its stages and pots") end
+	for i = 1, 8 do check(cottage["faggot" .. i], "and faggot" .. i) end
+
+	local stock = 0
+	local function Cottage(x, build)
+		local env
+		local u = Unit("Building.lua", cottage, { build = build or 1, name = "cottage" })
+		u.puffs, u.pots, u.kinds = 0, {}, {}
+		u.env.Spring.GetUnitPieceMap = function() return cottage end
+		u.env.Spring.GetUnitPosition = function() return x, 0, 48.5 end
+		u.env.Spring.GetUnitPiecePosDir = function(_, p) u.pots[name[p]] = true; return 10, 48, 20, 0, 0, 1 end
+		u.env.Spring.SpawnCEG = function(n) u.puffs = u.puffs + 1; u.kinds[n] = true end
+		u.env.GG = { GetObjectFromID = function() return { Stock = function(_, goods) return goods == "firewood" and stock or 0 end } end }
+		u.env.include("Cottage.lua")
+		u.env.StartThread(u.env.script.Create)
+		u.Run(1)
+		function u.Seen(what) return not u.hidden[cottage[what]] end
+		function u.Options()
+			local list = {}
+			for n in pairs(cottage) do if n:find("^option") and u.Seen(n) then list[#list + 1] = n:match("^option_(.*)$") end end
+			table.sort(list); return table.concat(list, " ")
+		end
+		return u
+	end
+
+	-- options
+	local u = Cottage(100); check(u.Options() == "", "none until it is told")
+	u.env.Dress({ door = "red", porch = "hood", stack = "none", gable = "coped", butt = "no", bench = "yes" }); u.Run(100)
+	check(u.Options() == "bench_yes_4 door_red_4 gable_coped_3 porch_hood_4 stack_none_3", u.Options())
+	u.env.Dress(Looks.Whole("cottage", {})); check(u.Options() == "door_green_4 stack_mid_3 stack_mid_4", "the plainest: " .. u.Options())
+	-- a site: each from its stage on
+	u = Cottage(100, 0.01); u.env.Dress({ door = "wood", porch = "leanto", stack = "mid", gable = "plain", butt = "yes", bench = "no" }); u.Run(100)
+	check(u.Options() == "" and not u.Seen("1"), "a site has none")
+	u.env.AddUnitBuildProgress(30); check(u.Options() == "porch_leanto_1" and u.Seen("1") and not u.Seen("2"), "walls: " .. u.Options())
+	u.env.AddUnitBuildProgress(50); check(u.Options() == "porch_leanto_1 porch_leanto_3 stack_mid_3", "roof: " .. u.Options())
+	u.env.AddUnitBuildProgress(30); check(u.Options() == "butt_yes_4 door_wood_4 porch_leanto_1 porch_leanto_3 stack_mid_3 stack_mid_4", "done: " .. u.Options())
+	-- every choice that has pieces is in the config, every slot has a piece, and the odds come out
+	local known = {}
+	for _, slot in ipairs(Looks.cottage) do
+		for i = 2, #slot do known[slot[1] .. "_" .. slot[i][1]] = true end
+		check(table.concat(name, " "):find("option_" .. slot[1] .. "_", 1, true), "there is something to see for " .. slot[1])
+	end
+	for _, n in ipairs(name) do
+		local what = n:match("^option_(%a+_%a+)_%d$")
+		check(not what or known[what], "somebody has " .. n)
+	end
+	math.randomseed(1855)
+	local had = {}
+	for _ = 1, 10000 do local look = Looks.Random("cottage"); had[look.door] = (had[look.door] or 0) + 1; had["porch " .. look.porch] = (had["porch " .. look.porch] or 0) + 1 end
+	check(math.abs(had.green - 3500) < 200 and math.abs(had.blue - 1500) < 200 and math.abs(had["porch none"] - 5000) < 200, "by the odds")
+	check(Looks.Random("bakehouse") == nil, "a building with no options has no look")
+	check(Looks.Whole("cottage", { door = "purple" }).door == "green", "a choice that is not there")
+
+	-- a faggot for each bundle of firewood
+	u = Cottage(100); u.env.Dress(Looks.Whole("cottage", {}))
+	for _, n in ipairs({ 0, 1, 5, 8, 3 }) do
+		stock = n; u.Run(1500)
+		local seen = 0; for i = 1, 8 do if u.Seen("faggot" .. i) then seen = seen + 1 end end
+		check(seen == n, n .. " bundles, " .. seen .. " seen")
+	end
+
+	-- smoke
+	local before
+	u = Cottage(100); u.Run(5000); u.env.SetFire(false); u.Run(1000); check(u.puffs == 0, "a cold hearth does not smoke")
+	for _ = 1, 30 do u.env.SetFire("firewood"); u.Run(333) end
+	check(u.puffs > 10 and u.puffs < 21, "thin smoke while it burns: " .. u.puffs)
+	check(next(u.pots) and not next(u.pots, next(u.pots)), "from one pot")
+	check(u.kinds.hearth_smoke and dofile("effects/hearth_smoke.lua").hearth_smoke.puff.properties, "wood smoke")
+	u.env.SetFire(false); u.Run(1000); before = u.puffs; u.Run(3000); check(u.puffs == before, "none when the fire is out")
+	u.env.SetFire("peat"); u.Run(3000); check(u.puffs > before, "a fuel with no smoke of its own smokes as wood does")
+	local all, ends = {}, {}
+	for i = 0, 7 do
+		local c = Cottage(100 + 16 * i); c.env.Dress(Looks.Whole("cottage", {})); c.env.SetFire("firewood"); c.Run(3000); all[next(c.pots)] = true
+		c = Cottage(100 + 16 * i); c.env.Dress(Looks.Whole("cottage", { stack = "none" })); c.env.SetFire("firewood"); c.Run(3000); ends[next(c.pots)] = true
+	end
+	check(all.smoke1 and all.smoke2 and all.smoke3 and all.smoke4, "neighbours smoke from different pots")
+	check(ends.smoke1 and ends.smoke4 and not ends.smoke2 and not ends.smoke3, "and none from a stack that is not there")
 end
 
 -- Builders_Yard.lua: piles for what is in store

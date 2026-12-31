@@ -156,6 +156,13 @@ Loading:
       the local player, `MyPlayerName`). Seen 29 Dec
 - [x] `ind_spawn` of a second yard: it has no goods (`ind_give` goes to the first yard), as expected
 
+Cottages with options (`building_looks.lua`, `Scripts/Options.lua`):
+- [ ] A new town's cottages differ: doors, porches, chimneys, copings, water butts, benches. No holes in a roof without a middle stack
+- [ ] One being built gains them with its stages: porch walls with the walls, its roof and the copings with the roof, the rest last
+- [ ] After a save and a load each looks as it did
+- [ ] The firewood by the wall goes up and down with the stock, and smoke comes only from pots that are there
+- [ ] The preview when placing one shows every option at once: is that bearable?
+
 Newcomers and the town:
 - [x] Newcomers on a map other than Moro River arrive at the nearest map edge to the team start
 - [x] The census's "Jobs filled" and "Jobs empty" are every place in town between them: the yard, housekeepers

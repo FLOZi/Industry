@@ -267,6 +267,7 @@ GG.Folk = {
 	walk = VFS.Include("LuaRules/Configs/folk_walk.lua"),
 	carried = VFS.Include("LuaRules/Configs/carried.lua"),
 }
+GG.BuildingLooks = VFS.Include("LuaRules/Configs/building_looks.lua")
 local SEXES = { "folk_male", "folk_female" } -- as many of one as of the other, and they do the same work
 
 local Worker = State.NewClass("worker", Object)
@@ -638,6 +639,21 @@ Building.Init = function(self)
 	self.idleWorkers = {} -- [workerOid] = true
 	-- yardOid, costsTaskOid, buildTaskOid: set when the building becomes a site
 end
+Building.Begin = function(cls, ...)
+	local obj = Object.Begin(cls, ...)
+	if obj then
+		obj.look = GG.BuildingLooks.Random(obj.defName) -- nil if they are all alike
+		obj:Dress()
+	end
+	return obj
+end
+-- Has the unit show the options that this building has (LuaRules/Configs/building_looks.lua). Call it again if self.look changes
+Building.Dress = function(self)
+	local env = self.look and self.unitID and Spring.UnitScript.GetScriptEnv(self.unitID)
+	if env and env.Dress then
+		Spring.UnitScript.CallAsUnit(self.unitID, env.Dress, GG.BuildingLooks.Whole(self.defName, self.look))
+	end
+end
 
 -- methods
 -- Worker methods
@@ -800,6 +816,8 @@ end
 -- A loaded game has made its unit again. (A class with its own OnLoad should call this too.)
 Building.OnLoad = function(self)
 	self:ShowYear()
+	self.look = self.look or GG.BuildingLooks.Random(self.defName) -- (saved before there were any)
+	self:Dress()
 end
 Building.SetYard = function (self, yardOid)
 	self.yardOid = yardOid

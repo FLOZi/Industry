@@ -66,6 +66,18 @@ test("its script is told what is burning, for the chimney to smoke", function()
 	empty:Tick(); eq(other, false, "nobody home, no fire")
 end)
 
+test("a cottage keeps its look through a save and a load, and its script is told", function()
+	local w = started()
+	local h = home(w); truthy(h.look and h.look.door and h.look.porch, "it has one from the start")
+	h.look.door, h.look.stack = "blue", "none"
+	truthy(w.G.GG.SaveLoad.Restore(w.G.GG.SaveLoad.Capture())); w.Step(5)
+	local again; w.G.GG.State.ForEach(function(o) if o.defName == "cottage" and o.xyz[1] == h.xyz[1] and o.xyz[3] == h.xyz[3] then again = o end end)
+	eq(again.look.door, "blue"); eq(again.look.stack, "none")
+	local told; w.scripts[again.unitID] = { Dress = function(look) told = look end }
+	again:OnLoad(); eq(told.door, "blue"); eq(told.gable, again.look.gable)
+	eq(store(w, "bread", 1).look, nil, "a warehouse has none")
+end)
+
 test("the housekeeper fetches fuel and bread, whichever is shorter", function()
 	local w = started()
 	local s = store(w, "firewood", 50); s.resources.bread = 50

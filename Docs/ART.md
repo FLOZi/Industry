@@ -108,8 +108,13 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
 - `smoke` is an empty piece at the mouth of the chimney. `Scripts/Bakehouse.lua` lets puffs of
   `effects/chimney_smoke.lua` out there while it is baking. Any chimney can use the same.
 - The cottage and bakehouse share one 2048 x 2048 sheet, `town_stone.png`: the cottage has the top left quarter and the bakehouse
-  the top right, and the bottom half is free for their options and variations. Their scripts still make a sheet each;
+  the top right, the bottom left is for options, and the bottom right is free, for variations. Their scripts still make a sheet each;
   `Tools/art/town/atlas.py` puts them together and points the models there.
+- **Options** make one building unlike the next: pieces named `option_<slot>_<choice>_<stage>`, such as `option_porch_hood_4`. The
+  choices and their odds are in `LuaRules/Configs/building_looks.lua`, the look is saved with the building (`building.look`), and a
+  script that includes `Scripts/Options.lua` shows them. The cottage is the only one so far: `Tools/art/town/options.py` makes them.
+  All of them are seen at once in the engine's own placement preview.
+- The cottage's firewood is seen by its wall, a faggot for each bundle (`faggot1` to `faggot8`).
 - The cottage has `smoke1` to `smoke4`, one for each pot, and `Scripts/Cottage.lua` smokes from one of them while the hearth
   is lit. `settlement.lua` tells it which fuel is burning (`SetFire`), and `SMOKES` there says which effect that has:
   only `effects/hearth_smoke.lua` so far, for wood. For coal, add a darker one.
