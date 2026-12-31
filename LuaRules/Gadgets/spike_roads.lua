@@ -22,7 +22,7 @@ end
 --   /luarules ind_road_race [x1 z1 x2 z2]     two folk walk the same distance, one along a strip, one beside
 --   /luarules ind_road_midwalk [along|across] [x1 z1 x2 z2]   a strip is painted in front of a folk
 --                                             already walking, against a control folk
---   /luarules ind_road_detour [ratio=1.25] [fast] [x z | x1 z1 x2 z2]   does the pathfinder prefer a quicker road that is
+--   /luarules ind_road_detour [ratio=1.25] [fast] [norm] [x z | x1 z1 x2 z2]   does the pathfinder prefer a quicker road that is
 --                                             longer? A -> B ordered over a dog-leg road A-C-B (ratio x as long), then again with no road
 --                                             (fast: type 201, 2.5 x). Its first line names the pathfinder and the anchor state
 --   /luarules ind_road_anchor [on|off]        the heuristic anchor (below); no argument: report it
@@ -456,7 +456,20 @@ local function Progress(f, line)
 	return t, math.sqrt((x - px) ^ 2 + (z - pz) ^ 2), math.sqrt((x - f.goal[1]) ^ 2 + (z - f.goal[2]) ^ 2)
 end
 
+-- norm: HAPFS bounds its search with the map's fastest ground speed as read when the path manager was built
+-- (1.0 on Moro), so a road above that is only half seen. `ind_road_detour norm` keeps every speed <= 1.0 instead:
+-- the ground the test runs on is slowed to 1 / roadSpeed, the road type is set to 1.0, and the test folk are made
+-- roadSpeed x faster, so the walking is the same and only what the pathfinder sees changes.
+local function NormOff(e)
+	if not e.norm then return end
+	local o = e.norm.orig
+	if o then Spring.SetTerrainTypeData(e.norm.ground, o[1], o[2], o[3], o[4]) end
+	Paint.DefineTypes()
+	e.norm = nil
+end
+
 local function Finish(e)
+	NormOff(e)
 	for _, f in ipairs(e.folk) do
 		if f.id and Spring.ValidUnitID(f.id) then Spring.DestroyUnit(f.id, false, true) end
 	end
@@ -480,6 +493,11 @@ local function DetourSpawn(e)
 	if not f then return false end
 	f.samples, f.maxSide, f.maxFromAB, f.maxFromPath, f.minToC = 0, 0, 0, 0, math.huge
 	e.maxSpeed = e.maxSpeed or SpeedOf(f)
+	if e.norm and e.maxSpeed and Spring.SetGroundMoveTypeData then
+		local k = e.roadSpeed
+		pcall(Spring.SetGroundMoveTypeData, f.id, "maxSpeed", e.maxSpeed * k)
+		pcall(Spring.SetGroundMoveTypeData, f.id, "maxWantedSpeed", e.maxSpeed * k)
+	end
 	e.folk = { f }
 	e.cur = f
 	return true
@@ -683,25 +701,43 @@ end
 
 commands.detour = function(playerID, words)
 	if #active > 0 then return Reply(playerID, "an experiment is still running") end
-	local n, ratio, fast = {}, 1.25, false
+	local n, ratio, fast, norm = {}, 1.25, false, false
 	for i, w in ipairs(words) do
 		if w == "fast" then fast = true end
+		if w == "norm" then norm = true end
 		local r = w:match("^ratio=([%d%.]+)$") or (words[i - 1] == "ratio" and w)
 		if r then ratio = tonumber(r) or ratio
 		elseif tonumber(w) and words[i - 1] ~= "ratio" then n[#n + 1] = tonumber(w) end
 	end
-	if ratio <= 1 or ratio > 3 then return Reply(playerID, "usage: ind_road_detour [ratio=1.25 (1 < ratio <= 3)] [fast] [x z | x1 z1 x2 z2]") end
+	if ratio <= 1 or ratio > 3 then return Reply(playerID, "usage: ind_road_detour [ratio=1.25 (1 < ratio <= 3)] [fast] [norm] [x z | x1 z1 x2 z2]") end
 	local area, note = ChooseArea(n, ratio)
 	if not area then return Reply(playerID, note) end
 	local e = { kind = "detour", playerID = playerID, a = area.a, b = area.b, geom = area.geom, results = {}, folk = {}, start = Spring.GetGameFrame() }
 	e.roadType = fast and RoadPaint.ROAD_TYPE_FAST or RoadPaint.ROAD_TYPE
 	e.roadSpeed = RoadPaint.SPEEDS[e.roadType]
+	local normNote = ""
+	if norm then
+		local ground = Paint.ReadType(area.a[1], area.a[2])
+		local gc = Paint.ReadType(area.geom.c[1], area.geom.c[2])
+		local gb = Paint.ReadType(area.b[1], area.b[2])
+		if type(ground) ~= "number" then return Reply(playerID, "norm: cannot read the ground type at A") end
+		local r = { Spring.GetTerrainTypeData(ground) }
+		local orig = { r[3], r[4], r[5], r[6] }
+		local s = 1 / e.roadSpeed
+		Spring.SetTerrainTypeData(ground, s, s, s, s)
+		Spring.SetTerrainTypeData(e.roadType, 1, 1, 1, 1)
+		e.norm = { ground = ground, orig = (type(orig[1]) == "number") and orig or nil }
+		normNote = string.format(" NORM: ground type %d (was %s) set to %.3f, road type %d set to 1.0, test folk x%.2f; ground at A/C/B is %s/%s/%s.",
+			ground, orig[1] and string.format("%.2f", orig[1]) or "unknown", s, e.roadType, e.roadSpeed, tostring(ground), tostring(gc), tostring(gb))
+	end
 	if not DetourPhaseStart(e, "road") then
+		NormOff(e)
 		if e.roadId then Paint.RemoveRoad(e.roadId) end
 		return Reply(playerID, "could not create the folk")
 	end
 	Reply(playerID, string.format("detour: ratio %.2f, pathfinder %s, anchor %s, road type %d (speed %s); AB %.0f elmos, dog-leg via C (%.0f, %.0f) %.0f elmos long, offset %.0f; road of %d squares (width %d) painted A-C-B; folk ordered A -> B. Then the same with no road. %s",
 		ratio, PathfinderText(), AnchorState(), e.roadType, tostring(e.roadSpeed), e.geom.len, e.geom.c[1], e.geom.c[2], e.geom.path, e.geom.h, e.squares, ROAD_WIDTH, note or ""))
+	if norm then Reply(playerID, "detour:" .. normNote) end
 	Reply(playerID, string.format("detour: folk spawn %d frames after each change of the road (the pathfinders catch up with a typemap change over the next frames)", SETTLE))
 	active[#active + 1] = e
 end

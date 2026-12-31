@@ -395,6 +395,21 @@ test("anchor: ind_road_clear and a load leave it; off restores the old type, on 
 	truthy(w.replies[#w.replies]:find("usage"))
 end)
 
+test("detour norm: ground slowed to 1/road, road set to 1.0, folk boosted, all restored afterwards", function()
+	local w, base = Run("detour norm 1000 2000 1600 2000")
+	local text = table.concat(w.replies, "\n")
+	truthy(text:find("NORM: ground type 0", 1, true), text)
+	local g = w.terrainSpeeds[0]
+	truthy(math.abs(g[2] - 1 / 1.5) < 1e-6, "ground kbot speed " .. tostring(g[2]))
+	eq(w.terrainSpeeds[200][2], 1, "road type set to 1.0")
+	w.Step(460)
+	local k = 0
+	while k < 6000 and not table.concat(w.replies, "\n"):find("detour verdict") do w.Step(10) k = k + 10 end
+	truthy(table.concat(w.replies, "\n"):find("detour verdict", 1, true), "finished")
+	eq(w.terrainSpeeds[0][2], 1, "ground restored")
+	eq(w.terrainSpeeds[200][2], 1.5, "road type back to 1.5")
+end)
+
 test("detour fast paints type 201, and the first line names the pathfinder and the anchor", function()
 	local w, base = Run("detour fast 1000 2000 1600 2000")
 	local first = w.replies[1]

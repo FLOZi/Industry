@@ -207,7 +207,11 @@ and paste the chat/infolog lines back:
       REDONE on QTPFS with the 450-frame settle, 31 Dec: ratio 1.25 (road 1.5) 948 vs 967 frames, drift 0; ratio 1.6 954 vs 975,
       drift 0; ratio 1.25 FAST (2.5) 941 vs 967, drift 0. All WENT STRAIGHT, where a followed fast road would take ~500
       frames: QTPFS does not route over the road even at 2.5x. (HAPFS with the settle is still to run, but its earlier
-      unsettled `fast` run was only a partial pull.) Decision pending: route folk along roads ourselves (own road graph +
+      unsettled `fast` run was only a partial pull.) HAPFS with the settle (31 Dec, real HAPFS log): `fast` 766 vs 1037 frames, drift 73% vs 46%, PARTLY, same as unsettled.
+      NEXT: `/luarules ind_road_detour norm` (and `norm fast`): slows the ground to 1/roadSpeed, road to 1.0 (never above
+      the map max the HAPFS heuristic was built with), boosts the test folk by roadSpeed; run on HAPFS (pathFinderSystem 0). If it
+      FOLLOWS: do this for real at startup, no graph. If not: a light road graph for long trips only.
+      Decision pending: route folk along roads ourselves (own road graph +
       waypoints; the typemap stays as the speed bonus only).
 - [ ] `/luarules ind_road_paint x1 z1 x2 z2 [width] [fast]`, then `/luarules ind_road_clear`: (6) the squares come back
       (probe again: "reads type ... again"), and with a road painted, `ind_save` then `ind_load` (and the engine's
