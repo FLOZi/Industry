@@ -351,11 +351,11 @@ test("refused: a field, a clay pit, marked-out ground or a square kept for a par
 	eq(w.G.GG.BuildingMask.Get(37, 24), 1)
 end)
 
-test("refused: ground steeper than 17 degrees, water, and terrain that folk cannot cross (a map type of speed 0)", function()
-	local steep = World({ groundNormal = function(x, z) if x >= 600 and x < 664 then return 0, 0.9, 0.43 end return 0, 1, 0 end })
-	local r = Refused(steep, "footpath", Pt(400, 400, 800, 400), "too steep for folk %(over 17 degrees%)")
-	local gentle = World({ groundNormal = function(x, z) return 0, math.cos(math.rad(16)), math.sin(math.rad(16)) end })
-	truthy(gentle.Roads.Lay("footpath", Pt(400, 400, 800, 400)), "16 degrees is walkable")
+test("refused: ground steeper than 25 degrees, water, and terrain that folk cannot cross (a map type of speed 0)", function()
+	local steep = World({ groundNormal = function(x, z) if x >= 600 and x < 664 then return 0, math.cos(math.rad(30)), math.sin(math.rad(30)) end return 0, 1, 0 end })
+	local r = Refused(steep, "footpath", Pt(400, 400, 800, 400), "too steep for folk %(over 25 degrees%)")
+	local gentle = World({ groundNormal = function(x, z) return 0, math.cos(math.rad(24)), math.sin(math.rad(24)) end })
+	truthy(gentle.Roads.Lay("footpath", Pt(400, 400, 800, 400)), "24 degrees is walkable (17 x 1.5 = 25.5 is the limit)")
 	local wet = World({ groundHeight = function(x, z) if x >= 600 and x < 632 then return -4 end return 10 end })
 	r = Refused(wet, "road", Pt(400, 400, 800, 400), "of water")
 	-- a map type that neither tanks nor kbots cross (5: deep water for ships only), painted on the squares x 608..655

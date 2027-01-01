@@ -380,7 +380,7 @@ invalidates road speeds until the heal runs). The infolog should list `Loaded SY
 - [ ] `/luarules ind_road_tool road`: the preview is 96 wide (6 squares) with a lighter verge strip 16 each side; right-click lays it (`laid #2 road ...`). The ground shows a paler core over a greener verge.
       Curve through 4 or more points: smooth, no kinks, no gaps between pieces; a very tight bend is RED at once ("too tight for a road").
 - [ ] Refusals, each: the preview goes red, the reason is by the cursor, Enter logs `[industry] road: refused: <reason>` and prints it in the console, and NOTHING is painted: (a) through the mill or the yard ("N squares under a building or site (...)");
-      (b) through the starting field or a clay pit or a coppice marker's area ("... of a field, clay pit or marked-out ground"); (c) up a steep hillside ("too steep for folk (over 17 degrees)"): does the engine's own slope agree with
+      (b) through the starting field or a clay pit or a coppice marker's area ("... of a field, clay pit or marked-out ground"); (c) up a steep hillside ("too steep for folk (over 25 degrees)"): does the engine's own slope agree with
       the centre-of-square test (a road that is allowed and then folk will not climb it, or the reverse)?; (d) into water ("of water"); (e) off the edge of the map.
       Trees: a road through them is NOT refused; the log says `#N has T blocking features (trees) inside its band: not refused`. Do folk walk round the trees on it, and does a tree stand in the drawn road? (HYPOTHESIS: the pathfinder treats
       blocking features as blocked squares and goes round.)
@@ -807,7 +807,7 @@ art thread's.
   a third tier is one line). The road record is the tier and the control points (whole elmos) as the painter's note; a save holds only those and the load makes the road again with the same id.
   Synced half `cmd_roads.lua` (`GG.Roads.Lay/RemoveId/RemoveAt/List/Test/Afresh`; messages `indroad lay|check|remove|list|tool`), unsynced `gui_roads.lua` (tool, preview) and `gfx_roads.lua` (decals, placeholder art: the fields' scrub picture).
   Limits I chose (to confirm): 2 to 24 points, 16 elmos between points, 1600 elmos long, 256 roads, a bend no tighter than radius 24 (footpath) or 56 (road), so the drawn band cannot fold.
-  Refused (red preview, reason in the console and the log): a band square under a building or site footprint, on what the building mask bars (a field, clay pit, coppice, reserved part square), over 17 degrees, under water,
+  Refused (red preview, reason in the console and the log): a band square under a building or site footprint, on what the building mask bars (a field, clay pit, coppice, reserved part square), over 25 degrees (the 25.5 folk climb; FLOZi chose 25 on 1 Jan, was 17), under water,
   a map terrain type of speed 0 for folk (a road over it would make it passable), or off the map. (Not `TestMoveOrder`: HYPOTHESIS that it counts trees and folk too. LuaRules/Includes/claypit.lua says the engine's real climb limit is 25.5 degrees, 1.5 x
   the movedef's 17; the tool uses 17 as asked: say if it should be 25.) Trees are counted and reported, not refused. Where roads cross, the faster core wins whichever was laid first (painter change), so a footpath never slows a road's core
   (it does turn the road's verge squares under it into track: a core beats a shoulder); taking one road away gives its squares back to what is left under them, exactly.

@@ -44,7 +44,7 @@ end
 --   * is under a building or a building site (the footprint of anything that cannot move),
 --   * is a field, a clay pit, a marked-out area (a coppice) or a square reserved for a part: GG.BuildingMask.Get says a normal
 --     building may not go there (the mask is the one place that knows; only Claim and Release change it, never called here),
---   * is steeper than 17 degrees (folk's maxSlope, GameData/MoveDefs.lua; the engine's own normal at the middle of the square),
+--   * is steeper than 25 degrees (folk's maxSlope 17 in GameData/MoveDefs.lua, which the engine makes half as much again: 25.5; the engine's own normal at the middle of the square),
 --     under water (ground below 0; folk's own limit is a depth of 5), or of a terrain type that neither tanks nor kbots can cross
 --     (speed 0 on the map: painting a road over it would make it passable).
 --     (Not Spring.TestMoveOrder: HYPOTHESIS that it also counts blocking features and units, which would refuse a road for a tree or
@@ -61,7 +61,7 @@ local RoadPaint = VFS.Include("LuaRules/Includes/roadpaint.lua", nil, VFS.ZIP) -
 
 local LIMITS = Tiers.LIMITS
 local PREFIX = "indroad "
-local MAX_NORMAL_Y = math.cos(math.rad(17)) -- what folk climb (GameData/MoveDefs.lua maxSlope 17)
+local MAX_NORMAL_Y = math.cos(math.rad(17 * 1.5)) -- what folk climb: maxSlope 17 (GameData/MoveDefs.lua), which the engine makes half as much again, 25.5 degrees (as claypit.lua)
 local FOOTPRINT_REACH = 192 -- elmos: the biggest building's half-diagonal, to find buildings that reach into the band from outside its box
 local MAX_BAD_SHOWN = 60 -- squares named to the preview
 
@@ -239,7 +239,7 @@ local function CheckBand(samples, tier)
 		problems[#problems + 1] = string.format("%d square%s under a building or site (%s)", counts.building, counts.building == 1 and "" or "s", table.concat(list, ", "))
 	end
 	if counts.marked > 0 then problems[#problems + 1] = string.format("%d square%s of a field, clay pit or marked-out ground", counts.marked, counts.marked == 1 and "" or "s") end
-	if counts.steep > 0 then problems[#problems + 1] = string.format("%d square%s too steep for folk (over 17 degrees)", counts.steep, counts.steep == 1 and "" or "s") end
+	if counts.steep > 0 then problems[#problems + 1] = string.format("%d square%s too steep for folk (over 25 degrees)", counts.steep, counts.steep == 1 and "" or "s") end
 	if counts.water > 0 then problems[#problems + 1] = string.format("%d square%s of water", counts.water, counts.water == 1 and "" or "s") end
 	if counts.walk > 0 then problems[#problems + 1] = string.format("%d square%s of ground folk cannot cross", counts.walk, counts.walk == 1 and "" or "s") end
 	if #problems > 0 then
