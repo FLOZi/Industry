@@ -49,7 +49,7 @@ if (gadgetHandler:IsSyncedCode()) then
 --   state, grown, needs, logs (loads still lying there, of either), work (frames spent on the job in hand)
 --   workerOid            who has claimed it. Only counts while they say the same: see ClaimedBy
 --   skip                 ticks for which nobody goes to it, as someone could not get there
---   lost                 nothing will grow here again: there is a building
+--   lost                 nothing will grow here again: there is a building, or a road
 --
 -- What a growing tree looks like, and what grows where, is in LuaRules/Includes/trees.lua. The map's own trees have been
 -- replaced with ours (map_trees.lua) by the time this sees them.
@@ -352,13 +352,21 @@ local function NearBuilding(x, z)
 	return GG.Areas.NearBuilding(x, z, FROM_BUILDING)
 end
 
+-- Roads (cmd_roads.lua) may cross a coppice's ground; they claim their squares on the building mask as "road <id>". Nothing is
+-- planted, and nothing grows up again, on one. (Trees that stand there already are not felled by it, and can be felled by the
+-- woodmen: the road was laid through them.)
+local function OnRoad(x, z)
+	local size = GG.BuildingMask.SQUARE
+	return GG.BuildingMask.BarredBy(math.floor(x / size), math.floor(z / size), "road ")
+end
+
 -- Could a tree be planted here?
 local function IsRoom(x, z)
 	local y = Spring.GetGroundHeight(x, z)
 	if y < 0 then return false end
 	local _, normalY = Spring.GetGroundNormal(x, z)
 	return normalY >= MIN_NORMAL_Y and not Spring.GetGroundBlocked(x, z)
-		and Spring.TestMoveOrder(folkDefID, x, y, z) and not NearBuilding(x, z)
+		and Spring.TestMoveOrder(folkDefID, x, y, z) and not NearBuilding(x, z) and not OnRoad(x, z)
 end
 
 -- Makes the list of trees fit the outline: those outside it are let go, the map's trees inside it
@@ -421,6 +429,13 @@ end
 
 -- cut: from beside the stump of the last one, and not planted
 local function StartGrowing(tree, cut)
+	if OnRoad(tree.x, tree.z) then
+		-- a road was laid through the coppice: nothing comes up again on it
+		tree.goods, tree.coppiced, tree.cut = nil, nil, nil
+		tree.state, tree.lost = GAP, true
+		Show(tree)
+		return
+	end
 	tree.goods = nil
 	tree.coppiced = cut and tree.firewood and Trees.CanCoppice(tree.def) or nil
 	tree.cut = cut or nil
@@ -441,7 +456,7 @@ local function IsClear(x, z)
 		local obj = State.GetByUnit(unitID)
 		if obj and obj.type == "worker" then return false end
 	end
-	return not NearBuilding(x, z), true
+	return not (NearBuilding(x, z) or OnRoad(x, z)), true
 end
 
 Coppice.Grow = function(self)
@@ -644,8 +659,8 @@ end
 local function WorkAt(coppice, worker, tree)
 	if tree.state == GAP then
 		if tree.work < PLANT_FRAMES then return false end
-		if NearBuilding(tree.x, tree.z) then
-			tree.lost = true -- something has been built there since
+		if NearBuilding(tree.x, tree.z) or OnRoad(tree.x, tree.z) then
+			tree.lost = true -- something has been built there since, or a road laid
 			return true
 		end
 		tree.def = coppice:Species(tree.x, tree.z)

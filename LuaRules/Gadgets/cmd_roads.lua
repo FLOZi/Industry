@@ -42,9 +42,13 @@ end
 -- LIMITS.maxPoints points, points nearer than LIMITS.minSpacing, longer than LIMITS.maxLength, a bend tighter than the tier's
 -- minRadius (the drawn band would fold), off the map, and any 16-elmo square of the band that
 --   * is under a building or a building site (the footprint of anything that cannot move),
---   * is a field, a clay pit, a marked-out area (a coppice) or a square reserved for a part: a claim other than a road's bars a
---     normal building there (GG.BuildingMask.BarredExcept(x, z, "road "): the mask knows who claimed; roads' own claims are no reason,
---     for roads may cross and merge),
+--   * is a field, a hole dug in a clay pit or a square reserved for a part: a claim other than those of CROSSABLE bars a normal
+--     building there (GG.BuildingMask.BarredExcept(x, z, CROSSABLE): the mask knows who claimed). Not a reason: another road's
+--     claim (roads may cross and merge), and those of a coppice's marked-out area ("coppice <oid>") and of a clay pit's or a
+--     quarry's zone ("claypit <oid>"): roads may go through those (FLOZi, 1 Jan 2027). Folk walk through them, and what they
+--     do with a road is theirs to see to: no tree is planted on a road square (production_woodland.lua), no hole is dug on one
+--     (production_works_bricks.lua), and the holes that are dug claim their squares ("pitholes <oid>", "oldpits <oid>"),
+--     so that a road is refused through those,
 --   * is steeper than 25 degrees (folk's maxSlope 17 in GameData/MoveDefs.lua, which the engine makes half as much again: 25.5; the engine's own normal at the middle of the square),
 --     under water (ground below 0; folk's own limit is a depth of 5), or of a terrain type that neither tanks nor kbots can cross
 --     (speed 0 on the map: painting a road over it would make it passable).
@@ -88,8 +92,12 @@ local function Round(v) return math.floor(v + 0.5) end
 
 local function Paint() return GG.Roads and GG.Roads.Paint end
 
--- The map squares (16 elmos, the building mask's) that a painter cell (ROAD_STEP elmos) covers: a list of { sx, sz }
 local ROAD_OWNER = "road " -- the owner of a road's claim is "road <id>"
+-- Owners whose claims on the building mask do not stop a road, as the names their claims are made under begin (production_woodland.lua,
+-- production_works_bricks.lua)
+local CROSSABLE = { ROAD_OWNER, "coppice ", "claypit " }
+
+-- The map squares (16 elmos, the building mask's) that a painter cell (ROAD_STEP elmos) covers: a list of { sx, sz }
 local function CellSquares(ix, iz, step, size)
 	local list = {}
 	for sx = math.floor(ix * step / size), math.floor(((ix + 1) * step - 1) / size) do
@@ -223,7 +231,7 @@ local function CheckBand(samples, tier)
 		end
 	end
 
-	-- the building mask (fields, clay pits, marked-out ground, squares kept for parts), and the ground itself
+	-- the building mask (fields, dug holes, squares kept for parts: not a coppice's or a clay pit's ground), and the ground itself
 	local square = GG.BuildingMask and GG.BuildingMask.SQUARE or 16
 	for key, c in pairs(cells) do
 		if not flagged[key] then
@@ -231,7 +239,7 @@ local function CheckBand(samples, tier)
 			local kept = false -- barred by something that is not a road: roads may cross and merge
 			if GG.BuildingMask and GG.BuildingMask.BarredExcept then
 				for _, sq in ipairs(CellSquares(c[1], c[2], step, square)) do
-					if GG.BuildingMask.BarredExcept(sq[1], sq[2], ROAD_OWNER) then kept = true; break end
+					if GG.BuildingMask.BarredExcept(sq[1], sq[2], CROSSABLE) then kept = true; break end
 				end
 			end
 			if kept then
@@ -265,7 +273,7 @@ local function CheckBand(samples, tier)
 		table.sort(list)
 		problems[#problems + 1] = string.format("%d square%s under a building or site (%s)", counts.building, counts.building == 1 and "" or "s", table.concat(list, ", "))
 	end
-	if counts.marked > 0 then problems[#problems + 1] = string.format("%d square%s of a field, clay pit or marked-out ground", counts.marked, counts.marked == 1 and "" or "s") end
+	if counts.marked > 0 then problems[#problems + 1] = string.format("%d square%s of a field, a dug clay hole or ground kept for a building site", counts.marked, counts.marked == 1 and "" or "s") end
 	if counts.steep > 0 then problems[#problems + 1] = string.format("%d square%s too steep for folk (over 25 degrees)", counts.steep, counts.steep == 1 and "" or "s") end
 	if counts.water > 0 then problems[#problems + 1] = string.format("%d square%s of water", counts.water, counts.water == 1 and "" or "s") end
 	if counts.walk > 0 then problems[#problems + 1] = string.format("%d square%s of ground folk cannot cross", counts.walk, counts.walk == 1 and "" or "s") end

@@ -613,6 +613,29 @@ local function ClaimGround()
 				claims[name] = key
 				GG.Areas.Claim(name, obj)
 			end
+		end
+		if obj.digs and #obj.holes > 0 then
+			-- the holes that have been dug (not a place for one: roads may cross the zone, and a hole is not put on a road): a road is refused
+			-- through them, as the zone's own claim ("claypit") is one that a road may cross
+			local xs, zs = {}, {}
+			for _, hole in ipairs(obj.holes) do
+				if hole.dug > 0 then
+					local outer, size = ClayPit.Outer(hole), GG.BuildingMask.SQUARE
+					for sx = math.floor((outer.x - outer.radius) / size), math.floor((outer.x + outer.radius) / size) do
+						for sz = math.floor((outer.z - outer.radius) / size), math.floor((outer.z + outer.radius) / size) do
+							local dx = math.max(math.abs(outer.x - (sx + 0.5) * size) - size / 2, 0)
+							local dz = math.max(math.abs(outer.z - (sz + 0.5) * size) - size / 2, 0)
+							if dx * dx + dz * dz < outer.radius ^ 2 then xs[#xs + 1], zs[#zs + 1] = sx, sz end
+						end
+					end
+				end
+			end
+			local name, key = "pitholes " .. obj.oid, table.concat(xs, " ") .. "/" .. table.concat(zs, " ")
+			if #xs > 0 then wanted[name] = true end
+			if #xs > 0 and claims[name] ~= key then
+				claims[name] = key
+				GG.BuildingMask.Claim(name, xs, zs, { bars = { "normal" } })
+			end
 		elseif obj.type == "oldpits" and #obj.holes > 0 then
 			local xs, zs, size = {}, {}, GG.BuildingMask.SQUARE
 			for _, hole in ipairs(obj.holes) do

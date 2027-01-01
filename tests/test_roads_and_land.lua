@@ -23,6 +23,11 @@ local function World(opts)
 	w.Start()
 	w.M = w.G.GG.BuildingMask
 	w.State = w.G.GG.State
+	if opts.trees then
+		for i = 1, 6 do w.features[i] = { x = 2000 + i * 40, y = 0, z = 1100, blocking = true, def = 1, heading = i } end
+		w.features[7] = { x = 4000, y = 0, z = 4000, blocking = true, def = 1 }
+		w.G.GG.MapTrees.ReplaceAll()
+	end
 	return w
 end
 local function spawn(w, name, x, z)
@@ -218,6 +223,142 @@ test("pit holes keep off a road's squares: placed after the road, and again when
 	w2.M.Release("road 99")
 	w2.Step(20)
 	eq(#Lines(w2, "a road crosses a place for a hole"), 0, "nothing to say without a road")
+end)
+
+-- ROADS THROUGH COPPICES AND PIT ZONES, NOT THROUGH FIELDS ----------------------------------------------------------
+local function Shelter(w) return w.G.GG.State.classes.coppice:Begin("woodmans_shelter", 1900, 0, 1100, 0, true) end
+local function Wood(w, c)
+	c:SetFirewood(0)
+	local yard
+	w.State.ForEach(function(o) if o.type == "yard" then yard = o end end)
+	local ok = true
+	for _, at in ipairs({ { 2008, 1064 }, { 2264, 1064 }, { 2264, 1240 }, { 2008, 1240 } }) do
+		local before = #c.markers
+		send(w, "indanchor " .. c.unitID)
+		w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.coppice_marker.id, { at[1], 0, at[2], 0 }, {})
+		send(w, "indanchor 0")
+		ok = ok and #c.markers > before
+	end
+	return ok
+end
+local function Staff(w, b, n)
+	for i = 1, n do b:AssignWorker(w.G.GG.State.classes.worker:Begin(b.xyz[1] + 40, 0, b.xyz[3] + 40 + i)) end
+end
+local function OnRoad(w, x, z) return w.M.BarredBy(math.floor(x / 16), math.floor(z / 16), "road ") end
+local GAP, GROWING, STANDING, LYING = 0, 1, 2, 3
+local ACROSS = Pt(2000, 1100, 2400, 1100) -- along the row of map trees, through the coppice's ground below (x 2008..2264, z 1064..1240)
+
+test("a road may be laid through a coppice's marked-out ground, and a coppice may be marked out over a road (both orders); a road is then freed again", function()
+	local w = World({ trees = true })
+	local c = Shelter(w)
+	truthy(Wood(w, c) and c.formed)
+	local id, why = w.Roads.Lay("footpath", ACROSS)
+	truthy(id, "laid through the coppice: " .. tostring(why))
+	truthy(w.M.BarredBy(130, 68, "coppice ") and w.M.BarredBy(130, 68, "road "), "both claims are on the square")
+	truthy(w.M.BarredExcept(130, 68, { "road ", "coppice ", "claypit " }) == false)
+	w.Roads.RemoveId(id)
+	eq(w.M.BarredBy(130, 68, "road "), false, "freed: a field (or a cottage) may go there again, within the coppice's own bar")
+	-- the other order: the road, then the markers over it
+	local w2 = World({ trees = true })
+	truthy(w2.Roads.Lay("footpath", ACROSS))
+	local c2 = Shelter(w2)
+	truthy(Wood(w2, c2) and c2.formed, "a coppice over a road: its markers stand (one of them at x 2264 is not on it, the edges cross it)")
+	w2.Step(20)
+	truthy(OnRoad(w2, 2100, 1100), "and the road is still there")
+end)
+
+test("trees: no place for a tree (a gap to plant) is made on a road's squares in a coppice", function()
+	local w = World({ trees = true })
+	local c = Shelter(w)
+	truthy(Wood(w, c))
+	local gapsOnBand = 0
+	for _, t in ipairs(c.trees) do if t.state == GAP and math.abs(t.z - 1150) < 16 then gapsOnBand = gapsOnBand + 1 end end
+	truthy(gapsOnBand > 0, "the control: without a road there are places for trees on the band")
+	truthy(w.Roads.Lay("footpath", Pt(2000, 1150, 2400, 1150)))
+	for _ = 1, 5 do -- (the gaps are laid out with some chance in them)
+		c:FindTrees()
+		for _, t in ipairs(c.trees) do
+			if OnRoad(w, t.x, t.z) then truthy(t.state ~= GAP, ("a place for a tree on the road at %d, %d"):format(t.x, t.z)) end
+		end
+	end
+	local some = 0
+	for _, t in ipairs(c.trees) do if t.state == GAP then some = some + 1 end end
+	truthy(some > 0, "and places elsewhere in the coppice")
+end)
+
+test("trees: those that stood where a road was laid stay, and when felled do not come up again; nothing is planted or grows on the road", function()
+	local w = World({ trees = true })
+	local c = Shelter(w)
+	truthy(Wood(w, c))
+	truthy(w.Roads.Lay("footpath", ACROSS))
+	c:FindTrees()
+	local standing = 0
+	for _, t in ipairs(c.trees) do
+		if OnRoad(w, t.x, t.z) then
+			truthy(t.state ~= GAP, "no place for a tree on the road")
+			if t.state == STANDING then standing = standing + 1 end
+		end
+	end
+	truthy(standing >= 3, "the map's own trees that stood there stay: " .. standing)
+	Staff(w, c, 3)
+	w.Step(30000)
+	local lost = 0
+	for _, t in ipairs(c.trees) do
+		if OnRoad(w, t.x, t.z) then
+			truthy(t.state == STANDING or t.state == LYING or (t.state == GAP and t.lost), ("a tree on the road is %d, lost %s"):format(t.state, tostring(t.lost)))
+			if t.lost then lost = lost + 1 end
+		end
+	end
+	truthy(lost >= 1, "a tree that was felled on the road did not come up again")
+	for _, f in pairs(w.features) do
+		local name = w.G.FeatureDefs[f.def].name
+		if OnRoad(w, f.x, f.z) and name:find("^tree_%l+_[syg][aor]%l+_%d$") then error("a young tree stands on the road at " .. f.x .. ", " .. f.z .. ": " .. name) end
+	end
+end)
+
+test("a road through a clay pit zone: allowed, both orders; not through a hole that has been dug; not through a field", function()
+	local w = PitWorld()
+	local p = press(w)
+	Pit(w, p)
+	truthy(p.formed and #p.holes >= 2)
+	w.Step(20)
+	local road, why = w.Roads.Lay("footpath", Pt(2000, 1104, 2450, 1104))
+	truthy(road, "through the zone: " .. tostring(why))
+	w.Step(20)
+	for _, hole in ipairs(p.holes) do
+		local o = hole.outer or hole
+		for sx = math.floor((o.x - o.radius) / 16), math.floor((o.x + o.radius) / 16) do
+			for sz = math.floor((o.z - o.radius) / 16), math.floor((o.z + o.radius) / 16) do
+				local dx, dz = math.max(math.abs(o.x - (sx + 0.5) * 16) - 8, 0), math.max(math.abs(o.z - (sz + 0.5) * 16) - 8, 0)
+				if dx * dx + dz * dz < o.radius ^ 2 then eq(OnRoad(w, (sx + 0.5) * 16, (sz + 0.5) * 16), false, "a hole on the road's square") end
+			end
+		end
+	end
+	-- a hole that has been dug bars a road: dig one and try to lay one through it
+	local hole = p.holes[1]
+	hole.dug = 5
+	w.Step(20)
+	local o = hole.outer or hole
+	local id, reason = w.Roads.Lay("footpath", Pt(o.x - 10, o.z - o.radius - 40, o.x - 10, o.z + o.radius + 40))
+	eq(id, nil, "refused through a dug hole"); truthy(reason:find("a dug clay hole"), tostring(reason))
+	truthy(not reason:find("pit zone") and not reason:find("coppice") and not reason:find("marked"), "and the text names no zone: " .. reason)
+	-- the other order: the road, then the zone over it
+	local w2 = PitWorld()
+	truthy(w2.Roads.Lay("footpath", Pt(2000, 1104, 2450, 1104)))
+	local p2 = press(w2)
+	Pit(w2, p2)
+	truthy(p2.formed, "a pit zone over a road: its markers stand")
+end)
+
+test("a road through a field is refused with the text of before (no coppice or pit zone in it), and a field is refused over a road", function()
+	local w = World()
+	local gate = spawn(w, "field_gate", 500, 300)
+	spawn(w, "field_post", 820, 300); spawn(w, "field_post", 820, 620); spawn(w, "field_post", 500, 620)
+	w.Step(10)
+	local id, reason = w.Roads.Lay("footpath", Pt(400, 400, 900, 400))
+	eq(id, nil)
+	truthy(reason:find("squares of a field"), reason)
+	truthy(not reason:find("coppice") and not reason:find("marked") and not reason:find("pit zone") and not reason:find("clay pit"), reason)
 end)
 
 print(("roads and land: %d passed, %d failed"):format(passed, failed))

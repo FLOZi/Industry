@@ -339,11 +339,11 @@ test("refused: any square of the band under a building or a building site (named
 	truthy(w4.Roads.Lay("footpath", Pt(400, 400, 800, 400)), "folk in the way do not matter")
 end)
 
-test("refused: a field, a clay pit, marked-out ground or a square kept for a part: whatever the building mask bars", function()
+test("refused: a field, a dug hole or a square kept for a part: whatever the building mask bars, but for a coppice's or a pit zone's claim", function()
 	local w = World()
 	-- squares 36..38 x, 24..26 z are x 576..624, z 384..416
 	w.G.GG.BuildingMask.Claim("field 7", { 36, 37, 38, 36, 37, 38 }, { 24, 24, 24, 25, 25, 25 }, { bars = { "normal" } })
-	local r = Refused(w, "footpath", Pt(400, 400, 800, 400), "field, clay pit or marked%-out ground")
+	local r = Refused(w, "footpath", Pt(400, 400, 800, 400), "of a field, a dug clay hole or ground kept for a building site")
 	truthy(r:find("6 squares"), r)
 	w.G.GG.BuildingMask.Release("field 7")
 	truthy(w.Roads.Lay("footpath", Pt(400, 400, 800, 400)), "allowed once the claim is gone")
@@ -415,7 +415,7 @@ test("mask: a road through a field is refused, also where the field overlaps a r
 	local a = w.Roads.Lay("footpath", Pt(400, 400, 800, 400)) -- squares x 25..49, z 24..25
 	-- a field (formed over the road: nothing stops a post on it, see below) claims squares 36..38 x 24..26 too
 	M.Claim("field 7", { 36, 37, 38, 36, 37, 38, 36, 37, 38 }, { 24, 24, 24, 25, 25, 25, 26, 26, 26 }, { bars = { "normal" }, gives = { "field" } })
-	local r = Refused(w, "footpath", Pt(600, 300, 600, 500), "field, clay pit or marked%-out ground") -- a second road through it
+	local r = Refused(w, "footpath", Pt(600, 300, 600, 500), "of a field, a dug clay hole or ground kept for a building site") -- a second road through it
 	truthy(r:find("squares"), r)
 	-- a road square that is also the field's is still the field's: the road's own claim does not let it through
 	eq(M.BarredExcept(37, 24, "road "), true); eq(M.BarredExcept(30, 24, "road "), false)
@@ -426,15 +426,33 @@ test("mask: a road through a field is refused, also where the field overlaps a r
 	eq(MaskedSquares(w), 0)
 end)
 
-test("mask: a clay pit, a coppice's ground and a part's reserved squares are refused the same way (owners of any name but road N)", function()
+test("mask: a field, a dug hole, a part's reserved squares and any other owner are refused; a coppice's ground and a pit zone's are not (owners road N, coppice N, claypit N)", function()
 	local w = World()
 	local M = Mask(w)
-	for i, owner in ipairs({ "claypit 3", "coppice 4", "reserved 5", "oldpits 6", "roadside 7" }) do
+	for _, owner in ipairs({ "field 3", "pitholes 3", "oldpits 6", "site 5", "reserved 5", "roadside 7", "coppicer 2", "claypits 3" }) do
 		M.Claim(owner, { 50 }, { 24 }, { bars = { "normal" } })
-		Refused(w, "footpath", Pt(300 + 0 * i, 400, 800, 400), "field, clay pit or marked%-out ground")
+		Refused(w, "footpath", Pt(300, 400, 800, 400), "of a field, a dug clay hole or ground kept for a building site")
+		M.Release(owner)
+	end
+	for _, owner in ipairs({ "coppice 4", "claypit 3" }) do
+		M.Claim(owner, { 50 }, { 24 }, { bars = { "normal" } })
+		local id = w.Roads.Lay("footpath", Pt(300, 400, 800, 400))
+		truthy(id, owner .. " is no reason")
+		w.Roads.RemoveId(id)
 		M.Release(owner)
 	end
 	truthy(w.Roads.Lay("footpath", Pt(300, 400, 800, 400)))
+end)
+
+test("mask: a road through a coppice's area or a pit zone that is also claimed by a field or a part is still refused", function()
+	local w = World()
+	local M = Mask(w)
+	M.Claim("coppice 4", { 40, 41 }, { 24, 24 }, { bars = { "normal" } })
+	M.Claim("field 8", { 41 }, { 24 }, { bars = { "normal" } })
+	Refused(w, "footpath", Pt(300, 400, 800, 400), "1 square of a field")
+	M.Release("field 8")
+	truthy(w.Roads.Lay("footpath", Pt(300, 400, 800, 400)))
+	M.Release("coppice 4")
 end)
 
 test("mask: a building is refused on a road's square by TestBuildOrder (what the yard asks), and allowed beside the road", function()
