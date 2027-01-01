@@ -813,7 +813,7 @@ art thread's.
 - Later: parts of the quarry that dress stone; semi-detached houses (brick, and a little stone); the player's manor house, of stone.
 - Done, to be checked in the engine: models for the press (three at work in it), drying yard, clamp and kiln, by `Tools/art/bricks/`.
 - Done, to be checked in the engine: a spade and a barrow for those who dig clay, and the drawing of the porter's hand cart.
-- Next: coal to burn. A horse at the pug mill. Models: the quarry, and a pick for its folk.
+- Next: coal to burn. A horse at the pug mill. Done, to be checked in the engine: the quarry's model, and a pick and barrow for its folk.
 
 ## Phase 8: transport
 

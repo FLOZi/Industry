@@ -365,7 +365,7 @@ local function GiveBackCart(worker)
 	worker.cart, worker.cartOid = nil, nil
 end
 
--- What they carry is seen: their arms are held for it (Scripts/Folk.lua), and gfx_carried.lua draws it
+-- What they carry is seen (worker.barrow: what they have now is in a barrow, as it was dug: saved, and gone when it is empty): their arms are held for it (Scripts/Folk.lua), and gfx_carried.lua draws it
 Worker.ShowLoad = function(self)
 	local load, amount
 	for _, goods in ipairs(GG.Goods.List()) do
@@ -374,14 +374,20 @@ Worker.ShowLoad = function(self)
 			break
 		end
 	end
+	local seenAs = load
+	if not load then
+		self.barrow = nil -- it is empty: they have left it
+	elseif self.barrow and not self.cart and GG.Folk.carried["barrow_" .. load] then
+		seenAs = "barrow_" .. load
+	end
 	local still = false
-	if not load and self._tool and not self.cart then load, amount, still = self._tool, 1, not self._working end
-	local held = self.cart and GG.Folk.carried.handcart or load and GG.Folk.carried[load] -- (what is in a cart is not in their arms)
+	if not load and self._tool and not self.cart then seenAs, amount, still = self._tool, 1, not self._working end
+	local held = self.cart and GG.Folk.carried.handcart or seenAs and GG.Folk.carried[seenAs] -- (what is in a cart is not in their arms)
 	local env = Spring.UnitScript.GetScriptEnv(self.unitID)
 	if env and env.Carry then
 		Spring.UnitScript.CallAsUnit(self.unitID, env.Carry, held and held.pose, still)
 	end
-	SendToUnsynced("FolkCarry", self.unitID, load, amount, self.cart and true or nil)
+	SendToUnsynced("FolkCarry", self.unitID, seenAs, amount, self.cart and true or nil)
 	if GG.ApplyWalkingSpeed then GG.ApplyWalkingSpeed(self) end -- (some things are heavy: settlement.lua)
 end
 -- Has them take up a tool from carried.lua, and be at work with it or only have it with them. nil: put it

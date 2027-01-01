@@ -19,6 +19,7 @@ pic brick_press      brick_press        --plate brick_press_plate.png 9 6 --fill
 pic drying_yard      drying_yard        --plate drying_yard_plate.png 7 5 --fill .94
 pic clamp            brick_clamp        --plate brick_clamp_plate.png 5 5
 pic brick_kiln       brick_kiln         --plate brick_kiln_plate.png 7 5 --fill .92
+pic quarry           quarry             --plate quarry_plate.png 7 5 --fill .94
 # the yard's ground is a Lua decal (gfx_yard.lua), 144 elmos across
 pic log_buildersyard log_buildersyard   --plate yard_ground.png 9 9 --fill .96
 # these have none of their own: the scrub that grows along a fence
@@ -27,3 +28,4 @@ pic field_post       field_post         --plate scrub_patch.png 1.8 1.8 --fill .
 # only a peg, so it is shown with what it marks out
 python3 timber/marker_pic.py || exit 1
 python3 bricks/marker_pic.py || exit 1
+python3 quarry/marker_pic.py || exit 1

@@ -202,7 +202,8 @@ walk at the same time. Tools for two hands hang from `carry` and are swung by tu
 
 **Carts** (`carts.lua`, from `Tools/art/carried/carts.py`) are pushed: a barrow (clay) and the yard porter's hand cart. An entry in `carried.lua` with
 `cart` has one drawn in the unit's own space, in front of them, tipped so that its wheel is on the ground, and the wheel turns as far as they go. `models` are
-what is in it. `beside` stands one on its legs by whoever is at work (the diggers' barrow, which they throw the clay into). `handcart` is for
+what is in it. `beside` stands one on its legs by whoever is at work (the diggers' barrow, which they throw the clay into). Those who dig stone bring it home in a
+barrow (`Worker.barrow`, `barrow_stone`), though others carry it in their arms. `handcart` is for
 `Worker.cart`, whatever the goods: a new goods that the yard keeps needs shapes of its own in it (`loads`). The cart in the yard is the piece
 `cart` of `log_buildersyard.s3o`, seen while `Yard.CartIn` says so. `carts_sheet.py` draws them all in use.
 
@@ -255,6 +256,12 @@ builder's yard uses too. The log stack has a piece for each of the sixty logs it
   itself has a picture with no joints (`onewet`...). `brick_works.png` is 2048 x 2048, as he looks at it from close to.
 - The ground under a building is not quite flat, as seen: a floor .7 elmos high was half under the turf (1 January 2027). Make floors about 2
   high, with sides that go 4 down (`floor` in `build.py`), and look at each building empty as well as full.
+
+## The quarry
+
+`quarry.s3o` (6 x 4 squares) is made by `Tools/art/quarry/`, with a piece for each of its 40 stones (`Quarry.lua`). `quarry_crane.s3o` goes with it, on
+the same picture: a timber derrick worked by hand, 5 x 5 squares. NO UNIT USES IT YET: FLOZi wants it kept, perhaps for the part that dresses stone, or one that
+loads trains or boats. `slew` turns on the mast and carries `crank`, `hoist` and the places `winder1` and `winder2`. Its ground is made by `plate.py`.
 
 ## Trees
 

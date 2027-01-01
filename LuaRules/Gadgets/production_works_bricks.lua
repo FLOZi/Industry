@@ -312,8 +312,8 @@ end
 local Quarry = NewDigger("quarry", "quarry")
 Quarry.digs = "stone"
 Quarry.digFrames = 900
-Quarry.digTool = "hammer"
-Quarry.goTool = false
+Quarry.digTool = "picking"
+Quarry.goTool = "barrowpick"
 Quarry.digHow = "quarrying"
 
 Quarry.CanWork = function(self) return false end
@@ -506,6 +506,7 @@ local function DigStep(unitID, pressID)
 	if job.since then
 		if frame - job.since < press.digFrames / hole.richness then return false end
 		local load = worker.stores[press.digs]
+		worker.barrow = true -- (for stone; clay is always in one)
 		if worker:ReceiveResource(press.digs, load) then hole.dug = hole.dug + load end
 		return true
 	end

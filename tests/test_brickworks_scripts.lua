@@ -109,11 +109,13 @@ end
 -- the clay in the pug mill
 u.recipe, u.progress = { work = 45 }, 0
 u.stock = { clay = 0 }; u.Run(40); local empty = u.move.pug2; check(empty < -4, "no clay: the mill is nearly empty")
-u.stock = { clay = 3 }; u.Run(40); check(u.move.pug2 == 0, "a load goes in")
+u.stock = { clay = 3 }; u.Run(40); check(u.move.pug2 == empty, "with nobody to turn it, it stays so")
+u.env.Manned(3, true); u.Run(40); check(u.move.pug2 == 0, "a load goes in")
 u.progress = 15; u.Run(40); local third = u.move.pug2; u.progress = 30; u.Run(40)
 check(third < 0 and u.move.pug2 < third and u.move.pug2 > empty, "and sinks as it is used")
-u.progress = 0; u.Run(40); check(u.move.pug2 == 0, "then the next")
-u.env.Manned(3, true); check(u.spin.pug > 0 and u.spin.pug < u.spin.sweep, "it is dragged round after the knives"); u.env.Manned(0, false); check(not u.spin.pug, "and stops with them")
+u.env.Manned(2, true); u.progress = 40; local was = u.move.pug2; u.Run(40); check(u.move.pug2 == was, "still, while the others work and nobody turns it")
+u.env.Manned(3, true); u.progress = 0; u.Run(40); check(u.move.pug2 == 0, "then the next")
+check(u.spin.pug > 0 and u.spin.pug < u.spin.sweep, "it is dragged round after the knives"); u.env.Manned(0, false); check(not u.spin.pug, "and stops with them")
 u = Unit("brick_press", 0.01)
 check(u.hidden.sweep and u.hidden.lever and u.hidden["5"], "no machines on a site")
 u.built = 1; u.Run(40); check(not u.hidden.sweep and not u.hidden.lever and not u.hidden.plunger, "and there when it is done")
@@ -147,6 +149,14 @@ for name, n in pairs({ clamp = 20, brick_kiln = 40 }) do
 	u.stock.bricks = def.stores.bricks; u.Run(40); check(u.Seen("pile") > pile and u.Seen("pile") == (name == "clamp" and 10 or 18), name .. " as full as can be")
 	for i = 1, n do check(u.hidden["dried" .. i] or u.hidden["red" .. i], name .. ": one brick in a place: " .. i) end
 end
+
+-- THE QUARRY
+defs.quarry = assert(loadfile("Units/Quarry.lua", "t", setmetatable({ Building = { New = function(_, t) return t end }, lowerkeys = function(t) return t end }, { __index = _G })))().quarry
+u = Unit("quarry", 1)
+u.stock = { stone = 23 }; u.Run(40); check(u.Seen("stone") == 23, "a stone for each: " .. u.Seen("stone"))
+u.stock = { stone = defs.quarry.customParams.stores.stone }; u.Run(40); check(u.Seen("stone") == 40, "full")
+u = Unit("quarry", 0.01); check(u.hidden.wheel and u.Seen("stone") == 0, "a site has no grindstone")
+u.built = 1; u.Run(40); check(not u.hidden.wheel, "till it is done")
 
 print(string.format("brickworks scripts: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -128,7 +128,7 @@ function H.New(opts)
 			stations = "{{at='moulder',pose='mould'},{at='presser',pose='lever'},{at='pugman',pose='push_west'}}",
 			stores = "{clay=10,formedbricks=20}", recipe = "{inputs={clay=1},output='formedbricks',amount=2,work=30}" } },
 		{ name = "clay_marker", xsize = 2, zsize = 2, walkable = true, buildingMask = 0, buildTime = 0, customParams = { object = "claymarker", partof = "brick_press", within = "40", nobuild = "true" } },
-		{ name = "quarry", xsize = 6, zsize = 6, buildTime = opts.buildTime or 5, customParams = { object = "quarry", geology = "stone", geologyreach = "40", maxworkers = "4", costs = "{timber=2}", stores = "{stone=40}" } },
+		{ name = "quarry", xsize = 12, zsize = 8, buildTime = opts.buildTime or 5, customParams = { object = "quarry", geology = "stone", geologyreach = "40", maxworkers = "4", costs = "{timber=2}", stores = "{stone=40}" } },
 		{ name = "quarry_marker", xsize = 2, zsize = 2, walkable = true, buildingMask = 0, buildTime = 0, customParams = { object = "quarrymarker", partof = "quarry", within = "40", nobuild = "true" } },
 		{ name = "drying_yard", xsize = 6, zsize = 6, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "dryingyard", partof = "brick_press", within = "16", max = "3", costs = "{timber=2}",
 			stores = "{formedbricks=40}", dries = "{input='formedbricks',output='driedbricks',ticks=60}" } },

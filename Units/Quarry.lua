@@ -5,20 +5,30 @@
 --
 -- It costs no stone: a town that has run out has to be able to begin again.
 --
--- PLACEHOLDER MODEL: the quarry is the test model.
+-- The model is made by Tools/art/quarry/. What is in store is seen, a piece for each stone. There is a hand crane to go with it,
+-- Objects3d/Building/quarry_crane.s3o, which no unit uses yet: for a part that dresses stone, perhaps, or that loads it.
 
 local REACH = 40 -- squares from the quarry to its markers
 
 local quarry = Building:New{
 	description			= "Quarry",
-	objectName			= "building/test.s3o",
-	buildPic			= "test.png",
+	objectName			= "building/quarry.s3o",
+	buildPic			= "quarry.png",
+	script				= "Quarry.lua",
 	buildTime			= 40,
-	footprintX			= 3,
-	footprintZ			= 3,
-	yardmap				= string.rep("o", 9),
+	footprintX			= 6,
+	footprintZ			= 4,
+	yardmap				= string.rep("o", 6 * 4),
+	collisionVolumeType	= "box",
+	collisionVolumeScales	= "96 28 64",
+	collisionVolumeOffsets	= "0 3 0", -- (from the model's middle, 11 up)
+	useBuildingGroundDecal	= true,
+	buildingGroundDecalType	= "quarry_plate.png",
+	buildingGroundDecalSizeX	= 7, -- in footprint squares, centred on the footprint
+	buildingGroundDecalSizeY	= 5,
 	customParams = {
 		object = "quarry",
+		normaltex = "unittextures/quarry_works_normal.png",
 		geology = "stone", -- shown while it is placed (world_geology.lua)...
 		geologyreach = REACH, -- ...and whether there is any near enough
 		maxworkers = 4,
@@ -34,7 +44,7 @@ local quarry = Building:New{
 local quarry_marker = Building:New{
 	description			= "Quarry Marker",
 	objectName			= "building/field_post.s3o",
-	buildPic			= "field_post.png",
+	buildPic			= "quarry_marker.png",
 	script				= "Coppice_Marker.lua",
 	footprintX			= 1,
 	footprintZ			= 1,

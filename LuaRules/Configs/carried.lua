@@ -20,13 +20,16 @@ return {
 	bread = { at = "carry", pose = "arms", models = { "basket" }, each = "loaf" },
 
 	-- tools, and work that needs none: see Worker.Use in manager_workers.lua
-	hammer = { at = "rhand", pose = "hammer", models = { "hammer" } }, -- building, and quarrying
+	hammer = { at = "rhand", pose = "hammer", models = { "hammer" } }, -- building
 	scythe = { at = "carry", pose = "scythe", models = { "scythe" } }, -- the harvest
 	seedlip = { at = "carry", pose = "sow", models = { "seedlip" } }, -- sowing
 	axe = { at = "carry", pose = "axe", models = { "axe" } }, -- felling
 	planting = { at = "carry", pose = "plant", models = {} }, -- a young tree, by hand
 	digging = { at = "carry", pose = "dig", models = { "spade" }, beside = "barrow" }, -- clay
 	barrow = { at = "ground", cart = "barrow", pose = "barrow", models = { "barrowspade" } }, -- on the way to dig it
+	picking = { at = "carry", pose = "pick", models = { "pick" }, beside = "barrow" }, -- stone
+	barrowpick = { at = "ground", cart = "barrow", pose = "barrow", models = { "barrowpick" } }, -- on the way to it
+	barrow_stone = { at = "ground", cart = "barrow", pose = "barrow", models = { "barrowstone" } }, -- and on the way back (Worker.barrow)
 	-- the yard porter's: he has it there and back, whatever the goods (Worker.cart). loads: for each goods, the shapes for each
 	-- one there is, cart_bricks_1, cart_bricks_2... Any others are in it, but are not seen
 	handcart = { at = "ground", cart = "handcart", pose = "cart", models = {}, loads = { stone = "cart_stone", bricks = "cart_bricks", timber = "cart_timber" } },

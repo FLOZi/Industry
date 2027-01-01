@@ -30,16 +30,19 @@ local SIG_LEVER = 1
 local SWEEP = math.rad(24) -- per second
 local ACCEL = SWEEP / 20 -- per frame
 
--- The clay in the mill: a load goes in, and it sinks as the load is made into bricks (elmos below where the model has it)
+-- The clay in the mill: a load goes in, and it sinks as the load is made into bricks (elmos below where the model has it).
+-- Only while someone turns the mill: with nobody there it stays as it is, and catches up when they are back
 local DEPTH = 4.9 -- PUG in Tools/art/bricks/build.py
 local FILL, SINK = 3, 1 -- elmos a second
 local LOOK = 300 -- ms
+
+local pulling, turning = false, false
 
 local function WatchPug()
 	local level = DEPTH
 	while true do
 		local building = GG.GetObjectFromID(unitID)
-		if building and building.recipe then -- (not while it is a site)
+		if turning and building and building.recipe then -- (not while it is a site)
 			local used = math.min(building.progress / building.recipe.work, 1)
 			if used == 0 and building:Stock("clay") == 0 then used = 1 end -- nothing in it, and no more to come
 			local to = DEPTH * used
@@ -71,8 +74,6 @@ local function Pull()
 		Sleep(left * 1000 / FPS)
 	end
 end
-
-local pulling, turning = false, false
 
 -- Called by production_stations.lua every tick. count: how many of the stations have someone at them, from the first.
 -- working: something is being made

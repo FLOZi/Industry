@@ -369,6 +369,7 @@ test("a quarry: stone is dug as clay is, but slowly, and is a weight to carry to
 	staff(w, q, 4)
 	yard.resources.stone = 0
 	local slow, usual
+	local seen = {} -- what they are seen with
 	for _ = 1, 400 do
 		w.Step(50)
 		State.ForEach(function(o)
@@ -378,6 +379,8 @@ test("a quarry: stone is dug as clay is, but slowly, and is a weight to carry to
 			end
 		end)
 	end
+	for _, m in ipairs(w.unsynced) do if m[1] == "FolkCarry" and m[3] then seen[m[3]] = true end end
+	truthy(seen.barrowpick and seen.picking and seen.barrow_stone, "a pick in a barrow, then at work, then the stone in it")
 	truthy(q:Stock("stone") > 2, "stone: " .. q:Stock("stone"))
 	truthy(lowest(w) < 0, "the ground goes down")
 	if slow and usual then truthy(slow < usual, "slowed by it") end

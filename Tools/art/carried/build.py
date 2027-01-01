@@ -126,6 +126,10 @@ lo, hi, d, k = CARTS['barrow']['tray']; c = (lo + hi) / 2; RC = np.random.defaul
 F.loft('clayheap', '', 'clay', [ring(1.5, 1.95, 2.75), ring(2.5, 1.9, 2.5), ring(3.3, 1.2, 1.6, .1, .2), ring(3.7, .02, .02, .1, .2)], 9, turn=(np.stack([[1., 0, 0], k, d], 1), tuple(c)), square=.8)
 for x, y, z, s in ((-.9, 2.9, -1.2, .8), (.8, 3.1, .6, .9), (.2, 3.5, -.3, .75)): box('clayheap', c + k * y + d * z + (x, 0, 0), (1.5 * s, 1.1 * s, 1.2 * s), rot('y', RC.uniform(0, 90)) @ rot('z', RC.uniform(-25, 25)), 'clay', 'clay')
 rod('barrowspade', [(.5, 7.3, 2.9), (.1, 5.2, 10.1)], .15); box('barrowspade', (.5, 7.3, 2.9), (1.3, .26, .26), side='ash', end='ash'); box('barrowspade', (.05, 4.9, 11.2), (1.5, .1, 2.3), rot('x', 16), 'iron', 'iron')
+for ch, P, uv, _ in list(F.tris['stone']):                                      # a stone in the barrow, lying along it
+    P = np.array([c + k * 1.25 + np.stack([d, k, np.cross(d, k)], 1) @ rot('y', 7) @ ((p - (0, -.35, .75)) * 1.3) for p in P]); q = np.cross(P[1] - P[0], P[2] - P[0]); F.tris.setdefault('barrowstone', []).append((ch, P, uv, np.tile(q / np.linalg.norm(q), (3, 1))))
+rod('barrowpick', [(.7, 7.1, 3.), (-.2, 4.9, 9.9)], .16)                        # and a pick, its head in the tray and its shaft out over the back
+h_ = np.array((-.2, 4.9, 9.9)); [stick('barrowpick', h_, h_ + (s * 1.2, .05, .1), .2, 'iron') or stick('barrowpick', h_ + (s * 1.2, .05, .1), h_ + (s * 2., .3, -.6), .13, 'steel') for s in (-1, 1)]
 BED = 6.98                                                                      # the top of the hand cart's boards
 for i, (z, a) in enumerate(((8.9, 8), (12.7, -11), (16.6, 5))):
     for ch, P, uv, _ in F.tris['stone']: M = rot('y', a + 90 * i); P = np.array([M @ ((p - (0, -.35, .75)) * 1.15) + (.3 - .7 * (i % 2), BED + .98, z) for p in P]); q = np.cross(P[1] - P[0], P[2] - P[0]); F.tris.setdefault('cart_stone_%d' % (i + 1), []).append((ch, P, uv, np.tile(q / np.linalg.norm(q), (3, 1))))

@@ -100,6 +100,14 @@ return {
 				{ frames = 6, x = { ruparm = -51, rloarm = -46, luparm = -73, lloarm = 0, torso = 27, head = -12 }, y = { ruparm = 29, luparm = -23, torso = 62, head = -19 } },
 				{ frames = 14, x = { ruparm = -51, rloarm = -46, luparm = -73, lloarm = 0, torso = 20, head = -9 }, y = { ruparm = 29, luparm = -23, torso = 10, head = -3 } },
 			},
+			pick = {
+				{ frames = 16, x = { ruparm = -21, rloarm = -70, luparm = -71, lloarm = -8, torso = -12, head = 2 }, y = { ruparm = 38, luparm = -25, torso = 10 } },
+				{ frames = 6, x = { ruparm = -21, rloarm = -70, luparm = -71, lloarm = -8, torso = -19, head = 6 }, y = { ruparm = 38, luparm = -25, torso = 12 } },
+				{ frames = 5, x = { ruparm = -21, rloarm = -70, luparm = -71, lloarm = -8, torso = 57, head = -28 }, y = { ruparm = 38, luparm = -25, torso = 0 } },
+				{ frames = 3, x = { ruparm = -21, rloarm = -70, luparm = -71, lloarm = -8, torso = 61, head = -30 }, y = { ruparm = 38, luparm = -25, torso = 0 } },
+				{ frames = 9, x = { ruparm = -21, rloarm = -70, luparm = -71, lloarm = -8, torso = 46, head = -22 }, y = { ruparm = 38, luparm = -25, torso = -5 } },
+				{ frames = 9, x = { ruparm = -21, rloarm = -70, luparm = -71, lloarm = -8, torso = 20, head = -8 }, y = { ruparm = 38, luparm = -25, torso = 2 } },
+			},
 			plant = {
 				{ frames = 16, x = { torso = 34, head = -6, luparm = -46, lloarm = -30, ruparm = -40, rloarm = -42 }, y = {  } },
 				{ frames = 8, x = { ruparm = -62, rloarm = -14, torso = 40 }, y = {  } },
@@ -226,6 +234,14 @@ return {
 				{ frames = 10, x = { ruparm = -61, rloarm = -24, luparm = -70, lloarm = 0, torso = 17, head = -8 }, y = { ruparm = 23, luparm = -18, torso = 52, head = -16 } },
 				{ frames = 6, x = { ruparm = -61, rloarm = -24, luparm = -70, lloarm = 0, torso = 27, head = -12 }, y = { ruparm = 23, luparm = -18, torso = 62, head = -19 } },
 				{ frames = 14, x = { ruparm = -61, rloarm = -24, luparm = -70, lloarm = 0, torso = 20, head = -9 }, y = { ruparm = 23, luparm = -18, torso = 10, head = -3 } },
+			},
+			pick = {
+				{ frames = 16, x = { ruparm = -24, rloarm = -59, luparm = -73, lloarm = 0, torso = -12, head = 2 }, y = { ruparm = 31, luparm = -20, torso = 10 } },
+				{ frames = 6, x = { ruparm = -24, rloarm = -59, luparm = -73, lloarm = 0, torso = -19, head = 6 }, y = { ruparm = 31, luparm = -20, torso = 12 } },
+				{ frames = 5, x = { ruparm = -24, rloarm = -59, luparm = -73, lloarm = 0, torso = 57, head = -28 }, y = { ruparm = 31, luparm = -20, torso = 0 } },
+				{ frames = 3, x = { ruparm = -24, rloarm = -59, luparm = -73, lloarm = 0, torso = 61, head = -30 }, y = { ruparm = 31, luparm = -20, torso = 0 } },
+				{ frames = 9, x = { ruparm = -24, rloarm = -59, luparm = -73, lloarm = 0, torso = 46, head = -22 }, y = { ruparm = 31, luparm = -20, torso = -5 } },
+				{ frames = 9, x = { ruparm = -24, rloarm = -59, luparm = -73, lloarm = 0, torso = 20, head = -8 }, y = { ruparm = 31, luparm = -20, torso = 2 } },
 			},
 			plant = {
 				{ frames = 16, x = { torso = 34, head = -6, luparm = -46, lloarm = -30, ruparm = -40, rloarm = -42 }, y = {  } },
