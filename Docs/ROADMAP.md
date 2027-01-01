@@ -368,11 +368,17 @@ and paste the chat/infolog lines back:
   f=4338, 22 by f=6077 and 40 by f=8883, where 12 folk want 12 every 2500 frames. All the flour had gone by f=8883, with no wheat cut yet (the harvest was on at f=10876). The same person goes
   short each time, as a home feeds its residents in the order they were made (`Home.Eat`): resident 16 was at hunger 3 with most at 0. And resident 6, a baker, had not
   moved from the cottage in any dump: an idle worker counts as working wherever they stand (`Producer.Work`). FLOZi decided all three, 1 Jan: below
-- [ ] The hungriest in a home eat first (the most important of the three, FLOZi): when bread is short, `ind_dump` shows its residents within a level of each other, not one at 3
-- [ ] The town's field starts with its crop sown and 20% grown (`TOWN.field.grown`): it is being cut by about f=500, and there is flour throughout. Hunger 0 over the first five meals?
-- [ ] At a producer only those who are there count as working, and the rest are sent for (`AtWork`, `production_stations.lua`): at a new start the bakers and millers walk to work at once.
+- [x] (1 Jan, FLOZi's log: nobody above 1 in four dumps to f=12865) The hungriest in a home eat first (the most important of the three, FLOZi): when bread is short, `ind_dump` shows its residents within a level of each other, not one at 3
+- [x] (1 Jan: all cut and 262 wheat in store by f=9348; but hunger not 0, see the next but one) The town's field starts with its crop sown and 20% grown (`TOWN.field.grown`): it is being cut by about f=500, and there is flour throughout. Hunger 0 over the first five meals?
+- [x] (1 Jan, and nobody was let off) At a producer only those who are there count as working, and the rest are sent for (`AtWork`, `production_stations.lua`): at a new start the bakers and millers walk to work at once.
       No `can't get to ... counted as at work all the same` in the infolog: that is someone let off after seven tries that got them no nearer
-- Homes do not share: in the same log one cottage had 8 loaves in store while another had 2, with its people hungry. Each housekeeper fills their own store. Not changed
+- [ ] Nobody is sent for less than they can carry once the store is half full (`SupplyInputs`): bread meets 12 a meal, and hunger stays at 0. In the log of 1 Jan 48 loaves were
+      baked by f=12865, 9.3 a meal, with the bakehouse at 18 of 20 flour and two of its three out: each loaf made room for one flour, and someone walked to the mill for it.
+      By the sum in Phase 6 that is 9.3 a meal with loads of 1, and 13.6 with loads of 2
+- [ ] Homes think of each other (DECIDED by FLOZi, 1 Jan): a housekeeper whose home has a loaf each for the next meal leaves the bread while any other home has not (`Home.LeavesIt`; firewood too)
+- [ ] One worker alone at a clamp or kiln lights it. They stopped fetching firewood at the first bundle, and a clamp takes 6, so it stood full of bricks and unlit, the drying
+      yard and the press filled up behind it, and all carrying stopped (found in the stub; FLOZi saw a clamp like that, 1 Jan. That it was this: HYPOTHESIS, till its `ind_dump` is seen)
+- [ ] `ind_dump 120 240 6m`: dumps in so many seconds or minutes of game time from now. `ind_dump stop` forgets them
 
 Player road tool (1 Jan 2027; `cmd_roads.lua`, `gui_roads.lua`, `gfx_roads.lua`, `roadtiers.lua`, `roadgeom.lua`; stub-tested, and the 1 Jan 2027 log (FLOZi: fresh start, lay, refusals, remove seen; save and reload done) confirms what is ticked below). From a FRESH start (a reload after an engine quick-save
 invalidates road speeds until the heal runs). The infolog should list `Loaded SYNCED gadget:` lines for "Road tool (synced half)" and `Loaded UNSYNCED gadget:` for "Road tool (unsynced half)" and "Roads: ground texture",
@@ -578,6 +584,9 @@ Status: done apart from loading an engine save from inside the game (`game_savel
   field furrow is untested.
 - What an engine save (`.ssf`) leaves out. Read in the engine's source (2026.09.02) and tried by FLOZi on 1 Jan 2027; it answers the
   survey of 31 Dec. Synced `Initialize` is not run again on a load; unsynced gadgets and widgets start afresh.
+  - THE CODE IS IN IT TOO: synced Lua comes back with the functions it was saved with (`creg_Proto`, `SerializeLuaState.cpp`), while unit definitions, models and unsynced Lua are
+    those of now. So no change to synced gadgets or unit scripts reaches a game loaded from a `.ssf`, and one saved before a model changed may have the wrong pieces. To carry a game over
+    to new code: load it, `ind_save name`, start a new game and `ind_load name` (that text save is only data). Not yet tried for this
   - LOST: terrain types' speeds (`world_roads.lua` puts them back: confirmed) and unit tooltips (`SaveLoad.Resend` does: confirmed).
   - KEPT, and seen: building masks (no building on a field after the load), fences.
   - KEPT, by the source only: game and unit rules params, `maxSpeed` (hunger; all were at 0 in the test), the heights of the ground

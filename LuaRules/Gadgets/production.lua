@@ -306,7 +306,8 @@ end
 
 -- Fetch missing inputs, one errand per input goods per tick, while workers are free.
 -- keepWorking: always leave this many idle workers behind to work while there is input to work with
--- (fetching all the time makes nothing); when about to run dry, everyone fetches.
+-- (fetching all the time makes nothing); when about to run dry, everyone fetches. And with its store half full, nobody
+-- is sent for less than they can carry: a full store would have someone walk to the mill for one flour after every loaf.
 local function SupplyInputs(building, inputs, keepWorking)
 	for _, goods in ipairs(GG.Goods.List()) do
 		local batch = inputs[goods]
@@ -318,6 +319,11 @@ local function SupplyInputs(building, inputs, keepWorking)
 				workerOid = nil -- (but it may still be short of something else)
 			end
 			local source = workerOid and FindSource(building, goods)
+			if source and keepWorking
+				and building:Stock(goods) + building:Incoming(goods) >= math.max(batch, building:Capacity(goods) / 2)
+				and math.min(building:Free(goods), source:Available(goods)) < (State.Get(workerOid).stores[goods] or 1) then
+				source = nil
+			end
 			if source then
 				StartHaul(building, workerOid, building.oid, source.oid, goods)
 			end
@@ -332,7 +338,11 @@ Producer.Supply = function(self)
 	if self.fuelLasts or self.recipe.burns then -- (burns: a clamp, production_works_bricks.lua)
 		inputs = {}
 		for goods, amount in pairs(self.recipe.inputs) do inputs[goods] = amount end
-		for _, goods in ipairs(Fuel.Kinds(self)) do inputs[goods] = 1 end
+		-- (a clamp burns many at once: until it has those, whoever works there alone has to go on fetching)
+		local short = self.recipe.burns and not self:HasFire()
+		for _, goods in ipairs(Fuel.Kinds(self)) do
+			inputs[goods] = short and math.ceil(self.recipe.burns / GG.Goods.Fuel(goods)) or 1
+		end
 	end
 	SupplyInputs(self, inputs, hands < math.huge and hands or 1)
 end

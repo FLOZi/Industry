@@ -290,6 +290,19 @@ test("after the engine has loaded a game, the ground and the pictures on it are 
 	eq(told, 1)
 end)
 
+test("one alone at a clamp fetches all the firewood it takes, and lights it", function()
+	local w, State = started()
+	press(w)
+	local drying = State.classes.dryingyard:Begin("drying_yard", 1900, 0, 1200, 0, true)
+	local clamp = State.classes.clamp:Begin("clamp", 1800, 0, 1200, 0, true)
+	local shelter = State.classes.coppice:Begin("woodmans_shelter", 1700, 0, 1100, 0, true)
+	shelter.resources.firewood = 20
+	drying.resources.driedbricks = 20
+	staff(w, clamp, 1)
+	for _ = 1, 600 do w.Step(20); if clamp.lit then break end end
+	truthy(clamp.lit, "it is lit: " .. clamp:Stock("driedbricks") .. " bricks, " .. clamp:Stock("firewood") .. " firewood")
+end)
+
 test("bricks are taken from the clamp to the builder's yard, and to a warehouse", function()
 	for _, where in ipairs({ "yard", "warehouse" }) do
 		local w, State, yard = started()

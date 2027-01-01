@@ -711,12 +711,18 @@ test("producer: a worker that dies on an errand does not leave the producer stuc
 	local w, State, yard = started({ capacity = 2 })
 	local farm = makeFarm(w, 16)
 	local mill = makeProducer(w, State, "mill", 1500, 1000)
-	w.Step(120)
 	local killed
-	for oid in pairs(mill.workers) do
-		local wk = State.Get(oid)
-		if wk and not wk.idle then killed = wk; w.G.Spring.DestroyUnit(wk.unitID) break end
+	w.StepUntil(function()
+		for oid in pairs(mill.workers) do
+			local wk = State.Get(oid)
+			if wk and not wk.idle and mill:Incoming("wheat") > 0 then killed = killed or wk end
+		end
+		return killed
+	end, 400, "somebody on an errand")
+	for oid in pairs(mill.workers) do -- (so that nobody else goes)
+		if oid ~= killed.oid then mill:UnassignWorker(oid) end
 	end
+	w.G.Spring.DestroyUnit(killed.unitID)
 	truthy(killed, "a worker was out on an errand")
 	eq(mill:Incoming("wheat"), 0, "dead worker's promise given back")
 	eq(farm:Outgoing("wheat"), 0)
@@ -890,6 +896,51 @@ test("a worker who can't get to their work is let off in the end, so that the wo
 	mill:AssignWorker(man)
 	w.Step(600); eq(mill.progress, 0); eq(mill:Stock("flour"), 0)
 	w.Step(900); truthy(mill.progress > 0 or mill:Stock("flour") > 0)
+end)
+
+test("producer: with its store half full nobody is sent for less than they can carry", function()
+	local w, State, yard = started({ capacity = 2 })
+	makeFarm(w, 16)
+	local mill = makeProducer(w, State, "mill", 1500, 1000)
+	local load
+	for oid in pairs(mill.workers) do load = State.Get(oid).stores.wheat end
+	truthy(load > 1)
+	for oid in pairs(mill.workers) do State.Get(oid).taskOid = nil end
+	mill.CanWork = function() return false end -- (so that nothing is used up)
+	mill.resources.wheat = mill:Capacity("wheat") - load + 1
+	w.Step(200); eq(mill:Incoming("wheat"), 0, "room for less than a load")
+	mill.resources.wheat = mill:Capacity("wheat") - load
+	w.StepUntil(function() return mill:Incoming("wheat") == load end, 100, "room for one")
+end)
+
+test("homes: one that has enough for the next meal leaves the bread for one that has not", function()
+	local w, State, yard = started({ capacity = 1 })
+	local near, far = makeHome(w, 1500, 1000), makeHome(w, 1500, 1600)
+	for _, home in ipairs({ near, far }) do home.eatTicks = 1e6; home.resources.firewood = home:Capacity("firewood") end
+	local people = near:Needs("bread")
+	truthy(people >= 2)
+	near.resources.bread, far.resources.bread = people, 0
+	truthy(near:LeavesIt("bread") and not far:LeavesIt("bread"))
+	far.incoming = { bread = people }
+	truthy(not near:LeavesIt("bread"), "what is on its way there counts")
+	far.incoming = nil
+	near.resources.bread = people - 1
+	truthy(not near:LeavesIt("bread"), "not when they are short themselves")
+	near.resources.bread, far.resources.bread = people, people
+	truthy(not near:LeavesIt("bread"), "all have enough: fill the stores")
+end)
+
+test("dev commands: dumps at set times, in seconds or minutes, as many as are asked for", function()
+	local w = started()
+	local function Dumps() local n = 0; for _, r in ipairs(w.replies) do if r:find("objects: ") then n = n + 1 end end return n end
+	local at = w.frame
+	truthy(w.Command("dump 10, 20 1m"):find(string.format("frames %d, %d, %d", at + 300, at + 600, at + 1800), 1, true))
+	w.Step(299); eq(Dumps(), 0); w.Step(1); eq(Dumps(), 1)
+	w.Step(300); eq(Dumps(), 2); w.Step(1199); eq(Dumps(), 2); w.Step(1); eq(Dumps(), 3)
+	w.Step(3000); eq(Dumps(), 3, "and no more")
+	truthy(w.Command("dump soon"):find("usage"))
+	w.Command("dump 10"); truthy(w.Command("dump stop"):find("^%[industry%] 1 ")); w.Step(400); eq(Dumps(), 0)
+	w.Command("dump"); eq(Dumps(), 1, "now")
 end)
 
 test("home: the hungriest eat first, so nobody goes short at every meal", function()
