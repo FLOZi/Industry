@@ -375,6 +375,14 @@ and paste the chat/infolog lines back:
 - [ ] Nobody is sent for less than they can carry once the store is half full (`SupplyInputs`): bread meets 12 a meal, and hunger stays at 0. In the log of 1 Jan 48 loaves were
       baked by f=12865, 9.3 a meal, with the bakehouse at 18 of 20 flour and two of its three out: each loaf made room for one flour, and someone walked to the mill for it.
       By the sum in Phase 6 that is 9.3 a meal with loads of 1, and 13.6 with loads of 2
+- [ ] Hunger stays at 0 for twelve, for ten minutes and more (`ind_dump 2m 4m 6m 8m 12m`). The next log of 1 Jan: 0 to f=13173, and two at 1 by f=16773. 15 loaves a meal while there
+      was flour from the start, then 6 a meal with 250 wheat in the field: the mill was dry in two dumps of four, one of its two walking and the other waiting for him, for two wheat a
+      trip. Now both go when it is dry (`SupplyInputs`), and a load is five wheat (`goods.lua`: weight 1, was 2). In a stub slowed down till it made 6 a meal like the
+      engine: 8 to 9 with the first alone, 13 to 14 with both. The firewood at the start lasts the bakehouse to about f=30000 (6 of 20 left at f=16773): a shelter is needed by then
+- [ ] An engine save from before the game was given more pictures: the plates under finished buildings are right after a load, and the log says `N ground plates given their own picture
+      again`. FLOZi saw dark ones with hard edges under the brickworks, 1 Jan. By the engine's source the save has where in the atlas a decal's picture was, and not which it was
+- Lua error in FLOZi's old save, 1 Jan (`production_stations.lua:144`, UnitAttach given nil), when the press went to work again: hypothesis, a building in a save keeps the number of pieces its model had, and
+      the press has one more since, so `presser`, the last, was missing. The gadget now puts up with that; a game saved with the older code will not
 - [ ] Homes think of each other (DECIDED by FLOZi, 1 Jan): a housekeeper whose home has a loaf each for the next meal leaves the bread while any other home has not (`Home.LeavesIt`; firewood too)
 - [ ] One worker alone at a clamp or kiln lights it. They stopped fetching firewood at the first bundle, and a clamp takes 6 (found and fixed in the stub).
       It was NOT what stopped FLOZi's brickworks; see the next
@@ -382,9 +390,9 @@ and paste the chat/infolog lines back:
       1 Jan 2027, frame 945181): the clamp had its fuel and both workers, but 30 of 36 bricks, and a firing makes 18. Nobody took them: the yard keeps 100
       (`keeps`) and had 110, with no sites. So the drying yard and the press filled up behind it. Not the reload. DECIDED by FLOZi, 1 Jan: a surplus goes to a
       warehouse, when there is one again (not yet; till then the player can build another yard, which keeps 100 more)
-- [ ] The panel says what the next batch takes: "Dried Bricks (10 of 20 needed)", "Firewood (0 of 6 needed)" though there is none, and "Firewood: 12 (6 needed)" once there
+- [x] (1 Jan) The panel says what the next batch takes: "Dried Bricks (10 of 20 needed)", "Firewood (0 of 6 needed)" though there is none, and "Firewood: 12 (6 needed)" once there
       is enough (asked for by FLOZi, 1 Jan; `Needs` in `gui_info_panel.lua`). And goods go by their names there and in the tooltip, not their keys ("driedbricks")
-- [ ] `ind_dump 120 240 6m`: dumps in so many seconds or minutes of game time from now. `ind_dump stop` forgets them
+- [x] (1 Jan) `ind_dump 120 240 6m`: dumps in so many seconds or minutes of game time from now. `ind_dump stop` forgets them
 
 Player road tool (1 Jan 2027; `cmd_roads.lua`, `gui_roads.lua`, `gfx_roads.lua`, `roadtiers.lua`, `roadgeom.lua`; stub-tested, and the 1 Jan 2027 log (FLOZi: fresh start, lay, refusals, remove seen; save and reload done) confirms what is ticked below). From a FRESH start (a reload after an engine quick-save
 invalidates road speeds until the heal runs). The infolog should list `Loaded SYNCED gadget:` lines for "Road tool (synced half)" and `Loaded UNSYNCED gadget:` for "Road tool (unsynced half)" and "Roads: ground texture",
