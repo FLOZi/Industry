@@ -121,5 +121,32 @@ test("a field formed first: the road through it is refused; the other order too;
 	truthy(spawn(w2, "field_post", 820, 620), "the squares are free again")
 end)
 
+-- FURROWS -----------------------------------------------------------------------------------------------------------
+test("furrows are not laid on road squares (a road claim inside a formed field: its furrows are laid again round it)", function()
+	local w = World()
+	local gate = spawn(w, "field_gate", 500, 300)
+	spawn(w, "field_post", 820, 300); spawn(w, "field_post", 820, 620); spawn(w, "field_post", 500, 620)
+	w.Step(10)
+	truthy(gate.formed)
+	local function total() local n = 0 for _, f in ipairs(gate.furrows) do n = n + f.length end return n end
+	local whole = total()
+	-- squares 30..33 x, 22..25 z: x 480..544, z 352..416, in the middle of the field
+	local xs, zs = {}, {}
+	for x = 30, 33 do for z = 22, 25 do xs[#xs + 1], zs[#zs + 1] = x, z end end
+	w.M.Claim("road 99", xs, zs, { bars = { "normal" } })
+	gate:LayFurrows()
+	truthy(total() < whole, "shorter: " .. total() .. " of " .. whole)
+	local function onRoad(x, z) return x >= 480 and x < 544 and z >= 352 and z < 416 end
+	for _, f in ipairs(gate.furrows) do
+		for t = 0, f.length, 4 do
+			local x, z = f.x1 + (f.x2 - f.x1) * t / f.length, f.z1 + (f.z2 - f.z1) * t / f.length
+			truthy(not onRoad(x, z), ("a furrow at %.1f, %.1f is on the road"):format(x, z))
+		end
+	end
+	w.M.Release("road 99")
+	gate:LayFurrows()
+	eq(total(), whole, "the road is gone: the furrows are whole again")
+end)
+
 print(("roads and land: %d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

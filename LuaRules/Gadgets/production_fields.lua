@@ -301,6 +301,8 @@ local function MakeUsable(outline)
 
 	return function(x, z)
 		if not IsFarmland(x, z) then return false end
+		-- a road on the square (a field is not formed over one, but one may have been laid since: see TryForm)
+		if RoadAt(math.floor(x / GG.BuildingMask.SQUARE), math.floor(z / GG.BuildingMask.SQUARE)) then return false end
 		if Spring.GetGroundBlocked(x, z) == "feature" then return false end
 		for _, r in ipairs(bins[Key(math.floor(x / BIN), math.floor(z / BIN))] or {}) do
 			if math.abs(x - r.x) < r.halfX and math.abs(z - r.z) < r.halfZ then return false end
