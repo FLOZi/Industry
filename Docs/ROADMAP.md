@@ -207,7 +207,7 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
-- [ ] The top of the screen: goods, then the town's name in the middle, then the census, then the save panel, none over another
+- [x] The top of the screen: goods, then the town's name in the middle, then the census, then the save panel, none over another
 - [x] A new game starts with 100 stone, 100 timber and no bricks; the goods bar shows all three on one line; the yard has no piles of stone yet
 - [x] The quarry: placing it shows the stone south-west of Moro River's town; marked out and dug as a clay pit is, with a picture of
       ledges; the stone goes to the yard, a block at a time, by folk who walk slowly with it
