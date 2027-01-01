@@ -207,6 +207,11 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
+- [ ] A new game starts with 100 stone, 100 timber and no bricks; the goods bar shows all three on one line; the yard has no piles of stone yet
+- [ ] The quarry: placing it shows the stone south-west of Moro River's town; marked out and dug as a clay pit is, with a picture of
+      ledges; the stone goes to the yard, a block at a time, by folk who walk slowly with it
+- [ ] Cottages, weavers' cottages, bakehouse, windmill and saw pit are built of stone; terrace and kiln of brick. No warehouse in the menu
+- [ ] Bricks are moved four at a time (formed ones two), and sites are still finished to the last brick
 - [x] Clay pits (a new one: holes there already keep their shape): brown, darker at the bottom, with a bank of spoil along the downhill
       side; the picture sits on the hole and the bank is where the picture has it; mostly deeper than before (`ind_dig 80`)
 - [x] Folk still walk in and out of them on every side, over the bank too
@@ -752,6 +757,10 @@ art thread's.
   like a coppice (`production_areas.lua`, shared by both) in which folk dig several holes that grow wider and deeper
   (`claypit.lua`: shape and limits), drying yards and clamps. None of it costs bricks.
 - Done: the kiln, a faster clamp that needs less fuel, and costs bricks.
+- Done: stone, which a town is built of at first (agreed 1 January 2027). The quarry (`Units/Quarry.lua`) digs as the brick press does, for undressed
+  stone. It is slow to dig and slows whoever carries it; bricks go four to a hod. Each building has one walling material. Warehouses are out of the
+  menu (`nobuild`) until a town has a need of them: perhaps a small one of stone, then large, extensible ones of brick.
+- Later: parts of the quarry that dress stone; semi-detached houses (brick, and a little stone); the player's manor house, of stone.
 - Next: coal to burn. Models: press, drying yard, clamp, kiln, a spade and a barrow.
 
 ## Phase 8: transport

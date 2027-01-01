@@ -7,15 +7,17 @@ local log_buildersyard = Yard:New{
 	customParams = {
 		normaltex = "unittextures/log_buildersyard_normal.png",
 		costs = {
-			bricks = 100,
+			stone = 100,
 			timber = 100,
 		},
 		stores = {
+			stone = 500,
 			bricks = 500,
 			timber = 500,
 		},
 		-- its porter fetches these until there is this much (and enough for its sites besides)
 		keeps = {
+			stone = 100,
 			bricks = 100,
 			timber = 100,
 		},

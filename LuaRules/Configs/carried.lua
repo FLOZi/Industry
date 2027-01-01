@@ -5,6 +5,7 @@
 --   each    a shape for each one they have as well: loaf_1, loaf_2... up to however many there are
 -- Goods without an entry can be carried, but are not seen.
 return {
+	stone = { at = "carry", pose = "arms", models = { "stone" } },
 	bricks = { at = "rshoulder", pose = "hod", models = { "hod" } },
 	formedbricks = { at = "rshoulder", pose = "hod", models = { "hod" } },
 	driedbricks = { at = "rshoulder", pose = "hod", models = { "hod" } },
@@ -17,7 +18,7 @@ return {
 	bread = { at = "carry", pose = "arms", models = { "basket" }, each = "loaf" },
 
 	-- tools, and work that needs none: see Worker.Use in manager_workers.lua
-	hammer = { at = "rhand", pose = "hammer", models = { "hammer" } }, -- building
+	hammer = { at = "rhand", pose = "hammer", models = { "hammer" } }, -- building, and quarrying
 	scythe = { at = "carry", pose = "scythe", models = { "scythe" } }, -- the harvest
 	seedlip = { at = "carry", pose = "sow", models = { "seedlip" } }, -- sowing
 	axe = { at = "carry", pose = "axe", models = { "axe" } }, -- felling

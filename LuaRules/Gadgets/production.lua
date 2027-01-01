@@ -179,7 +179,8 @@ Producer.Begin = function(cls, defName, ...)
 	local obj = Building.Begin(cls, defName, ...)
 	if obj then
 		obj:SetPlaces()
-		obj.recipe = table.unserialize(UnitDefNames[obj.defName].customParams.recipe) -- (defName may be a unitdef ID)
+		local recipe = UnitDefNames[obj.defName].customParams.recipe -- (defName may be a unitdef ID)
+		obj.recipe = recipe and table.unserialize(recipe) -- (a quarry has none)
 	end
 	return obj
 end

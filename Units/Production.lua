@@ -62,7 +62,7 @@ local mill = Building:New{
 		},
 		normaltex = "unittextures/post_mill_normal.png",
 		costs = {
-			bricks = 30,
+			stone = 30,
 			timber = 20,
 		},
 		stores = {
@@ -134,7 +134,7 @@ local bakehouse = Building:New{
 		normaltex = "unittextures/town_stone_normal.png",
 		uniformbin = "stonebuilding", -- each a little unlike the next (cus_defs.lua)
 		costs = {
-			bricks = 20,
+			stone = 20,
 			timber = 10,
 		},
 		stores = {
@@ -180,6 +180,8 @@ local bakery = Building:New{
 	},
 }
 
+-- NOT IN THE BUILD MENU for now (1 January 2027): a young town may have no need of one. The idea is a small one of stone later on, and
+-- then much larger ones of brick. (It can still be made with ind_spawn)
 local warehouse = Building:New{
 	description			= "Warehouse",
 	objectName			= "building/test.s3o",
@@ -189,11 +191,13 @@ local warehouse = Building:New{
 	yardmap				= SolidYardmap(5, 4),
 	customParams = {
 		object = "warehouse",
+		nobuild = true,
 		costs = {
-			bricks = 20,
+			stone = 20,
 			timber = 30,
 		},
 		stores = {
+			stone = 200,
 			bricks = 200,
 			timber = 200,
 			logs = 200,

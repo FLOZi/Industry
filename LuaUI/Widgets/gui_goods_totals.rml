@@ -15,9 +15,9 @@
 			pointer-events: auto;
 			position: absolute;
 			left: 50%;
-			margin-left: -130dp;
+			margin-left: -180dp;
 			top: 12dp;
-			width: 260dp;
+			width: 360dp;
 			padding: 6dp 10dp;
 			background-color: #2a2622e0;
 			border: 1dp #7a6f5a;

@@ -423,8 +423,8 @@ local function ChooseGoods(target, base, carryWeight)
 	for _, goods in ipairs(GG.Goods.List()) do
 		local need = target.needs[goods] or 0
 		if need > 0 then
-			local amount = math.min(GG.Goods.Load(carryWeight, goods), need)
-			if base:Stock(goods) >= amount then
+			local amount = math.min(GG.Goods.Load(carryWeight, goods), need, base:Stock(goods)) -- (the last few are better than none)
+			if amount > 0 then
 				return goods, amount
 			end
 		end

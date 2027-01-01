@@ -164,14 +164,15 @@ check(post.customparams.partof == "field_gate", "and is chosen from the gate's m
 for name, def in pairs(defs) do
 	check(name == "field_post" or name == "saw_pit" or name == "log_stack" or name == "wood_store" or name == "drying_shed" -- (which SitePart.Begin keeps off fields)
 		or name == "drying_yard" or name == "clamp" or name == "brick_kiln"
-		or name == "coppice_marker" or name == "clay_marker" -- (FieldPlan.Try does)
+		or name == "coppice_marker" or name == "clay_marker" or name == "quarry_marker" -- (FieldPlan.Try does)
 		or (def.buildingmask or 1) == 1, name .. " can't be built on a field")
 end
 check(gate.customparams.costs.timber == 2 and post.customparams.costs.timber == 1, "the gate's costs are its own")
 
 local G = dofile("LuaRules/Includes/goods.lua")
 local cw = tonumber(defs.folk_male.customparams.carryweight)
-check(cw and G.Load(cw, "bricks") == 1 and G.Load(cw, "bread") == 5, "folk carry one brick, or five loaves")
+check(cw and G.Load(cw, "bricks") == 4 and G.Load(cw, "stone") == 1 and G.Load(cw, "bread") == 5, "folk carry four bricks, one stone, or five loaves")
+check(G.Slow("stone") < 1 and G.Slow("bricks") == 1, "and stone slows them")
 -- homes use their own models
 for name, size in pairs({ cottage = { 6, 4 }, terrace = { 4, 6 } }) do
 	local def = defs[name]
@@ -205,8 +206,24 @@ do
 	for i = 1, 6 do check(data:find("smoke" .. i .. "%z"), "and pot " .. i) end
 	check(data:find("town_stone.png", 1, true), "it shares the town's stone")
 	local new, old = def.customparams, defs.cottage.customparams
-	local each, was = new.costs.bricks / new.residents, old.costs.bricks / old.residents
-	check(each < was and each > was * .8 and new.costs.bricks > 2 * old.costs.bricks, "a little cheaper for each, and dear all at once")
+	local each, was = new.costs.stone / new.residents, old.costs.stone / old.residents
+	check(each < was and each > was * .8 and new.costs.stone > 2 * old.costs.stone, "a little cheaper for each, and dear all at once")
+end
+-- what things are made of: a young town builds in stone, and brick is for later
+for _, name in ipairs({ "cottage", "weavers_cottages", "bakehouse", "mill", "saw_pit", "warehouse" }) do
+	local costs = defs[name].customparams.costs
+	check(costs.stone and not costs.bricks, "the " .. name .. " is made of stone")
+end
+for _, name in ipairs({ "terrace", "brick_kiln" }) do
+	local costs = defs[name].customparams.costs
+	check(costs.bricks and not costs.stone and costs.timber < costs.bricks / 4, "the " .. name .. " is made of brick, with little timber")
+end
+check(defs.warehouse.customparams.nobuild, "there are no warehouses to be built, for now")
+do
+	local quarry, marker, yard = defs.quarry.customparams, defs.quarry_marker.customparams, defs.log_buildersyard.customparams
+	check(quarry.costs.timber and not quarry.costs.stone and not quarry.costs.bricks, "a quarry takes only timber")
+	check(marker.partof == "quarry" and marker.nobuild and marker.within == quarry.geologyreach, "its markers are part of it, and can be as far off as it shows")
+	check(yard.stores.stone and yard.keeps.stone, "the yard holds stone, and its porter fetches it")
 end
 -- the brickworks
 do

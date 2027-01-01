@@ -14,6 +14,7 @@ local function town(opts)
 	opts = opts or {}
 	opts.start = "town"; opts.residents = 4
 	if opts.fuel == nil then opts.fuel = true end -- (the real bakehouse has three places and burns firewood)
+	opts.asInGame = true
 	local w = H.New(opts)
 	w.Start()
 	return w, w.G.GG.State
@@ -318,7 +319,7 @@ test("the field is formed (a rectangle, not a square), and nothing is owed to an
 	local width = math.abs((gate.outline[3].x or gate.outline[3][1]) - gate.xyz[1])
 	truthy(width > 300, "a real field, 320 wide")
 	State.ForEach(function(o) if o.unitID then eq(o.costs, nil, o.defName .. " is not a site") end end)
-	eq(ofType(State, "yard")[1].resources.bricks, 100); eq(ofType(State, "yard")[1].resources.timber, 100)
+	eq(ofType(State, "yard")[1].resources.stone, 100); eq(ofType(State, "yard")[1].resources.bricks or 0, 0); eq(ofType(State, "yard")[1].resources.timber, 100)
 end)
 
 test("the town runs: nobody is reassigned, no errors, everyone gets somewhere", function()

@@ -46,15 +46,17 @@ end
 for seed = 1, 60 do
 	for _, size in ipairs({ 4096, 10240 }) do
 		local made = Make(seed, size, Hills)
-		local count, near = { clay = 0, coal = 0, stone = 0 }, false
+		local count, near, nearStone = { clay = 0, coal = 0, stone = 0 }, false, false
 		for _, d in ipairs(made) do
 			count[d.kind] = count[d.kind] + 1
 			check(Geology.Check(d.outline) and d.richness >= 0.75 and d.richness <= 1.5, "a sound one, seed " .. seed)
 			for _, c in ipairs(d.outline) do
 				check(c.x > 0 and c.z > 0 and c.x < size and c.z < size, "on the map, seed " .. seed)
+				if d.kind == "stone" and math.sqrt((c.x - size / 2) ^ 2 + (c.z - size / 2) ^ 2) < 2000 then nearStone = true end
 				if d.kind == "clay" and math.sqrt((c.x - size / 2) ^ 2 + (c.z - size / 2) ^ 2) < 2000 then near = true end
 			end
 		end
+		check(nearStone, "stone near the town, seed " .. seed .. ", size " .. size)
 		check(near, "clay near the town, seed " .. seed .. ", size " .. size)
 		if size == 10240 then check(count.clay >= 3 and count.coal >= 2 and count.stone >= 2, "some of each, seed " .. seed) end
 	end
@@ -79,7 +81,26 @@ check(table.concat(Geology.Write(made.G.GG.Geology.Deposits())) ~= first, "they 
 check(made.G.GG.SaveLoad.QuickLoad("g") and table.concat(Geology.Write(made.G.GG.Geology.Deposits())) == first, "and a saved game brings the same ones back")
 made.G.Spring.GetTeamStartPosition = StartPosition
 local moro, wrong = Geology.Read(dofile("LuaRules/Configs/geology/1944mororiverv1.lua"))
-check(#moro == 16 and #wrong == 0, "Moro River's file is sound")
+check(#moro == 17 and #wrong == 0, "Moro River's file is sound")
+do -- there is a quarry to be had by the town: on the ground as it is there (tests/fixtures)
+	local ClayPit = dofile("LuaRules/Includes/claypit.lua")
+	local fx = dofile("tests/fixtures/moro_start_heights.lua")
+	local function height(x, z)
+		local i, j = math.floor((x - fx.x0) / 8 + 0.5) + 1, math.floor((z - fx.z0) / 8 + 0.5) + 1
+		local row = fx.rows[math.max(1, math.min(j, #fx.rows))]
+		return row[math.max(1, math.min(i, #row))] / 10
+	end
+	local stone = moro[#moro]
+	check(stone.kind == "stone", "the last is the stone by the town")
+	local holes = ClayPit.Place({ outline = stone.outline, holes = {}, things = {}, richness = function(x, z) return Geology.Richness(moro, "stone", x, z) end,
+		height = height, gentle = function(x, z)
+			return math.sqrt((height(x + 8, z) - height(x - 8, z)) ^ 2 + (height(x, z + 8) - height(x, z - 8)) ^ 2) / 16 < math.tan(math.rad(9))
+		end, x = 8900, z = 2300, most = 8 })
+	local deep = 0
+	for _, h in ipairs(holes) do if h.depth > 12 then deep = deep + 1 end end
+	check(#holes >= 3 and deep >= 2, "with room for some good holes: " .. #holes .. ", " .. deep .. " of them deep")
+	if os.getenv("SHOW") then for _, h in ipairs(holes) do print(h.x, h.z, h.radius, h.depth, h.limit) end end
+end
 
 local actions, active, aim, lines, colour, strip = {}, nil, { 0, 0 }, 0, nil, nil
 local env

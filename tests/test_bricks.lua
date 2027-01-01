@@ -315,5 +315,45 @@ test("a kiln is filled, fired and emptied like a clamp, and there can be three",
 	truthy(State.classes.clamp:Begin("clamp", 1900, 0, 1300, 0, true), "a clamp is counted apart")
 end)
 
+test("a quarry: stone is dug as clay is, but slowly, and is a weight to carry to the yard", function()
+	local w, State, yard = started({ files = { ["LuaRules/Configs/geology/testmap.lua"] = {
+		{ kind = "stone", 2000, 800, 3000, 800, 3000, 1800, 2000, 1800 }, { kind = "clay", 1000, 800, 1900, 800, 1900, 1800, 1000, 1800 } } } })
+	local q = State.classes.quarry:Begin("quarry", 1940, 0, 1100, 0, true)
+	truthy(not q:TakesWorkers() and says(q, "mark out some stone"))
+	local function peg(x, z)
+		local before = #q.markers
+		send(w, "indanchor " .. q.unitID)
+		w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.quarry_marker.id, { x, 0, z, 0 }, {})
+		send(w, "indanchor 0")
+		return #q.markers > before
+	end
+	truthy(peg(2040, 904) and peg(2408, 904) and peg(2408, 1304) and peg(2040, 1304))
+	truthy(#q.holes > 1 and q:TakesWorkers() and q:Plan().kind == "quarry"); eq(q.holes[1].kind, "stone")
+	staff(w, q, 4)
+	yard.resources.stone = 0
+	local slow, usual
+	for _ = 1, 400 do
+		w.Step(50)
+		State.ForEach(function(o)
+			if o.type == "worker" and o.unitID then
+				local speed = w.units[o.unitID].maxSpeed
+				if o:Stock("stone") > 0 then slow = speed or slow else usual = speed or usual end
+			end
+		end)
+	end
+	truthy(q:Stock("stone") > 2, "stone: " .. q:Stock("stone"))
+	truthy(lowest(w) < 0, "the ground goes down")
+	if slow and usual then truthy(slow < usual, "slowed by it") end
+	truthy(q:Offers("stone") and not q:Offers("clay"))
+	-- a clay hole is no use to a quarry
+	local before = #w.unsynced
+	q.holes[1].dug = 80; w.Step(20)
+	local kind
+	for i = before + 1, #w.unsynced do if w.unsynced[i][1] == "ClayHole" then kind = w.unsynced[i][8] end end
+	eq(kind, "stone", "it has a picture of its own")
+	w.G.GG.SaveLoad.Quick("q"); truthy(w.G.GG.SaveLoad.QuickLoad("q")); w.Step(20)
+	q = State.Get(q.oid); truthy(q.formed and q.holes[1].dug >= 80)
+end)
+
 print(passed .. " passed, " .. failed .. " failed")
 os.exit(failed == 0 and 0 or 1)

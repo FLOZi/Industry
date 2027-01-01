@@ -352,6 +352,7 @@ Worker.ShowLoad = function(self)
 		Spring.UnitScript.CallAsUnit(self.unitID, env.Carry, load and GG.Folk.carried[load].pose, still)
 	end
 	SendToUnsynced("FolkCarry", self.unitID, load, amount)
+	if GG.ApplyWalkingSpeed then GG.ApplyWalkingSpeed(self) end -- (some things are heavy: settlement.lua)
 end
 -- Has them take up a tool from carried.lua, and be at work with it or only have it with them. nil: put it
 -- away. That is done for them when a step or a job is over. It is only for show, and is not seen while
@@ -903,7 +904,9 @@ end
 Yard.AddSite = function(self, siteOid)
 	local site = State.Get(siteOid)
 	local costs = site.costs or table.empty
-	local priority = PriorityFunction(Spring.GetUnitSeparation(self.unitID, site.unitID), (costs.bricks or 0) + (costs.timber or 0))
+	local total = 0
+	for _, amount in pairs(costs) do total = total + amount end
+	local priority = PriorityFunction(Spring.GetUnitSeparation(self.unitID, site.unitID), total)
 	Spring.Echo("Adding site " .. siteOid .. " to yard " .. self.oid .. " priority " .. priority)
 	site.yardOid = self.oid
 	site:SendInfo() -- what it needs, from the start

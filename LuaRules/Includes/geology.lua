@@ -72,7 +72,7 @@ end
 
 -- GENERATING
 -- Coal is anywhere that is not too steep, and each time with clay partly over it. There is more clay on low ground,
--- and stone on high and steep ground. There is always clay not far from where the town starts.
+-- and stone on high ground that is not too steep to quarry. There is always stone and clay not far from where the town starts.
 --
 -- (Its own dice, so as to be the same whatever else has been thrown. The engine's Lua has whole numbers only as
 -- far as 2^24, so they are small ones.)
@@ -148,13 +148,15 @@ function Geology.Generate(options)
 	end
 	local function Anywhere(radius) return dice(radius, sizeX - radius), dice(radius, sizeZ - radius) end
 	local function Low(x, z) return height(x, z) + Slope(x, z) end
-	local function High(x, z) return -height(x, z) - 2 * Slope(x, z) end
+	local function High(x, z) return 2 * Slope(x, z) - height(x, z) end
 
-	-- a brickworks' worth of clay near the town
-	Place("clay", dice(350, 500), Low, function()
+	-- what the town needs first, near it: stone, and then clay for a brickworks
+	local function NearTown()
 		local a, r = dice(0, 2 * math.pi), dice(900, 1800)
 		return options.startX + math.cos(a) * r, options.startZ + math.sin(a) * r
-	end)
+	end
+	Place("stone", dice(300, 400), Slope, NearTown)
+	Place("clay", dice(350, 500), Low, NearTown)
 	local area = sizeX * sizeZ / 10240 ^ 2 -- 1: a map of 20 x 20
 	for _ = 1, math.max(math.floor(4 * area + 0.5), 1) do
 		local radius = dice(450, 700)

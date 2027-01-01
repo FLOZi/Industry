@@ -90,16 +90,21 @@ Home.Begin = function(cls, defName, ...)
 	return obj
 end
 
--- Walking speed for a hunger level
-local function SpeedFactor(hunger)
-	return 1 - SLOW_PER_LEVEL * hunger
-end
-
-local function ApplyHunger(resident)
-	if resident.unitID then
-		SetSpeedFactor(resident.unitID, SpeedFactor(resident.hunger))
+-- How fast someone walks goes by how hungry they are, and by what they carry (`slow` in goods.lua).
+-- manager_workers.lua calls this when they take something up or put it down
+local factors = {} -- factors[unitID] = what it is now
+local function ApplyHunger(worker)
+	if not worker.unitID then return end
+	local factor = 1 - SLOW_PER_LEVEL * (worker.hunger or 0)
+	for goods, amount in pairs(worker.resources) do
+		if amount > 0 then factor = factor * GG.Goods.Slow(goods) end
+	end
+	if factors[worker.unitID] ~= factor then
+		factors[worker.unitID] = factor
+		SetSpeedFactor(worker.unitID, factor)
 	end
 end
+GG.ApplyWalkingSpeed = ApplyHunger
 
 -- Someone starts living here. The first to arrive keeps house (fetches the bread); the
 -- others are free to take work wherever there is a vacancy.
@@ -482,6 +487,7 @@ end
 
 function gadget:UnitDestroyed(unitID)
 	baseSpeed[unitID] = nil
+	factors[unitID] = nil
 end
 
 

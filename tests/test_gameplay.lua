@@ -19,6 +19,8 @@ end
 -- A started game: one yard and its ten workers
 local function started(opts)
 	local w = H.New(opts)
+	-- These tests count the trips, with a brick as heavy as a plank. (It is a quarter of that now: see "four bricks to a hod")
+	if not (opts and opts.realBricks) then w.G.GG.Goods.defs.bricks.weight = 5 end
 	w.Start()
 	local State = w.G.GG.State
 	State.classes.building.maxBuilders = 2 -- these tests follow two builders; test_yardcrew.lua has the real cap
@@ -353,16 +355,17 @@ test("resources are conserved: transfers never create any", function()
 	eq(site.costs.bricks, 0)
 	eq(site.resources.bricks, nil, "and were consumed, not duplicated")
 
-	-- a base that is short refuses the order, and nothing is reserved
-	yard.resources.bricks = 5
+	-- a base that has none refuses the order, and nothing is reserved
+	yard.resources.bricks = 0
 	local other = w.G.GG.ObjectFactory["building"]:Begin("test", 900, 0, 1200, 0, false)
 	local worker
 	State.ForEach(function(o) if o.type == "worker" then worker = o end end) -- the last: never used above
-	eq(S.GiveOrderToUnit(worker.unitID, CMD_DELIVER, { other.unitID }, {}), false, "yard has only 5 bricks")
-	eq(yard.resources.bricks, 5, "yard stock untouched")
+	eq(S.GiveOrderToUnit(worker.unitID, CMD_DELIVER, { other.unitID }, {}), false, "yard has no bricks")
+	eq(yard.resources.bricks, 0, "yard stock untouched")
 	eq(other.needs.bricks, 10, "nothing reserved at the site")
 	eq(worker.resources.bricks or 0, 0, "worker picked up nothing")
 	-- and the primitive itself
+	yard.resources.bricks = 5
 	eq(yard:TransferResource(worker.oid, "bricks", 6), false)
 	eq(yard:TransferResource(worker.oid, "bricks", 5), true)
 	eq(worker.resources.bricks, 5)
@@ -887,6 +890,24 @@ test("a supply errand carries a bigger load than a trip to a building site", fun
 	eq(mostCarried, 1, "a site still gets one item per trip")
 end)
 
+test("four bricks to a hod, and the last few are brought too", function()
+	local w, State, yard = started({ capacity = 1, realBricks = true })
+	yard.resources.bricks = 10 -- (the site takes 10: two hods, and two over)
+	local site = placeSite(w, State, yard, "test", 1200, 1200)
+	local most = 0
+	w.StepUntil(function()
+		State.ForEach(function(o) if o.type == "worker" then most = math.max(most, o:Stock("bricks")) end end)
+		return site.finished
+	end, 20000, "built")
+	eq(most, 4); eq(yard:Stock("bricks"), 0)
+	-- and when there are fewer in the yard than they could carry, and fewer than it needs
+	yard.resources.bricks = 3
+	local other = placeSite(w, State, yard, "test", 1500, 1200)
+	w.StepUntil(function() return other.costs.bricks == 7 end, 5000, "three of them there")
+	yard.resources.bricks = 7
+	w.StepUntil(function() return other.finished end, 20000, "built when there are more")
+end)
+
 test("what a folk carries depends on the weight of the goods", function()
 	local w, State, yard = started({ capacity = 1 }) -- carry weight 5
 	local G = w.G.GG.Goods
@@ -1081,7 +1102,7 @@ test("unknown goods are refused, and the dev command says what is known", functi
 	eq(yard.resources.brciks, nil, "no phantom goods")
 	eq(yard:ReceiveResource("bricks", 5), true)
 	local reply = w.Command("give brciks 5")
-	truthy(reply:find("unknown goods") and reply:find("bread, bricks, clay, driedbricks, firewood, flour, formedbricks, logs, timber, wheat"), reply)
+	truthy(reply:find("unknown goods") and reply:find("bread, bricks, clay, driedbricks, firewood, flour, formedbricks, logs, stone, timber, wheat"), reply)
 end)
 
 test("a worker dying mid-delivery: reservation released, place in the task refilled", function()

@@ -8,7 +8,7 @@ import numpy as np, cv2
 from PIL import Image
 from shape import Figure, ring, ALONG_Z
 A = 512; R = np.random.default_rng(1851)
-UV = dict(plank=(0, 0, 512, 60), bark=(0, 64, 250, 90), wood_end=(254, 64, 64, 64), brick=(322, 64, 100, 48), brick_end=(426, 64, 60, 48), straw=(0, 158, 250, 120), ears=(254, 132, 60, 140), sack=(318, 116, 190, 156), steel=(0, 410, 250, 40), ash=(254, 410, 250, 40), seed=(0, 454, 120, 50), wicker=(0, 282, 250, 70), crust=(254, 282, 100, 70), old=(0, 356, 512, 50))
+UV = dict(plank=(0, 0, 512, 60), bark=(0, 64, 250, 90), wood_end=(254, 64, 64, 64), brick=(322, 64, 100, 48), brick_end=(426, 64, 60, 48), straw=(0, 158, 250, 120), ears=(254, 132, 60, 140), sack=(318, 116, 190, 156), steel=(0, 410, 250, 40), ash=(254, 410, 250, 40), seed=(0, 454, 120, 50), wicker=(0, 282, 250, 70), crust=(254, 282, 100, 70), old=(0, 356, 512, 50), stone=(358, 280, 150, 72))
 # ---- paint
 G = lambda a, s, t=None: cv2.GaussianBlur(a.astype(np.float32), (0, 0), s, sigmaY=t or s, borderType=cv2.BORDER_REFLECT)
 def noise(h, w, sx, sy=None): n = G(R.normal(size=(h, w)), sx, sy); return (n - n.mean()) / n.std()
@@ -29,6 +29,7 @@ KEEP, R = R, np.random.default_rng(1852)       # (so that the paint for tools ch
 u, v = grid('steel'); h, w = u.shape; put('steel', (142, 144, 146), .06 * noise(h, w, 30, 1) + .10 * noise(h, w, 9) + .3 * (v > .8))
 u, v = grid('ash'); h, w = u.shape; put('ash', (184, 156, 114), .08 * noise(h, w, 50, 1.4) + .06 * noise(h, w, 20, 7))
 u, v = grid('seed'); h, w = u.shape; put('seed', (196, 158, 92), .2 * noise(h, w, 1.1))
+R = np.random.default_rng(1853); u, v = grid('stone'); h, w = u.shape; put('stone', (164, 146, 112), .10 * noise(h, w, 9) + .09 * noise(h, w, 1.2) + .05 * noise(h, w, 30, 2) - .4 * np.clip(noise(h, w, 3) - 1.9, 0, 1))
 R = KEEP
 # ---- shapes
 F = Figure({}); TAU = 2 * np.pi
@@ -99,6 +100,11 @@ for i in range(14):
     t = i * TAU * .381966; r = 1.0 * np.sqrt((i + .3) / 14); l = RF.uniform(8.2, 10.2) / 2; z = RF.uniform(-.5, .5); a = np.array([np.cos(t) * r, np.sin(t) * r, 0]); w = RF.uniform(-.16, .16, 2)
     stick('faggot', FM @ (a * 1.05 + [w[0], w[1], z - l]) + (-.6, 1.35, .3), FM @ (a * 1.05 - [w[0], w[1], -z - l]) + (-.6, 1.35, .3), RF.uniform(.15, .24), 'bark')
 for z in (-2.3, 2.3): F.loft('faggot', '', 'sack', [ring(z - .16, 1.24, 1.24), ring(z + .16, 1.24, 1.24)], 8, turn=(FM @ LZ, (-.6, 1.35, .3)))
+# a rough block of stone, in both arms against the chest: a box with its corners knocked about (with its own dice)
+RS = np.random.default_rng(11); k = len(F.tris.get('stone', [])); box('stone', (0, 0, 0), (2.9, 1.7, 1.7), side='stone', end='stone', scale=40.)
+off = {c: RS.uniform(-.2, .2, 3) for c in [(i, j, l) for i in (-1, 1) for j in (-1, 1) for l in (-1, 1)]}; M = rot('y', 6) @ rot('z', -5)
+for i, (ch, P, T, _) in enumerate(F.tris['stone']):
+    P = np.array([M @ (p + off[tuple(int(np.sign(c)) for c in p)]) + (0, -.35, .75) for p in P]); q = np.cross(P[1] - P[0], P[2] - P[0]); F.tris['stone'][i] = (ch, P, T, np.tile(q / np.linalg.norm(q), (3, 1)))
 # ---- out
 os.makedirs(ART_OUT + 'LuaRules/Configs', exist_ok=True)
 Image.fromarray(np.dstack([img.clip(0, 255), np.full((A, A), 255.)]).round().astype(np.uint8), 'RGBA').save(ART_TEX + 'carried.png')

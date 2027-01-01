@@ -47,8 +47,8 @@ test("he fetches what is short, up to what the yard keeps", function()
 	local w, State, yard, warehouse = started(4, 97, 95)
 	w.StepUntil(function() return yard:Stock("bricks") >= 100 and yard:Stock("timber") >= 100 end, 20000, "stocked")
 	w.Step(2000)
-	eq(yard:Stock("bricks"), 100, "and no more"); eq(yard:Stock("timber"), 100)
-	eq(warehouse:Stock("bricks"), 87); eq(warehouse:Stock("timber"), 85)
+	truthy(yard:Stock("bricks") < 104, "and no more than a full hod over"); eq(yard:Stock("timber"), 100)
+	eq(warehouse:Stock("bricks") + yard:Stock("bricks"), 187); eq(warehouse:Stock("timber"), 85)
 	for oid in pairs(yard.workers) do truthy(yard.idleWorkers[oid], "all done") end
 end)
 

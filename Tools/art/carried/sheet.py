@@ -3,7 +3,7 @@ import os, sys; sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__f
 import build, walk, shape
 from folk_sheet import *
 SHAPES = build.flat(); FIG = {'man': shape.man(), 'woman': shape.woman()}; KEYS = {k: walk.keys(k, F) for k, F in FIG.items()}; CT = textures('carried.png')
-THINGS = dict(bricks=('hod', 'rshoulder', ['hod']), timber=('shoulder', 'rshoulder', ['planks']), logs=('shoulder', 'rshoulder', ['log']), firewood=('shoulder', 'rshoulder', ['faggot']), flour=('sack', 'rshoulder', ['sack']), wheat=('arms', 'carry', ['sheaf']), bread=('arms', 'carry', ['basket'] + ['loaf_%d' % i for i in range(1, 6)]))
+THINGS = dict(bricks=('hod', 'rshoulder', ['hod']), timber=('shoulder', 'rshoulder', ['planks']), logs=('shoulder', 'rshoulder', ['log']), firewood=('shoulder', 'rshoulder', ['faggot']), flour=('sack', 'rshoulder', ['sack']), wheat=('arms', 'carry', ['sheaf']), bread=('arms', 'carry', ['basket'] + ['loaf_%d' % i for i in range(1, 6)]), stone=('arms', 'carry', ['stone']))
 TOOLS = dict(hammer=('hammer', 'rhand', ['hammer']), scythe=('scythe', 'carry', ['scythe']), seedlip=('sow', 'carry', ['seedlip']), axe=('axe', 'carry', ['axe']), planting=('plant', 'carry', []))
 THINGS_ = {**THINGS, **TOOLS}; WORK = {k: walk.work(F) for k, F in FIG.items()}
 def at_work(kind, name, frame):

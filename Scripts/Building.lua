@@ -5,6 +5,7 @@ end
 
 local costs = table.unserialize(unitDef.customParams.costs)
 local pCents = {}
+pCents.stone = 0
 pCents.bricks = 0
 pCents.timber = 0
 local stage = 1

@@ -83,7 +83,7 @@ function H.New(opts)
 		{ name = "folk_test_fp2", xsize = 4, zsize = 4, customParams = { carryweight = "50" } },
 		{ name = "folk_test_fp3", xsize = 6, zsize = 6, customParams = { carryweight = "50" } },
 		{ name = "folk_female", xsize = 2, zsize = 2, customParams = { carryweight = tostring((opts.capacity or 10) * 5), names = "{{'Ada','Betsy'},{'Smith','Jones'}}" } },
-		{ name = "log_buildersyard", xsize = 14, zsize = 14, buildTime = 1, customParams = { object = "yard", keeps = "{bricks=100,timber=100}", stores = "{bricks=500,timber=500}" } },
+		{ name = "log_buildersyard", xsize = 14, zsize = 14, buildTime = 1, customParams = { object = "yard", keeps = "{bricks=100,timber=100}", stores = "{stone=500,bricks=500,timber=500}" } },
 		{ name = "test", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=10}" } },
 		{ name = "mixedtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=6,timber=5}" } },
 		{ name = "mill", xsize = opts.realMill and 16 or 4, zsize = opts.realMill and 18 or 4, -- (opts.realMill: the windmill's real footprint, 128 x 144)
@@ -126,6 +126,8 @@ function H.New(opts)
 		{ name = "brick_press", xsize = 6, zsize = 6, buildTime = opts.buildTime or 5, customParams = { object = "brickpress", geology = "clay", geologyreach = "40", maxworkers = "4", costs = "{timber=2}",
 			stores = "{clay=10,formedbricks=20}", recipe = "{inputs={clay=1},output='formedbricks',amount=2,work=30}" } },
 		{ name = "clay_marker", xsize = 2, zsize = 2, walkable = true, buildingMask = 0, buildTime = 0, customParams = { object = "claymarker", partof = "brick_press", within = "40", nobuild = "true" } },
+		{ name = "quarry", xsize = 6, zsize = 6, buildTime = opts.buildTime or 5, customParams = { object = "quarry", geology = "stone", geologyreach = "40", maxworkers = "4", costs = "{timber=2}", stores = "{stone=40}" } },
+		{ name = "quarry_marker", xsize = 2, zsize = 2, walkable = true, buildingMask = 0, buildTime = 0, customParams = { object = "quarrymarker", partof = "quarry", within = "40", nobuild = "true" } },
 		{ name = "drying_yard", xsize = 6, zsize = 6, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "dryingyard", partof = "brick_press", within = "16", max = "3", costs = "{timber=2}",
 			stores = "{formedbricks=40}", dries = "{input='formedbricks',output='driedbricks',ticks=60}" } },
 		{ name = "brick_kiln", xsize = 8, zsize = 8, buildingMask = 0, buildTime = opts.buildTime or 5, customParams = { object = "clamp", partof = "brick_press", within = "16", max = "3", maxworkers = "3", costs = "{bricks=2,timber=2}",
@@ -589,7 +591,15 @@ function H.New(opts)
 		return n
 	end
 
-	function world.Start() callAll("GameStart") end
+	-- A town starts with stone and timber, and no bricks. Most of the tests are from before that, and the things they build are of
+	-- brick: so the yard is given some, unless opts.asInGame
+	function world.Start()
+		callAll("GameStart")
+		if opts.asInGame then return end
+		world.G.GG.State.ForEach(function(o)
+			if o.type == "yard" and o:Stock("bricks") == 0 and o:Capacity("bricks") >= 100 then o.resources.bricks = 100 end
+		end)
+	end
 
 	-- The starting town's jobs as they were before 31 Dec (nobody in the bakehouse, four on the field, three at the yard),
 	-- for the tests whose fixtures are built on an empty bakehouse (labour, arrivals). Call it after Start.

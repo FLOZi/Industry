@@ -57,7 +57,8 @@ local RED   = { 1, 0.25, 0.2, 0.95 }
 
 local postDefID = UnitDefNames["field_post"].id
 -- What is placed at the corners, and of what
-local KIND = { [postDefID] = "field", [UnitDefNames["coppice_marker"].id] = "coppice", [UnitDefNames["clay_marker"].id] = "claypit" }
+local KIND = { [postDefID] = "field", [UnitDefNames["coppice_marker"].id] = "coppice", [UnitDefNames["clay_marker"].id] = "claypit",
+	[UnitDefNames["quarry_marker"].id] = "quarry" }
 
 local plans = {} -- in oid order. As fieldplan.lua has them, with planned = {{a, b}, ...}: see Planned
 

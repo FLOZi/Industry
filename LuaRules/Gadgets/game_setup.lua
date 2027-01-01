@@ -210,7 +210,7 @@ end
 
 local function Yard(x, z)
 	local yard = Spawn("log_buildersyard", x, z)
-	yard:ReceiveResource("bricks", 100)
+	yard:ReceiveResource("stone", 100) -- (and no bricks: those have to be made)
 	yard:ReceiveResource("timber", 100)
 	return yard
 end

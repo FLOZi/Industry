@@ -10,7 +10,7 @@
 -- mean either.
 --
 --   plan   {oid, kind, formed, open, corners, outline}: what there is to know about a field
---            kind      "field", "coppice" or "claypit". Left out: "field"
+--            kind      "field", "coppice", "claypit" or "quarry". Left out: "field"
 --            corners   {x, z} of every post placed so far, built or not, gate included:
 --                      the middle of it, with gate = true
 --            outline   {x, z} all round the field as it stands, if it has formed. The gate
@@ -74,6 +74,7 @@ local NONE = {
 	field = "place a gate first (posts can only be added to a fallow field)",
 	coppice = "build a woodman's shelter first",
 	claypit = "build a brick press first",
+	quarry = "build a quarry first",
 }
 local NAMES = { claypit = "clay pit" }
 local function NameOf(kind) return NAMES[kind] or kind end

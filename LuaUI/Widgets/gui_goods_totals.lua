@@ -1,7 +1,7 @@
 function widget:GetInfo()
 	return {
 		name    = "Industry goods totals",
-		desc    = "RmlUi panel: the town's stock of bricks and timber, with a drop-down for every goods",
+		desc    = "RmlUi panel: the town's stock of stone, bricks and timber, with a drop-down for every goods",
 		author  = "FLOZi",
 		date    = "27 December 2026",
 		license = "GNU GPL, v2 or later",
@@ -15,7 +15,7 @@ end
 -- drops down the full list. Shares the "industry" RmlUi context with the other panels.
 
 local FONT = "fonts/FreeSansBold.otf"
-local CONSTRUCTION = { "bricks", "timber" } -- what a builder needs, so always on show
+local CONSTRUCTION = { "stone", "bricks", "timber" } -- what a builder needs, so always on show
 
 local context, document, handle
 local totals, order = {}, {} -- goods -> amount, and the goods in the order they were sent

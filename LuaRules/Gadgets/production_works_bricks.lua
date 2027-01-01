@@ -1,7 +1,7 @@
 function gadget:GetInfo()
 	return {
-		name = "Brickworks",
-		desc = "Clay pits that are dug into the ground, a press, yards where bricks dry, and clamps to fire them in",
+		name = "Brickworks and quarries",
+		desc = "Clay pits and quarries that are dug into the ground, a press, yards where bricks dry, and clamps to fire them in",
 		author = "FLOZi",
 		date = "31 December 2026",
 		license = "GNU GPL v2",
@@ -31,6 +31,9 @@ end
 -- marked out. The `oldpits` object keeps those, and nothing can be built on them; a press that marks out the
 -- same ground again takes them over.
 --
+-- QUARRY: the same digging, for stone, which is used as it comes. Slower to dig, and folk are slowed by the weight of it
+-- (`slow` in goods.lua).
+--
 -- DRYING YARD: customParams.dries = { input =, output =, ticks = }. Nobody works there. Each lot of bricks that is brought
 -- lies there for so long, and then is dry. customParams.stores[input] is the room for both sorts together.
 --
@@ -38,10 +41,10 @@ end
 -- batch and all its fuel at once (recipe.burns: as much as so many bundles of firewood), and then needs nobody:
 -- recipe.work is how many ticks it burns. The kiln is a clamp too, with better numbers (Units/Bricks.lua).
 --
--- Fields that hold oids:  brickpress markers[i] (production_areas.lua)
+-- Fields that hold oids:  brickpress, quarry markers[i] (production_areas.lua)
 --
 -- To unsynced:
---   ClayHole      number, x, z, radius, dx, dz   how it is now, and the way its bank faces
+--   ClayHole      number, x, z, radius, dx, dz, kind   how it is now, the way its bank faces, and "clay" or "stone"
 --   ClayHoleGone  number
 --------------------------------------------------------------------------------
 
@@ -59,7 +62,6 @@ local SiteRules = VFS.Include("LuaRules/Includes/siterules.lua", nil, VFS.ZIP)
 local CMD_DIG = GG.CustomCommands.GetCmdID("CMD_DIG")
 
 local HANDS = 2 -- at the press
-local DIG_FRAMES = 300 -- for a load, where the clay is ordinary
 local FIRST_HOLES, LOADS_A_HOLE = 2, 40 -- how many holes are worked to begin with, and one more after each so many loads
 local MIN_NORMAL_Y = math.cos(math.rad(9)) -- the steepest ground to dig in
 
@@ -87,22 +89,32 @@ end
 -- fn(hole) for all of them, worked or not
 local function EachHole(fn)
 	State.ForEach(function(obj)
-		if obj.type == "oldpits" or obj.type == "brickpress" then
-			for _, hole in ipairs(obj.holes) do fn(hole) end
-		end
+		for _, hole in ipairs(obj.holes or {}) do fn(hole) end
 	end)
 end
 
 
--- BRICK PRESS
-local Press = State.NewClass("brickpress", Producer)
-GG.Areas.Give(Press, "claypit")
-local InitArea = Press.Init
-Press.Init = function(self)
-	InitArea(self)
-	self.holes = {}
+-- DIGGER
+-- A building whose folk dig something out of ground that is marked out for it: a class for the press and the quarry to
+-- build on. Each says what it digs and how
+local Digger = State.NewClass("digger", Producer)
+Digger.digs = "clay" -- the goods, and the kind of ground (geology.lua): they have the same names
+Digger.digFrames = 300 -- for a load, where the ground is ordinary
+Digger.digTool = "digging" -- in carried.lua
+Digger.digHow = "digging" -- for the player
+
+-- Makes a class of them. kind: of area, as in fieldplan.lua
+local function NewDigger(typeName, kind)
+	local cls = State.NewClass(typeName, Digger)
+	GG.Areas.Give(cls, kind)
+	local InitArea = cls.Init
+	cls.Init = function(self)
+		InitArea(self)
+		self.holes = {}
+	end
+	return cls
 end
-Press.nextHole = 1
+Digger.nextHole = 1
 
 -- What is in the way of digging
 local function Things(outline)
@@ -131,10 +143,11 @@ local function Gentle(x, z)
 	return y >= MIN_NORMAL_Y
 end
 
-local function Clay(x, z) return GG.Geology.Richness("clay", x, z) end
+-- What was dug out of a hole. (Those from before there were quarries do not say)
+local function KindOf(hole) return hole.kind or "clay" end
 
 -- The markers have changed: keeps the holes that are still inside, lets go of the others, and finds places for more
-Press.Form = function(self)
+Digger.Form = function(self)
 	self:Outline()
 	local mine, left = {}, {}
 	local old = Old()
@@ -145,7 +158,8 @@ Press.Form = function(self)
 		end
 	end
 	for _, hole in ipairs(old and old.holes or {}) do
-		local list = self.formed and FieldShape.Contains(self.outline, hole.x, hole.z) and Clay(hole.x, hole.z) > 0 and mine or left
+		local list = self.formed and FieldShape.Contains(self.outline, hole.x, hole.z) and KindOf(hole) == self.digs
+			and GG.Geology.Richness(self.digs, hole.x, hole.z) > 0 and mine or left
 		if list == mine then hole.number = nil end
 		list[#list + 1] = hole
 	end
@@ -155,8 +169,10 @@ Press.Form = function(self)
 	if self.formed then
 		local all = {}
 		EachHole(function(hole) all[#all + 1] = hole end)
-		for _, hole in ipairs(ClayPit.Place({ outline = self.outline, holes = all, things = Things(self.outline), richness = Clay,
+		for _, hole in ipairs(ClayPit.Place({ outline = self.outline, holes = all, things = Things(self.outline),
+			richness = function(x, z) return GG.Geology.Richness(self.digs, x, z) end,
 			height = Spring.GetGroundOrigHeight, gentle = Gentle, x = self.xyz[1], z = self.xyz[3], most = ClayPit.MOST - #mine })) do
+			hole.kind = self.digs
 			mine[#mine + 1] = hole
 		end
 	end
@@ -170,34 +186,32 @@ Press.Form = function(self)
 end
 
 -- Nobody is taken on until there is somewhere to dig
-Press.TakesWorkers = function(self)
+Digger.TakesWorkers = function(self)
 	return #self.holes > 0 and Producer.TakesWorkers(self)
 end
 
-Press.Hands = function(self) return HANDS end
-
-Press.InfoLines = function(self)
+Digger.InfoLines = function(self)
 	local lines = Producer.InfoLines(self)
 	local line
 	if not self.formed then
-		line = "mark out some clay: " .. #self.markers .. " markers of at least 3"
+		line = "mark out some " .. self.digs .. ": " .. #self.markers .. " markers of at least 3"
 	elseif #self.holes == 0 then
-		line = "nowhere to dig here: no clay, or too little room for a hole"
+		line = "nowhere to dig here: no " .. self.digs .. ", or too little room for a hole"
 	else
-		line = "digging in " .. self:Open() .. " of " .. #self.holes .. " places"
+		line = self.digHow .. " in " .. self:Open() .. " of " .. #self.holes .. " places"
 	end
 	table.insert(lines, 1, line)
 	return lines
 end
 
 -- How many of the holes are worked now: the first so many
-Press.Open = function(self)
+Digger.Open = function(self)
 	local loads = 0
 	for _, hole in ipairs(self.holes) do loads = loads + hole.dug end
 	return math.min(FIRST_HOLES + math.floor(loads / LOADS_A_HOLE), #self.holes)
 end
 
-Press.HoleOf = function(self, worker)
+Digger.HoleOf = function(self, worker)
 	for _, hole in ipairs(worker.hole and self.holes or {}) do
 		if hole.number == worker.hole then return hole end
 	end
@@ -210,21 +224,21 @@ local function IsDigging(press, worker)
 end
 
 -- Is there room for another load of clay, with those that folk have in hand or are off to get?
-Press.HasRoom = function(self)
+Digger.HasRoom = function(self)
 	local coming = 0
 	for oid in pairs(self.workers) do
 		local worker = State.Get(oid)
-		if worker and worker:Stock("clay") > 0 then
-			coming = coming + worker:Stock("clay")
+		if worker and worker:Stock(self.digs) > 0 then
+			coming = coming + worker:Stock(self.digs)
 		elseif IsDigging(self, worker) then
-			coming = coming + worker.stores.clay
+			coming = coming + worker.stores[self.digs]
 		end
 	end
-	return self:Stock("clay") + self:Incoming("clay") + coming + 1 <= self:Capacity("clay")
+	return self:Stock(self.digs) + self:Incoming(self.digs) + coming + 1 <= self:Capacity(self.digs)
 end
 
 -- Finds the worker a hole to dig in: of those being worked, one with the fewest folk in it, and then the least dug
-Press.Claim = function(self, worker)
+Digger.Claim = function(self, worker)
 	worker.hole = nil
 	local folk = {}
 	for oid in pairs(self.workers) do
@@ -242,7 +256,7 @@ Press.Claim = function(self, worker)
 end
 
 -- Sends the idle workers out to dig, but for those who are wanted at the press. Lowest oid first
-Press.SendWorkers = function(self)
+Digger.SendWorkers = function(self)
 	local idle = {}
 	for oid in pairs(self.idleWorkers) do idle[#idle + 1] = oid end
 	table.sort(idle)
@@ -250,8 +264,8 @@ Press.SendWorkers = function(self)
 	for _, oid in ipairs(idle) do
 		local worker = State.Get(oid)
 		local steps
-		if worker:Stock("clay") > 0 then
-			steps = self:Free("clay") >= worker:Stock("clay") and { { cmd = "CMD_RETURN" } }
+		if worker:Stock(self.digs) > 0 then
+			steps = self:Free(self.digs) >= worker:Stock(self.digs) and { { cmd = "CMD_RETURN" } }
 		elseif spare > 0 and self:HasRoom() and self:Claim(worker) then
 			steps = { { cmd = "CMD_DIG", targetOid = self.oid }, { cmd = "CMD_RETURN" } }
 		end
@@ -265,6 +279,18 @@ Press.SendWorkers = function(self)
 	end
 end
 
+Digger.OnDestroyed = function(self)
+	self:Unmark()
+	self:Form() -- (nothing is marked out now: lets go of the holes)
+	Producer.OnDestroyed(self)
+end
+
+
+-- BRICK PRESS
+local Press = NewDigger("brickpress", "claypit")
+
+Press.Hands = function(self) return HANDS end
+
 Press.Tick = function(self)
 	if not self.recipe then return end
 	self:Work()
@@ -273,16 +299,37 @@ Press.Tick = function(self)
 	self:SendWorkers()
 end
 
-Press.OnDestroyed = function(self)
-	self:Unmark()
-	self:Form() -- (nothing is marked out now: lets go of the holes)
-	Producer.OnDestroyed(self)
+
+-- QUARRY
+-- Its folk have nothing to do but dig: stone is used as it comes out, undressed
+local Quarry = NewDigger("quarry", "quarry")
+Quarry.digs = "stone"
+Quarry.digFrames = 900
+Quarry.digTool = "hammer"
+Quarry.digHow = "quarrying"
+
+Quarry.CanWork = function(self) return false end
+
+Quarry.Offers = function(self, goods)
+	return self.finished and goods == self.digs
+end
+
+Quarry.Tick = function(self)
+	GG.HaulExcess(self, self.digs, math.floor(self:Capacity(self.digs) / 4)) -- (to a store of its own, or a warehouse, if there is one)
+	self:SendWorkers()
+	local open = self:Open()
+	if open ~= self.lastOpen then
+		self.lastOpen = open
+		self:SendInfo()
+	end
 end
 
 
--- CLAYMARKER
+-- CLAYMARKER, QUARRYMARKER
 local Marker = State.NewClass("claymarker", State.classes.areamarker)
 Marker.kind, Marker.anchorName, Marker.areaName = "claypit", "brick press", "clay pit"
+local QuarryMarker = State.NewClass("quarrymarker", State.classes.areamarker)
+QuarryMarker.kind, QuarryMarker.anchorName, QuarryMarker.areaName = "quarry", "quarry", "quarry"
 
 
 -- DRYING YARD
@@ -416,7 +463,7 @@ local digging = {}
 
 local function AllowDig(unitID, pressID)
 	local worker, press = State.GetByUnit(unitID), State.GetByUnit(pressID)
-	return worker and worker.type == "worker" and press and press.type == "brickpress"
+	return worker and worker.type == "worker" and press and press.digs
 		and worker.workplaceOid == press.oid and #press.holes > 0 or false
 end
 
@@ -424,7 +471,7 @@ end
 local function DigStep(unitID, pressID)
 	if not AllowDig(unitID, pressID) then return true end
 	local worker, press = State.GetByUnit(unitID), State.GetByUnit(pressID)
-	if worker:Stock("clay") > 0 then return true end -- (a game saved on the way home)
+	if worker:Stock(press.digs) > 0 then return true end -- (a game saved on the way home)
 	local hole = press:HoleOf(worker) or press:Claim(worker)
 	if not hole then return true end
 	local x, _, z = Spring.GetUnitPosition(unitID)
@@ -447,10 +494,11 @@ local function DigStep(unitID, pressID)
 			job.since = frame
 		end
 	end
-	worker:Use(job.since and "digging" or nil, job.since ~= nil)
+	worker:Use(job.since and press.digTool or nil, job.since ~= nil)
 	if job.since then
-		if frame - job.since < DIG_FRAMES / hole.richness then return false end
-		if worker:ReceiveResource("clay", worker.stores.clay) then hole.dug = hole.dug + worker.stores.clay end
+		if frame - job.since < press.digFrames / hole.richness then return false end
+		local load = worker.stores[press.digs]
+		if worker:ReceiveResource(press.digs, load) then hole.dug = hole.dug + load end
 		return true
 	end
 	if not job.sent or frame - job.sent >= 60 then -- (each order plans a path)
@@ -528,13 +576,13 @@ local function Dig(hole)
 	end
 	is.stage = ClayPit.Stage(hole)
 	local bank = hole.bank or { 1, 0 }
-	SendToUnsynced("ClayHole", is.number, hole.x, hole.z, (ClayPit.Size(hole)), bank[1], bank[2])
+	SendToUnsynced("ClayHole", is.number, hole.x, hole.z, (ClayPit.Size(hole)), bank[1], bank[2], KindOf(hole))
 end
 
 local function ClaimGround()
 	local wanted = {}
 	State.ForEach(function(obj)
-		if obj.type == "brickpress" and obj.formed then
+		if obj.digs and obj.formed then
 			local corners = {}
 			for i, c in ipairs(obj.outline) do corners[i] = c.x .. " " .. c.z end
 			local name, key = "claypit " .. obj.oid, table.concat(corners, " ")
@@ -622,12 +670,12 @@ GG.ClayPits = {
 		end)
 		return found
 	end,
-	-- For the dev command: each hole of every press is as if so many more loads had been had from it.
+	-- For the dev command: each hole of every pit and quarry is as if so many more loads had been had from it.
 	-- Returns a line about each
 	DigMore = function(loads)
 		local lines = {}
 		State.ForEach(function(obj)
-			for _, hole in ipairs(obj.type == "brickpress" and obj.holes or {}) do
+			for _, hole in ipairs(obj.digs and obj.holes or {}) do
 				hole.dug = hole.dug + loads
 				local radius, depth = ClayPit.Size(hole)
 				lines[#lines + 1] = string.format("hole %d: radius %d of %d, depth %.1f of %.1f%s", hole.number, radius, hole.radius, depth, hole.depth,
@@ -645,19 +693,20 @@ else
 
 -- Bare clay in each hole and on its bank. As in gfx_fields.lua, decals that are done with are hidden and used again: the engine
 -- can go on showing one that has been destroyed
-local TEXTURE = "maindecal_6" -- unittextures/clay_hole.png: the sixth in graphics.decals in GameData/Resources.lua
+-- unittextures/clay_hole.png and stone_hole.png: the sixth and the eighth in graphics.decals in GameData/Resources.lua
+local TEXTURES = { clay = "maindecal_6", stone = "maindecal_8" }
 local WIDER = 1.55 -- than the hole: the picture has the hole in its middle, and the bank to the right (Tools/art/claypit/hole.py)
 local HEIGHT_SPARE = 45
 
 local decals, spare = {}, {}
 local failed = false
 
-local function OnHole(_, number, x, z, radius, dx, dz)
+local function OnHole(_, number, x, z, radius, dx, dz, kind)
 	if failed then return end
 	local id = decals[number] or table.remove(spare) or Spring.CreateGroundDecal()
 	if not id then return end -- ground decals are turned off
-	if not decals[number] and not Spring.SetGroundDecalTexture(id, TEXTURE, true) then
-		Spring.Echo("[brickworks] can't draw the clay: clay_hole.png is not in the decal atlas")
+	if not decals[number] and not Spring.SetGroundDecalTexture(id, TEXTURES[kind], true) then
+		Spring.Echo("[brickworks] can't draw the holes: clay_hole.png or stone_hole.png is not in the decal atlas")
 		Spring.DestroyGroundDecal(id)
 		failed = true
 		return

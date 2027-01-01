@@ -99,7 +99,7 @@ local saw_pit = Building:New{
 		max = 2,
 		nobuild = true,
 		costs = {
-			bricks = 5,
+			stone = 5,
 			timber = 5,
 		},
 		stores = {

@@ -70,7 +70,7 @@ local cottage = Building:New{
 		uniformbin = "stonebuilding", -- each a little unlike the next (cus_defs.lua)
 		residents = 4,
 		costs = {
-			bricks = 15,
+			stone = 15,
 			timber = 10,
 		},
 		stores = {
@@ -104,7 +104,7 @@ local weavers_cottages = Building:New{
 		residents = 10,
 		fires = 2, -- three hearths, but not all of them lit all day
 		costs = {
-			bricks = 33,
+			stone = 33,
 			timber = 22,
 		},
 		stores = {
@@ -125,8 +125,8 @@ local terrace = Building:New{
 		object = "home",
 		residents = 4,
 		costs = {
-			bricks = 30,
-			timber = 20,
+			bricks = 20, -- cheap and quick to put up: hardly any timber, and no stone
+			timber = 4,
 		},
 		stores = {
 			bread = 20,

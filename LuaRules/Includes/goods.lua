@@ -10,6 +10,8 @@
 -- A goods that can be burnt has `fuel`: how long one lasts, beside a bundle of firewood. Homes and ovens burn
 -- whatever fuel they have room for (customParams.stores), so a new one needs no more than that.
 --
+-- One that is hard work to carry has `slow`: how fast folk walk with it, 1 being as they do without.
+--
 -- To add a goods, add an entry to Goods.defs. A goods has a weight; a worker has a carry
 -- weight, so how much goes on one trip is carry weight / goods weight (rounded down, and
 -- at least one if the worker can carry it at all).
@@ -18,10 +20,11 @@
 local Goods = {}
 
 Goods.defs = {
-	bricks = { name = "Bricks", weight = 5 },
+	stone  = { name = "Stone",  weight = 5, slow = 0.65 }, -- undressed, as it comes from the quarry
+	bricks = { name = "Bricks", weight = 1.25 }, -- four to a hod
 	clay   = { name = "Clay",   weight = 5 },
-	formedbricks = { name = "Formed Bricks", weight = 5 }, -- pressed, and still wet
-	driedbricks = { name = "Dried Bricks", weight = 5 }, -- to be fired
+	formedbricks = { name = "Formed Bricks", weight = 2.5 }, -- pressed, and still wet
+	driedbricks = { name = "Dried Bricks", weight = 1.25 }, -- to be fired
 	logs   = { name = "Logs",   weight = 5 },
 	timber = { name = "Timber", weight = 5 },
 	wheat  = { name = "Wheat",  weight = 2 },
@@ -54,6 +57,12 @@ end
 function Goods.Fuel(goods)
 	local def = Goods.defs[goods]
 	return def and def.fuel or 0
+end
+
+-- How fast folk walk with it, beside how they do without
+function Goods.Slow(goods)
+	local def = Goods.defs[goods]
+	return def and def.slow or 1
 end
 
 -- The goods keys in a stable order
