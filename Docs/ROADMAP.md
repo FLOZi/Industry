@@ -348,9 +348,14 @@ and paste the chat/infolog lines back:
       FIX BUILT 31 Dec (stub tests only): `world_roads.lua` checks on the first frame and every 30 frames; if type 0 reads as the map's value it logs `[industry] roads: WARNING terrain speeds were lost (engine save loaded?): normalising again` (rate-limited, max 5 heals), normalises as at start and repaints the roads it holds (`healed: N road(s) ...`); lost grades or typemap alone are put back too.
       CONFIRMED IN THE ENGINE 1 Jan 2027 (FLOZi's log, `/save`, loaded from the panel): one WARNING 19 frames after the load, `healed: 1 road(s) and 27 painted squares`,
       then `ind_road_detour` control 1045 frames and 923 with the road, as from a fresh start. (The typemap itself is in the engine's save, by its source: only the speeds are lost.)
-- [ ] Folk have their names in the info panel after an engine save is loaded (they had none: the save leaves tooltips out; fixed 1 Jan, stub-tested only)
-- [ ] A building site whose ground plate shows when `/save` is used: after the load, remove it. Does a plate stay behind? (HYPOTHESIS from the engine's source: the save
-      brings back the old decal, and `gfx_sites.lua` makes another. The 1 Jan test could not tell: that site had had no materials, so it had no plate yet)
+- [x] Folk have their names in the info panel after an engine save is loaded (1 Jan)
+- [ ] A building site whose ground plate shows when `/save` is used, removed after the load: the plate goes too. It stayed behind (FLOZi, 1 Jan: the save
+      brings back Lua's decals, which nobody knows any more). `gfx_stray_decals.lua` now clears them all before any gadget makes its own, and logs
+      `[decals] N old ground decals from the save cleared`. Stub-tested only. Fields, yard and roads should look as they did
+- [ ] Bakehouse seen with 0 of 3 workers at priority 3, 4/30 through its second batch (FLOZi, 1 Jan): CAUSE NOT KNOWN YET. In the stub, a building raised just one
+      step above the rest (the yard, say, which has room for ten) draws every idle worker from the bakehouse, mill and field, and putting it back does not return them: equals
+      do not draw from each other. Switching the bakehouse off and on does it too, as the field comes before it in the order of hiring. The log now says who left where, and why
+      (`... left bakehouse 22 (priority 3), which has 2 of 3 now: taken on by ...`), and `ind_dump` gives the frame, the jobless, and each building's priority
 
 Player road tool (1 Jan 2027; `cmd_roads.lua`, `gui_roads.lua`, `gfx_roads.lua`, `roadtiers.lua`, `roadgeom.lua`; stub-tested only, nothing seen in the engine). From a FRESH start (a reload after an engine quick-save
 invalidates road speeds until the heal runs). The infolog should list `Loaded SYNCED gadget:` lines for "Road tool (synced half)" and `Loaded UNSYNCED gadget:` for "Road tool (unsynced half)" and "Roads: ground texture",
@@ -543,12 +548,12 @@ Status: done apart from loading an engine save from inside the game (`game_savel
   field furrow is untested.
 - What an engine save (`.ssf`) leaves out. Read in the engine's source (2026.09.02) and tried by FLOZi on 1 Jan 2027; it answers the
   survey of 31 Dec. Synced `Initialize` is not run again on a load; unsynced gadgets and widgets start afresh.
-  - LOST: terrain types' speeds (`world_roads.lua` puts them back: confirmed) and unit tooltips (`SaveLoad.Resend` does: stub-tested only).
+  - LOST: terrain types' speeds (`world_roads.lua` puts them back: confirmed) and unit tooltips (`SaveLoad.Resend` does: confirmed).
   - KEPT, and seen: building masks (no building on a field after the load), fences.
   - KEPT, by the source only: game and unit rules params, `maxSpeed` (hunger; all were at 0 in the test), the heights of the ground
     (clay pits), the typemap, features. `GG.ClayPits.Afresh` is still wanted, for the bare clay.
-  - Ground decals are KEPT, though the unsynced gadgets that made them have forgotten them and make more. `gfx_fields.lua` clears the old
-    ones (furrows seen right after the load). `gfx_yard.lua` and `gfx_sites.lua` do not: see "To confirm in the engine". The yard looked no different.
+  - Ground decals are KEPT (a plate left behind was seen), though the unsynced gadgets that made them have forgotten them and make more.
+    `gfx_stray_decals.lua` clears the old ones first: stub-tested only.
   - Sent again by `SaveLoad.Resend`, when the widget asks (`indresync`): stock, info, carried goods (seen), site outlines and plates.
   - No general mechanism is needed: two things are lost, and each has its cure. Anything new that Lua sets in the engine: check that
     its class is saved (`CR_MEMBER` in the engine's source), and if not, set it in `Resend`.

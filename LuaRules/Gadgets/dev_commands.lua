@@ -201,7 +201,10 @@ commands.dump = function(playerID)
 		parts[#parts + 1] = typeName .. "=" .. n
 	end
 	table.sort(parts)
-	Reply(playerID, total .. " objects: " .. table.concat(parts, " "))
+	local jobless, errands = {}, 0
+	if GG.Labour then jobless, errands = GG.Labour.Jobless() end
+	Reply(playerID, total .. " objects: " .. table.concat(parts, " ") .. "; frame " .. Spring.GetGameFrame()
+		.. ", jobless " .. #jobless .. " and " .. errands .. " more on an errand")
 	-- every building that holds goods
 	State.ForEach(function(obj)
 		if obj.type ~= "worker" and obj.resources and (next(obj.resources) or obj.type == "home") then -- (tasks have none; homes show even when empty, being hungry)
@@ -222,7 +225,7 @@ commands.dump = function(playerID)
 					.. " finished " .. tostring(obj.finished)
 			end
 			Reply(playerID, obj.type .. " " .. obj.oid .. " (" .. obj.defName .. ") stock: " .. table.concat(stock, " ")
-				.. ", workers " .. obj.workerCount .. extra)
+				.. ", workers " .. obj.workerCount .. "/" .. obj.maxWorkers .. " priority " .. obj.priority .. extra)
 			if obj.type == "home" then
 				local oids = {}
 				for oid in pairs(obj.residents) do oids[#oids + 1] = oid end

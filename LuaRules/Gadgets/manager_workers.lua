@@ -1217,6 +1217,8 @@ function gadget:UnitDestroyed(unitID)
 			workplace = State.Get(object.workplaceOid)
 			if workplace then
 				workplace:UnassignWorker(object.oid)
+				Spring.Echo(string.format("[industry] %s of %s %d is dead or gone; it has %d of %d now", tostring(object.name), workplace.defName, workplace.oid,
+					workplace.workerCount, workplace.maxWorkers))
 			end
 			local home = State.Get(object.homeOid)
 			if home and home.residents then

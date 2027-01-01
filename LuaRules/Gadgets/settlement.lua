@@ -344,6 +344,12 @@ local function Jobless()
 	return jobless, errands
 end
 
+-- In the log: who was taken from where, and why
+local function SayLeft(building, worker, why)
+	Spring.Echo(string.format("[industry] %s left %s %d (priority %d), which has %d of %d now: %s", worker.name, building.defName, building.oid,
+		building.priority, building.workerCount, building.maxWorkers, why))
+end
+
 -- Priority 0 also lets go the workers a building has that are doing nothing (not one with a job
 -- in hand, who is let go once he has finished it, nor the porter, who is the yard's own); they
 -- are jobless then, and go to the vacancies of buildings that are hiring
@@ -355,6 +361,7 @@ local function Release(building)
 		if w and not w.taskOid and oid ~= building.porterOid then
 			building:UnassignWorker(oid)
 			w:Dismissed()
+			SayLeft(building, w, "let go, as it is switched off")
 		end
 	end
 end
@@ -378,9 +385,11 @@ local function Donor(building)
 end
 
 local function TakeFrom(donor, building)
-	State.Get(donor.workplaceOid):UnassignWorker(donor.oid)
+	local from = State.Get(donor.workplaceOid)
+	from:UnassignWorker(donor.oid)
 	donor:Dismissed()
 	building:AssignWorker(donor)
+	SayLeft(from, donor, string.format("taken on by %s %d (priority %d)", building.defName, building.oid, building.priority))
 end
 
 -- Buildings that are hiring, the most important first (the yard after the rest of its priority)
