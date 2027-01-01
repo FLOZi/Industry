@@ -290,6 +290,18 @@ test("after the engine has loaded a game, the ground and the pictures on it are 
 	eq(told, 1)
 end)
 
+test("a clamp with no room for what it would make is not lit, and says why", function()
+	local w, State = started()
+	press(w)
+	local clamp = State.classes.clamp:Begin("clamp", 1800, 0, 1200, 0, true)
+	staff(w, clamp, 2)
+	clamp.resources = { driedbricks = 20, firewood = 12, bricks = 30 } -- as in FLOZi's save of 1 Jan 2027
+	w.Step(600)
+	truthy(not clamp.lit); truthy(says(clamp, "no room for more bricks"))
+	clamp:Consume("bricks", 12)
+	w.Step(20); truthy(clamp.lit); truthy(not says(clamp, "no room"), "not while it burns")
+end)
+
 test("one alone at a clamp fetches all the firewood it takes, and lights it", function()
 	local w, State = started()
 	press(w)

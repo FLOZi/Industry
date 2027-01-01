@@ -376,8 +376,11 @@ and paste the chat/infolog lines back:
       baked by f=12865, 9.3 a meal, with the bakehouse at 18 of 20 flour and two of its three out: each loaf made room for one flour, and someone walked to the mill for it.
       By the sum in Phase 6 that is 9.3 a meal with loads of 1, and 13.6 with loads of 2
 - [ ] Homes think of each other (DECIDED by FLOZi, 1 Jan): a housekeeper whose home has a loaf each for the next meal leaves the bread while any other home has not (`Home.LeavesIt`; firewood too)
-- [ ] One worker alone at a clamp or kiln lights it. They stopped fetching firewood at the first bundle, and a clamp takes 6, so it stood full of bricks and unlit, the drying
-      yard and the press filled up behind it, and all carrying stopped (found in the stub; FLOZi saw a clamp like that, 1 Jan. That it was this: HYPOTHESIS, till its `ind_dump` is seen)
+- [ ] One worker alone at a clamp or kiln lights it. They stopped fetching firewood at the first bundle, and a clamp takes 6 (found and fixed in the stub).
+      It was NOT what stopped FLOZi's brickworks; see the next
+- [ ] A building whose store has no room for the next batch says so: "no room for more bricks till some are taken". FLOZi's stopped brickworks (save of
+      1 Jan 2027, frame 945181): the clamp had its fuel and both workers, but 30 of 36 bricks, and a firing makes 18. Nobody took them: the yard keeps 100
+      (`keeps`) and had 110, with no sites. So the drying yard and the press filled up behind it. Not the reload. Where a surplus should go: undecided
 - [ ] `ind_dump 120 240 6m`: dumps in so many seconds or minutes of game time from now. `ind_dump stop` forgets them
 
 Player road tool (1 Jan 2027; `cmd_roads.lua`, `gui_roads.lua`, `gfx_roads.lua`, `roadtiers.lua`, `roadgeom.lua`; stub-tested, and the 1 Jan 2027 log (FLOZi: fresh start, lay, refusals, remove seen; save and reload done) confirms what is ticked below). From a FRESH start (a reload after an engine quick-save

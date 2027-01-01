@@ -194,7 +194,13 @@ Producer.CanWork = function(self)
 	for goods, amount in pairs(r.inputs) do
 		if self:Stock(goods) < amount then return false end
 	end
-	return self:HasFire() and self:Capacity(r.output) - self:Stock(r.output) >= r.amount
+	return self:HasFire() and not self:NoRoom()
+end
+
+-- Is its store too full for what it would make next?
+Producer.NoRoom = function(self)
+	local r = self.recipe
+	return r ~= nil and self:Capacity(r.output) - self:Stock(r.output) < r.amount
 end
 
 -- Is there a fire for the next batch, or something to make one with (or no need of any)?
@@ -218,6 +224,9 @@ Producer.InfoLines = function(self)
 		local label = self:CanWork() and "Working" or "Waiting"
 		table.insert(lines, 1, string.format("~bar|%s|%.2f", label, Fraction(self)))
 		if not self:HasFire() then table.insert(lines, 2, "no fuel for the fire") end
+		if self:NoRoom() and label == "Waiting" then
+			table.insert(lines, 2, "no room for more " .. GG.Goods.Name(self.recipe.output):lower() .. " till some are taken")
+		end
 	end
 	return lines
 end
