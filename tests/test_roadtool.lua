@@ -716,6 +716,16 @@ test("the tool: /luarules ind_road_tool footpath|road|remove|off turns it on and
 	u.gadget:Shutdown(); eq(u.chat.ind_road_tool, nil); eq(u.actions.RoadCheck, nil)
 end)
 
+test("ind_road_list prints the roads laid: id, tier, points, length and squares", function()
+	local w = World()
+	local u = Tool(w)
+	w.Roads.Lay("footpath", Pt(400, 400, 800, 400)); w.Roads.Lay("road", Pt(400, 800, 800, 900, 1200, 800))
+	w.replies = {}
+	truthy(u.chat.ind_road_list())
+	eq(#w.replies, 3)
+	truthy(w.replies[1]:find("2 roads", 1, true) and w.replies[2]:find("#1 footpath, 2 points, 400 elmos", 1, true) and w.replies[3]:find("#2 road, 3 points", 1, true), table.concat(w.replies, " | "))
+end)
+
 test("the tool: click, click, click, Enter lays the road through the points; the tool stays on for the next", function()
 	local w = World()
 	local u = Tool(w)

@@ -22,6 +22,7 @@ end
 -- dropped). The synced half, cmd_roads.lua, checks EVERYTHING again and lays the road; this half only asks and shows.
 --
 --   /luarules ind_road_tool footpath|road|remove|off      (no cheat needed: it only turns this tool on and off)
+--   /luarules ind_road_list                                the roads laid, in the console
 --
 --   left click    adds a control point (lay tools), or takes away the road under the cursor, all of it (remove)
 --   Backspace     takes the last point back
@@ -394,10 +395,12 @@ function gadget:Initialize()
 	gadgetHandler:AddSyncAction("RoadCheck", OnCheck)
 	gadgetHandler:AddSyncAction("RoadToolSet", OnToolSet)
 	gadgetHandler:AddChatAction("ind_road_tool", OnCommand, "The player's road tool: footpath, road, remove or off")
+	gadgetHandler:AddChatAction("ind_road_list", function() Spring.SendLuaRulesMsg("indroad list") return true end, "Lists the roads laid with the tool")
 end
 
 function gadget:Shutdown()
 	gadgetHandler:RemoveSyncAction("RoadCheck")
 	gadgetHandler:RemoveSyncAction("RoadToolSet")
 	gadgetHandler:RemoveChatAction("ind_road_tool")
+	gadgetHandler:RemoveChatAction("ind_road_list")
 end
