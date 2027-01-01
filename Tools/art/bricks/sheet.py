@@ -12,6 +12,7 @@ def works(name, x=0., z=0., stage=9, yaw=0., **n):
         a, b = n[k] if isinstance(n.get(k), tuple) else (1, n.get(k, 0)); return a <= i <= b if i else bool(b)
     T, t, _ = model(find('Objects3d/Building/', name + '.s3o'), on); M = turn('y', yaw); T = T.copy(); T[..., :3] = T[..., :3] @ M.T; T[..., 3:6] = T[..., 3:6] @ M.T; G, tex = ground_plate(name + '_plate.png', *SIZE[name]); G = G.copy(); G[..., :3] = G[..., :3] @ M.T
     return [(G, tex, x, z), (T, textures(*t), x, z)]
+SIZE.update(quarry=(7, 5), quarry_crane=(6, 6))
 def man(i, x, z, yaw=0., k='man', pose={}): return person(k, pose, x=x, z=z, yaw=yaw, **(MEN if k == 'man' else WOMEN)[i])
 def inside(): T, t, _ = model(find('Objects3d/Building/', 'brick_press.s3o'), lambda p: p in ('4', '5', 'lever', 'sweep')); return [(T, textures(*t), 0, 0)]
 if __name__ == '__main__':

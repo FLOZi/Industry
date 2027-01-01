@@ -107,9 +107,11 @@ off = {c: RS.uniform(-.2, .2, 3) for c in [(i, j, l) for i in (-1, 1) for j in (
 for i, (ch, P, T, _) in enumerate(F.tris['stone']):
     P = np.array([M @ (p + off[tuple(int(np.sign(c)) for c in p)]) + (0, -.35, .75) for p in P]); q = np.cross(P[1] - P[0], P[2] - P[0]); F.tris['stone'][i] = (ch, P, T, np.tile(q / np.linalg.norm(q), (3, 1)))
 # ---- a spade, held out from the chest: it is driven in by bending (`dig` in walk.py, which has these numbers)
-from walk import SPADE
+from walk import SPADE, PICK
 g, t = (np.array([0., *SPADE[k]]) for k in ('grip', 'tip')); d = (t - g) / np.linalg.norm(t - g); n = np.cross(d, [1., 0, 0]); rod('spade', [tuple(g), tuple(t - d * 2.1)], .15); box('spade', g, (1.3, .26, .26), side='ash', end='ash')
 box('spade', t - d * 1.15, (2.3, .1, 1.5), np.stack([d, n, np.cross(d, n)], 1), 'iron', 'iron')
+g, t = (np.array([0., *PICK[k]]) for k in ('grip', 'tip')); d = (t - g) / np.linalg.norm(t - g); n = np.cross(d, [1., 0, 0]); n *= np.sign(n[1]); rod('pick', [tuple(g), tuple(t)], .16); box('pick', t - d * .25, (.55, .7, .55), np.stack([d, n, np.cross(d, n)], 1), 'iron', 'iron')
+for s in (-1, 1): a, b, c_ = t - d * .25, t - d * .35 + n * s * 1.2, t - d * .9 + n * s * 2.5; stick('pick', a, b, .2, 'iron'); stick('pick', b, c_, .13, 'steel')
 # ---- the barrow, the hand cart, and what is in them. All in the space of whoever pushes them (carts.py)
 from carts import CARTS, rest
 def spar(piece, p, q, wide, high, what, roll=0.):

@@ -69,11 +69,19 @@ def mould(F):
     return [to(16, 8.6, 4.6, 14, -42), to(8, 8.2, 4.8, 18, -42), to(14, 12.2, 3.4, 0, 0), to(4, 8., 4.4, 18, 0), to(8, 8., 5., 20, 0), to(8, 8., 3.8, 14, 0), to(8, 8., 5., 20, 0), to(10, 8.2, 3.8, 14, 0), to(16, 8.6, 4.4, 10, 38), to(6, 7.8, 4.8, 16, 38), to(10, 8.8, 4., 8, 30)]
 # A spade: its two ends, up and forward from the chest. It is driven in by bending at the hips, and thrown to their left, where the barrow is
 SPADE = dict(grip=(1.3, 1.69), tip=(-2.15, 9.05), lean=44)
-def dig(F):
-    g, t = np.array(SPADE['grip']), np.array(SPADE['tip']); d = (t - g) / np.linalg.norm(t - g); arms, turned = {}, {}; c = np.array(F.joints['carry'][1], float)
-    for side, far, sg in (('r', .1, 1), ('l', 1.3, -1)):                       # both hands on the shaft: the arms turned in to the middle, and so longer
+# A pick, for stone: swung by the whole body, from above the head to as low as they can bend
+PICK = dict(grip=(.25, .5), tip=(3.1, 7.3))
+def both(F, tool, right, left):
+    """both hands on the shaft of a tool, so far along it: the arms (about x), and turned in to the middle (about y)"""
+    g, t = np.array(tool['grip']), np.array(tool['tip']); d = (t - g) / np.linalg.norm(t - g); arms, turned = {}, {}; c = np.array(F.joints['carry'][1], float)
+    for side, far, sg in (('r', right, 1), ('l', left, -1)):                       # both hands on the shaft: the arms turned in to the middle, and so longer
         S = np.array(F.joints[side + 'uparm'][1], float); y, z = g + d * far; x = F.joints[side + 'hand'][1][0]; f = z + c[2] - S[2]; arms.update(reach(F, 'carry', side, y, np.hypot(f, x) + S[2] - c[2])); turned[side + 'uparm'] = sg * np.degrees(np.arctan2(abs(x), f))
-    go = lambda frames, lean, y=0.: (frames, dict(**arms, torso=lean, head=-.45 * lean), dict(**turned, torso=y, head=-.3 * y))
+    return arms, turned
+def picking(F):
+    arms, turned = both(F, PICK, .2, 2.1); go = lambda frames, lean, head, y=0.: (frames, dict(**arms, torso=lean, head=head), dict(**turned, torso=y))
+    return [go(16, -12., 2., 10.), go(6, -19., 6., 12.), go(5, 57., -28.), go(3, 61., -30.), go(9, 46., -22., -5.), go(9, 20., -8., 2.)]
+def dig(F):
+    arms, turned = both(F, SPADE, .1, 1.3); go = lambda frames, lean, y=0.: (frames, dict(**arms, torso=lean, head=-.45 * lean), dict(**turned, torso=y, head=-.3 * y))
     return [go(14, SPADE['lean'] - 9), go(6, SPADE['lean'] + 2), go(8, SPADE['lean'] + 4), go(12, 24.), go(10, 17., 52.), go(6, 27., 62.), go(14, 20., 10.)]
 def work(F):
     on = lambda side, up, fwd: reach(F, 'carry', side, up, fwd)
@@ -82,7 +90,7 @@ def work(F):
         scythe=[(20, {**on('l', -.85, .5), **on('r', -2.5, 1.5)}, dict(torso=-34, head=20)), (13, {}, dict(torso=36, head=-14)), (3, {}, {})],
         sow=[(13, {**on('l', -1.2, .2), **on('r', -.7, .3)}, dict(torso=6, head=0)), (3, {}, {}), (8, dict(ruparm=-58, rloarm=-22), dict(torso=-20, head=10)), (3, {}, {})],
         axe=[(18, {**on('l', -.8, .5), **on('r', -2.2, 1.1)}, dict(torso=-22, head=24)), (4, {}, {}), (6, {}, dict(torso=62, head=-34)), (7, {}, {})],
-        saw=saw(F, False), pit=saw(F, True), lever=lever(F), mould=mould(F), dig=dig(F),
+        saw=saw(F, False), pit=saw(F, True), lever=lever(F), mould=mould(F), dig=dig(F), pick=picking(F),
         plant=[(16, dict(torso=34, head=-6, luparm=-46, lloarm=-30, ruparm=-40, rloarm=-42), {}), (8, dict(ruparm=-62, rloarm=-14, torso=40), {}), (8, dict(ruparm=-40, rloarm=-42), {}), (8, dict(luparm=-60, lloarm=-14), {})])
 # Pushing: a walk bent to something heavy, both hands on it all the while. The only one is the windmill's tailpole, on
 # the ground behind it: how far from the post they walk, how high the middle of the pole is there, how much
