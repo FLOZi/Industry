@@ -8,7 +8,7 @@ import numpy as np, cv2
 from PIL import Image
 from shape import Figure, ring, ALONG_Z
 A = 512; R = np.random.default_rng(1851)
-UV = dict(plank=(0, 0, 512, 60), bark=(0, 64, 250, 90), wood_end=(254, 64, 64, 64), brick=(322, 64, 100, 48), brick_end=(426, 64, 60, 48), straw=(0, 158, 250, 120), ears=(254, 132, 60, 140), sack=(318, 116, 190, 156), steel=(0, 410, 250, 40), ash=(254, 410, 250, 40), seed=(0, 454, 120, 50), wicker=(0, 282, 250, 70), crust=(254, 282, 100, 70), old=(0, 356, 512, 50), stone=(358, 280, 150, 72))
+UV = dict(plank=(0, 0, 512, 60), bark=(0, 64, 250, 90), wood_end=(254, 64, 64, 64), brick=(322, 64, 100, 48), brick_end=(426, 64, 60, 48), straw=(0, 158, 250, 120), ears=(254, 132, 60, 140), sack=(318, 116, 190, 156), steel=(0, 410, 250, 40), ash=(254, 410, 250, 40), seed=(0, 454, 120, 50), wicker=(0, 282, 250, 70), crust=(254, 282, 100, 70), old=(0, 356, 512, 50), stone=(358, 280, 150, 72), clay=(124, 454, 130, 54), iron=(258, 454, 120, 50))
 # ---- paint
 G = lambda a, s, t=None: cv2.GaussianBlur(a.astype(np.float32), (0, 0), s, sigmaY=t or s, borderType=cv2.BORDER_REFLECT)
 def noise(h, w, sx, sy=None): n = G(R.normal(size=(h, w)), sx, sy); return (n - n.mean()) / n.std()
@@ -30,6 +30,7 @@ u, v = grid('steel'); h, w = u.shape; put('steel', (142, 144, 146), .06 * noise(
 u, v = grid('ash'); h, w = u.shape; put('ash', (184, 156, 114), .08 * noise(h, w, 50, 1.4) + .06 * noise(h, w, 20, 7))
 u, v = grid('seed'); h, w = u.shape; put('seed', (196, 158, 92), .2 * noise(h, w, 1.1))
 R = np.random.default_rng(1853); u, v = grid('stone'); h, w = u.shape; put('stone', (164, 146, 112), .10 * noise(h, w, 9) + .09 * noise(h, w, 1.2) + .05 * noise(h, w, 30, 2) - .4 * np.clip(noise(h, w, 3) - 1.9, 0, 1))
+R = np.random.default_rng(1854); u, v = grid('clay'); h, w = u.shape; put('clay', (128, 100, 74), .10 * noise(h, w, 7) + .07 * noise(h, w, 2) - .25 * np.clip(noise(h, w, 4) - 1.2, 0, 1)); u, v = grid('iron'); h, w = u.shape; put('iron', (74, 66, 60), .10 * noise(h, w, 9) + .07 * noise(h, w, 1.5) + .1 * (v > .8))
 R = KEEP
 # ---- shapes
 F = Figure({}); TAU = 2 * np.pi
@@ -105,6 +106,32 @@ RS = np.random.default_rng(11); k = len(F.tris.get('stone', [])); box('stone', (
 off = {c: RS.uniform(-.2, .2, 3) for c in [(i, j, l) for i in (-1, 1) for j in (-1, 1) for l in (-1, 1)]}; M = rot('y', 6) @ rot('z', -5)
 for i, (ch, P, T, _) in enumerate(F.tris['stone']):
     P = np.array([M @ (p + off[tuple(int(np.sign(c)) for c in p)]) + (0, -.35, .75) for p in P]); q = np.cross(P[1] - P[0], P[2] - P[0]); F.tris['stone'][i] = (ch, P, T, np.tile(q / np.linalg.norm(q), (3, 1)))
+# ---- a spade, held out from the chest: it is driven in by bending (`dig` in walk.py, which has these numbers)
+from walk import SPADE
+g, t = (np.array([0., *SPADE[k]]) for k in ('grip', 'tip')); d = (t - g) / np.linalg.norm(t - g); n = np.cross(d, [1., 0, 0]); rod('spade', [tuple(g), tuple(t - d * 2.1)], .15); box('spade', g, (1.3, .26, .26), side='ash', end='ash')
+box('spade', t - d * 1.15, (2.3, .1, 1.5), np.stack([d, n, np.cross(d, n)], 1), 'iron', 'iron')
+# ---- the barrow, the hand cart, and what is in them. All in the space of whoever pushes them (carts.py)
+from carts import CARTS, rest
+def spar(piece, p, q, wide, high, what, roll=0.):
+    p, q = np.array(p, float), np.array(q, float); d = q - p; L = np.linalg.norm(d); d /= L; a = np.cross(d, [0, 1., 0]) if abs(d[1]) < .95 else np.array([1., 0, 0]); a /= np.linalg.norm(a); k = np.cross(a, d)
+    if abs(p[0] - q[0]) < 1e-6 and not abs(d[1]) < .95 or piece.endswith('wheel'): a = np.array([1., 0, 0]) if abs(d[0]) < .5 else np.array([0, 0, 1.]); k = np.cross(a, d)
+    k = k * np.cos(np.radians(roll)) + a * np.sin(np.radians(roll)); box(piece, (p + q) / 2, (L, high, wide), np.stack([d, k, np.cross(d, k)], 1), what, what)
+for name, c in CARTS.items():
+    for b in c['body']: spar(name, *b)
+    for x in c['wheels']:
+        for p, q, *k in c['wheel']: spar(name + 'wheel', np.add(p, (x, 0, 0)), np.add(q, (x, 0, 0)), *k)
+lo, hi, d, k = CARTS['barrow']['tray']; c = (lo + hi) / 2; RC = np.random.default_rng(12)
+F.loft('clayheap', '', 'clay', [ring(1.5, 1.95, 2.75), ring(2.5, 1.9, 2.5), ring(3.3, 1.2, 1.6, .1, .2), ring(3.7, .02, .02, .1, .2)], 9, turn=(np.stack([[1., 0, 0], k, d], 1), tuple(c)), square=.8)
+for x, y, z, s in ((-.9, 2.9, -1.2, .8), (.8, 3.1, .6, .9), (.2, 3.5, -.3, .75)): box('clayheap', c + k * y + d * z + (x, 0, 0), (1.5 * s, 1.1 * s, 1.2 * s), rot('y', RC.uniform(0, 90)) @ rot('z', RC.uniform(-25, 25)), 'clay', 'clay')
+rod('barrowspade', [(.5, 7.3, 2.9), (.1, 5.2, 10.1)], .15); box('barrowspade', (.5, 7.3, 2.9), (1.3, .26, .26), side='ash', end='ash'); box('barrowspade', (.05, 4.9, 11.2), (1.5, .1, 2.3), rot('x', 16), 'iron', 'iron')
+BED = 6.98                                                                      # the top of the hand cart's boards
+for i, (z, a) in enumerate(((11.4, 8), (14.8, -11))):
+    for ch, P, uv, _ in F.tris['stone']: M = rot('y', a + 90 * i); P = np.array([M @ ((p - (0, -.35, .75)) * 1.15) + (.3 - .7 * i, BED + .98, z) for p in P]); q = np.cross(P[1] - P[0], P[2] - P[0]); F.tris.setdefault('cart_stone_%d' % (i + 1), []).append((ch, P, uv, np.tile(q / np.linalg.norm(q), (3, 1))))
+for i in range(8):                                                              # four to each, as in the hod
+    for a in range(2):
+        for b in range(2): box('cart_bricks_%d' % (i + 1), ((-.98 if i % 2 else .98) + (a - .5) * .9, BED + .25 + b * .52, 10.2 + (i // 2) * 1.85 + RC.uniform(-.04, .04)), (.84, .5, 1.74), rot('y', RC.uniform(-3, 3)), 'brick', 'brick_end')
+for i in range(2):
+    for j in range(3): box('cart_timber_%d' % (i + 1), ((1.5 - 3 * i) + RC.uniform(-.15, .15) + (j - 1) * .1, BED + .15 + .29 * j, 13. + RC.uniform(-.6, .6)), (1.9, .27, 17.5), rot('y', RC.uniform(-1, 1)))
 # ---- out
 os.makedirs(ART_OUT + 'LuaRules/Configs', exist_ok=True)
 Image.fromarray(np.dstack([img.clip(0, 255), np.full((A, A), 255.)]).round().astype(np.uint8), 'RGBA').save(ART_TEX + 'carried.png')
@@ -123,5 +150,9 @@ if __name__ == '__main__':
     with open(ART_OUT + 'LuaRules/Configs/carried_models.lua', 'w') as f:
         f.write('-- Made by Tools/art/carried/build.py: change them there. Each is a list of corners, three to a triangle, and each\n-- corner is x, y, z, nx, ny, nz, s, t: where it is on the piece it is drawn at, which way it faces, and on carried.png.\nreturn {\n')
         for name, rows in M.items(): f.write('\t%s = {\n' % name + ''.join('\t\t' + ','.join(g(v, 2 if i < 6 else 4) for i, v in enumerate(r)) + ',\n' for r in rows) + '\t},\n')
+        f.write('}\n')
+    with open(ART_OUT + 'LuaRules/Configs/carts.lua', 'w') as f:
+        f.write('-- Made by Tools/art/carried/build.py, from carts.py: change them there. What folk push, and where its parts are, in elmos, for\n-- someone who stands at 0, 0, 0 and faces z. body, wheel: shapes in carried_models.lua (the wheel about its own middle). hands: where\n-- theirs are. rest: how many degrees it is let down about its axle, to stand on its legs.\nreturn {\n')
+        for name, c in CARTS.items(): f.write('\t%s = { body = "%s", wheel = "%swheel", axle = { y = %g, z = %g }, radius = %g, hands = { y = %g, z = %g }, rest = %.1f },\n' % (name, name, name, *c['axle'], c['radius'], *c['hands'], rest(c)))
         f.write('}\n')
     print({k: len(v) // 3 for k, v in M.items()}, os.path.getsize(ART_OUT + 'LuaRules/Configs/carried_models.lua'), 'bytes')

@@ -16,6 +16,8 @@ return {
 			shoulder = { ruparm = -30, rloarm = -108 },
 			sack = { ruparm = -29, rloarm = -117 },
 			arms = { luparm = 13, lloarm = -80, ruparm = 13, rloarm = -80 },
+			barrow = { luparm = -21, lloarm = 0, ruparm = -21, rloarm = 0, torso = 9, head = -5 },
+			cart = { luparm = -17, lloarm = -10, ruparm = -17, rloarm = -10, torso = 13, head = -8 },
 		},
 		work = { -- poses one after another, each taking so many frames; what is not named stays put
 			hammer = {
@@ -89,6 +91,15 @@ return {
 				{ frames = 6, x = { luparm = -62, lloarm = 0, ruparm = -62, rloarm = 0, torso = 16 }, y = { torso = 38, head = -11 } },
 				{ frames = 10, x = { luparm = -32, lloarm = -52, ruparm = -32, rloarm = -52, torso = 8 }, y = { torso = 30, head = -9 } },
 			},
+			dig = {
+				{ frames = 14, x = { ruparm = -51, rloarm = -46, luparm = -73, lloarm = 0, torso = 35, head = -16 }, y = { ruparm = 29, luparm = -23, torso = 0, head = -0 } },
+				{ frames = 6, x = { ruparm = -51, rloarm = -46, luparm = -73, lloarm = 0, torso = 46, head = -21 }, y = { ruparm = 29, luparm = -23, torso = 0, head = -0 } },
+				{ frames = 8, x = { ruparm = -51, rloarm = -46, luparm = -73, lloarm = 0, torso = 48, head = -22 }, y = { ruparm = 29, luparm = -23, torso = 0, head = -0 } },
+				{ frames = 12, x = { ruparm = -51, rloarm = -46, luparm = -73, lloarm = 0, torso = 24, head = -11 }, y = { ruparm = 29, luparm = -23, torso = 0, head = -0 } },
+				{ frames = 10, x = { ruparm = -51, rloarm = -46, luparm = -73, lloarm = 0, torso = 17, head = -8 }, y = { ruparm = 29, luparm = -23, torso = 52, head = -16 } },
+				{ frames = 6, x = { ruparm = -51, rloarm = -46, luparm = -73, lloarm = 0, torso = 27, head = -12 }, y = { ruparm = 29, luparm = -23, torso = 62, head = -19 } },
+				{ frames = 14, x = { ruparm = -51, rloarm = -46, luparm = -73, lloarm = 0, torso = 20, head = -9 }, y = { ruparm = 29, luparm = -23, torso = 10, head = -3 } },
+			},
 			plant = {
 				{ frames = 16, x = { torso = 34, head = -6, luparm = -46, lloarm = -30, ruparm = -40, rloarm = -42 }, y = {  } },
 				{ frames = 8, x = { ruparm = -62, rloarm = -14, torso = 40 }, y = {  } },
@@ -132,6 +143,8 @@ return {
 			shoulder = { ruparm = -35, rloarm = -92 },
 			sack = { ruparm = -33, rloarm = -103 },
 			arms = { luparm = 5, lloarm = -63, ruparm = 5, rloarm = -63 },
+			barrow = { luparm = -17, lloarm = -7, ruparm = -17, rloarm = -7, torso = 9, head = -5 },
+			cart = { luparm = -14, lloarm = -16, ruparm = -14, rloarm = -16, torso = 13, head = -8 },
 		},
 		work = { -- poses one after another, each taking so many frames; what is not named stays put
 			hammer = {
@@ -204,6 +217,15 @@ return {
 				{ frames = 16, x = { luparm = -63, lloarm = -9, ruparm = -63, rloarm = -9, torso = 10 }, y = { torso = 38, head = -11 } },
 				{ frames = 6, x = { luparm = -66, lloarm = 0, ruparm = -66, rloarm = 0, torso = 16 }, y = { torso = 38, head = -11 } },
 				{ frames = 10, x = { luparm = -48, lloarm = -34, ruparm = -48, rloarm = -34, torso = 8 }, y = { torso = 30, head = -9 } },
+			},
+			dig = {
+				{ frames = 14, x = { ruparm = -61, rloarm = -24, luparm = -70, lloarm = 0, torso = 35, head = -16 }, y = { ruparm = 23, luparm = -18, torso = 0, head = -0 } },
+				{ frames = 6, x = { ruparm = -61, rloarm = -24, luparm = -70, lloarm = 0, torso = 46, head = -21 }, y = { ruparm = 23, luparm = -18, torso = 0, head = -0 } },
+				{ frames = 8, x = { ruparm = -61, rloarm = -24, luparm = -70, lloarm = 0, torso = 48, head = -22 }, y = { ruparm = 23, luparm = -18, torso = 0, head = -0 } },
+				{ frames = 12, x = { ruparm = -61, rloarm = -24, luparm = -70, lloarm = 0, torso = 24, head = -11 }, y = { ruparm = 23, luparm = -18, torso = 0, head = -0 } },
+				{ frames = 10, x = { ruparm = -61, rloarm = -24, luparm = -70, lloarm = 0, torso = 17, head = -8 }, y = { ruparm = 23, luparm = -18, torso = 52, head = -16 } },
+				{ frames = 6, x = { ruparm = -61, rloarm = -24, luparm = -70, lloarm = 0, torso = 27, head = -12 }, y = { ruparm = 23, luparm = -18, torso = 62, head = -19 } },
+				{ frames = 14, x = { ruparm = -61, rloarm = -24, luparm = -70, lloarm = 0, torso = 20, head = -9 }, y = { ruparm = 23, luparm = -18, torso = 10, head = -3 } },
 			},
 			plant = {
 				{ frames = 16, x = { torso = 34, head = -6, luparm = -46, lloarm = -30, ruparm = -40, rloarm = -42 }, y = {  } },

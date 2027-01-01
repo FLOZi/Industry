@@ -29,8 +29,10 @@ def pose(kind, F, t, gait=None):
     return turns, drop
 # where the hands are when something is carried: from the piece it is on, up and forward. One hand (r) or both
 HOLD = dict(hod=('rshoulder', 'r', -2.7, 1.2), shoulder=('rshoulder', 'r', -.05, 2.3), sack=('rshoulder', 'r', .1, 1.9), arms=('carry', 'lr', -.85, .15))
+PUSHED = dict(barrow=9., cart=13.)                                           # how far they lean to one of these. Their hands are where carts.py has them: 6.2 up, 2 in front
 def hold(F, name):
     """turns of the arms (degrees about x) that put the hand, or both, there: tried one by one"""
+    if name in PUSHED: q = np.radians(PUSHED[name]); T, c = (np.array(F.joints[k][1], float) for k in ('torso', 'carry')); y, z = 6.2 - T[1], 2. - T[2]; return dict(**reach(F, 'carry', 'lr', np.cos(q) * y + np.sin(q) * z + T[1] - c[1], np.cos(q) * z - np.sin(q) * y + T[2] - c[2]), torso=PUSHED[name], head=-.6 * PUSHED[name])
     return reach(F, *HOLD[name])
 def reach(F, at, sides, up, fwd):
     J = {k: np.array(v[1], float)[1:] for k, v in F.joints.items()}; goal = J[at] + [up, fwd]; out = {}
@@ -65,6 +67,14 @@ def mould(F):
     def to(frames, y, z, lean, turned, head=0):
         q = np.radians(lean); y, z = y - T[1], z - T[2]; return frames, dict(**reach(F, 'carry', 'lr', np.cos(q) * y + np.sin(q) * z + T[1] - c[1], np.cos(q) * z - np.sin(q) * y + T[2] - c[2]), torso=lean), dict(torso=turned, head=-.3 * turned)
     return [to(16, 8.6, 4.6, 14, -42), to(8, 8.2, 4.8, 18, -42), to(14, 12.2, 3.4, 0, 0), to(4, 8., 4.4, 18, 0), to(8, 8., 5., 20, 0), to(8, 8., 3.8, 14, 0), to(8, 8., 5., 20, 0), to(10, 8.2, 3.8, 14, 0), to(16, 8.6, 4.4, 10, 38), to(6, 7.8, 4.8, 16, 38), to(10, 8.8, 4., 8, 30)]
+# A spade: its two ends, up and forward from the chest. It is driven in by bending at the hips, and thrown to their left, where the barrow is
+SPADE = dict(grip=(1.3, 1.69), tip=(-2.15, 9.05), lean=44)
+def dig(F):
+    g, t = np.array(SPADE['grip']), np.array(SPADE['tip']); d = (t - g) / np.linalg.norm(t - g); arms, turned = {}, {}; c = np.array(F.joints['carry'][1], float)
+    for side, far, sg in (('r', .1, 1), ('l', 1.3, -1)):                       # both hands on the shaft: the arms turned in to the middle, and so longer
+        S = np.array(F.joints[side + 'uparm'][1], float); y, z = g + d * far; x = F.joints[side + 'hand'][1][0]; f = z + c[2] - S[2]; arms.update(reach(F, 'carry', side, y, np.hypot(f, x) + S[2] - c[2])); turned[side + 'uparm'] = sg * np.degrees(np.arctan2(abs(x), f))
+    go = lambda frames, lean, y=0.: (frames, dict(**arms, torso=lean, head=-.45 * lean), dict(**turned, torso=y, head=-.3 * y))
+    return [go(14, SPADE['lean'] - 9), go(6, SPADE['lean'] + 2), go(8, SPADE['lean'] + 4), go(12, 24.), go(10, 17., 52.), go(6, 27., 62.), go(14, 20., 10.)]
 def work(F):
     on = lambda side, up, fwd: reach(F, 'carry', side, up, fwd)
     return dict(
@@ -72,7 +82,7 @@ def work(F):
         scythe=[(20, {**on('l', -.85, .5), **on('r', -2.5, 1.5)}, dict(torso=-34, head=20)), (13, {}, dict(torso=36, head=-14)), (3, {}, {})],
         sow=[(13, {**on('l', -1.2, .2), **on('r', -.7, .3)}, dict(torso=6, head=0)), (3, {}, {}), (8, dict(ruparm=-58, rloarm=-22), dict(torso=-20, head=10)), (3, {}, {})],
         axe=[(18, {**on('l', -.8, .5), **on('r', -2.2, 1.1)}, dict(torso=-22, head=24)), (4, {}, {}), (6, {}, dict(torso=62, head=-34)), (7, {}, {})],
-        saw=saw(F, False), pit=saw(F, True), lever=lever(F), mould=mould(F),
+        saw=saw(F, False), pit=saw(F, True), lever=lever(F), mould=mould(F), dig=dig(F),
         plant=[(16, dict(torso=34, head=-6, luparm=-46, lloarm=-30, ruparm=-40, rloarm=-42), {}), (8, dict(ruparm=-62, rloarm=-14, torso=40), {}), (8, dict(ruparm=-40, rloarm=-42), {}), (8, dict(luparm=-60, lloarm=-14), {})])
 # Pushing: a walk bent to something heavy, both hands on it all the while. The only one is the windmill's tailpole, on
 # the ground behind it: how far from the post they walk, how high the middle of the pole is there, how much
@@ -112,7 +122,7 @@ if __name__ == '__main__':
             f.write('\t%s = {\n\t\tcycle = %.4g,\n\t\tposes = {\n' % (name, GAIT[kind]['cycle']))
             for tu, d in ks[kind]: f.write('\t\t\t{ drop = %.2f, x = { %s }, y = { %s } },\n' % (d, ', '.join('%s = %.1f' % (n, v) for n, (a, v) in tu.items() if a == 'x'), ', '.join('%s = %.1f' % (n, v) for n, (a, v) in tu.items() if a == 'y')))
             f.write('\t\t},\n\t\thold = { -- how the arms are when carrying: these stay as they are\n')
-            for h in HOLD: f.write('\t\t\t%s = { %s },\n' % (h, ', '.join('%s = %.0f' % i for i in hold(figs[kind], h).items())))
+            for h in (*HOLD, *PUSHED): f.write('\t\t\t%s = { %s },\n' % (h, ', '.join('%s = %.0f' % i for i in hold(figs[kind], h).items())))
             f.write('\t\t},\n\t\twork = { -- poses one after another, each taking so many frames; what is not named stays put\n')
             for w, ps in work(figs[kind]).items(): f.write('\t\t\t%s = {\n' % w + ('\t\t\t\tcycle = %d, -- all in step\n' % sum(p[0] for p in ps) if w in ('saw', 'pit', 'lever') else '') + ''.join('\t\t\t\t{ frames = %d, x = { %s }, y = { %s } },\n' % (n, *(', '.join('%s = %.0f' % i for i in d.items()) for d in (x, y))) for n, x, y in ps) + '\t\t\t},\n')
             f.write('\t\t},\n\t\tpush = { -- walking bent to a load: as the walk itself, with the hands on it\n')

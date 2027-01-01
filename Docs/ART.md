@@ -200,6 +200,12 @@ have it with them but are not at it yet. It is put away by itself when the step 
 `work` in `folk_walk.lua`, from `work()` in `walk.py`: poses in turn, for the arms, body and head only, so that folk can
 walk at the same time. Tools for two hands hang from `carry` and are swung by turning the body.
 
+**Carts** (`carts.lua`, from `Tools/art/carried/carts.py`) are pushed: a barrow (clay) and the yard porter's hand cart. An entry in `carried.lua` with
+`cart` has one drawn in the unit's own space, in front of them, tipped so that its wheel is on the ground, and the wheel turns as far as they go. `models` are
+what is in it. `beside` stands one on its legs by whoever is at work (the diggers' barrow, which they throw the clay into). `handcart` is for
+`Worker.cart`, whatever the goods: a new goods that the yard keeps needs shapes of its own in it (`loads`). The cart in the yard is the piece
+`cart` of `log_buildersyard.s3o`, seen while `Yard.CartIn` says so. `carts_sheet.py` draws them all in use.
+
 ## Folk at work in a building
 
 A building can have **stations**: places where the folk who work there are seen at it (`LuaRules/Gadgets/production_stations.lua`,

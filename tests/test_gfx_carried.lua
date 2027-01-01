@@ -5,6 +5,8 @@ local failed = 0
 local function check(cond, msg) if not cond then failed = failed + 1; print("FAIL " .. msg) end end
 local H = dofile("tests/harness.lua")
 local Things, Models = dofile("LuaRules/Configs/carried.lua"), dofile("LuaRules/Configs/carried_models.lua")
+local Carts = dofile("LuaRules/Configs/carts.lua")
+math.atan2 = math.atan2 or math.atan
 local Goods, Walks = dofile("LuaRules/Includes/goods.lua"), dofile("LuaRules/Configs/folk_walk.lua")
 
 for goods in pairs(Goods.defs) do check(Things[goods], goods .. " can be seen when carried") end
@@ -15,6 +17,12 @@ for name, thing in pairs(Things) do
 	for who, walk in pairs(Walks) do check(walk.hold[thing.pose] or walk.work[thing.pose] or walk.push[thing.pose], who .. " can hold " .. name) end
 	for _, model in ipairs(thing.models) do check(Models[model], name .. " has a shape " .. model) end
 	if thing.each then check(Models[thing.each .. "_1"], name .. " has shapes for each") end
+	for _, cart in ipairs({ thing.cart or false, thing.beside or false }) do
+		if cart then check(Carts[cart] and Models[Carts[cart].body] and Models[Carts[cart].wheel], name .. " has a cart " .. cart) end
+	end
+	for goods, each in pairs(thing.loads or {}) do
+		check(Goods.defs[goods] and Models[each .. "_" .. 2 * Goods.Load(5, goods)], "a hand cart shows twice a load of " .. goods)
+	end
 end
 check(Models["loaf_" .. Goods.Load(5, "bread")], "there are as many loaves as somebody can carry")
 for name, m in pairs(Models) do
@@ -50,9 +58,11 @@ local function Run(noShader)
 	gl.BeginEnd = function(_, fn, ...) fn(...) end
 	gl.CreateList = function(fn, ...) made = made + 1; u.corners = 0; fn(...); lists[made] = u.corners; return made end
 	gl.DeleteList = function(id) assert(lists[id]); lists[id] = nil end
-	gl.CallList = function(id) assert(u.unit and u.piece and u.on.Texture, "drawn on a piece"); u.drawn[#u.drawn + 1] = { u.unit, u.piece, assert(lists[id]) } end
+	gl.Translate = function(x, y, z) assert(x and y and z and u.unit) end
+	gl.Rotate = function(a, x) assert(x == 1 and u.unit); u.turned[#u.turned + 1] = a end
+	gl.CallList = function(id) assert(u.unit and (u.piece or u.pushed) and u.on.Texture, "drawn on a piece"); u.drawn[#u.drawn + 1] = { u.unit, u.piece, assert(lists[id]) } end
 	gl.PushMatrix = function() u.depth = u.depth + 1 end
-	gl.PopMatrix = function() u.depth = u.depth - 1; u.unit, u.piece = nil, nil end
+	gl.PopMatrix = function() u.depth = u.depth - 1; if u.depth == 0 then u.unit, u.piece = nil, nil end end
 	gl.UnitMultMatrix = function(id) u.unit = id end
 	gl.UnitPieceMultMatrix = function(id, p) assert(u.unit == id, "the unit's place first"); u.piece = p end
 	gl.CreateShader = function() return not noShader and 9 or nil end
@@ -66,7 +76,9 @@ local function Run(noShader)
 		gadgetHandler = { IsSyncedCode = function() return false end, AddSyncAction = function(_, n, f) actions[n] = f end, RemoveSyncAction = function(_, n) actions[n] = nil end },
 		Spring = {
 			ValidUnitID = function(id) return u.alive[id] end,
-			GetUnitPieceMap = function() return { rshoulder = 3, carry = 4 } end,
+			GetUnitPieceMap = function() return { rshoulder = 3, carry = 4, ground = 1 } end,
+			GetUnitViewPosition = function() return 100, 20, u.z or 200 end, GetUnitVectors = function() return { 0, 0, 1 }, { 0, 1, 0 }, { -1, 0, 0 } end,
+			GetGroundHeight = function(_, z) return 20 + (u.slope or 0) * (z - (u.z or 200)) end,
 			IsUnitInView = function(id) return u.hidden ~= id end, IsUnitIcon = function() return false end, Echo = function() u.said = true end,
 		},
 	}, { __index = _G })
@@ -75,7 +87,7 @@ local function Run(noShader)
 	u.gadget = env.gadget
 	u.gadget:Initialize()
 	u.Carry = function(...) actions.FolkCarry("FolkCarry", ...) end
-	u.Draw = function() u.drawn = {}; u.gadget:DrawWorld(); check(u.depth == 0, "matrices are put back"); return #u.drawn end
+	u.Draw = function() u.drawn, u.turned = {}, {}; u.gadget:DrawWorld(); check(u.depth == 0, "matrices are put back"); return #u.drawn end
 	u.lists = lists
 	return u
 end
@@ -96,6 +108,20 @@ for _, noShader in ipairs({ false, true }) do
 	check(u.Draw() == 6, "put down")
 	u.gadget:UnitDestroyed(6)
 	check(u.Draw() == 0, "gone with its bearer")
+	-- what is pushed
+	u.pushed = true
+	u.Carry(5, "clay", 1)
+	check(u.Draw() == 3 and u.turned[1] == 0, "a barrow, the clay in it and its wheel")
+	u.z = 200 + math.pi * Carts.barrow.radius / 2; u.Draw()
+	check(math.abs(u.turned[2] - 90) < 1e-6, "pushed a quarter of the way round its wheel: " .. u.turned[2])
+	u.slope = 0.5; u.Draw(); check(u.turned[1] < -20, "tipped up where the ground rises")
+	u.slope = nil; u.z = 900; u.Draw(); check(math.abs(u.turned[2] - 90) < 1e-6, "its wheel does not spin when they are put somewhere else")
+	u.Carry(5, "digging", 1); check(u.Draw() == 3, "a spade, and the barrow stood beside")
+	u.Carry(5, nil, nil, true); check(u.Draw() == 2, "the hand cart, empty")
+	u.Carry(5, "bricks", 8, true); check(u.Draw() == 10, "and with eight bricks")
+	u.Carry(5, "flour", 4, true); check(u.Draw() == 2, "a goods it has no shapes for")
+	u.Carry(5, nil, nil); check(u.Draw() == 0, "left at the yard")
+	u.pushed = nil
 	u.Carry(6, "no such thing", 1); u.Carry(77, "bricks", 1)
 	check(u.Draw() == 0, "nothing unknown, and nobody who is not there")
 	check(noShader == (u.said or false), "it says if there is no shader")

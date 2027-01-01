@@ -778,7 +778,8 @@ art thread's.
   menu (`nobuild`) until a town has a need of them: perhaps a small one of stone, then large, extensible ones of brick.
 - Later: parts of the quarry that dress stone; semi-detached houses (brick, and a little stone); the player's manor house, of stone.
 - Done, to be checked in the engine: models for the press (three at work in it), drying yard, clamp and kiln, by `Tools/art/bricks/`.
-- Next: coal to burn. A horse at the pug mill. Models: a spade and a barrow.
+- Done, to be checked in the engine: a spade and a barrow for those who dig clay, and the drawing of the porter's hand cart.
+- Next: coal to burn. A horse at the pug mill. Models: the quarry, and a pick for its folk.
 
 ## Phase 8: transport
 

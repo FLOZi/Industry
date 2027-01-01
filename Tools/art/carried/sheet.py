@@ -17,7 +17,8 @@ def at_work(kind, name, frame):
 def laden(kind, look, thing, t=None, x=0., z=0., yaw=0., frame=0):
     F = FIG[kind]; tu, drop = walk.between(KEYS[kind], t) if t is not None else ({}, 0.); tu = {(n, a): v for n, (a, v) in tu.items()}; pose, at, names = THINGS_[thing]
     tu.update(at_work(kind, pose, frame) if thing in TOOLS else {(n, 'x'): a for n, a in walk.hold(F, pose).items()}); M = {}
-    for (n, a), v in tu.items(): M[n] = M.get(n, np.eye(3)) @ turn(a, v); body = person(kind, M, x, z, yaw, **look); body[0][..., 1] += drop
+    for (n, a), v in sorted(tu.items(), key=lambda q: q[0][1] == 'x'): M[n] = M.get(n, np.eye(3)) @ turn(a, v)               # (y, and then x, as in the engine)
+    body = person(kind, M, x, z, yaw, **look); body[0][..., 1] += drop
     m, p, chain = np.eye(3), np.zeros(3), [at]
     while F.joints[chain[-1]][0]: chain.append(F.joints[chain[-1]][0])
     up = np.zeros(3)

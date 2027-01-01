@@ -173,3 +173,16 @@ stones('stone2',40.2,-1,24.6,12.8,6.6,8.2,-.07,4,((32.,23.6,1.),))
 stones('stone3',40.8,-1,36.4,12.4,6.,8.4,.06,3,((32.6,35.,.2),(32.,38.6,1.2)))
 stones('stone4',40.6,5.1,13.3,10.4,5.2,6.6,.0,3); stones('stone4',40.1,5.5,24.5,10.6,4.9,6.8,-.02,2)
 stones('stone5',40.7,4.9,36.3,10.2,5.1,6.9,.1,3); stones('stone5',40.,-1,45.6,10,4.2,5.4,-.03,2)
+
+# ---- the porter's hand cart, stood on its legs: a piece of its own, seen while it is not out. (carts.py has its shape: gfx_carried.lua draws the same one)
+sys.path.append(ART_DIR+'carried'); from carts import CARTS, rest
+def standing(st,name,x,z,a):
+    c=CARTS[name]; A_=V(0,*c['axle']); M=rot('y',a); K=rot('x',np.radians(rest(c))); D=dict(iron='dark')
+    def spar(p,q,w,h,what,roll=0.,wheel=False):
+        d=q-p; L=np.linalg.norm(d); d=d/L; s=np.cross(d,[0,1.,0]) if abs(d[1])<.95 else V(1,0,0); s/=np.linalg.norm(s); k=np.cross(s,d)
+        if wheel: s=V(1,0,0) if abs(d[0])<.5 else V(0,0,1); k=np.cross(s,d)
+        F_=M@np.stack([d,k,np.cross(d,k)],1); ch=D.get(what,'plank'); box(st,V(x,0,z)+M@((p+q)/2)-F_@V(0,h/2,0),(L,h,w),F_,ch,skip='')
+    for p,q,*k in c['body']: spar(A_+K@(V(*p)-A_),A_+K@(V(*q)-A_),*k)
+    for w in c['wheels']:
+        for p,q,*k in c['wheel']: spar(A_+V(w,0,0)+V(*p),A_+V(w,0,0)+V(*q),*k,wheel=True)
+standing('cart','handcart',23.5,-14.,.16)

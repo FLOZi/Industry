@@ -164,7 +164,7 @@ for defName, path in pairs(FILES) do
 	for pose, arms in pairs(walk.hold) do
 		u = Unit(defName, names)
 		u.env.Carry(pose)
-		local function Held() for name, a in pairs(arms) do if math.abs(u.angle[u.pieces[name]] - math.rad(a)) > 1e-9 then return false end end return true end
+		local function Held() for name, a in pairs(arms) do if math.abs(u.turns[u.pieces[name] .. "/1"] - math.rad(a)) > 1e-9 then return false end end return true end
 		check(Held(), defName .. " holds: " .. pose)
 		u.env.script.StartMoving()
 		for _ = 1, 40 do u.Run(1); if not Held() then check(false, "still held on the way") break end end
@@ -172,7 +172,7 @@ for defName, path in pairs(FILES) do
 		u.env.script.StopMoving()
 		check(Held(), "and after")
 		u.env.Carry(nil)
-		for name in pairs(arms) do check(u.angle[u.pieces[name]] == 0, "put down") end
+		for name in pairs(arms) do check(u.turns[u.pieces[name] .. "/1"] == 0, "put down") end
 	end
 
 	-- at work: the body goes through the poses, walking or not, and straightens up afterwards

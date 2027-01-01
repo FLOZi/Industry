@@ -101,6 +101,7 @@ local Digger = State.NewClass("digger", Producer)
 Digger.digs = "clay" -- the goods, and the kind of ground (geology.lua): they have the same names
 Digger.digFrames = 300 -- for a load, where the ground is ordinary
 Digger.digTool = "digging" -- in carried.lua
+Digger.goTool = "barrow" -- and what they have with them on the way there
 Digger.digHow = "digging" -- for the player
 
 -- Makes a class of them. kind: of area, as in fieldplan.lua
@@ -312,6 +313,7 @@ local Quarry = NewDigger("quarry", "quarry")
 Quarry.digs = "stone"
 Quarry.digFrames = 900
 Quarry.digTool = "hammer"
+Quarry.goTool = false
 Quarry.digHow = "quarrying"
 
 Quarry.CanWork = function(self) return false end
@@ -500,7 +502,7 @@ local function DigStep(unitID, pressID)
 			job.since = frame
 		end
 	end
-	worker:Use(job.since and press.digTool or nil, job.since ~= nil)
+	worker:Use(job.since and press.digTool or press.goTool or nil, job.since ~= nil)
 	if job.since then
 		if frame - job.since < press.digFrames / hole.richness then return false end
 		local load = worker.stores[press.digs]

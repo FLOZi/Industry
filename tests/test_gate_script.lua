@@ -444,9 +444,9 @@ do
 end
 
 -- Builders_Yard.lua: piles for what is in store
-local yardPieces = { base = 1, ["1"] = 2, ["2"] = 3, ["3"] = 4 }
-for i = 1, 5 do yardPieces["brick" .. i], yardPieces["timber" .. i] = 10 + i, 20 + i end
-local stock = { bricks = 100, timber = 0 }
+local yardPieces = { base = 1, cart = 5, ["1"] = 2, ["2"] = 3, ["3"] = 4 }
+for i = 1, 5 do yardPieces["brick" .. i], yardPieces["timber" .. i], yardPieces["stone" .. i] = 10 + i, 20 + i, 30 + i end
+local stock = { bricks = 100, timber = 0, stone = 100 }
 u = Unit("Builders_Yard.lua", yardPieces, { build = 1, name = "log_buildersyard" })
 u.env.GG = { GetObjectFromID = function() return nil end }
 local function piles(first) local n = 0; for i = 1, 5 do if not u.hidden[first + i] then n = n + 1 end end return n end
@@ -454,10 +454,16 @@ u.Run(500)
 check(piles(10) == 0 and piles(20) == 0, "no piles before it is known what is in store")
 u.env.GG = { GetObjectFromID = function() return { Stock = function(_, goods) return stock[goods] end } end }
 u.Run(1500); check(piles(10) == 3 and piles(20) == 0, "100 bricks: three piles; no timber: none")
+check(piles(30) == 3, "and three of stone")
 check(not u.hidden[2] and not u.hidden[4], "the yard itself is all there")
 stock.bricks, stock.timber = 20, 500
 u.Run(1500); check(piles(10) == 1 and not u.hidden[11] and piles(20) == 5, "bricks used, timber brought in")
 stock.bricks = 0; u.Run(1500); check(piles(10) == 0, "all gone")
+check(u.hidden[5], "no cart to be seen at a yard that has none")
+local inYard = true
+u.env.GG = { GetObjectFromID = function() return { Stock = function(_, goods) return stock[goods] end, finished = true, CartIn = function() return inYard end } end }
+u.Run(1500); check(not u.hidden[5], "the porter's cart stands in the yard")
+inYard = false; u.Run(1500); check(u.hidden[5], "and is gone when he is out with it")
 
 print(failed == 0 and "gate_script: ok" or (failed .. " failed"))
 os.exit(failed == 0 and 0 or 1)

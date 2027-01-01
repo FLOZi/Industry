@@ -2,6 +2,8 @@
 --   at      the piece of their model it is drawn at: rshoulder, lshoulder, rhand, lhand, carry or back
 --   pose    how they hold their arms (`hold` in folk_walk.lua), or for a tool, how they use it (`work` or `push` there)
 --   models  shapes from carried_models.lua (made by Tools/art/carried/build.py)
+--   cart    they push it: one of carts.lua, drawn on the ground before them with its wheel turning, and models are what is in it
+--   beside  one that stands on its legs beside them while they work
 --   each    a shape for each one they have as well: loaf_1, loaf_2... up to however many there are
 -- Goods without an entry can be carried, but are not seen.
 return {
@@ -9,7 +11,7 @@ return {
 	bricks = { at = "rshoulder", pose = "hod", models = { "hod" } },
 	formedbricks = { at = "rshoulder", pose = "hod", models = { "hod" } },
 	driedbricks = { at = "rshoulder", pose = "hod", models = { "hod" } },
-	clay = { at = "rshoulder", pose = "sack", models = { "sack" } }, -- (until there is a barrow)
+	clay = { at = "ground", cart = "barrow", pose = "barrow", models = { "clayheap" } },
 	timber = { at = "rshoulder", pose = "shoulder", models = { "planks" } },
 	logs = { at = "rshoulder", pose = "shoulder", models = { "log" } },
 	firewood = { at = "rshoulder", pose = "shoulder", models = { "faggot" } },
@@ -23,7 +25,11 @@ return {
 	seedlip = { at = "carry", pose = "sow", models = { "seedlip" } }, -- sowing
 	axe = { at = "carry", pose = "axe", models = { "axe" } }, -- felling
 	planting = { at = "carry", pose = "plant", models = {} }, -- a young tree, by hand
-	digging = { at = "carry", pose = "plant", models = {} }, -- (until there is a spade)
+	digging = { at = "carry", pose = "dig", models = { "spade" }, beside = "barrow" }, -- clay
+	barrow = { at = "ground", cart = "barrow", pose = "barrow", models = { "barrowspade" } }, -- on the way to dig it
+	-- the yard porter's: he has it there and back, whatever the goods (Worker.cart). loads: for each goods, the shapes for each
+	-- one there is, cart_bricks_1, cart_bricks_2... Any others are in it, but are not seen
+	handcart = { at = "ground", cart = "handcart", pose = "cart", models = {}, loads = { stone = "cart_stone", bricks = "cart_bricks", timber = "cart_timber" } },
 	-- at a station (production_stations.lua): what they work with is part of the building
 	saw = { at = "carry", pose = "saw", models = {} }, -- on top of the baulk
 	pit = { at = "carry", pose = "pit", models = {} }, -- and under it
