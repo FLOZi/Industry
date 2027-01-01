@@ -44,8 +44,11 @@ end
 --   * is under a building or a building site (the footprint of anything that cannot move),
 --   * is a field, a clay pit, a marked-out area (a coppice) or a square reserved for a part: GG.BuildingMask.Get says a normal
 --     building may not go there (the mask is the one place that knows; only Claim and Release change it, never called here),
---   * is steeper than 17 degrees (folk's maxSlope, GameData/MoveDefs.lua), under water (ground below 0), or that the engine's
---     TestMoveOrder says folk cannot go on.
+--   * is steeper than 17 degrees (folk's maxSlope, GameData/MoveDefs.lua; the engine's own normal at the middle of the square),
+--     under water (ground below 0; folk's own limit is a depth of 5), or of a terrain type that neither tanks nor kbots can cross
+--     (speed 0 on the map: painting a road over it would make it passable).
+--     (Not Spring.TestMoveOrder: HYPOTHESIS that it also counts blocking features and units, which would refuse a road for a tree or
+--     for folk standing on it.)
 -- Trees are NOT a reason: blocking features inside the band are counted and reported.
 --
 -- Where roads cross, the painter lets the faster core win (roadpaint.lua), so a footpath over a road never slows the road's
@@ -62,7 +65,7 @@ local MAX_NORMAL_Y = math.cos(math.rad(17)) -- what folk climb (GameData/MoveDef
 local FOOTPRINT_REACH = 192 -- elmos: the biggest building's half-diagonal, to find buildings that reach into the band from outside its box
 local MAX_BAD_SHOWN = 60 -- squares named to the preview
 
-local folkDefID
+local landSpeed = {} -- terrain type -> can folk cross it (speed of tanks or kbots above 0)
 
 local function Log(text)
 	Spring.Echo("[industry] road: " .. text)
@@ -75,6 +78,18 @@ end
 local function Round(v) return math.floor(v + 0.5) end
 
 local function Paint() return GG.Roads and GG.Roads.Paint end
+
+-- Can folk cross this kind of ground? (the map's own speeds for the land move classes; the types of roads are never 0)
+local function Crossable(type_)
+	if type_ == nil then return true end
+	local known = landSpeed[type_]
+	if known == nil then
+		local r = { Spring.GetTerrainTypeData(type_) } -- name, hardness, tank, kbot, hover, ship, receiveTracks
+		known = not (type(r[3]) == "number" and type(r[4]) == "number" and r[3] <= 0 and r[4] <= 0)
+		landSpeed[type_] = known
+	end
+	return known
+end
 
 -- The painter's cell: ours is a separate copy of the module, which has not detected it
 local function Step()
@@ -201,7 +216,7 @@ local function CheckBand(samples, tier)
 					Flag(key, "water", c)
 				elseif ny and ny < MAX_NORMAL_Y then
 					Flag(key, "steep", c)
-				elseif Spring.TestMoveOrder and folkDefID and not Spring.TestMoveOrder(folkDefID, cx, height, cz) then
+				elseif not Crossable((Paint().ReadType(cx, cz))) then
 					Flag(key, "walk", c)
 				end
 			end
@@ -226,7 +241,7 @@ local function CheckBand(samples, tier)
 	if counts.marked > 0 then problems[#problems + 1] = string.format("%d square%s of a field, clay pit or marked-out ground", counts.marked, counts.marked == 1 and "" or "s") end
 	if counts.steep > 0 then problems[#problems + 1] = string.format("%d square%s too steep for folk (over 17 degrees)", counts.steep, counts.steep == 1 and "" or "s") end
 	if counts.water > 0 then problems[#problems + 1] = string.format("%d square%s of water", counts.water, counts.water == 1 and "" or "s") end
-	if counts.walk > 0 then problems[#problems + 1] = string.format("%d square%s folk cannot walk on", counts.walk, counts.walk == 1 and "" or "s") end
+	if counts.walk > 0 then problems[#problems + 1] = string.format("%d square%s of ground folk cannot cross", counts.walk, counts.walk == 1 and "" or "s") end
 	if #problems > 0 then
 		table.sort(bad, function(a, b) return a[2] * 4096 + a[1] < b[2] * 4096 + b[1] end)
 		local shown = {}
@@ -488,7 +503,6 @@ function gadget:GameFrame(frame)
 end
 
 function gadget:Initialize()
-	folkDefID = UnitDefNames["folk_male"] and UnitDefNames["folk_male"].id
 	if not (GG.Roads and GG.Roads.Paint) then
 		Log("WARNING the road tool has no painter (world_roads.lua is not running): it will refuse every road")
 		return

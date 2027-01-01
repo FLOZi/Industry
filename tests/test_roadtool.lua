@@ -351,15 +351,24 @@ test("refused: a field, a clay pit, marked-out ground or a square kept for a par
 	eq(w.G.GG.BuildingMask.Get(37, 24), 1)
 end)
 
-test("refused: ground steeper than 17 degrees, water, and what folk cannot walk on (TestMoveOrder)", function()
+test("refused: ground steeper than 17 degrees, water, and terrain that folk cannot cross (a map type of speed 0)", function()
 	local steep = World({ groundNormal = function(x, z) if x >= 600 and x < 664 then return 0, 0.9, 0.43 end return 0, 1, 0 end })
 	local r = Refused(steep, "footpath", Pt(400, 400, 800, 400), "too steep for folk %(over 17 degrees%)")
 	local gentle = World({ groundNormal = function(x, z) return 0, math.cos(math.rad(16)), math.sin(math.rad(16)) end })
 	truthy(gentle.Roads.Lay("footpath", Pt(400, 400, 800, 400)), "16 degrees is walkable")
 	local wet = World({ groundHeight = function(x, z) if x >= 600 and x < 632 then return -4 end return 10 end })
 	r = Refused(wet, "road", Pt(400, 400, 800, 400), "of water")
+	-- a map type that neither tanks nor kbots cross (5: deep water for ships only), painted on the squares x 608..655
+	local cliff = World({ terrainSpeeds = { [5] = { 0, 0, 0, 1 } } })
+	for x = 608, 640, 16 do for z = 368, 432, 16 do cliff.terrain[Cell(x, z)] = 5 end end
+	Refused(cliff, "footpath", Pt(400, 400, 800, 400), "ground folk cannot cross")
+	-- a type that only some classes cannot cross is not a cliff
+	local bog = World({ terrainSpeeds = { [5] = { 0, 0.5, 0, 1 } } })
+	for x = 608, 640, 16 do for z = 368, 432, 16 do bog.terrain[Cell(x, z)] = 5 end end
+	truthy(bog.Roads.Lay("footpath", Pt(400, 400, 800, 400)), "slow ground for kbots is not impassable")
+	-- the engine's TestMoveOrder is not asked: it may count trees and folk (hypothesis), which are not a reason
 	local blocked = World({ testMoveOrder = function(defID, x, y, z) return not (x >= 600 and x < 650) end })
-	Refused(blocked, "footpath", Pt(400, 400, 800, 400), "folk cannot walk on")
+	truthy(blocked.Roads.Lay("footpath", Pt(400, 400, 800, 400)), "TestMoveOrder is not the test")
 end)
 
 test("refused: too few or too many points, too close, too long, too tight a bend, off the map, no such tier, not a number", function()
