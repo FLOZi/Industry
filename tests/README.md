@@ -10,6 +10,7 @@ Plain Lua, no dependencies. Run from the repository root with any Lua 5.1+ inter
     texlua tests/test_townname.lua   # the town name: made up, chosen, kept in a save
     texlua tests/test_labour.lua     # work allocation: priorities and "fill now"
     texlua tests/test_sites.lua      # composite sites: parts from an anchor, placed by rule
+    texlua tests/test_stray_decals.lua  # the ground decals that an engine save brings back, cleared
     texlua tests/test_woodland.lua   # coppices: felling, planting, regrowth, the saw pit, and loading
     texlua tests/test_stations.lua   # folk seen at work in a building: the sawyers, and their saw
     texlua tests/test_tailpole.lua   # the windmill pushed round into the wind, with the real scripts of the mill and the folk
