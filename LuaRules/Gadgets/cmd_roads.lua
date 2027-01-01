@@ -24,6 +24,8 @@ end
 --   indroad check <token> <tier> x z x z ...  the preview: would it be allowed? answered with RoadCheck (to unsynced)
 --   indroad remove x z                        take away the road whose band is nearest to the point
 --   indroad list                              print them (console)
+--   indroad tool footpath|road|remove|off     turns the tool on or off for that player: the unsynced half is told (RoadToolSet). For
+--                                             a menu button, which is in a widget and cannot reach an unsynced gadget itself
 --   roadsplease                               an unsynced half that has just started (an engine load restarts it) asks for the lot
 --
 -- What a road IS (the design rule of FLOZi, 31 Dec 2026: the painted band equals the visible road):
@@ -460,6 +462,13 @@ function gadget:RecvLuaMsg(msg, playerID)
 			else
 				Say(playerID, "removed road #" .. id)
 			end
+		end
+	elseif verb == "tool" then
+		local mode = rest:match("^(%l+)$")
+		if mode and (mode == "off" or mode == "remove" or Tiers.BY_NAME[mode]) then
+			SendToUnsynced("RoadToolSet", playerID, mode)
+		else
+			Say(playerID, "refused: the tool takes " .. table.concat(Tiers.NAMES, ", ") .. ", remove or off")
 		end
 	elseif verb == "list" then
 		local roads = List()

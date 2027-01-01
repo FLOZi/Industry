@@ -37,6 +37,7 @@ end
 --
 -- Told by cmd_roads.lua:
 --   RoadCheck   playerID, token, ok (0 or 1), reason, squares, trees, bad ("x z x z ...": squares in the way)
+--   RoadToolSet playerID, mode   ("footpath", "road", "remove" or "off": what a widget's button asks for by `indroad tool <mode>`)
 -- (and gfx_roads.lua keeps GG.RoadView, the roads that are laid, for pointing at one to remove it.)
 --------------------------------------------------------------------------------
 
@@ -383,13 +384,20 @@ local function OnCommand(_, _, words)
 	return true
 end
 
+-- The same, from the synced side (a widget's button sends "indroad tool <mode>"): RoadToolSet playerID, mode
+local function OnToolSet(_, playerID, mode)
+	if playerID == Spring.GetMyPlayerID() then OnCommand(nil, nil, { mode }) end
+end
+
 function gadget:Initialize()
 	started = Spring.GetTimer()
 	gadgetHandler:AddSyncAction("RoadCheck", OnCheck)
+	gadgetHandler:AddSyncAction("RoadToolSet", OnToolSet)
 	gadgetHandler:AddChatAction("ind_road_tool", OnCommand, "The player's road tool: footpath, road, remove or off")
 end
 
 function gadget:Shutdown()
 	gadgetHandler:RemoveSyncAction("RoadCheck")
+	gadgetHandler:RemoveSyncAction("RoadToolSet")
 	gadgetHandler:RemoveChatAction("ind_road_tool")
 end
