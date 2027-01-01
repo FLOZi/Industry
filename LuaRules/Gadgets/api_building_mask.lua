@@ -31,6 +31,10 @@ if not gadgetHandler:IsSyncedCode() then return end
 --                these squares, and those let on
 --   GG.BuildingMask.Release(owner)
 --   GG.BuildingMask.Get(x, z)       the mask of a square, as it was last set
+--   GG.BuildingMask.BarredExcept(x, z, prefix)
+--                                   is "normal" barred on the square by a claim whose owner does NOT begin
+--                                   with prefix? (Get cannot say who barred it: the road tool asks
+--                                   with "road " to tell a road's claim from a field's)
 --
 -- Claims can share squares. A kind is let on a square if any claim gives it and none bars it;
 -- "normal" needs no giving.
@@ -51,8 +55,8 @@ table.sort(NAMES)
 local SQUARE = 16
 
 local claims = {} -- claims[owner] = { keys, bars, gives }
--- squares[key] = { x, z, mask, bars = {[name] = how many claims}, gives = {the same} }. Those that
--- nobody claims are not here, and have mask 1
+-- squares[key] = { x, z, mask, bars = {[name] = how many claims}, gives = {the same}, owners = {[owner] = claim} }.
+-- Those that nobody claims are not here, and have mask 1
 local squares = {}
 
 -- (The engine's Lua numbers are 32-bit floats, exact only up to 2^24: no bigger multiplier)
@@ -103,8 +107,9 @@ local function Claim(owner, xs, zs, claim)
 		if x >= 0 and z >= 0 and x < Game.mapSizeX / SQUARE and z < Game.mapSizeZ / SQUARE and not mine[key] then
 			mine[key] = true
 			new.keys[#new.keys + 1] = key
-			squares[key] = squares[key] or { x = x, z = z, mask = BITS.normal, claims = 0, bars = {}, gives = {} }
+			squares[key] = squares[key] or { x = x, z = z, mask = BITS.normal, claims = 0, bars = {}, gives = {}, owners = {} }
 			Count(squares[key], new, 1)
+			squares[key].owners[owner] = new
 		end
 	end
 	claims[owner] = new
@@ -112,6 +117,7 @@ local function Claim(owner, xs, zs, claim)
 	if old then
 		for _, key in ipairs(old.keys) do
 			Count(squares[key], old, -1)
+			if squares[key].owners[owner] == old then squares[key].owners[owner] = nil end -- (not if the new claim is on it too)
 			if not mine[key] then Update(key) end
 		end
 	end
@@ -131,6 +137,18 @@ GG.BuildingMask = {
 	Get = function(x, z)
 		local square = squares[SquareKey(x, z)]
 		return square and square.mask or BITS.normal
+	end,
+	BarredExcept = function(x, z, prefix)
+		local square = squares[SquareKey(x, z)]
+		if not square then return false end
+		for owner, claim in pairs(square.owners) do
+			if owner:sub(1, #prefix) ~= prefix then
+				for _, name in ipairs(claim.bars) do
+					if name == "normal" then return true end
+				end
+			end
+		end
+		return false
 	end,
 }
 
