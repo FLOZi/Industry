@@ -166,11 +166,18 @@ Home.ResidentCount = function(self)
 end
 
 -- One meal: each resident eats one bread if there is any. A meal lowers that person's hunger
--- a level, going without raises it.
+-- a level, going without raises it. The hungriest eat first, so that when there is not enough it is not
+-- the same person who goes without every time.
 Home.Eat = function(self)
 	local oids = {}
-	for oid in pairs(self.residents) do oids[#oids + 1] = oid end
-	table.sort(oids)
+	for oid in pairs(self.residents) do
+		if State.Get(oid) then oids[#oids + 1] = oid end
+	end
+	table.sort(oids, function(a, b)
+		local ah, bh = State.Get(a).hunger, State.Get(b).hunger
+		if ah ~= bh then return ah > bh end
+		return a < b
+	end)
 	for _, oid in ipairs(oids) do
 		local resident = State.Get(oid)
 		if resident then
