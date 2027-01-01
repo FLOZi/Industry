@@ -125,13 +125,13 @@ F.loft('clayheap', '', 'clay', [ring(1.5, 1.95, 2.75), ring(2.5, 1.9, 2.5), ring
 for x, y, z, s in ((-.9, 2.9, -1.2, .8), (.8, 3.1, .6, .9), (.2, 3.5, -.3, .75)): box('clayheap', c + k * y + d * z + (x, 0, 0), (1.5 * s, 1.1 * s, 1.2 * s), rot('y', RC.uniform(0, 90)) @ rot('z', RC.uniform(-25, 25)), 'clay', 'clay')
 rod('barrowspade', [(.5, 7.3, 2.9), (.1, 5.2, 10.1)], .15); box('barrowspade', (.5, 7.3, 2.9), (1.3, .26, .26), side='ash', end='ash'); box('barrowspade', (.05, 4.9, 11.2), (1.5, .1, 2.3), rot('x', 16), 'iron', 'iron')
 BED = 6.98                                                                      # the top of the hand cart's boards
-for i, (z, a) in enumerate(((11.4, 8), (14.8, -11))):
-    for ch, P, uv, _ in F.tris['stone']: M = rot('y', a + 90 * i); P = np.array([M @ ((p - (0, -.35, .75)) * 1.15) + (.3 - .7 * i, BED + .98, z) for p in P]); q = np.cross(P[1] - P[0], P[2] - P[0]); F.tris.setdefault('cart_stone_%d' % (i + 1), []).append((ch, P, uv, np.tile(q / np.linalg.norm(q), (3, 1))))
-for i in range(8):                                                              # four to each, as in the hod
+for i, (z, a) in enumerate(((8.9, 8), (12.7, -11), (16.6, 5))):
+    for ch, P, uv, _ in F.tris['stone']: M = rot('y', a + 90 * i); P = np.array([M @ ((p - (0, -.35, .75)) * 1.15) + (.3 - .7 * (i % 2), BED + .98, z) for p in P]); q = np.cross(P[1] - P[0], P[2] - P[0]); F.tris.setdefault('cart_stone_%d' % (i + 1), []).append((ch, P, uv, np.tile(q / np.linalg.norm(q), (3, 1))))
+for i in range(12):                                                             # four to each, as in the hod
     for a in range(2):
-        for b in range(2): box('cart_bricks_%d' % (i + 1), ((-.98 if i % 2 else .98) + (a - .5) * .9, BED + .25 + b * .52, 10.2 + (i // 2) * 1.85 + RC.uniform(-.04, .04)), (.84, .5, 1.74), rot('y', RC.uniform(-3, 3)), 'brick', 'brick_end')
-for i in range(2):
-    for j in range(3): box('cart_timber_%d' % (i + 1), ((1.5 - 3 * i) + RC.uniform(-.15, .15) + (j - 1) * .1, BED + .15 + .29 * j, 13. + RC.uniform(-.6, .6)), (1.9, .27, 17.5), rot('y', RC.uniform(-1, 1)))
+        for b in range(2): box('cart_bricks_%d' % (i + 1), ((-.98 if i % 2 else .98) + (a - .5) * .9, BED + .25 + b * .52, 8. + (i // 2) * 1.85 + RC.uniform(-.04, .04)), (.84, .5, 1.74), rot('y', RC.uniform(-3, 3)), 'brick', 'brick_end')
+for i in range(3):
+    for j in range(3): box('cart_timber_%d' % (i + 1), ((2.1 - 2.1 * i) + RC.uniform(-.08, .08) + (j - 1) * .1, BED + .15 + .29 * j, 13. + RC.uniform(-.6, .6)), (1.9, .27, 17.5), rot('y', RC.uniform(-1, 1)))
 # ---- out
 os.makedirs(ART_OUT + 'LuaRules/Configs', exist_ok=True)
 Image.fromarray(np.dstack([img.clip(0, 255), np.full((A, A), 255.)]).round().astype(np.uint8), 'RGBA').save(ART_TEX + 'carried.png')

@@ -1,4 +1,4 @@
--- The yard's hand cart: its porter brings twice what others carry.
+-- The yard's hand cart: its porter brings several loads at once: two, in these tests.
 -- From the repo root:  texlua tests/test_cart.lua
 local H = dofile("tests/harness.lua")
 local passed, failed = 0, 0
@@ -217,7 +217,7 @@ test("a yard with no cart: as it was", function()
 	eq(yard:Incoming("timber"), 1); eq(carter(State), nil)
 end)
 
-test("the cart decides how he holds his arms, not the goods, nor a tool; and stone is no slower for it", function()
+test("the cart decides how he holds his arms, not the goods, nor a tool; and stone is less of a weight in it", function()
 	local w, State, yard = started(3, 100)
 	w.Step(300)
 	local man = State.Get(yard.porterOid)
@@ -241,7 +241,7 @@ test("the cart decides how he holds his arms, not the goods, nor a tool; and sto
 	carried.handcart = { pose = "cart" }; man:ShowLoad(); eq(pose, "cart")
 	man:Use("hammer", true); eq(pose, "cart"); eq((shown(w, man.unitID)), nil, "no hammer"); man:Use(nil)
 	eq(man:Capacity("stone"), 2)
-	man:ReceiveResource("stone", 2); eq(pose, "cart"); eq(factor, slow, "the same as with one")
+	man:ReceiveResource("stone", 2); eq(pose, "cart"); truthy(factor > slow and factor < free, "on wheels"); truthy(math.abs(factor / free - 0.85) < 0.001)
 	man:TransferResource(yard.oid, "stone", 2); eq(pose, nil); eq(factor, free); eq(man.cart, nil)
 	carried.handcart = handcart
 end)

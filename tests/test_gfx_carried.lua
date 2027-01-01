@@ -21,7 +21,7 @@ for name, thing in pairs(Things) do
 		if cart then check(Carts[cart] and Models[Carts[cart].body] and Models[Carts[cart].wheel], name .. " has a cart " .. cart) end
 	end
 	for goods, each in pairs(thing.loads or {}) do
-		check(Goods.defs[goods] and Models[each .. "_" .. 2 * Goods.Load(5, goods)], "a hand cart shows twice a load of " .. goods)
+		check(Goods.defs[goods] and Models[each .. "_" .. 3 * Goods.Load(5, goods)], "a hand cart shows three loads of " .. goods)
 	end
 end
 check(Models["loaf_" .. Goods.Load(5, "bread")], "there are as many loaves as somebody can carry")
@@ -118,7 +118,7 @@ for _, noShader in ipairs({ false, true }) do
 	u.slope = nil; u.z = 900; u.Draw(); check(math.abs(u.turned[2] - 90) < 1e-6, "its wheel does not spin when they are put somewhere else")
 	u.Carry(5, "digging", 1); check(u.Draw() == 3, "a spade, and the barrow stood beside")
 	u.Carry(5, nil, nil, true); check(u.Draw() == 2, "the hand cart, empty")
-	u.Carry(5, "bricks", 8, true); check(u.Draw() == 10, "and with eight bricks")
+	u.Carry(5, "bricks", 12, true); check(u.Draw() == 14, "and with twelve bricks")
 	u.Carry(5, "flour", 4, true); check(u.Draw() == 2, "a goods it has no shapes for")
 	u.Carry(5, nil, nil); check(u.Draw() == 0, "left at the yard")
 	u.pushed = nil

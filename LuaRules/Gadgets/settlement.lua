@@ -90,14 +90,14 @@ Home.Begin = function(cls, defName, ...)
 	return obj
 end
 
--- How fast someone walks goes by how hungry they are, and by what they carry (`slow` in goods.lua).
+-- How fast someone walks goes by how hungry they are, and by what they carry (`slow` and `carted` in goods.lua).
 -- manager_workers.lua calls this when they take something up or put it down
 local factors = {} -- factors[unitID] = what it is now
 local function ApplyHunger(worker)
 	if not worker.unitID then return end
 	local factor = 1 - SLOW_PER_LEVEL * (worker.hunger or 0)
 	for goods, amount in pairs(worker.resources) do
-		if amount > 0 then factor = factor * GG.Goods.Slow(goods) end
+		if amount > 0 then factor = factor * GG.Goods.Slow(goods, worker.cart) end
 	end
 	if factors[worker.unitID] ~= factor then
 		factors[worker.unitID] = factor

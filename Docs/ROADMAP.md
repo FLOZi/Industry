@@ -494,9 +494,10 @@ Status: done, confirmed in the engine (cottages, eating, the hunger slowdown, th
   fetches bricks and timber, until the yard has what its unitdef `keeps` (100 of each) and enough
   for its sites besides, whichever it is shortest of first (`Yard.Supply`). He takes them from
   whoever makes them, or a warehouse. Warehouses may get porters later. Stub tests only.
-  The yard has one hand cart (`customParams.cart = 2`: how many usual loads it takes), which the porter,
+  The yard has one hand cart (`customParams.cart = 3`: how many usual loads it takes), which the porter,
   or a lone worker sent as porter, has from setting out until he has unloaded. Nobody else uses it:
-  temporary porters and builders carry by hand. He may bring nearly two loads more than the yard keeps.
+  temporary porters and builders carry by hand. He may bring nearly three loads more than the yard keeps. Stone slows
+  him to 85% in the cart, and to 65% in the arms (`goods.lua`).
   Stub tests only: not yet seen in the engine.
 - Buildings bring no folk with them (the old `recruits` hack is gone). Newcomers arrive
   homeless and jobless at the map edge, drawn by free beds and open jobs, and move into free
