@@ -353,10 +353,13 @@ and paste the chat/infolog lines back:
 - [ ] A building site whose ground plate shows when `/save` is used, removed after the load: the plate goes too. It stayed behind (FLOZi, 1 Jan: the save
       brings back Lua's decals, which nobody knows any more). `gfx_stray_decals.lua` now clears them all before any gadget makes its own, and logs
       `[decals] N old ground decals from the save cleared`. Stub-tested only. Fields, yard and roads should look as they did
-- [ ] Bakehouse seen with 0 of 3 workers at priority 3, 4/30 through its second batch (FLOZi, 1 Jan): CAUSE NOT KNOWN YET. In the stub, a building raised just one
-      step above the rest (the yard, say, which has room for ten) draws every idle worker from the bakehouse, mill and field, and putting it back does not return them: equals
-      do not draw from each other. Switching the bakehouse off and on does it too, as the field comes before it in the order of hiring. The log now says who left where, and why
-      (`... left bakehouse 22 (priority 3), which has 2 of 3 now: taken on by ...`), and `ind_dump` gives the frame, the jobless, and each building's priority
+- [ ] Raise the yard's priority to 4 in a new town: the bakehouse, mill and field go down to one worker each, and no further, and bread is still made.
+      (FLOZi saw the bakehouse at 0 of 3, 1 Jan, having "almost certainly" raised the yard: with room for ten, it drew everyone idle from the rest, and equals do not
+      draw from each other, so nobody came back. DECIDED by FLOZi: a higher priority may not empty another building; it keeps its last worker unless it is switched off.
+      `Donor` in `settlement.lua`, so Fill now keeps to it too. Stub-tested.) The log says who left where, and why (`... left bakehouse 22 (priority 3), which has 2 of 3
+      now: taken on by ...`), and `ind_dump` gives the frame, the jobless, and each building's priority
+      One baker alone makes 4 or 5 loaves a meal by the sum in Phase 6, and 12 folk want 12: raising the yard for long still means hunger, more slowly
+      STILL SO: a building switched off and on again at the same priority as the field waits for its workers, as the field is hired for first
 
 Player road tool (1 Jan 2027; `cmd_roads.lua`, `gui_roads.lua`, `gfx_roads.lua`, `roadtiers.lua`, `roadgeom.lua`; stub-tested only, nothing seen in the engine). From a FRESH start (a reload after an engine quick-save
 invalidates road speeds until the heal runs). The infolog should list `Loaded SYNCED gadget:` lines for "Road tool (synced half)" and `Loaded UNSYNCED gadget:` for "Road tool (unsynced half)" and "Roads: ground texture",

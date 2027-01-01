@@ -246,6 +246,48 @@ test("rebalancing never takes the housekeeper or porter, nor from a building of 
 	truthy(higher.workerCount >= had, "an equal priority is not taken from")
 end)
 
+test("raising the yard slows the bread chain, but leaves everywhere its last worker", function()
+	local w = H.New({ start = "town", residents = 4, fuel = true, asInGame = true }); w.Start()
+	local State = w.G.GG.State
+	local yard = ofType(State, "yard")[1]
+	local bakehouse
+	State.ForEach(function(o) if o.defName == "bakehouse" then bakehouse = o end end)
+	eq(bakehouse.workerCount, 3)
+	local baked, Receive = 0, bakehouse.ReceiveResource
+	bakehouse.ReceiveResource = function(self, goods, amount, ...)
+		if goods == "bread" then baked = baked + amount end
+		return Receive(self, goods, amount, ...)
+	end
+	local before = yard.workerCount
+	send(w, "indprio " .. yard.unitID .. " up")
+	for _ = 1, 40 do
+		w.Step(50)
+		for _, o in ipairs(ofType(State, "producer")) do truthy(o.workerCount >= 1, o.defName .. " was emptied") end
+		truthy(ofType(State, "postfield")[1].workerCount >= 1, "the field was emptied")
+	end
+	eq(bakehouse.workerCount, 1, "the rest went"); truthy(yard.workerCount > before, "to the yard")
+	baked = 0
+	-- (there is no woodman in the starting town, and little flour: this is only about the baker)
+	bakehouse.resources.firewood, bakehouse.resources.flour = bakehouse:Capacity("firewood"), bakehouse:Capacity("flour")
+	w.Step(1000)
+	truthy(baked > 0, "and one baker alone still bakes")
+	-- nor does Fill now take the last
+	State.ForEach(function(o) if o.type == "worker" and not o.workplaceOid then o.taskOid = 999999 end end) -- (no one is free)
+	local count = bakehouse.workerCount
+	for _ = 1, 10 do send(w, "indprio " .. yard.unitID .. " fill") end
+	eq(bakehouse.workerCount, count, "not by Fill now either")
+end)
+
+test("switching a building off still lets its last worker go", function()
+	local w, State = town(nil, true)
+	w.Step(30)
+	local mill = ofType(State, "producer")[1]
+	State.ForEach(function(o) if o.type == "worker" then o.taskOid = nil end end)
+	for _ = 1, 3 do send(w, "indprio " .. mill.unitID .. " down") end
+	w.Step(200)
+	eq(mill.workerCount, 0)
+end)
+
 test("the census's jobless are the folk Fill now can take; errands and the homeless are told apart", function()
 	local w, State = town(true)
 	busy(State)

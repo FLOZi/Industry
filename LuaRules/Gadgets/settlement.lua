@@ -308,7 +308,8 @@ end
 -- would take everyone before the rest had a hand), then in the order they were made. Priority 0
 -- is "no workers": no new ones, it is not a job on offer (so it draws no newcomers), and the idle
 -- ones it has are let go. A building with places empty that matters more than another draws that
--- one's idle workers, two at a time each sweep (Employ), so the workforce follows the priorities.
+-- one's idle workers, two at a time each sweep (Employ), so the workforce follows the priorities. The
+-- last worker of a building is never drawn away.
 -- "Fill now" takes someone for a place at once: a jobless person if there is one, else an idle
 -- worker from a building of lower priority.
 
@@ -367,11 +368,12 @@ local function Release(building)
 end
 
 -- An idle worker from a building that matters less than `building` (strictly lower priority),
--- the nearest to it, or nil. Not one in the middle of a job, nor the porter.
+-- the nearest to it, or nil. Not one in the middle of a job, nor the porter, nor the last that a building
+-- has: it may be slowed down for another's sake, but not stopped (only priority 0 does that).
 local function Donor(building)
 	local best, bestD
 	for _, other in ipairs(Workplaces()) do
-		if other ~= building and other.priority < building.priority then
+		if other ~= building and other.priority < building.priority and other.workerCount > 1 then
 			for oid in pairs(other.idleWorkers) do
 				local w = State.Get(oid)
 				if w and w.unitID and not w.taskOid and oid ~= other.porterOid then
@@ -462,7 +464,7 @@ local function FillNow(building)
 		if errands > 0 then
 			return false, ("the %d jobless %s out on an errand just now; try again in a moment"):format(errands, errands == 1 and "is" or "are")
 		end
-		return false, "no one is free to take on (no one is jobless, and no idle worker is at a building that matters less)"
+		return false, "no one is free to take on (no one is jobless, and no building that matters less has an idle worker to spare)"
 	end
 	TakeFrom(donor, building)
 	return true
