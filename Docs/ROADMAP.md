@@ -18,7 +18,7 @@ map picked from outside the repo.
 ## Threads (31 Dec 2026)
 
 Several Claude threads work in this repo at once. Add only your own files' hunks to a commit.
-- Roads: `roadgrades.lua`, `roadpaint.lua`, `world_roads.lua`, `spike_roads.lua`, road width and the shoulder, Phase 8.
+- Roads: `roadgrades.lua`, `roadpaint.lua`, `world_roads.lua`, `spike_roads.lua`, road width and the shoulder, Phase 8, and the player's road tool (`roadtiers.lua`, `roadgeom.lua`, `cmd_roads.lua`, `gui_roads.lua`, `gfx_roads.lua`).
 - Fields: `production_fields.lua`, `Units/Fields.lua`, `gui_fields.lua`, `fieldplan.lua`, milestones, `api_building_mask.lua`, clay pits and the brickworks.
 - Art: models, yardmaps, textures, `Docs/ART.md`. A jam caused by a building's yardmap is theirs.
 - Bugfix: jams that are not yardmap or road, the start layout and allocation, delivery goals, and the engine-side state lost when an engine save is loaded (Phase 5's survey). Brief: `Docs/BUGFIX_THREAD.md`.
@@ -342,6 +342,33 @@ and paste the chat/infolog lines back:
       CAUSE (hypothesis from the log: no `Loaded SYNCED gadget` and no `[industry] roads:` lines after the reload): terrain speeds and the typemap are engine state, back at the map's after the restart, while the synced Lua state (and the folk's x2.5 unit definition) came back without `Initialize`.
       FIX BUILT 31 Dec (stub tests only): `world_roads.lua` checks on the first frame and every 30 frames; if type 0 reads as the map's value it logs `[industry] roads: WARNING terrain speeds were lost (engine save loaded?): normalising again` (rate-limited, max 5 heals), normalises as at start and repaints the roads it holds (`healed: N road(s) ...`); lost grades or typemap alone are put back too.
       TO CONFIRM: quick-save, reload: the WARNING appears ONCE (in the first second), then `healed: ...` with the number of roads (0 held = the Lua heap did not keep the road list: then say so), and `ind_road_detour` control takes ~1045 frames again, with road ~1.5x quicker. Whether gadget:Save/Load run is separate: their Spring.Echo may simply not show (see above).
+
+Player road tool (1 Jan 2027; `cmd_roads.lua`, `gui_roads.lua`, `gfx_roads.lua`, `roadtiers.lua`, `roadgeom.lua`; stub-tested only, nothing seen in the engine). From a FRESH start (a reload after an engine quick-save
+invalidates road speeds until the heal runs). The infolog should list `Loaded SYNCED gadget:` lines for "Road tool (synced half)" and `Loaded UNSYNCED gadget:` for "Road tool (unsynced half)" and "Roads: ground texture",
+`[industry] roads: normalised:` with no WARNING, and no `[industry] road tool: cannot draw the preview`. Coordinates are those of the map; click open, level ground near the town.
+- [ ] `/cheat`, `/luarules ind_road_detour`: the control is still about 1045 frames bare (the road tool must not change speeds).
+- [ ] `/luarules ind_road_tool footpath`: a line "[industry] road tool: Footpath: click to add a point (0 so far) | ..." in the console, a hint line at the bottom of the screen. Left click three points about 150 elmos apart
+      in a bend. The preview is a GREEN band, 2 squares (32 elmos) wide, curving smoothly through the points and the cursor; no verge. Backspace takes the last point back; Enter: infolog
+      `[industry] road: laid #1 footpath, 3 control points, L elmos long, S squares painted`. The ground now shows a dirt band of the same width and curve (placeholder scrub art), and it stays when the tool is still on.
+      Does it look like the preview (width, ends)? The drawn ends reach half a width past the last point, as the painter's do.
+- [ ] `/luarules ind_road_tool road`: the preview is 96 wide (6 squares) with a lighter verge strip 16 each side; right-click lays it (`laid #2 road ...`). The ground shows a paler core over a greener verge.
+      Curve through 4 or more points: smooth, no kinks, no gaps between pieces; a very tight bend is RED at once ("too tight for a road").
+- [ ] Refusals, each: the preview goes red, the reason is by the cursor, Enter logs `[industry] road: refused: <reason>` and prints it in the console, and NOTHING is painted: (a) through the mill or the yard ("N squares under a building or site (...)");
+      (b) through the starting field or a clay pit or a coppice marker's area ("... of a field, clay pit or marked-out ground"); (c) up a steep hillside ("too steep for folk (over 17 degrees)"): does the engine's own slope agree with
+      the centre-of-square test (a road that is allowed and then folk will not climb it, or the reverse)?; (d) into water ("of water"); (e) off the edge of the map.
+      Trees: a road through them is NOT refused; the log says `#N has T blocking features (trees) inside its band: not refused`. Do folk walk round the trees on it, and does a tree stand in the drawn road? (HYPOTHESIS: the pathfinder treats
+      blocking features as blocked squares and goes round.)
+- [ ] Speed: a folk walk along the laid road is quicker than beside it (the spike's numbers: road 1.8 to 2.5 x): `ind_road_detour` style, or just watch.
+- [ ] `/luarules ind_road_tool remove`: pointing at a road turns it ORANGE (the whole road), a click removes all of it: infolog `[industry] road: removed #N road, K control points, S squares let go`, the decals are gone, a click on bare
+      ground says `refused: no road there`. `/luarules ind_road_list` lists what is left.
+- [ ] A junction: lay a footpath across a road, then remove the road: the footpath stays whole, and the squares where they crossed are footpath again. Lay the footpath FIRST and then the road: the road's core is 201 at the crossing
+      (the painter's faster-core rule; `ind_road_probe` reads a square's type).
+- [ ] `/luarules ind_save t`, remove the roads, `/luarules ind_load t`: both roads are back, painted and drawn (`[industry] road:` lines are not repeated; the drawing comes back by RoadsAfresh).
+- [ ] Engine save and reload with roads: `/save roads` (or the panel's Save), quit, start the engine on `Saves/roads.ssf`. Infolog of the NEW session: `[industry] roads: WARNING terrain speeds were lost` then `healed: 2 road(s) and N painted squares`.
+      Are the roads DRAWN again (gfx_roads asks `roadsplease` at its first frame)? `/luarules ind_road_list` still lists them? If the drawing is missing but the list is there, the decals are the part that is lost. The seventh decal
+      texture (`maindecal_7`, scrub.png listed a second time in `GameData/Resources.lua`): if the log says `maindecal_7 is not in the decal atlas ... drawing with maindecal_2`, the engine does not take one file twice.
+      Then `ind_road_detour` control about 1045 frames (436 = the heal did not run).
+- [ ] The save panel's `.isave` save and load (same session, no restart) keeps the roads.
 
 Confirmed on 30 Dec 2026: a save made partway through felling and one made with goods in hand (quick and
 engine), a post that two fields share going from both, no building on a field after a load, the
@@ -738,10 +765,20 @@ art thread's.
 - DECISION (FLOZi, 31 Dec 2026, from the crown runs): a true road is 96 elmos wide (6 squares: a 4-square core and a verge of one square each side, 1.8x on the
   verge), wide enough for a horse and cart, or two folk abreast each way. A footpath is 32 (one-way, partial speed-up), tracks 48 or more without a crown (a crown does nothing for them).
   The verge must be drawn as a worn edge (the design rule: no speed-up that is not shown).
-- IDEA (FLOZi, 31 Dec 2026), NOT DESIGNED: the player lays roads and footpaths with their own tool, with no builders and no yard. Questions to settle first: does it cost goods, or only
-  money later (Phase 9); is laying instant or drawn out; can a road be removed or upgraded (footpath to road); how does a line become a polyline (click points, drag, snapping to
-  buildings' doors); what a road does to a building or field in its way (refuse, or the site rule above); the preview (the painted band, with the verge shown, before it is laid).
-  The painter (`roadpaint.lua` `AddRoad` and `RemoveRoad`) and the save format already do the storage; the tool would be a command in `0_api_commands.lua` style with an unsynced preview.
+- THE PLAYER'S ROAD TOOL (FLOZi's decisions, 31 Dec 2026; BUILT 1 Jan 2027, stub-tested only: nothing here has been seen in the engine). No builders, no yard, no goods; laid and removed at once.
+  `/luarules ind_road_tool footpath|road|remove|off` (no cheat), `ind_road_list`. Left click adds a control point, Backspace takes one back, Enter or right-click lays (2 points or more), Escape throws the line
+  away; remove mode: click a road, all of it goes. The curve is a centripetal Catmull-Rom spline through the points, sampled every 8 elmos or less (`roadgeom.lua`); the painter gets those samples, the preview
+  and `gfx_roads.lua` draw the same ones, so painted = drawn. The ONE table of tiers is `roadtiers.lua` (footpath 32, grade 200, no verge; road 96 = 4-square core of 201 + 16 verge of 202 each side; an unread `cost`;
+  a third tier is one line). The road record is the tier and the control points (whole elmos) as the painter's note; a save holds only those and the load makes the road again with the same id.
+  Synced half `cmd_roads.lua` (`GG.Roads.Lay/RemoveId/RemoveAt/List/Test/Afresh`; messages `indroad lay|check|remove|list|tool`), unsynced `gui_roads.lua` (tool, preview) and `gfx_roads.lua` (decals, placeholder art: the fields' scrub picture).
+  Limits I chose (to confirm): 2 to 24 points, 16 elmos between points, 1600 elmos long, 256 roads, a bend no tighter than radius 24 (footpath) or 56 (road), so the drawn band cannot fold.
+  Refused (red preview, reason in the console and the log): a band square under a building or site footprint, on what the building mask bars (a field, clay pit, coppice, reserved part square), over 17 degrees, under water,
+  what `TestMoveOrder` refuses folk, or off the map. Trees are counted and reported, not refused. Where roads cross, the faster core wins whichever was laid first (painter change), so a footpath never slows a road's core
+  (it does turn the road's verge squares under it into track: a core beats a shoulder); taking one road away gives its squares back to what is left under them, exactly.
+  NOT DONE: costs (Phase 9), canals and rail, a part that must not be near a road, a menu entry (the RmlUi build menu only shows for a selected builder and its tiles are unit defs with pictures; `indroad tool <mode>` is the relay a button needs).
+  Roads do NOT block building: they do not claim `GG.BuildingMask`. Possible (one `Claim("road N", squares, { bars = { "normal" } })` per road, released on removal), but (a) it would refuse fence posts and gates on a road, and a road over a
+  road (the check reads the mask), so the tool would have to know its own squares; (b) the engine may lose the masks on an engine load (SURVEY item 1, unconfirmed), and re-claiming does not set a square whose Lua mask is unchanged,
+  so it needs the mask module's Reapply first. Left for FLOZi to decide.
 - Then canals and boats, then rail.
 - New unitdefs and models: road pieces, canal segments, a lock, bridges, track pieces
   (straight, curve, points), a locomotive and wagons, and a wharf or station. Boats and the

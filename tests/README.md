@@ -35,6 +35,7 @@ Plain Lua, no dependencies. Run from the repository root with any Lua 5.1+ inter
     texlua tests/test_milestones.lua   # mile markers and the names of towns
     texlua tests/test_fieldshape.lua # field outlines and furrows
     texlua tests/test_roadpaint.lua  # the road speed spike: typemap painting, restore, save
+    texlua tests/test_roadtool.lua   # the player's road tool: tiers, the curve, the synced gadget's refusals and save, the tool and the drawing
 
 `harness.lua` is a stub of the engine, just enough to load the real gadgets and run them
 for thousands of frames: unit IDs are handed out and reused after death, callins fire in
