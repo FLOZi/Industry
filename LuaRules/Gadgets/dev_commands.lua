@@ -190,7 +190,38 @@ commands.workers = function(playerID, words)
 	Reply(playerID, made .. " worker(s) created" .. (home and (", assigned to object " .. home.oid) or ", not all assigned"))
 end
 
-commands.dump = function(playerID)
+-- ind_dump                now
+-- ind_dump 120 240 6m     in so many seconds (or minutes) of game time from now: as many as you like, commas or not. 0: now
+-- ind_dump stop           forgets those still to come
+local toCome = {} -- { frame, playerID }, the soonest first
+local Dump
+local GAME_FPS = 30
+commands.dump = function(playerID, words)
+	if #words == 0 then return Dump(playerID) end
+	if words[1] == "stop" then
+		Reply(playerID, #toCome .. " dump(s) to come forgotten")
+		toCome = {}
+		return
+	end
+	local frames = {}
+	for word in table.concat(words, " "):gmatch("[^%s,]+") do
+		local n, unit = word:match("^(%d+%.?%d*)([sm]?)$")
+		if not n then return Reply(playerID, "usage: ind_dump [seconds, or minutes as 2m] ..., or ind_dump stop; not '" .. word .. "'") end
+		frames[#frames + 1] = Spring.GetGameFrame() + math.floor(tonumber(n) * (unit == "m" and 60 or 1) * GAME_FPS)
+	end
+	table.sort(frames)
+	for _, frame in ipairs(frames) do toCome[#toCome + 1] = { frame = frame, playerID = playerID } end
+	table.sort(toCome, function(a, b) return a.frame < b.frame end)
+	Reply(playerID, "dumps to come at frames " .. table.concat(frames, ", "))
+end
+
+function gadget:GameFrame(frame)
+	while toCome[1] and frame >= toCome[1].frame do
+		Dump(table.remove(toCome, 1).playerID)
+	end
+end
+
+Dump = function(playerID)
 	local counts, total = {}, 0
 	State.ForEach(function(obj)
 		counts[obj.type] = (counts[obj.type] or 0) + 1
