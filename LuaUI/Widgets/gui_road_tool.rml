@@ -1,0 +1,39 @@
+<rml>
+<head>
+	<title>Industry road tool</title>
+	<style>
+		body {
+			width: 100%;
+			height: 100%;
+			pointer-events: none;
+			font-family: FreeSans;
+			font-size: 14dp;
+			color: #e8e4d8;
+		}
+		div { display: block; } /* no default stylesheet: a div is not a block unless we say so */
+		#roads {
+			pointer-events: auto;
+			position: absolute;
+			right: 12dp;
+			bottom: 12dp;
+			width: 150dp;
+			padding: 6dp 10dp;
+			background-color: #2a2622e0;
+			border: 1dp #7a6f5a;
+		}
+		#roadtitle { font-size: 12dp; color: #b8b09a; margin-bottom: 4dp; }
+		.mode { cursor: pointer; padding: 2dp 6dp; margin-bottom: 3dp; background-color: #1a1714; border: 1dp #5a5040; }
+		.mode:hover { color: #f2d98a; }
+		.mode.active { color: #f2d98a; background-color: #3a342c; border-color: #f2d98a; }
+	</style>
+</head>
+<body data-model="industry_roads">
+	<div id="roads">
+		<div id="roadtitle">Roads (width in elmos)</div>
+		<div id="footpath" class="mode" data-class-active="footpathOn" onclick="widget:SetMode('footpath')">{{footpathLabel}}</div>
+		<div id="road" class="mode" data-class-active="roadOn" onclick="widget:SetMode('road')">{{roadLabel}}</div>
+		<div id="remove" class="mode" data-class-active="removeOn" onclick="widget:SetMode('remove')">{{removeLabel}}</div>
+		<div id="off" class="mode" data-class-active="offOn" onclick="widget:SetMode('off')">{{offLabel}}</div>
+	</div>
+</body>
+</rml>

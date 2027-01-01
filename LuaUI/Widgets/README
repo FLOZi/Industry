@@ -11,6 +11,7 @@ Panels
 * gui_town_name      the town's name left of the goods bar, and the prompt to name it in a new game
 * gui_site_parts     placing the parts of a composite site: preview, range ring, the reason for a refusal
 * gui_save_load       name field, Save and Load (in-game and engine saves)
+* gui_road_tool      Footpath, Road, Remove and Off buttons for the road tool (bottom right; not in the build menu)
 * gui_hide_engine_ui  hides the engine's resource bars and tooltip
 
 Others

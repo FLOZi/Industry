@@ -928,6 +928,30 @@ test("the road panel is told the mode after every command and button, and a word
 	truthy(u.Click(500, 500), "the tool is on all the same")
 end)
 
+test("the whole way round: a panel button, the synced relay, the tool, and back to the panel's highlight", function()
+	local w = World()
+	local u = Tool(w)
+	-- the real widget, its messages going to the synced gadget, and the gadget's report coming to it
+	local shown = {}
+	local ctx = { OpenDataModel = function(_, _, t) shown = t; return t end, LoadDocument = function() return { Show = function() end, Close = function() end } end }
+	local env = setmetatable({ widget = {}, RmlUi = { LoadFontFace = function() end, GetContext = function() return ctx end },
+		widgetHandler = { RegisterGlobal = function(_, name, fn) u.ui[name] = fn end },
+		VFS = { ZIP = 1, Include = function(path) return dofile(path) end },
+		Spring = { Echo = function() end, GetViewGeometry = function() return 1680, 978 end,
+			SendLuaRulesMsg = function(m) w.callAll("RecvLuaMsg", m, 0); u.Pump() end } }, { __index = _G })
+	local chunk
+	if setfenv then chunk = setfenv(assert(loadfile("LuaUI/Widgets/gui_road_tool.lua")), env) else chunk = assert(loadfile("LuaUI/Widgets/gui_road_tool.lua", "t", env)) end
+	chunk(); env.widget:Initialize()
+	env.widget:SetMode("road")
+	eq(shown.roadOn, true); eq(shown.offOn, false)
+	truthy(u.Click(500, 500), "the tool is on: it takes the map click")
+	env.widget:SetMode("remove"); eq(shown.removeOn, true); eq(shown.roadOn, false)
+	env.widget:SetMode("remove"); eq(shown.removeOn, false, "clicked again: off"); eq(shown.offOn, true)
+	eq(u.Click(500, 500), false, "off: the map click is not the tool's")
+	u.Say("footpath"); eq(shown.footpathOn, true, "the console command is heard too")
+	u.Say("off"); eq(shown.footpathOn, false)
+end)
+
 test("the tool uses only what gl gives it, and says once if drawing fails", function()
 	local w = World()
 	local u = Tool(w)
