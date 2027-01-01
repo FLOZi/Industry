@@ -117,6 +117,11 @@ local function NewDigger(typeName, kind)
 end
 Digger.nextHole = 1
 
+-- Roads (cmd_roads.lua) claim their squares on the building mask as "road <id>": holes are kept off them, as off buildings
+local function RoadAt(sx, sz)
+	return GG.BuildingMask.BarredBy(sx, sz, "road ")
+end
+
 -- What is in the way of digging
 local function Things(outline)
 	local xMin, xMax, zMin, zMax = math.huge, -math.huge, math.huge, -math.huge
@@ -136,6 +141,14 @@ local function Things(outline)
 			things[#things + 1] = { x = obj.xyz[1], z = obj.xyz[3], half = math.max(half[1], half[2]) }
 		end
 	end)
+	-- each square of a road that a hole could reach (it is at most MAX_RADIUS, and keeps its distance from a thing)
+	local size = GG.BuildingMask.SQUARE
+	local reach = ClayPit.MAX_RADIUS + 16
+	for sx = math.floor((xMin - reach) / size), math.floor((xMax + reach) / size) do
+		for sz = math.floor((zMin - reach) / size), math.floor((zMax + reach) / size) do
+			if RoadAt(sx, sz) then things[#things + 1] = { x = (sx + 0.5) * size, z = (sz + 0.5) * size, half = size / 2 } end
+		end
+	end
 	return things
 end
 
@@ -627,8 +640,38 @@ local function ClaimGround()
 	end
 end
 
+-- Is any part of the hole, or its bank, on a square with a road? Those that are only a place for one (nothing dug yet) are chosen
+-- again when that is so: a road may be laid through a pit zone, but no hole is dug onto it
+local function OnRoad(hole)
+	local outer, size = ClayPit.Outer(hole), GG.BuildingMask.SQUARE
+	for sx = math.floor((outer.x - outer.radius) / size), math.floor((outer.x + outer.radius) / size) do
+		for sz = math.floor((outer.z - outer.radius) / size), math.floor((outer.z + outer.radius) / size) do
+			local dx = math.max(math.abs(outer.x - (sx + 0.5) * size) - size / 2, 0)
+			local dz = math.max(math.abs(outer.z - (sz + 0.5) * size) - size / 2, 0)
+			if dx * dx + dz * dz < outer.radius ^ 2 and RoadAt(sx, sz) then return true end
+		end
+	end
+	return false
+end
+
+local function KeepHolesOffRoads()
+	local again = {}
+	State.ForEach(function(obj)
+		if obj.digs and obj.formed then
+			for _, hole in ipairs(obj.holes) do
+				if hole.dug == 0 and OnRoad(hole) then again[#again + 1] = obj; break end
+			end
+		end
+	end)
+	for _, obj in ipairs(again) do
+		Spring.Echo("[bricks] " .. obj.type .. " " .. obj.oid .. ": a road crosses a place for a hole: the holes are chosen again")
+		obj:Form()
+	end
+end
+
 local function Sweep()
 	local there = {}
+	KeepHolesOffRoads()
 	EachHole(function(hole) if hole.dug > 0 then there[hole] = true end end)
 	local gone = {}
 	for hole in pairs(shaped) do if not there[hole] then gone[#gone + 1] = hole end end

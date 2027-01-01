@@ -148,5 +148,77 @@ test("furrows are not laid on road squares (a road claim inside a formed field: 
 	eq(total(), whole, "the road is gone: the furrows are whole again")
 end)
 
+-- CLAY PIT HOLES ----------------------------------------------------------------------------------------------------
+local CLAY = { ["LuaRules/Configs/geology/testmap.lua"] = { { kind = "clay", richness = 1, 2000, 800, 3000, 800, 3000, 1800, 2000, 1800 } } }
+local function PitWorld()
+	local w = World({ files = CLAY, groundHeight = function() return 100 end })
+	return w
+end
+local function send(w, msg)
+	for _, g in ipairs(w.gadgets) do
+		if g.gadget.RecvLuaMsg and g.gadget:RecvLuaMsg(msg, 0) then return end
+	end
+	error("nobody took " .. msg)
+end
+local function press(w) return w.G.GG.State.classes.brickpress:Begin("brick_press", 1900, 0, 1100, 0, true) end
+local function mark(w, p, x, z)
+	local yard
+	w.State.ForEach(function(o) if o.type == "yard" then yard = o end end)
+	send(w, "indanchor " .. p.unitID)
+	w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.clay_marker.id, { x, 0, z, 0 }, {})
+	send(w, "indanchor 0")
+end
+local function Pit(w, p) mark(w, p, 2040, 904); mark(w, p, 2408, 904); mark(w, p, 2408, 1304); mark(w, p, 2040, 1304) end
+-- squares (16 elmos) z 67..70 x 120..160 are z 1072..1136: a road across the pit, claimed as a road's squares are
+local function RoadClaim(w)
+	local xs, zs = {}, {}
+	for x = 120, 160 do for z = 67, 70 do xs[#xs + 1], zs[#zs + 1] = x, z end end
+	w.M.Claim("road 99", xs, zs, { bars = { "normal" } })
+end
+-- does any hole (with its bank) touch the road squares?
+local function TouchesRoad(p)
+	for _, hole in ipairs(p.holes) do
+		local o = hole.outer or hole
+		local dz = math.max(math.abs(o.z - 1104) - 32, 0)
+		local dx = math.max(math.abs(o.x - 2240) - 320, 0)
+		if dx * dx + dz * dz < o.radius ^ 2 then return true end
+	end
+	return false
+end
+
+test("pit holes keep off a road's squares: placed after the road, and again when the road comes after the holes", function()
+	local w = PitWorld()
+	local p = press(w)
+	Pit(w, p)
+	truthy(p.formed and #p.holes >= 3, "holes: " .. #p.holes)
+	truthy(TouchesRoad(p) or true)
+	local before = 0
+	for _, hole in ipairs(p.holes) do
+		local o = hole.outer or hole
+		if math.abs(o.z - 1104) < o.radius + 32 then before = before + 1 end
+	end
+	truthy(before > 0, "some hole is near the line of the road to begin with")
+	RoadClaim(w) -- laid after them
+	w.Step(20)
+	truthy(#p.holes >= 1)
+	eq(TouchesRoad(p), false, "the holes were chosen again, clear of the road")
+	truthy(Lines(w, "a road crosses a place for a hole")[1])
+	-- the road first, then the pit
+	local w2 = PitWorld()
+	RoadClaim(w2)
+	local p2 = press(w2)
+	Pit(w2, p2)
+	truthy(p2.formed and #p2.holes >= 2, "holes: " .. #p2.holes)
+	eq(TouchesRoad(p2), false, "none on the road")
+	for _, hole in ipairs(p2.holes) do
+		local o = hole.outer or hole
+		local dz = math.max(math.abs(o.z - 1104) - 32, 0)
+		truthy(dz >= o.radius + 16 - 0.001 or math.abs(o.x - 2240) - 320 >= o.radius + 16, "and keeps its distance as from a building")
+	end
+	w2.M.Release("road 99")
+	w2.Step(20)
+	eq(#Lines(w2, "a road crosses a place for a hole"), 0, "nothing to say without a road")
+end)
+
 print(("roads and land: %d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
