@@ -14,8 +14,8 @@
 		#goods {
 			pointer-events: auto;
 			position: absolute;
-			left: 50%;
-			margin-left: -180dp;
+			right: 50%;
+			margin-right: 121dp; /* left of the town's name, which is in the middle (gui_town_name.rml) */
 			top: 12dp;
 			width: 360dp;
 			padding: 6dp 10dp;

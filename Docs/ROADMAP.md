@@ -207,11 +207,12 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
-- [ ] A new game starts with 100 stone, 100 timber and no bricks; the goods bar shows all three on one line; the yard has no piles of stone yet
-- [ ] The quarry: placing it shows the stone south-west of Moro River's town; marked out and dug as a clay pit is, with a picture of
+- [ ] The top of the screen: goods, then the town's name in the middle, then the census, then the save panel, none over another
+- [x] A new game starts with 100 stone, 100 timber and no bricks; the goods bar shows all three on one line; the yard has no piles of stone yet
+- [x] The quarry: placing it shows the stone south-west of Moro River's town; marked out and dug as a clay pit is, with a picture of
       ledges; the stone goes to the yard, a block at a time, by folk who walk slowly with it
-- [ ] Cottages, weavers' cottages, bakehouse, windmill and saw pit are built of stone; terrace and kiln of brick. No warehouse in the menu
-- [ ] Bricks are moved four at a time (formed ones two), and sites are still finished to the last brick
+- [x] Cottages, weavers' cottages, bakehouse, windmill and saw pit are built of stone; terrace and kiln of brick. No warehouse in the menu
+- [x] Bricks are moved four at a time (formed ones two), and sites are still finished to the last brick
 - [x] Clay pits (a new one: holes there already keep their shape): brown, darker at the bottom, with a bank of spoil along the downhill
       side; the picture sits on the hole and the bank is where the picture has it; mostly deeper than before (`ind_dig 80`)
 - [x] Folk still walk in and out of them on every side, over the bank too

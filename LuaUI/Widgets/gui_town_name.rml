@@ -13,8 +13,8 @@
 		div { display: block; } /* no default stylesheet: a div is not a block unless we say so */
 		#title {
 			position: absolute;
-			right: 50%;
-			margin-right: 140dp; /* the goods panel is 260dp wide and centred: this ends just short of it */
+			left: 50%;
+			margin-left: -111dp; /* in the middle, 222dp wide in all: the goods are to its left and the census to its right, 10dp off */
 			top: 12dp;
 			width: 200dp;
 			padding: 6dp 10dp;

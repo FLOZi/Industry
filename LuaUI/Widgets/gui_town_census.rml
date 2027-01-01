@@ -15,7 +15,7 @@
 			pointer-events: auto;
 			position: absolute;
 			left: 50%;
-			margin-left: 150dp; /* the goods panel is 260dp wide and centred, so this sits beside it */
+			margin-left: 121dp; /* right of the town's name, which is in the middle (gui_town_name.rml) */
 			top: 12dp;
 			right: 240dp; /* no width: it stretches from there towards the save panel (222dp wide, 12dp in), */
 			min-width: 430dp; /* but no narrower than a small town's row */

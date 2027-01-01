@@ -1,7 +1,7 @@
 function widget:GetInfo()
 	return {
 		name    = "Industry town name",
-		desc    = "RmlUi: the town's name beside the goods bar, and a prompt to name it at the start of a new game",
+		desc    = "RmlUi: the town's name between the goods bar and the census, and a prompt to name it at the start of a new game",
 		author  = "Industry",
 		date    = "28 December 2026",
 		license = "GNU GPL, v2 or later",
@@ -11,7 +11,7 @@ function widget:GetInfo()
 end
 
 -- ui_town_name.lua (a gadget) says what the town is called and whether the player has chosen
--- that name yet (SetTownNameUIEvent). The name is always shown, left of the goods panel. In a
+-- that name yet (SetTownNameUIEvent). The name is always shown, in the middle between the goods and the census. In a
 -- new game it has not been chosen, and a box opens with the made-up name filled in, for the
 -- player to keep, change by typing, or replace with another made-up one. Begin sends the name.
 -- Shares the "industry" RmlUi context with the other panels.
