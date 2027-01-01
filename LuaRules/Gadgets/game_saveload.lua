@@ -122,9 +122,6 @@ local function Respawn(obj)
 	if site and obj.buildTime and obj.buildTime > 0 then
 		Spring.SetUnitHealth(unitID, { build = math.max(1 - obj.buildLeft / obj.buildTime, 0) })
 	end
-	if obj.type == "worker" then
-		Spring.SetUnitTooltip(unitID, obj.name)
-	end
 	return true
 end
 
@@ -143,6 +140,8 @@ function SaveLoad.Resend()
 				SendToUnsynced("SetUnitResourceEvent", obj.unitID, name, obj.resources[name])
 			end
 			obj:SendInfo()
+			-- the engine's own save leaves tooltips out, and a person's name is read from theirs
+			if obj.Tooltip then Spring.SetUnitTooltip(obj.unitID, obj:Tooltip()) end
 			if obj.ShowLoad then obj:ShowLoad() end -- what folk are seen to carry: gfx_carried.lua
 			obj:ShowSite(true) -- the outlines and ground plates of building sites: gfx_sites.lua
 		end

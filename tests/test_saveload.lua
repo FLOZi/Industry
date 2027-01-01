@@ -432,6 +432,24 @@ test("the widget can ask for everything again: 'indresync' sends each unit's goo
 	truthy(workers > 0, "and the info of the units that have some")
 end)
 
+test("'indresync' gives folk their names back: the engine's own save leaves tooltips out", function()
+	local w, State = started({ start = "town", residents = 4 })
+	for _, unit in pairs(w.units) do unit.tooltip = "" end -- as they are after the engine's load
+	truthy(send(w, "indresync"))
+	local folk, markers = 0, 0
+	State.ForEach(function(o)
+		if o.type == "worker" then
+			folk = folk + 1
+			truthy(o.name and o.name ~= "", "has a name")
+			eq(w.units[o.unitID].tooltip, o.name)
+		elseif o.type == "milestone" then
+			markers = markers + 1
+			eq(w.units[o.unitID].tooltip, "Mile marker: " .. o.place)
+		end
+	end)
+	truthy(folk > 0, "there are folk")
+end)
+
 test("a finished building the engine hands back as a site is completed on load", function()
 	local w, State, yard = started({ start = "town", residents = 4 })
 	w.Step(40)

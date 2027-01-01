@@ -110,6 +110,11 @@ Milestone.InfoLines = function(self)
 	return lines
 end
 
+-- (set again after a load: SaveLoad.Resend in game_saveload.lua)
+Milestone.Tooltip = function(self)
+	return "Mile marker: " .. self.place
+end
+
 Milestone.Show = function(self)
 	local text = { self.place }
 	for _, side in ipairs({ self.left, self.right }) do
@@ -119,7 +124,7 @@ Milestone.Show = function(self)
 		end
 	end
 	Spring.SetUnitRulesParam(self.unitID, PARAM, table.concat(text, "|"), { public = true })
-	Spring.SetUnitTooltip(self.unitID, "Mile marker: " .. self.place)
+	Spring.SetUnitTooltip(self.unitID, self:Tooltip())
 	local env = Spring.UnitScript.GetScriptEnv(self.unitID)
 	if env and env.HidePlaceholders then
 		Spring.UnitScript.CallAsUnit(self.unitID, env.HidePlaceholders)

@@ -320,7 +320,7 @@ Worker.Begin = function(cls, x, y, z)
 	worker:SetStores()
 	local names = table.unserialize(cp.names)
 	worker:SetName(names[1][math.random(1, #names[1])] .. " " .. names[2][math.random(1, #names[2])])
-	Spring.SetUnitTooltip(worker.unitID, worker.name)
+	Spring.SetUnitTooltip(worker.unitID, worker:Tooltip())
 	worker.look = GG.Folk.looks.Random(worker.defName)
 	worker:Dress()
 	worker:SendInfo() -- (so even someone with no work and no home says so)
@@ -414,9 +414,12 @@ Worker.Dismissed = function(self)
 	self.workplaceOid = nil
 	self:SendInfo()
 end
+-- The unit's tooltip, which the UI shows as their name. Set again after a load (SaveLoad.Resend in game_saveload.lua)
+Worker.Tooltip = function(self)
+	return self.name
+end
 -- Called when a loaded game has made this worker's unit again
 Worker.OnLoad = function(self)
-	Spring.SetUnitTooltip(self.unitID, self.name)
 	self:SetStores() -- (there may be goods now that there were not when it was saved)
 	self.look = self.look or GG.Folk.looks.Random(self.defName) -- (a save from before folk had looks)
 	self:Dress()
