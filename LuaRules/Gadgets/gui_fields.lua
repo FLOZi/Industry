@@ -110,6 +110,44 @@ local function OnPlanGone(_, oid)
 	Drop(oid)
 end
 
+-- Where the roads are, as map squares (cmd_roads.lua sends each road's, as "z x1 x2 z x1 x2 ...": runs of squares along x), so that a
+-- field that would cover one is shown red. Synced has the last word: see production_fields.lua
+--   RoadBand      id, text     a road's squares (replaces what there was for that id)
+--   RoadBandGone  id
+--   RoadBandsAfresh            forget them all: they are about to be sent again
+local bands = {}      -- bands[id] = list of square keys
+local roadCount = {}  -- roadCount[key] = how many roads are on the square
+local function SquareKey(x, z) return x * 4096 + z end
+
+local function OnBandGone(_, id)
+	for _, key in ipairs(bands[id] or {}) do
+		roadCount[key] = roadCount[key] - 1
+		if roadCount[key] == 0 then roadCount[key] = nil end
+	end
+	bands[id] = nil
+end
+
+local function OnBand(_, id, text)
+	OnBandGone(nil, id)
+	local keys = {}
+	for z, x1, x2 in text:gmatch("(%-?%d+) (%-?%d+) (%-?%d+)") do
+		for x = tonumber(x1), tonumber(x2) do
+			local key = SquareKey(x, tonumber(z))
+			keys[#keys + 1] = key
+			roadCount[key] = (roadCount[key] or 0) + 1
+		end
+	end
+	bands[id] = keys
+end
+
+local function OnBandsAfresh()
+	bands, roadCount = {}, {}
+end
+
+local function RoadAt(sx, sz)
+	return roadCount[SquareKey(sx, sz)] ~= nil
+end
+
 -- The post that is pointed at, if there is one: its unit ID
 local JOIN_REACH = 12 -- elmos: a little more than the square it stands on
 local function PostAt(mx, my)
@@ -158,12 +196,12 @@ local function Aim()
 	if unitID then
 		local x, _, z = Spring.GetUnitPosition(unitID)
 		x, z = Snap(x), Snap(z)
-		return x, z, FieldPlan.Try(plans, x, z, true, Chosen(), kind), unitID
+		return x, z, FieldPlan.Try(plans, x, z, true, Chosen(), kind, RoadAt), unitID
 	else
 		local what, pos = Spring.TraceScreenRay(mx, my, true)
 		if what ~= "ground" then return nil end
 		local x, z = Snap(pos[1]), Snap(pos[3])
-		local result = FieldPlan.Try(plans, x, z, false, Chosen(), kind)
+		local result = FieldPlan.Try(plans, x, z, false, Chosen(), kind, RoadAt)
 		if result.ok and Spring.TestBuildOrder(-cmdID, x, pos[2], z, 0) == 0 then
 			result.ok, result.reason = false, "the ground is blocked"
 		end
@@ -276,9 +314,15 @@ end
 function gadget:Initialize()
 	gadgetHandler:AddSyncAction("FieldPlan", OnPlan)
 	gadgetHandler:AddSyncAction("FieldPlanGone", OnPlanGone)
+	gadgetHandler:AddSyncAction("RoadBand", OnBand)
+	gadgetHandler:AddSyncAction("RoadBandGone", OnBandGone)
+	gadgetHandler:AddSyncAction("RoadBandsAfresh", OnBandsAfresh)
 end
 
 function gadget:Shutdown()
 	gadgetHandler:RemoveSyncAction("FieldPlan")
 	gadgetHandler:RemoveSyncAction("FieldPlanGone")
+	gadgetHandler:RemoveSyncAction("RoadBand")
+	gadgetHandler:RemoveSyncAction("RoadBandGone")
+	gadgetHandler:RemoveSyncAction("RoadBandsAfresh")
 end

@@ -122,6 +122,13 @@ local function Snap(x)
 	return math.floor(x / GRID) * GRID + GRID / 2
 end
 
+-- Roads (cmd_roads.lua) claim their squares on the building mask as "road <id>": fields, and their furrows, are kept off them
+local function RoadAt(sx, sz)
+	return GG.BuildingMask.BarredBy(sx, sz, "road ")
+end
+
+local roadSaid = {} -- roadSaid[oid] = how many posts it had when it was last said that a road stops it. Runtime only
+
 local function Refuse(reason)
 	Spring.Echo("[fields] can't place that post: " .. reason)
 	return nil
@@ -339,6 +346,14 @@ PostField.TryForm = function(self)
 	if #self.posts < 3 or not self:AllBuilt() then return false end
 	local outline, gateAt = FieldPlan.Shape(self:Corners())
 	if not outline then return false end
+	if FieldPlan.CoversRoad(outline, RoadAt) then
+		-- (a road was laid over ground that posts were waiting on: roads may cross unformed fields, whose posts claim nothing)
+		if roadSaid[self.oid] ~= #self.posts then
+			roadSaid[self.oid] = #self.posts
+			Spring.Echo("[fields] field " .. self.oid .. ": not formed, " .. FieldPlan.ON_ROAD)
+		end
+		return false
+	end
 	self.outline = outline
 	-- which way is out through the gate, as an angle from +z towards +x
 	local a, b = outline[gateAt], outline[gateAt + 1]
@@ -402,7 +417,7 @@ end
 -- What would come of a post at x, z: see FieldPlan.Try
 local function Try(x, z, joining)
 	local chosen = Chosen()
-	return FieldPlan.Try(Plans(), x, z, joining, chosen and chosen.oid)
+	return FieldPlan.Try(Plans(), x, z, joining, chosen and chosen.oid, "field", RoadAt)
 end
 
 -- Tells gui_fields.lua about any field whose plan has changed.
@@ -1009,7 +1024,7 @@ FieldPost.SendInfo = function(self)
 end
 
 FieldPost.TryRemove = function(self)
-	local result = FieldPlan.TryRemove(Plans(), self.fieldOids, self.xyz[1], self.xyz[3])
+	local result = FieldPlan.TryRemove(Plans(), self.fieldOids, self.xyz[1], self.xyz[3], RoadAt)
 	return result.ok, result.reason
 end
 

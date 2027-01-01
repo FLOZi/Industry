@@ -282,6 +282,19 @@ do
 	local field = spawn("field_gate", 4800, 3100); step()
 	draw(5200, 3100); check(text and text:find("inside a coppice"), "a post can't go in it")
 end
+-- a field that would cover a road is red, with the reason; it is green again when the road is gone (the road's squares come from cmd_roads.lua)
+do
+	active = POST
+	local road = w.G.GG.Roads and w.G.GG.Roads.Lay("footpath", { { 2000, 2000 }, { 2500, 2000 } })
+	check(road, "a road to keep fields off"); step()
+	local g = spawn("field_gate", 2100, 1800); spawn("field_post", 2420, 1800); step()
+	draw(2420, 2120); check(red() >= 1 and green() == 0 and text and text:find("road"), "a field over the road is red and says so: " .. tostring(text))
+	check(w.G.GG.ObjectFactory.fieldpost:Begin("field_post", 2420, 0, 2120, 0, true) == nil, "and the synced half agrees")
+	draw(2420, 1940); check(green() >= 1 and not text, "a post that leaves the road clear is green")
+	w.G.GG.Roads.RemoveId(road); step()
+	draw(2420, 2120); check(green() >= 1 and not text, "the road is gone: green again: " .. tostring(text))
+	w.G.Spring.DestroyUnit(g.unitID); step()
+end
 env.gadget:Shutdown()
 check(next(actions) == nil, "nothing left after a reload")
 

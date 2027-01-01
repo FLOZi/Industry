@@ -34,7 +34,11 @@ if not gadgetHandler:IsSyncedCode() then return end
 --   GG.BuildingMask.BarredExcept(x, z, prefix)
 --                                   is "normal" barred on the square by a claim whose owner does NOT begin
 --                                   with prefix? (Get cannot say who barred it: the road tool asks
---                                   with "road " to tell a road's claim from a field's)
+--                                   with "road " to tell a road's claim from a field's.) prefix can be a list
+--                                   of them: the owner begins with none of them
+--   GG.BuildingMask.BarredBy(x, z, prefix)
+--                                   the other way round: is "normal" barred there by a claim whose owner
+--                                   begins with prefix? (Fields, furrows, pit holes and trees ask with "road ")
 --
 -- Claims can share squares. A kind is let on a square if any claim gives it and none bars it;
 -- "normal" needs no giving.
@@ -130,6 +134,26 @@ local function Release(owner)
 	claims[owner] = nil
 end
 
+-- Is "normal" barred on a square by a claim of an owner that begins with one of the prefixes (by = true), or with
+-- none of them (by = false)? prefix: a string or a list of them
+local function Barred(x, z, prefix, by)
+	local square = squares[SquareKey(x, z)]
+	if not square then return false end
+	local list = type(prefix) == "table" and prefix or { prefix }
+	for owner, claim in pairs(square.owners) do
+		local begins = false
+		for _, p in ipairs(list) do
+			if owner:sub(1, #p) == p then begins = true end
+		end
+		if begins == by then
+			for _, name in ipairs(claim.bars) do
+				if name == "normal" then return true end
+			end
+		end
+	end
+	return false
+end
+
 GG.BuildingMask = {
 	SQUARE = SQUARE,
 	Claim = Claim,
@@ -139,16 +163,10 @@ GG.BuildingMask = {
 		return square and square.mask or BITS.normal
 	end,
 	BarredExcept = function(x, z, prefix)
-		local square = squares[SquareKey(x, z)]
-		if not square then return false end
-		for owner, claim in pairs(square.owners) do
-			if owner:sub(1, #prefix) ~= prefix then
-				for _, name in ipairs(claim.bars) do
-					if name == "normal" then return true end
-				end
-			end
-		end
-		return false
+		return Barred(x, z, prefix, false)
+	end,
+	BarredBy = function(x, z, prefix)
+		return Barred(x, z, prefix, true)
 	end,
 }
 

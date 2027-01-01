@@ -228,7 +228,7 @@ local function Last(list) return list[#list] end
 local function Pt(...) local p, a = {}, { ... } for i = 1, #a, 2 do p[#p + 1] = { a[i], a[i + 1] } end return p end
 local function Msg(w, text) w.replies = {}; w.callAll("RecvLuaMsg", text, 0); return w.replies end
 local function Sent(w, name) local out = {} for _, m in ipairs(w.unsynced) do if m[1] == name then out[#out + 1] = m end end return out end
-local function RoadMsgs(w, from) local out = {} for i = (from or 0) + 1, #w.unsynced do if tostring(w.unsynced[i][1]):find("^Roads?[A-Z]") then out[#out + 1] = w.unsynced[i] end end return out end
+local function RoadMsgs(w, from) local out = {} for i = (from or 0) + 1, #w.unsynced do if tostring(w.unsynced[i][1]):find("^Roads?[A-Z]") and not tostring(w.unsynced[i][1]):find("^RoadBand") then out[#out + 1] = w.unsynced[i] end end return out end
 local function Names(list) local out = {} for i, m in ipairs(list) do out[i] = m[1] end return table.concat(out, ",") end
 
 test("the gadget adds Lay, RemoveId, RemoveAt, List, Test and Afresh to GG.Roads, and the painter has its resolver", function()

@@ -20,6 +20,9 @@
 --   chosen The oid of the field whose gate the post was chosen from, if it was: it goes to that
 --          one or none. Otherwise it is worked out: see Choose
 --   kind   of field that the post is for, as above
+--   roadAt function(sx, sz) -> is there a road on that 16-elmo map square? (Optional, for Try and TryRemove: the
+--          synced half asks the building mask, the preview what it was told.) A FIELD may not cover a road square;
+--          a coppice or a clay pit may
 --------------------------------------------------------------------------------
 
 local FieldShape = VFS.Include("LuaRules/Includes/fieldshape.lua", nil, VFS.ZIP)
@@ -68,6 +71,21 @@ function FieldPlan.Insert(corners, x, z)
 end
 
 local function KindOf(plan) return plan.kind or "field" end
+
+-- The map squares are those of the building mask
+local SQUARE = 16
+FieldPlan.SQUARE = SQUARE
+FieldPlan.ON_ROAD = "it would cover a road (fields are kept off roads)"
+
+-- Does this outline cover a square with a road on it? (Any square it covers any part of: see FieldShape.Squares.)
+function FieldPlan.CoversRoad(outline, roadAt)
+	if not roadAt or #outline < 3 then return false end
+	local xs, zs = FieldShape.Squares(outline, SQUARE)
+	for i, sx in ipairs(xs) do
+		if roadAt(sx, zs[i]) then return true end
+	end
+	return false
+end
 
 -- What to say when there is no field for a post, or the one there is is not open
 local NONE = {
@@ -144,7 +162,7 @@ end
 --            it is just the corners, and not closed
 --   index    which point of it is the post
 --   other    the shape of the field that is in the way, if that is the reason
-function FieldPlan.Try(plans, x, z, joining, chosen, kind)
+function FieldPlan.Try(plans, x, z, joining, chosen, kind, roadAt)
 	kind = kind or "field"
 	local plan, why = FieldPlan.Choose(plans, x, z, joining, chosen, kind)
 	if not plan then
@@ -174,6 +192,9 @@ function FieldPlan.Try(plans, x, z, joining, chosen, kind)
 		if reason then
 			return { ok = false, reason = reason, plan = plan, shape = shape, index = index, other = other }
 		end
+		if kind == "field" and FieldPlan.CoversRoad(shape, roadAt) then
+			return { ok = false, reason = FieldPlan.ON_ROAD, plan = plan, shape = shape, index = index }
+		end
 	end
 	return { ok = true, plan = plan, shape = shape, index = index }
 end
@@ -183,7 +204,7 @@ end
 -- those they have now. Where the outline goes in at the post, taking it away makes the field
 -- bigger. Returns a table: ok, and reason if not. With fewer than three corners left there is no
 -- outline, and so nothing in the way.
-function FieldPlan.TryRemove(plans, oids, x, z)
+function FieldPlan.TryRemove(plans, oids, x, z, roadAt)
 	local leaving = {}
 	for _, oid in ipairs(oids) do leaving[oid] = true end
 	local after, changed = {}, {} -- the plans as they would be, and those of them that are not as now
@@ -210,6 +231,7 @@ function FieldPlan.TryRemove(plans, oids, x, z)
 			if not shape then return { ok = false, reason = "the " .. NameOf(KindOf(plan)) .. "'s edges would cross" } end
 			local reason = Overlapped(after, plan, shape)
 			if reason then return { ok = false, reason = reason } end
+			if KindOf(plan) == "field" and FieldPlan.CoversRoad(shape, roadAt) then return { ok = false, reason = FieldPlan.ON_ROAD } end
 		end
 	end
 	return { ok = true }

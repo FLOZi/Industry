@@ -386,6 +386,25 @@ local function SyncClaims(all)
 	return made, released, squares
 end
 
+-- A road's squares for the field preview (gui_fields.lua keeps fields off roads, and can only ask what it is told): runs, as
+-- "z x1 x2 z x1 x2 ...", of the squares that the road claims on the building mask
+local function BandText(xs, zs)
+	local list = {}
+	for i, x in ipairs(xs) do list[i] = { x, zs[i] } end
+	table.sort(list, function(a, b) if a[2] ~= b[2] then return a[2] < b[2] end return a[1] < b[1] end)
+	local out, i = {}, 1
+	while i <= #list do
+		local z, first, last = list[i][2], list[i][1], list[i][1]
+		i = i + 1
+		while i <= #list and list[i][2] == z and list[i][1] <= last + 1 do
+			last = math.max(last, list[i][1])
+			i = i + 1
+		end
+		out[#out + 1] = z .. " " .. first .. " " .. last
+	end
+	return table.concat(out, " ")
+end
+
 local function Sync()
 	SyncClaims()
 	local now = ToolRoads()
@@ -395,6 +414,7 @@ local function Sync()
 	for _, id in ipairs(ids) do
 		if now[id] ~= sent[id] then
 			SendToUnsynced("RoadGone", id)
+			SendToUnsynced("RoadBandGone", id)
 			sent[id] = nil
 		end
 	end
@@ -408,6 +428,11 @@ local function Sync()
 				local text = {}
 				for i, c in ipairs(p.ctrl) do text[i] = c[1] .. " " .. c[2] end
 				SendToUnsynced("RoadDraw", id, p.tier, table.concat(text, " "))
+				local Mask, P = GG.BuildingMask, Paint()
+				if Mask and P and P.roads[id] then
+					local xs, zs = RoadSquares(P.roads[id], Mask.SQUARE)
+					SendToUnsynced("RoadBand", id, BandText(xs, zs))
+				end
 				sent[id] = now[id]
 			end
 		end
@@ -426,6 +451,7 @@ end
 local function Afresh()
 	sent = {}
 	SendToUnsynced("RoadsAfresh")
+	SendToUnsynced("RoadBandsAfresh")
 	SyncAndSay("a load (Afresh)")
 	Sync()
 end
