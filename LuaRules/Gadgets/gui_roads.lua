@@ -140,7 +140,7 @@ end
 
 local function Band(samples, tier, colour)
 	local half = tier.width / 2
-	local pieces = Geom.Ribbon(samples, half)
+	local pieces = Geom.Ribbon(Geom.Extend(samples, half), half) -- (with the end caps the painter's band has: see Geom.Extend)
 	local verge = tier.verge and tier.verge / tier.width or nil
 	gl.Blending(GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA)
 	-- the core, and the verge on each side of it (one strip for a footpath: it has none)
@@ -197,7 +197,7 @@ end
 
 -- The road laid whose band the point is in (the nearest middle), from gfx_roads.lua's view of them: its id, samples, tier
 local function RoadUnder(x, z)
-	local view = GG.RoadView
+	local view = type(GG) == "table" and GG.RoadView
 	if not (view and view.roads) then return nil end
 	local best, bestD
 	for id, road in pairs(view.roads) do

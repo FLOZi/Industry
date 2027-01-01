@@ -12,6 +12,10 @@
 --                                 control points among the samples. nil, reason if it cannot be made.
 --   Geom.Length(samples)          along the samples
 --   Geom.MinRadius(samples)       the tightest bend: radius in elmos (math.huge if straight), and where { x, z }
+--   Geom.Extend(samples, by)      the samples with one more point at each end, `by` elmos on along the end's direction: a copy.
+--                                 For DRAWING only. The painter paints every square whose middle is within half the width of the
+--                                 samples, so the painted band has a rounded end reaching half a width past the end point; a drawn
+--                                 band extended by half a width there covers it (the tool's preview and gfx_roads.lua do)
 --   Geom.Ribbon(samples, half)    the band of half-width `half` as pieces to draw: { { corners = {x, z of start left,
 --                                 end left, end right, start right}, offset =, length = }, ... }, neighbouring pieces
 --                                 sharing their corners (no gap or overlap on a bend). `offset` is how far along the
@@ -103,6 +107,20 @@ function Geom.Length(samples)
 	local sum = 0
 	for i = 2, #samples do sum = sum + Dist(samples[i - 1], samples[i]) end
 	return sum
+end
+
+function Geom.Extend(samples, by)
+	local out = {}
+	for i, p in ipairs(samples) do out[i] = { p[1], p[2] } end
+	local n = #out
+	if n < 2 or not by or by <= 0 then return out end
+	local function Beyond(a, b) -- a point `by` on from a, away from b
+		local d = Dist(a, b)
+		return { a[1] + (a[1] - b[1]) / d * by, a[2] + (a[2] - b[2]) / d * by }
+	end
+	table.insert(out, 1, Beyond(samples[1], samples[2]))
+	out[#out + 1] = Beyond(samples[n], samples[n - 1])
+	return out
 end
 
 -- Points at every `spacing` elmos along the samples, ends included (the last gap is shorter)
