@@ -305,7 +305,7 @@ end
 --
 -- The player sets how soon a building is filled with its priority (0 to 5, 3 to start with; see
 -- Building.priority): the highest first, the yard last among equals (it has room for ten, so
--- would take everyone before the rest had a hand), then in the order they were made. Priority 0
+-- would take everyone before the rest had a hand), then the emptiest of them. Priority 0
 -- is "no workers": no new ones, it is not a job on offer (so it draws no newcomers), and the idle
 -- ones it has are let go. A building with places empty that matters more than another draws that
 -- one's idle workers, two at a time each sweep (Employ), so the workforce follows the priorities. The
@@ -394,7 +394,8 @@ local function TakeFrom(donor, building)
 	SayLeft(from, donor, string.format("taken on by %s %d (priority %d)", building.defName, building.oid, building.priority))
 end
 
--- Buildings that are hiring, the most important first (the yard after the rest of its priority)
+-- Buildings that are hiring, the most important first. Of the same priority, the yard is last and the rest go by
+-- how few of their places are filled, so one that has nobody is the first to get someone
 local function Hiring()
 	local vacancies = {}
 	for _, o in ipairs(Workplaces()) do
@@ -404,6 +405,8 @@ local function Hiring()
 		if a.priority ~= b.priority then return a.priority > b.priority end
 		local ay, by = a.type == "yard", b.type == "yard"
 		if ay ~= by then return by end
+		local af, bf = a.workerCount / a.maxWorkers, b.workerCount / b.maxWorkers
+		if af ~= bf then return af < bf end
 		return a.oid < b.oid
 	end)
 	return vacancies
@@ -417,18 +420,15 @@ local function Employ()
 	end
 	-- people out of work first, to the most important buildings
 	local jobless = Jobless()
-	if #jobless > 0 then
-		for _, building in ipairs(Hiring()) do
-			while building.workerCount < building.maxWorkers and #jobless > 0 do
-				local best, bestD
-				for i, w in ipairs(jobless) do
-					local d = Distance2(w.unitID, building.unitID)
-					if not bestD or d < bestD then best, bestD = i, d end
-				end
-				building:AssignWorker(table.remove(jobless, best))
-			end
-			if #jobless == 0 then break end
+	while #jobless > 0 do
+		local building = Hiring()[1] -- (again for each: who is the emptiest changes)
+		if not building then break end
+		local best, bestD
+		for i, w in ipairs(jobless) do
+			local d = Distance2(w.unitID, building.unitID)
+			if not bestD or d < bestD then best, bestD = i, d end
 		end
+		building:AssignWorker(table.remove(jobless, best))
 	end
 	-- then, with no one left out of work, the places still empty in the most important buildings
 	-- draw idle workers from those that matter less, a few at a time, so that the workforce

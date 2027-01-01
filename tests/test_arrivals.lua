@@ -82,8 +82,8 @@ test("open jobs draw newcomers too, but folk without a home do not work", functi
 	w.Step(900)
 	eq(home:ResidentCount(), jobs, "the three move in")
 	eq(home.workerCount, 1, "one of them keeps house")
-	eq(field.workerCount, 5, "the field's vacancy is filled first")
-	eq(mill.workerCount, 1, "and the other works the mill")
+	eq(mill.workerCount, 2, "the mill is the emptiest, so both others work there")
+	eq(field.workerCount, 4, "and the field waits")
 end)
 
 test("the starting town's empty bakehouse draws folk, who bake once they have a home", function()

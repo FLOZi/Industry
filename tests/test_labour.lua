@@ -278,6 +278,22 @@ test("raising the yard slows the bread chain, but leaves everywhere its last wor
 	eq(bakehouse.workerCount, count, "not by Fill now either")
 end)
 
+test("among equals the emptiest is hired for first", function()
+	local w = H.New({ start = "town", residents = 4, fuel = true, asInGame = true }); w.Start()
+	local State = w.G.GG.State
+	local bakehouse
+	State.ForEach(function(o) if o.defName == "bakehouse" then bakehouse = o end end)
+	local field = ofType(State, "postfield")[1]
+	eq(field.workerCount, 2); eq(field.maxWorkers, 5)
+	truthy(field.oid < bakehouse.oid, "the field was there first")
+	State.ForEach(function(o) if o.type == "worker" then o.taskOid = nil end end)
+	for _ = 1, 3 do send(w, "indprio " .. bakehouse.unitID .. " down") end -- off: everyone goes
+	eq(bakehouse.workerCount, 0)
+	for _ = 1, 3 do send(w, "indprio " .. bakehouse.unitID .. " up") end -- and on again before they have found other work
+	w.G.GG.Labour.Employ()
+	eq(bakehouse.workerCount, 2, "0 of 3, then 1 of 3 (the field has 2 of 5)"); eq(field.workerCount, 3, "then the field's turn")
+end)
+
 test("switching a building off still lets its last worker go", function()
 	local w, State = town(nil, true)
 	w.Step(30)

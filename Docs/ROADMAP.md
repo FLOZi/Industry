@@ -350,16 +350,24 @@ and paste the chat/infolog lines back:
       CONFIRMED IN THE ENGINE 1 Jan 2027 (FLOZi's log, `/save`, loaded from the panel): one WARNING 19 frames after the load, `healed: 1 road(s) and 27 painted squares`,
       then `ind_road_detour` control 1045 frames and 923 with the road, as from a fresh start. (The typemap itself is in the engine's save, by its source: only the speeds are lost.)
 - [x] Folk have their names in the info panel after an engine save is loaded (1 Jan)
-- [ ] A building site whose ground plate shows when `/save` is used, removed after the load: the plate goes too. It stayed behind (FLOZi, 1 Jan: the save
+- [x] A building site whose ground plate shows when `/save` is used, removed after the load: the plate goes too. It stayed behind (FLOZi, 1 Jan: the save
       brings back Lua's decals, which nobody knows any more). `gfx_stray_decals.lua` now clears them all before any gadget makes its own, and logs
-      `[decals] N old ground decals from the save cleared`. Stub-tested only. Fields, yard and roads should look as they did
-- [ ] Raise the yard's priority to 4 in a new town: the bakehouse, mill and field go down to one worker each, and no further, and bread is still made.
+      `[decals] N old ground decals from the save cleared`. Confirmed 1 Jan (48 cleared)
+- [x] Raise the yard's priority to 4 in a new town: the bakehouse, mill and field go down to one worker each, and no further, and bread is still made.
       (FLOZi saw the bakehouse at 0 of 3, 1 Jan, having "almost certainly" raised the yard: with room for ten, it drew everyone idle from the rest, and equals do not
       draw from each other, so nobody came back. DECIDED by FLOZi: a higher priority may not empty another building; it keeps its last worker unless it is switched off.
       `Donor` in `settlement.lua`, so Fill now keeps to it too. Stub-tested.) The log says who left where, and why (`... left bakehouse 22 (priority 3), which has 2 of 3
       now: taken on by ...`), and `ind_dump` gives the frame, the jobless, and each building's priority
       One baker alone makes 4 or 5 loaves a meal by the sum in Phase 6, and 12 folk want 12: raising the yard for long still means hunger, more slowly
-      STILL SO: a building switched off and on again at the same priority as the field waits for its workers, as the field is hired for first
+      Confirmed 1 Jan: at yard 4 the log has bakehouse 1/3, mill 1/2, field 1/5
+- [ ] Among equals the emptiest is hired for first, by the share of its places filled (DECIDED by FLOZi, 1 Jan; the yard is still last): switch the bakehouse off, and on
+      again at once, and it gets 2 of its 3 back. If it is off for long they have found other work, and equals still do not draw from each other
+- [ ] Place a cottage and press Ctrl+D on it: no ghost of it is left when the yard is selected (nor once one is finished). The engine was given the yard's order for a home as well
+      as our making the site, and never acts on it, as the yard is kept at 1% built; now it is refused, as for every other building (`luaPlaced`)
+- Bread at the start, from FLOZi's log of 1 Jan (nothing raised before f=9180): 3/3 bakers throughout, but not hunger 0. Loaves eaten or in a store, less the 6 at the start: 16 by
+  f=4338, 22 by f=6077 and 40 by f=8883, where 12 folk want 12 every 2500 frames. All the flour had gone by f=8883, with no wheat cut yet (the harvest was on at f=10876). The same person goes
+  short each time, as a home feeds its residents in the order they were made (`Home.Eat`): resident 16 was at hunger 3 with most at 0. And resident 6, a baker, had not
+  moved from the cottage in any dump: an idle worker counts as working wherever they stand (`Producer.Work`). None of this is changed: for FLOZi to decide
 
 Player road tool (1 Jan 2027; `cmd_roads.lua`, `gui_roads.lua`, `gfx_roads.lua`, `roadtiers.lua`, `roadgeom.lua`; stub-tested only, nothing seen in the engine). From a FRESH start (a reload after an engine quick-save
 invalidates road speeds until the heal runs). The infolog should list `Loaded SYNCED gadget:` lines for "Road tool (synced half)" and `Loaded UNSYNCED gadget:` for "Road tool (unsynced half)" and "Roads: ground texture",

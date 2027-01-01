@@ -54,7 +54,7 @@ by the engine) goes back to the map's defaults while the Lua tables still say it
 - Terrain-type speeds are lost, and healed by `world_roads.lua`: confirmed (control 1045 frames after a reload).
 - Unit tooltips are lost, and with them folk's names in the info panel: set again by `SaveLoad.Resend`. Confirmed.
 - Masks, rules params, `maxSpeed`, heights and the typemap are in the save. No `GG.Afresh` list is needed.
-- Lua's ground decals come back with nobody to own them (a removed site's plate stayed): `gfx_stray_decals.lua` clears them. Stub-tested only.
+- Lua's ground decals come back with nobody to own them (a removed site's plate stayed): `gfx_stray_decals.lua` clears them. Confirmed.
 
 `game_saveload.lua`'s Save callin is silent because `/save` never calls it: only `/luasave` does. Still open, and minor: four
 `Bandwidth limit was reached` warnings after a quick-save (none in the log of 1 Jan).
@@ -64,7 +64,7 @@ by the engine) goes back to the map's defaults while the Lua tables still say it
 Each comes from "To confirm in the engine". Give FLOZi the check, wait for a log.
 
 - **Starting allocation** (`e7549af`, `326d435`): `TOWN.jobs` in `game_setup.lua` is bakehouse 3,
-  mill 2, field 2, yard 2 and 3 housekeepers (12). (FLOZi saw it at 0/3 on 1 Jan, after raising the yard: a building now keeps its last worker.) Look for the bakehouse at `workers 3/3` with
+  mill 2, field 2, yard 2 and 3 housekeepers (12). (FLOZi saw it at 0/3 on 1 Jan, after raising the yard: a building now keeps its last worker, confirmed. Hunger is not 0 at the start: see the roadmap.) Look for the bakehouse at `workers 3/3` with
   `ind_dump`, bread in the cottages, and hunger 0 at about frames 2500, 5000 and 7500. Earlier
   every folk reached hunger 3 with the bakehouse unstaffed.
 - **Edge-goal arrival** (`c916b7f`): `cmd_deliver.lua` rings the real rectangle 12 elmos off a
