@@ -17,9 +17,9 @@ def digger(kind, look, f, x=0., z=0., yaw=0.):
 BR = ['cart_bricks_%d' % i for i in range(1, 9)]
 if __name__ == '__main__':
     if '--film' in sys.argv:
-        import subprocess; from multiprocessing import Pool; N = 210
+        import subprocess; from multiprocessing import Pool; N = 150
         def frame(k):
-            s = digger('man', MEN[1], k, -26, 0, -35) + pushing('man', MEN[0], 'handcart', BR, -6 - 18 * np.sin(.9) + .6 * .4 * k * np.sin(.9) * .5, 0, 52, k * .3) + pushing('woman', WOMEN[1], 'barrow', ['clayheap'], 24, 8, 30, k * .6); draw(s, 0, .5, 14, 1200, 600, 600, 360).save('/tmp/carts/%03d.png' % k)
+            s = digger('man', MEN[1], k, -4, 6, 25) + pushing('man', MEN[0], 'handcart', BR, -58 + .6 * k, 26, 90, k * .6) + pushing('woman', WOMEN[1], 'barrow', ['clayheap'], 50 - .6 * k, -16, -90, k * .6); draw(s, 0, .5, 10.5, 1200, 560, 600, 250).save('/tmp/carts/%03d.png' % k)
         os.makedirs('/tmp/carts', exist_ok=True)
         with Pool() as p: p.map(frame, range(N))
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', '30', '-i', '/tmp/carts/%03d.png', '-c:v', 'libx264', '-crf', '19', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', ART_OUT + 'carts.mp4'], check=True); sys.exit()
