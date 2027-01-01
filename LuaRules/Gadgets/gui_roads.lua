@@ -36,6 +36,7 @@ end
 -- being asked. The question goes to the synced side (`indroad check`), because the building mask, the buildings and the ground
 -- are known there; at most ten times a second, and only when the line changed.
 --
+-- Tells the road panel (a widget): Script.LuaUI.RoadToolModeUI(mode), every time a command or a button has been dealt with.
 -- Told by cmd_roads.lua:
 --   RoadCheck   playerID, token, ok (0 or 1), reason, squares, trees, bad ("x z x z ...": squares in the way)
 --   RoadToolSet playerID, mode   ("footpath", "road", "remove" or "off": what a widget's button asks for by `indroad tool <mode>`)
@@ -367,6 +368,11 @@ function gadget:KeyPress(key, mods, isRepeat)
 	return false
 end
 
+-- Tells the road panel (gui_road_tool.lua, a widget) which mode the tool is in now: "footpath", "road", "remove" or "off"
+local function Report()
+	if Script.LuaUI("RoadToolModeUI") then Script.LuaUI.RoadToolModeUI(tool and tool.mode or "off") end
+end
+
 -- /luarules ind_road_tool footpath|road|remove|off
 local function OnCommand(_, _, words)
 	local what = words and words[1] or ""
@@ -382,6 +388,7 @@ local function OnCommand(_, _, words)
 	else
 		Say("usage: /luarules ind_road_tool " .. table.concat(Tiers.NAMES, "|") .. "|remove|off")
 	end
+	Report()
 	return true
 end
 

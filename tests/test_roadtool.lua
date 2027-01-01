@@ -654,7 +654,7 @@ end)
 -- The real gadget, with a stand-in for the mouse, the clock and gl; what it sends goes to the real synced gadget, and what that
 -- sends to unsynced comes back to it.
 local function Tool(w)
-	local u = { cursor = { 1000, 1000 }, clock = 0, messages = {}, echoes = {}, colours = {}, vertices = {}, texts = {}, actions = {}, chat = {}, read = #w.unsynced }
+	local u = { ui = {}, modes = {}, cursor = { 1000, 1000 }, clock = 0, messages = {}, echoes = {}, colours = {}, vertices = {}, texts = {}, actions = {}, chat = {}, read = #w.unsynced }
 	local mode
 	local S = {
 		GetMouseState = function() return 100, 100 end,
@@ -682,6 +682,9 @@ local function Tool(w)
 	env = setmetatable({
 		gadget = {}, Spring = S, gl = gl, GL = { QUADS = "QUADS", LINE_STRIP = "LINE_STRIP", LINES = "LINES", LINE_LOOP = "LINE_LOOP", SRC_ALPHA = 1, ONE_MINUS_SRC_ALPHA = 2 },
 		GG = {}, UnitDefNames = w.G.UnitDefNames,
+		-- the widgets' globals (Script.LuaUI.Name(...)): u.ui[name] is what a widget registered; every RoadToolModeUI call is kept in u.modes
+		Script = { LuaUI = setmetatable({}, { __call = function(_, name) return u.ui[name] ~= nil end, __index = function(_, name)
+			return function(...) if name == "RoadToolModeUI" then u.modes[#u.modes + 1] = (...) end return u.ui[name](...) end end }) },
 		VFS = { ZIP = 1, Include = function(path) return w.G.VFS.Include(path, env) end },
 		gadgetHandler = {
 			IsSyncedCode = function() return false end,
@@ -703,6 +706,7 @@ local function Tool(w)
 			if u.actions[m[1]] then u.actions[m[1]]((table.unpack or unpack)(m)) end
 		end
 	end
+	u.ui.RoadToolModeUI = function() end
 	function u.Say(text) u.chat.ind_road_tool(nil, nil, { text }) end
 	function u.Click(x, z, button) u.cursor = { x, z }; return u.gadget:MousePress(100, 100, button or 1) end
 	function u.Draw() u.colours, u.vertices, u.texts = {}, {}, {}; u.gadget:DrawWorld(); u.gadget:DrawScreen() end
@@ -905,6 +909,23 @@ test("a widget can turn the tool on (a menu button sends `indroad tool <mode>`):
 	eq(u.Click(500, 500), false)
 	local replies = Msg(w, "indroad tool cobbled")
 	truthy(replies[1]:find("refused: the tool takes footpath, road, remove or off", 1, true), tostring(replies[1]))
+end)
+
+test("the road panel is told the mode after every command and button, and a word the tool does not know leaves the mode as it was", function()
+	local w = World()
+	local u = Tool(w)
+	u.Say("footpath"); u.Say("road"); u.Say("remove"); u.Say("off")
+	eq(table.concat(u.modes, ","), "footpath,road,remove,off")
+	u.modes = {}
+	Msg(w, "indroad tool road"); u.Pump()
+	u.Say("cobbled") -- usage message; the mode is unchanged: the panel hears "road" again
+	eq(table.concat(u.modes, ","), "road,road")
+	u.Say("") -- no word while on: off
+	eq(u.modes[#u.modes], "off")
+	-- no panel (no widget registered RoadToolModeUI): nothing breaks
+	u.ui.RoadToolModeUI = nil
+	u.Say("road")
+	truthy(u.Click(500, 500), "the tool is on all the same")
 end)
 
 test("the tool uses only what gl gives it, and says once if drawing fails", function()
