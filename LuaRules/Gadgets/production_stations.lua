@@ -161,8 +161,16 @@ local function AtWork(worker, building)
 	return false
 end
 
+-- The piece of the building's model where a station is. nil if it has none of that name: a building in an engine save keeps as
+-- many pieces as its model had when it was made, so one that has been given more since lacks the last of them
+local function PieceOf(building, station)
+	return Spring.GetUnitPieceMap(building.unitID)[station.at]
+end
+
 local function TakeStation(worker, building, index, station)
 	local held = worker._station
+	local piece = PieceOf(building, station)
+	if not piece then return false end -- (they work all the same, outside)
 	if not held then
 		local x, _, z = Spring.GetUnitPosition(worker.unitID)
 		if not Near(building, x, z) then return false end -- (on the way: AtWork sends for them)
@@ -172,7 +180,7 @@ local function TakeStation(worker, building, index, station)
 	end
 	if held.index ~= index then
 		held.index = index
-		Spring.UnitAttach(building.unitID, worker.unitID, Spring.GetUnitPieceMap(building.unitID)[station.at])
+		Spring.UnitAttach(building.unitID, worker.unitID, piece)
 	end
 	return true
 end
@@ -246,7 +254,8 @@ end
 local function Call(building, station)
 	local frame = Spring.GetGameFrame()
 	if frame < (building._letBe or 0) then return end
-	local piece = Spring.GetUnitPieceMap(building.unitID)[station.at]
+	local piece = PieceOf(building, station)
+	if not piece then return end
 	local x, _, z = Spring.GetUnitPiecePosDir(building.unitID, piece)
 	local worker = Sent(building, station.at, x, z)
 	if not worker then return end

@@ -39,6 +39,15 @@ test("both are attached while they saw, the first at the first place, and they u
 	w.Step(1000); truthy(pit:Stock("timber") > 10); eq(Unit(w, men[2]).on, pit.unitID)
 end)
 
+test("a model without the piece (a building from an older save): no error, and the work goes on", function()
+	local w, _, pit, men = Pit()
+	local all = w.G.Spring.GetUnitPieceMap
+	w.G.Spring.GetUnitPieceMap = function(id) local map = all(id); map.pitman = nil; return map end
+	w.Step(1000)
+	eq(Unit(w, men[1]).piece, 11); eq(Unit(w, men[2]).on, nil, "the other stands outside"); eq(men[2]._station, nil)
+	truthy(pit:Stock("timber") > 10)
+end)
+
 test("when one is called away he steps out on to the ground, and the other is on top", function()
 	local w, _, pit, men = Pit()
 	w.Step(20)
