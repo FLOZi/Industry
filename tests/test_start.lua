@@ -322,6 +322,22 @@ test("the field is formed (a rectangle, not a square), and nothing is owed to an
 	eq(ofType(State, "yard")[1].resources.stone, 100); eq(ofType(State, "yard")[1].resources.bricks or 0, 0); eq(ofType(State, "yard")[1].resources.timber, 100)
 end)
 
+test("the field's crop is growing already: it is cut without being sown first", function()
+	local w = H.New({ start = "town", residents = 4, fuel = true, asInGame = true }); w.Start()
+	local field
+	w.G.GG.State.ForEach(function(o) if o.type == "postfield" then field = o end end)
+	eq(field.state, 2, "growing"); eq(field.growth, 20)
+	local length = 0
+	for _, furrow in ipairs(field.furrows) do length = length + furrow.length end
+	eq(field.yield, length / 16, "a whole crop")
+	local seen = {}
+	w.StepUntil(function() seen[field.state] = true; return field:Stock("wheat") > 0 end, 2500, "wheat in store")
+	assert(seen[3] and not seen[0] and not seen[1], "straight to the harvest")
+	w.StepUntil(function() return field.state == 0 end, 60000, "all cut")
+	eq(field.yield, 0)
+	w.StepUntil(function() return field.state == 1 end, 3000, "and sown again, as ever")
+end)
+
 test("the town runs: nobody is reassigned, no errors, everyone gets somewhere", function()
 	local w, State = town({ capacity = 2 })
 	local before = {}

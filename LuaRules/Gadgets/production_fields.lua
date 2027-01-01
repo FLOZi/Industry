@@ -367,6 +367,17 @@ PostField.TryForm = function(self)
 	return true
 end
 
+-- A whole crop, already sown and this far grown (%): for the town that is there at the start (game_setup.lua)
+PostField.StartCrop = function(self, growth)
+	if not self.formed then return false end
+	local length = self:LayFurrows()
+	for _, furrow in ipairs(self.furrows) do furrow.done = furrow.length end
+	self.yield = length / ELMOS_PER_WHEAT
+	self.growth = growth
+	self.state = GROWING
+	return true
+end
+
 PostField.Plan = function(self)
 	return { oid = self.oid, kind = "field", formed = self.formed, open = self:CanChange(),
 		corners = self:Corners(), outline = self.outline }

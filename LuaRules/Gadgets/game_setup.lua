@@ -44,7 +44,9 @@ local TOWN = {
 	mill = { -314, -20 }, -- (the middle of its footprint: the roundhouse is 40 south of that)
 	-- a field is a gate and three posts, a rectangle with the gate at one corner. The gate is on
 	-- the east side, towards the mill, and the field lies west and south of it.
-	field = { gate = { -440, 0 }, width = 320, depth = 240 },
+	-- Its crop is already sown, and so far grown (%): sowing takes two hands some 7500 frames, and the
+	-- town ate all it had to start with by f=8883, before any wheat was cut (FLOZi's log, 1 Jan 2027)
+	field = { gate = { -440, 0 }, width = 320, depth = 240, grown = 20 },
 	-- how many of the cottages' other residents work where, in this order
 	-- (the first cottage's three go to the bakehouse, which stands beside it)
 	jobs = { { "bakehouse", 3 }, { "mill", 2 }, { "field", 2 }, { "yard", 2 } },
@@ -319,6 +321,7 @@ local function LayOutTown(x0, z0)
 	Spawn("field_post", gx - w, gz)
 	Spawn("field_post", gx - w, gz + d)
 	Spawn("field_post", gx, gz + d)
+	if not field:StartCrop(TOWN.field.grown) then Spring.Echo("[industry] start: the field did not form, so it has no crop") end
 	local bakehouse = FillStores(Spawn("bakehouse", bakeX, bakeZ))
 	CheckBuilding(mill, x0, z0)
 	CheckBuilding(bakehouse, x0, z0)
