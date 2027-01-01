@@ -12,7 +12,7 @@ A = 1024; SIZE = 1024.; PX = 7.; R = np.random.default_rng(1850); V = lambda *a:
 UV = dict(roof=(0, 0, 560, 180), kbrick=(0, 188, 560, 224), soot=(568, 188, 200, 120), rafter=(568, 0, 240, 180), wicket=(776, 188, 90, 140), board=(0, 420, 520, 110), plank=(0, 538, 520, 56), sawn=(0, 602, 300, 40), bark=(308, 602, 212, 56),
           wet=(816, 0, 100, 88), wettop=(920, 0, 100, 88), dry=(816, 94, 100, 88), drytop=(920, 94, 100, 88), red=(874, 188, 72, 88), redtop=(950, 188, 72, 88), arch=(874, 284, 60, 60), fire=(942, 284, 60, 60),
           clay=(568, 336, 200, 90), daub=(776, 352, 246, 130), earth=(528, 434, 240, 90), hurdle=(528, 532, 240, 100), stone=(776, 490, 246, 50), barrel=(776, 548, 246, 70), iron=(776, 626, 246, 26), dark=(528, 640, 60, 40), logend=(596, 640, 64, 64), sand=(668, 640, 90, 60),
-          casing=(0, 712, 348, 126), casend=(356, 712, 236, 126), cap=(0, 846, 340, 172), kcap=(348, 846, 420, 172))
+          casing=(0, 712, 348, 126), casend=(356, 712, 236, 126), cap=(0, 846, 340, 172), kcap=(348, 846, 420, 172), floor=(776, 846, 246, 172))
 exec(open(ART_DIR + 'artlib/shapes.py').read())
 from walk import POLE, LEVER                                                   # where whoever pushes a beam has their hands, and whoever pulls the lever
 SWEEP = 18.                                                                    # how far out they walk
@@ -72,6 +72,8 @@ def picture():
     for k in ('cap', 'kcap'):
         x, y, w, h = UV[k]; c = laid(w, h, 11, 23, OLD, (40, 32, 28), 1.6, 0, 2.2); H_, W_ = c.shape[:2]; gap = smooth(-(c.sum(2) / 3), -62, -44); ash = np.clip(.5 + .5 * noise(H_, W_, 22 * S) + .25 * noise(H_, W_, 6 * S), 0, 1) * .7; c = c * (1 - ash[..., None]) + np.float32((132, 122, 110)) * (1 + .08 * noise(H_, W_, 3 * S))[..., None] * ash[..., None]; dark = np.clip(noise(H_, W_, 34 * S) * .6, 0, .7)[..., None]; c = c * (1 - dark) + np.float32((40, 34, 31)) * dark
         hot = gap * smooth(noise(H_, W_, 20 * S), .55, 1.25) * (1 - .8 * ash); c = c * (1 - hot[..., None]) + np.float32((250, 128, 34)) * hot[..., None]; put(k, c); glow[k] = cv2.resize(hot.astype(np.float32), (w, h), interpolation=cv2.INTER_AREA)
+    # the floor that bricks are stacked on: old ones laid flat, trodden, with ash and dust in the joints
+    w, h = UV['floor'][2:]; c = laid(w, h, 4.8, 9.6, OLD, (62, 50, 42), 1.1, 0, 1.2); H_, W_ = c.shape[:2]; m = np.clip(.45 + .35 * noise(H_, W_, 24 * S) + .25 * noise(H_, W_, 7 * S), 0, 1)[..., None] * .5; c = c * (1 - m) + np.float32((98, 78, 60)) * m; d = np.clip(noise(H_, W_, 30 * S) * .5, 0, .55)[..., None]; put('floor', c * (1 - d) + np.float32((46, 38, 33)) * d)
     Image.fromarray(np.dstack([img.clip(0, 255), np.zeros((A, A))]).round().astype(np.uint8), 'RGBA').save(ART_TEX + N + '.png'); t2 = np.zeros((A, A, 4), np.uint8); t2[..., 3] = 255; x, y, w, h = UV['fire']; Y, X = np.mgrid[0:h, 0:w].astype(np.float32) / np.float32([h, w])[:, None, None]; q = np.where(Y > .5, np.abs(X - .5), np.hypot(X - .5, (Y - .5) * .9)); t2[y:y + h, x:x + w, 0] = np.where(q < .30, 255, 40 * (q < .45))
     for k, g in glow.items(): x, y, w, h = UV[k]; t2[y:y + h, x:x + w, 0] = (g * 235).clip(0, 255)
     Image.fromarray(t2, 'RGBA').save(ART_TEX + N + '2.png'); K = dict(roof=(1.6, 218, 0, 'soft'), kbrick=(1.2, 226, 0), iron=(.5, 130, 150), clay=(1.2, 170, 0), wet=(1.2, 170, 0), wettop=(1.2, 170, 0), fire=(.3, 235, 0), dark=(.1, 240, 0)); material.make(N, [(*UV[k], *K.get(k, (1., 230, 0))) for k in UV], glass=False)
@@ -87,6 +89,11 @@ def stock(name, i, c, size, M=np.eye(3)):
 def pile(places):
     """pile1..: red bricks set down beside it, when there is no more room inside"""
     for i, c in enumerate(places): box('pile%d' % (i + 1), c, (5., 3., 4.5), rot('y', R.uniform(-.04, .04)), side='red', top='redtop', s=2.)
+FLOOR = 2.                                                                     # how high. The ground under a building is not quite flat in the game: a floor of .7 was half under the turf
+def floor(st, c, l, w):
+    """old bricks laid flat, with their edge going well down into the ground"""
+    x, y, W, H = UV['floor']; a, b = V(c[0], 0, c[1]), FLOOR; P = lambda i, j, v: a + V(i * l / 2, v, j * w / 2); quad(st, [P(-1, 1, b), P(1, 1, b), P(1, -1, b), P(-1, -1, b)], [(x + 1, y + H - 1), (x + W - 1, y + H - 1), (x + W - 1, y + 1), (x + 1, y + 1)])
+    for (i, j), (p, q), L in (((-1, 1), (1, 1), l), ((1, -1), (-1, -1), l), ((1, 1), (1, -1), w), ((-1, -1), (-1, 1), w)): quad(st, [P(i, j, -4), P(p, q, -4), P(p, q, b), P(i, j, b)], patch('kbrick', L, b + 4))
 def log(st, p, q, r0, r1, n=5): round_(st, p, q, r0, r1, n, 'bark', 'logend')
 def faggots(places, along):
     """faggot1..: bundles of firewood, the size of those elsewhere"""
@@ -129,9 +136,9 @@ def drying_yard():
     k = 0
     for r in (1, -1):
         for t in range(2):
-            y = .7 + t * 5.5; box('4', (0, y - .5, r * 12.2), (84, .5, 8.4), side='plank', skip='')
+            y = (FLOOR, 7.)[t]; d = (4., .5)[t]; box('4', (0, y - d, r * 12.2), (84, d, 8.4), side='plank', skip='')
             if t: [box('4', (x, 0, r * (12.2 + q * 3.6)), (.8, y - .5, .8), side='plank') for x in np.linspace(-41.5, 41.5, 7) for q in (-1, 1)]
-            for i in range(10): k += 1; stock(('formed', 'dried'), k, (-37.4 + i * 8.3, y, r * 12.2), (7.4, 3.9, 6.6))
+            for i in range(10): k += 1; stock(('formed', 'dried'), k, (-37.4 + i * 8.3, y, r * 12.2), (7.4, 3.8, 6.6))
 def lump(st, c, r, h):
     K = 7; a0 = R.uniform(0, 6); rr = R.uniform(.82, 1.16, K); e = lambda k, q, y: V(*c) + V(np.cos(a0 + k * 2 * np.pi / K) * r * rr[k % K] * q, y, -np.sin(a0 + k * 2 * np.pi / K) * r * rr[k % K] * q)
     for (q0, y0), (q1, y1) in zip([(1, 0), (.86, h * .55)], [(.86, h * .55), (.42, h)]):
@@ -160,15 +167,15 @@ def brick_press():
     for k in range(1, K - 1): tri('4', [V(mx + 5. * np.cos(q * 2 * np.pi / K), 8.9, mz - 5. * np.sin(q * 2 * np.pi / K)) for q in (0, k, k + 1)], patch('clay', 8, 8)[:3])
     box('4', (mx, 1., mz + 5.2), (3.4, 2.4, 1.6), side='plank', top='clay', skip=''); at_ = lambda r: POLE['high'] + POLE['slope'] * (SWEEP - r); round_('sweep', V(0, -1.6, 0), V(0, 6.2, 0), .8, .7, 6, 'plank', 'logend'); beam('sweep', (-4., at_(-4) - 10.4, 0), (20., at_(20) - 10.4, 0), 2 * POLE['half'] * .8, 1.1, 'plank', True); PLACES['sweep'] = (mx, 10.4, mz); PLACES['pugman'] = ('sweep', (SWEEP, -10.4, POLE['ahead']))
     for i, (x, z, yy, r) in enumerate([(x - 19., z + 15., yy, r_) for x, z, yy, r_ in ((27, 8, 0, 4.4), (33.4, 5.6, 0, 4.6), (39.6, 8.4, 0, 4.2), (30.4, 12.2, 0, 4.), (36.6, 12.4, 0, 4.1), (42.4, 12.6, 0, 3.), (30.6, 8.2, 2.7, 3.8), (36.4, 8.4, 2.8, 3.9), (33.6, 11., 3.1, 3.3), (33.8, 8.6, 5.6, 2.9))]): lump('clay%d' % (i + 1), (x, yy, z), r, r * .92)
-    box('4', (46, 0, 25.6), (30, .5, 11.4), side='plank', skip='b')
-    for i in range(20): stock(('formed',), i + 1, (34.2 + (i % 5) * 5.9, .5 + (i // 10) * 3.1, 22.8 + ((i // 5) % 2) * 5.6), (5.4, 3., 4.6))
+    box('4', (46, -3, 25.6), (30, 3 + FLOOR, 11.4), side='plank', skip='b')
+    for i in range(20): stock(('formed',), i + 1, (34.2 + (i % 5) * 5.9, FLOOR + (i // 10) * 3.1, 22.8 + ((i // 5) % 2) * 5.6), (5.4, 3., 4.6))
     PLACES.update(moulder=(bx - .2, 0, bz - 5.6), presser=(px - 3.2 + LEVER['long'] - .5 + LEVER['stand'], 0, pz))
 def holes(st, xs, zf, y, w, h, ch, lean=0., d=.18):
     for x in xs:
         for s in (1, -1): P = [V(x - s * w / 2, y, s * (zf + d)), V(x + s * w / 2, y, s * (zf + d)), V(x + s * w / 2, y + h, s * (zf + d - lean * h)), V(x - s * w / 2, y + h, s * (zf + d - lean * h))]; X, Y, W, H = UV[ch]; quad(st, P, [(X + 1, Y + H - 1), (X + W - 1, Y + H - 1), (X + W - 1, Y + 1), (X + 1, Y + 1)])
 def clamp():
     """the bricks themselves, set up over fire-holes between hurdles that keep the wind off; daubed with clay and earth while it burns"""
-    cz = -5.; box('1', (0, 0, cz), (48, .7, 33), side='red', top='redtop', s=1.6); n = '1'
+    cz = -5.; floor('1', (0, cz), 48, 33); n = '1'
     def hurdle(x, z, a):
         M = rot('y', a); box(n, (x, .8, z), (19, 13, .7), M, side='hurdle', skip=''); [box(n, V(x, -.5, z) + M @ V(q, 0, 0), (.9, 16, .9), M, side='bark') for q in (-8.6, 0, 8.6)]; beam(n, V(x, 11, z) + M @ V(4, 0, 0), V(x, 0, z) + M @ V(4, 0, -5 if z < 0 else -5), .7)
     for x, a in ((-20, .05), (0, -.03), (20, .04)): hurdle(x, -26.6, a)
@@ -177,7 +184,7 @@ def clamp():
     for t in range(2):
         q = (1., .91)[t]
         for r in (1, -1):
-            for i in range(5): k += 1; stock(('dried', 'red'), k, ((i - 2) * 9.1 * q, .7 + t * 8.2, cz + r * 7.6 * q), (9.0 * q, 8.1, 15. * q))
+            for i in range(5): k += 1; stock(('dried', 'red'), k, ((i - 2) * 9.1 * q, FLOOR + t * 7.8, cz + r * 7.6 * q), (9.0 * q, 7.7, 15. * q))
     b = 'burning'; P = lambda x, y, z: V(x, y, cz + z)
     def tier(A0, B0, y0, A1, B1, y1, ch, end, top, k=1.):
         """four leaning sides and a top; k: how much of the height of their pictures the sides have"""
@@ -205,7 +212,7 @@ def kiln():
     g = np.linspace(cx - HX + 1.4, cx + HX - 1.4, 6)
     for z in (-1, 1): [beam('3', (a + .12, H + .5, z * (HZ - 5)), (b - .12, H + .5 + R.uniform(-.1, .1), z * (HZ - 5)), 8.2, 1.4, 'stone', True) for a, b in zip(g, g[1:])]                 # flags along the top
     for x in (-1, 1): beam('3', (cx + x * (HX - 5), H + .5, -HZ + 9), (cx + x * (HX - 5), H + .5, HZ - 9), 8.2, 1.4, 'stone', True)
-    box('1', (cx, 0, 0), (56, .8, 28), side='soot', top='soot'); xs = cx + np.linspace(-27, 27, 7); holes('1', xs, HZ - .05, .2, 5.6, 6.2, 'arch', l); holes('fire', xs, HZ - .05, .2, 5.6, 6.2, 'fire', l, .3)
+    floor('1', (cx, 0), 56, 28); box('1', (cx, -4, 0), (2 * HX, 4.02, 2 * HZ), side='kbrick', skip='bt'); xs = cx + np.linspace(-27, 27, 7); holes('1', xs, HZ - .05, .2, 5.6, 6.2, 'arch', l); holes('fire', xs, HZ - .05, .2, 5.6, 6.2, 'fire', l, .3)
     X, Y, W, Hc = UV['wicket']; f = cx - HX - .2; q = lambda y, z: V(f + l * y, y, z); tt = [(X + 1, Y + Hc - 1), (X + W - 1, Y + Hc - 1), (X + W - 1, Y + 1), (X + 1, Y + 1)]; quad('4', [q(0, -5.6), q(0, 5.6), q(17.4, 5.6), q(17.4, -5.6)], tt); f2 = cx + HX + .2; q = lambda y, z: V(f2 - l * y, y, z); quad('4', [q(13.4, 5.), q(13.4, -5.), q(28.6, -5.), q(28.6, 5.)], tt)
     for x in cx + V(-31.5, -13.5, 13.5, 31.5):                                     # balks and rods, that stop the walls from spreading
         for s in (-1, 1): beam('4', (x, 0, s * (HZ + 1.2)), (x, H + 3.4, s * (HZ + 1.2 - l * H)), 1.8, 1.8, 'plank', True)
@@ -215,8 +222,8 @@ def kiln():
     k = 0
     for t in range(4):
         for r in (1, -1):
-            for i in range(5): k += 1; stock(('dried', 'red'), k, (cx + (i - 2) * 10.8, .8 + t * 6.3, r * 6.7), (10.6, 6.2, 13.2))
-    box('burning', (cx, 26.2, 0), (58, 1.2, 30), side='soot', top='kcap')
+            for i in range(5): k += 1; stock(('dried', 'red'), k, (cx + (i - 2) * 10.8, FLOOR + t * 6.2, r * 6.7), (10.6, 6.1, 13.2))
+    box('burning', (cx, 27.1, 0), (58, 1.2, 30), side='soot', top='kcap')
     for q in range(len(out['burning'])):
         p, uv, n = out['burning'][q]
         if n[0][1] > .99: X, Y, W, Hc = UV['kcap']; out['burning'][q] = (p, np.stack([X + 1 + (p[:, 0] - cx + 29) / 58 * (W - 2), Y + 1 + (p[:, 2] + 15) / 30 * (Hc - 2)], 1), n)

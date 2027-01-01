@@ -250,6 +250,9 @@ builder's yard uses too. The log stack has a piece for each of the sixty logs it
 - **Clamp and kiln** (`Clamp.lua`): `burning` is what covers them while they burn, `fire` the kiln's fire-holes (the clamp's are in its
   covering). Both glow: that is the red of `brick_works2.png`. When new bricks need the room, those that are fired are set down beside it (`pile1`...).
 
+- The ground under a building is not quite flat, as seen: a floor .7 elmos high was half under the turf (1 January 2027). Make floors about 2
+  high, with sides that go 4 down (`floor` in `build.py`), and look at each building empty as well as full.
+
 ## Trees
 
 `Tools/art/trees` grows them: `species.py` (the kinds, and their sizes), `paint_leaves.py` (the picture they share, `trees.png`; the
