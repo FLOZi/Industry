@@ -10,15 +10,22 @@ from paint import noise, smooth, relief, grain
 from subdivide import write
 A = 1024; SIZE = 1024.; PX = 7.; R = np.random.default_rng(1850); V = lambda *a: np.array(a, float); out = {}; N = 'brick_works'
 UV = dict(roof=(0, 0, 560, 180), kbrick=(0, 188, 560, 224), soot=(568, 188, 200, 120), rafter=(568, 0, 240, 180), wicket=(776, 188, 90, 140), board=(0, 420, 520, 110), plank=(0, 538, 520, 56), sawn=(0, 602, 300, 40), bark=(308, 602, 212, 56),
-          wet=(816, 0, 100, 88), wettop=(920, 0, 100, 88), dry=(816, 94, 100, 88), drytop=(920, 94, 100, 88), red=(874, 188, 72, 88), redtop=(950, 188, 72, 88), arch=(874, 284, 60, 60), fire=(942, 284, 60, 60),
+          wet=(816, 0, 100, 88), wettop=(920, 0, 100, 88), dry=(816, 94, 100, 88), drytop=(920, 94, 100, 88), red=(600, 712, 100, 88), redtop=(708, 712, 100, 88), arch=(874, 284, 60, 60), fire=(942, 284, 60, 60),
           clay=(568, 336, 200, 90), daub=(776, 352, 246, 130), earth=(528, 434, 240, 90), hurdle=(528, 532, 240, 100), stone=(776, 490, 246, 50), barrel=(776, 548, 246, 70), iron=(776, 626, 246, 26), dark=(528, 640, 60, 40), logend=(596, 640, 64, 64), sand=(668, 640, 90, 60),
-          casing=(0, 712, 348, 126), casend=(356, 712, 236, 126), cap=(0, 846, 340, 172), kcap=(348, 846, 420, 172), floor=(776, 846, 246, 172), onewet=(600, 712, 90, 44), onedry=(698, 712, 90, 44), onered=(796, 712, 90, 44))
+          casing=(0, 712, 348, 126), casend=(356, 712, 236, 126), cap=(0, 846, 340, 172), kcap=(348, 846, 420, 172), floor=(776, 846, 246, 172), onewet=(816, 712, 60, 50), onedry=(884, 712, 60, 50), onered=(952, 712, 60, 50))
 exec(open(ART_DIR + 'artlib/shapes.py').read())
 from walk import POLE, LEVER                                                   # where whoever pushes a beam has their hands, and whoever pulls the lever
 SWEEP = 18.                                                                    # how far out they walk
 
 # ---- the picture
 S = 3
+FINE = 2                                                                        # the picture is this many times as large as the numbers in UV
+BL, BH = 12, 7                                                                 # a brick in the charts of the stacks: 8 along and 12 courses up, whole from the bottom left corner
+def neat(w, h, pal, mortar):
+    c = np.empty((h * S, w * S, 3), np.float32); c[:] = mortar; H = np.zeros(c.shape[:2], np.float32); g = .45 * S
+    for k in range(h // BH + 1):
+        for i in range(-1, w // BL + 2): x, y = (i * BL - (k % 2) * BL / 2) * S, (h - k * BH) * S; paint.draw(c, H, x + g, y - BH * S + g, x + BL * S - g, y - g, np.float32(pal[paint.rng.integers(len(pal))]) * paint.rng.uniform(.88, 1.1), 1., .7)
+    return relief(grain(c, .05), H, .08)
 def laid(w, h, course, long, pal, mortar, gap=1.1, header=.33, wobble=.8, shut=1.):
     """bricks, w x h pixels: courses of `course` pixels, some of them end on"""
     W, H_ = w * S, h * S; c = np.empty((H_, W, 3), np.float32); c[:] = mortar; H = np.zeros((H_, W), np.float32); y = float(H_); k = 0
@@ -28,21 +35,21 @@ def laid(w, h, course, long, pal, mortar, gap=1.1, header=.33, wobble=.8, shut=1
         y -= ch; k += 1
     return relief(grain(c, .06), H, .10)
 def picture():
-    paint.rng = rng = np.random.default_rng(1850); img = np.empty((A, A, 3), np.float32); img[:] = (104, 94, 78); size = lambda k: (UV[k][2] * S, UV[k][3] * S); put = lambda k, c: paint.put(img, c, *UV[k])
-    old = np.asarray(Image.open(GAME_TEX + 'timber_works.png').convert('RGB')).astype(np.float32); take = lambda k, x, y: img.__setitem__(np.s_[UV[k][1]:UV[k][1] + UV[k][3], UV[k][0]:UV[k][0] + UV[k][2]], old[y:y + UV[k][3], x:x + UV[k][2]])
-    from paint import roof; put('roof', roof(UV['roof'][2] / 56, UV['roof'][3] / 56)); take('rafter', 100, 430); take('board', 10, 290); take('plank', 504, 422); take('sawn', 510, 488); take('bark', 510, 560); img[640:704, 596:660] = cv2.resize(old[546:636, 842:932], (64, 64), interpolation=cv2.INTER_AREA)
+    paint.rng = rng = np.random.default_rng(1850); paint.A = A * FINE; img = np.empty((A * FINE, A * FINE, 3), np.float32); img[:] = (104, 94, 78); size = lambda k: (UV[k][2] * S, UV[k][3] * S); put = lambda k, c: paint.put(img, c, *(q * FINE for q in UV[k]))
+    old = np.asarray(Image.open(GAME_TEX + 'timber_works.png').convert('RGB')).astype(np.float32); take = lambda k, x, y: put(k, cv2.resize(old[y:y + UV[k][3], x:x + UV[k][2]], None, fx=FINE, fy=FINE, interpolation=cv2.INTER_CUBIC))
+    from paint import roof; put('roof', roof(UV['roof'][2] / 56, UV['roof'][3] / 56)); take('rafter', 100, 430); take('board', 10, 290); take('plank', 504, 422); take('sawn', 510, 488); take('bark', 510, 560); put('logend', old[546:636, 842:932])
     RED = [(168, 86, 60), (152, 76, 54), (180, 98, 66), (142, 72, 56), (174, 90, 58), (128, 70, 60)]; WET = [(116, 94, 74), (106, 86, 68), (122, 100, 80)]; DRY = [(186, 160, 126), (174, 150, 118), (196, 170, 136), (180, 152, 116)]
     def under(k, c, top=.45, foot=.25):                                          # soot from above, damp from below
         h, w = c.shape[:2]; Y = (np.arange(h) / h)[:, None]; n = noise(h, w, 30, 60); c = c * (1 - top * smooth(1 - Y + .12 * n, .45, 1.))[..., None]; m = (foot * smooth(Y + .08 * n, .82, 1.))[..., None]; put(k, c * (1 - m) + np.float32((92, 96, 62)) * m)
     w, h, = UV['kbrick'][2:]; under('kbrick', laid(w, h, 6.2, 18, RED + [(112, 62, 54)], (134, 118, 98)) * (1 - .16 * np.clip(noise(h * S, w * S, 40), -.5, 2))[..., None]); w, h = UV['soot'][2:]; put('soot', laid(w, h, 6.2, 18, RED, (60, 50, 44)) * .38)
     for k, pal, gap in (('wet', WET, (40, 32, 26)), ('dry', DRY, (62, 50, 38)), ('red', RED, (58, 34, 26))):
-        w, h = UV[k][2:]; put(k, laid(w, h, 9.6, 12.5, pal, gap, 1.9, 0, 1.)); w, h = UV[k + 'top'][2:]; put(k + 'top', laid(w, h, 12, 25, pal, gap, 1.9, 0, 1.))
+        w, h = UV[k][2:]; put(k, neat(w, h, pal, gap)); put(k + 'top', neat(w, h, pal, gap))
     def lumps(k, col, a, b, crack=0.):
         w, h = size(k); H = .6 * noise(h, w, a * S) + .35 * noise(h, w, b * S); c = np.empty((h, w, 3), np.float32); c[:] = col; c *= (1 + .10 * noise(h, w, 22 * S))[..., None]
         if crack: v = np.min([np.abs(noise(h, w, s * S)) for s in (9, 6)], 0); c *= (1 - crack * np.exp(-(v / .035) ** 2))[..., None]
         put(k, relief(grain(c, .07), H, .42))
     lumps('clay', (128, 102, 78), 5, 2); lumps('daub', (158, 128, 96), 7, 2.5, .5); lumps('earth', (96, 82, 58), 4, 1.6); lumps('sand', (196, 170, 124), 6, 1.)
-    x, y, w, h = UV['daub']; Y, X = np.mgrid[0:h, 0:w].astype(np.float32); n = noise(h, w, 9); m = np.clip(.62 * smooth(1 - Y / h + .16 * n, .62, 1.05) + .3 * np.clip(n - .8, 0, 1), 0, .8)[..., None]; img[y:y + h, x:x + w] = img[y:y + h, x:x + w] * (1 - m) + np.float32((56, 46, 40)) * m       # scorched at the top
+    x, y, w, h = (q * FINE for q in UV['daub']); Y, X = np.mgrid[0:h, 0:w].astype(np.float32); n = noise(h, w, 9 * FINE); m = np.clip(.62 * smooth(1 - Y / h + .16 * n, .62, 1.05) + .3 * np.clip(n - .8, 0, 1), 0, .8)[..., None]; img[y:y + h, x:x + w] = img[y:y + h, x:x + w] * (1 - m) + np.float32((56, 46, 40)) * m       # scorched at the top
     w, h = size('hurdle'); c = np.empty((h, w, 3), np.float32); c[:] = (44, 36, 28); H = np.zeros((h, w), np.float32); p = 24 * S; r = 4.4 * S
     for i in range(int(h / r) + 1):                                              # woven hazel
         for j in range(-1, w // p + 2): col = np.float32([(128, 106, 80), (112, 92, 68), (142, 120, 92)][rng.integers(3)]) * rng.uniform(.85, 1.1) * (1.1 if (i + j) % 2 else .72); paint.draw(c, H, j * p + (i % 2) * 2, i * r, (j + 1) * p + 6, (i + 1) * r - 1, col, 1.5, 1.)
@@ -60,36 +67,43 @@ def picture():
     # the outside of a burning clamp: old bricks, daubed with clay that has cracked and come away, sooty over each hole
     OLD = [(134, 72, 54), (120, 66, 52), (150, 84, 60), (104, 60, 50), (84, 56, 50), (164, 118, 86), (142, 96, 70)]; glow = {}
     for k, at_ in (('casing', (7.5, 16, 24.5, 33, 41.5)), ('casend', ())):
-        x, y, w, h = UV[k]; c = laid(w, h, 6.6, 15, OLD, (58, 44, 36), 1.3, .33, 1.4); H_, W_ = c.shape[:2]; Y, X = np.mgrid[0:H_, 0:W_].astype(np.float32) / S; d = .75 * noise(H_, W_, 26 * S) + .45 * noise(H_, W_, 9 * S) + .2 * noise(H_, W_, 3 * S) + .9 * (Y / h - .42); m = smooth(d, .12, .3); edge = np.exp(-((d - .12) / .07) ** 2)
+        x, y, w, h = UV[k]; c = laid(w, h, 6.6, 12.6, OLD, (58, 44, 36), 1.3, .33, 1.4); H_, W_ = c.shape[:2]; Y, X = np.mgrid[0:H_, 0:W_].astype(np.float32) / S; d = .75 * noise(H_, W_, 26 * S) + .45 * noise(H_, W_, 9 * S) + .2 * noise(H_, W_, 3 * S) + .9 * (Y / h - .42); m = smooth(d, .12, .3); edge = np.exp(-((d - .12) / .07) ** 2)
         clay = relief(grain(np.ones((H_, W_, 3), np.float32) * (166, 138, 106), .06), .25 * noise(H_, W_, 8 * S) + .1 * noise(H_, W_, 3 * S), .5) * (1 + .10 * noise(H_, W_, 30 * S))[..., None]; v = np.abs(noise(H_, W_, 15 * S)); clay *= (1 - .5 * np.exp(-(v / .03) ** 2))[..., None]
         c = c * (1 - .35 * edge)[..., None]; c = c * (1 - m[..., None] * .96) + clay * m[..., None] * .96; soot = .5 * smooth(1 - Y / h + .12 * noise(H_, W_, 14 * S), .78, 1.05)
         for u in at_: e = (X - u * w / 49) / (17 + 9 * (1 - Y / h)); soot = np.maximum(soot, .78 * np.exp(-(e * 1.9 + .25 * noise(H_, W_, 18 * S)) ** 2) * np.clip((Y / h) * 1.15 + .05, 0, 1))
         c = c * (1 - soot[..., None]) + np.float32((34, 29, 27)) * soot[..., None]; hot = np.zeros((H_, W_), np.float32)
         for u in at_:                                                          # a hole left between the bricks, each course a little closer, with the fire in it
             up = (h - Y) / 6.6; n = np.floor(up); wide = np.where(n < 3, 9.5, 9.5 - (n - 2) * 3.4) + 1.1 * np.sin(n * 2.3 + u); e = np.abs(X - u * w / 49); hole = (e < wide) & (up < 5); rim = (e < wide + 5) & (up < 6) & ~hole; c[rim] *= .5; g = np.clip(1.25 - e / 11 - up * .17 + .2 * noise(H_, W_, 5 * S), 0, 1); g = np.where(hole, g, 0); c[hole] = (np.float32((255, 190, 84)) * g[..., None] ** .9 + np.float32((120, 30, 10)) * (1 - g[..., None]))[hole]; hot = np.maximum(hot, np.where(hole, .35 + .65 * g, 0))
-        put(k, c); glow[k] = cv2.resize(hot, (w, h), interpolation=cv2.INTER_AREA)
+        put(k, c); glow[k] = cv2.resize(hot, (w * FINE, h * FINE), interpolation=cv2.INTER_AREA)
     # and its top, and the kiln's: old bricks laid flat and close, ash over them, and the fire seen in a few of the joints
     for k in ('cap', 'kcap'):
-        x, y, w, h = UV[k]; c = laid(w, h, 6.9, 14, OLD, (40, 32, 28), 1.3, 0, 1.6); H_, W_ = c.shape[:2]; gap = smooth(-(c.sum(2) / 3), -62, -44); ash = np.clip(.5 + .5 * noise(H_, W_, 22 * S) + .25 * noise(H_, W_, 6 * S), 0, 1) * .7; c = c * (1 - ash[..., None]) + np.float32((132, 122, 110)) * (1 + .08 * noise(H_, W_, 3 * S))[..., None] * ash[..., None]; dark = np.clip(noise(H_, W_, 34 * S) * .6, 0, .7)[..., None]; c = c * (1 - dark) + np.float32((40, 34, 31)) * dark
-        hot = gap * smooth(noise(H_, W_, 20 * S), .55, 1.25) * (1 - .8 * ash); c = c * (1 - hot[..., None]) + np.float32((250, 128, 34)) * hot[..., None]; put(k, c); glow[k] = cv2.resize(hot.astype(np.float32), (w, h), interpolation=cv2.INTER_AREA)
+        x, y, w, h = UV[k]; c = laid(w, h, 5.1, 13.6, OLD, (40, 32, 28), 1.1, 0, 1.2); H_, W_ = c.shape[:2]; gap = smooth(-(c.sum(2) / 3), -62, -44); ash = np.clip(.5 + .5 * noise(H_, W_, 22 * S) + .25 * noise(H_, W_, 6 * S), 0, 1) * .7; c = c * (1 - ash[..., None]) + np.float32((132, 122, 110)) * (1 + .08 * noise(H_, W_, 3 * S))[..., None] * ash[..., None]; dark = np.clip(noise(H_, W_, 34 * S) * .6, 0, .7)[..., None]; c = c * (1 - dark) + np.float32((40, 34, 31)) * dark
+        hot = gap * smooth(noise(H_, W_, 20 * S), .55, 1.25) * (1 - .8 * ash); c = c * (1 - hot[..., None]) + np.float32((250, 128, 34)) * hot[..., None]; put(k, c); glow[k] = cv2.resize(hot.astype(np.float32), (w * FINE, h * FINE), interpolation=cv2.INTER_AREA)
     for k, col in (('onewet', WET[2]), ('onedry', DRY[0]), ('onered', RED[2])): h, w = size(k)[::-1]; put(k, relief(grain(np.float32(col) * np.ones((h, w, 1), np.float32) * (1 + .09 * noise(h, w, 26) + .05 * noise(h, w, 6))[..., None], .06), .5 * noise(h, w, 9) + .25 * noise(h, w, 3), .05))       # one brick by itself: no joints
     # the floor that bricks are stacked on: old ones laid flat, trodden, with ash and dust in the joints
     w, h = UV['floor'][2:]; c = laid(w, h, 4.8, 9.6, OLD, (62, 50, 42), 1.1, 0, 1.2); H_, W_ = c.shape[:2]; m = np.clip(.45 + .35 * noise(H_, W_, 24 * S) + .25 * noise(H_, W_, 7 * S), 0, 1)[..., None] * .5; c = c * (1 - m) + np.float32((98, 78, 60)) * m; d = np.clip(noise(H_, W_, 30 * S) * .5, 0, .55)[..., None]; put('floor', c * (1 - d) + np.float32((46, 38, 33)) * d)
-    Image.fromarray(np.dstack([img.clip(0, 255), np.zeros((A, A))]).round().astype(np.uint8), 'RGBA').save(ART_TEX + N + '.png'); t2 = np.zeros((A, A, 4), np.uint8); t2[..., 3] = 255; x, y, w, h = UV['fire']; Y, X = np.mgrid[0:h, 0:w].astype(np.float32) / np.float32([h, w])[:, None, None]; q = np.where(Y > .5, np.abs(X - .5), np.hypot(X - .5, (Y - .5) * .9)); t2[y:y + h, x:x + w, 0] = np.where(q < .30, 255, 40 * (q < .45))
-    for k, g in glow.items(): x, y, w, h = UV[k]; t2[y:y + h, x:x + w, 0] = (g * 235).clip(0, 255)
-    Image.fromarray(t2, 'RGBA').save(ART_TEX + N + '2.png'); K = dict(roof=(1.6, 218, 0, 'soft'), kbrick=(1.2, 226, 0), iron=(.5, 130, 150), clay=(1.2, 170, 0), wet=(1.2, 170, 0), wettop=(1.2, 170, 0), fire=(.3, 235, 0), dark=(.1, 240, 0)); material.make(N, [(*UV[k], *K.get(k, (1., 230, 0))) for k in UV], glass=False)
+    Image.fromarray(np.dstack([img.clip(0, 255), np.zeros((A * FINE, A * FINE))]).round().astype(np.uint8), 'RGBA').save(ART_TEX + N + '.png'); t2 = np.zeros((A * FINE, A * FINE, 4), np.uint8); t2[..., 3] = 255; x, y, w, h = (q * FINE for q in UV['fire']); Y, X = np.mgrid[0:h, 0:w].astype(np.float32) / np.float32([h, w])[:, None, None]; q = np.where(Y > .5, np.abs(X - .5), np.hypot(X - .5, (Y - .5) * .9)); t2[y:y + h, x:x + w, 0] = np.where(q < .30, 255, 40 * (q < .45))
+    for k, g in glow.items(): x, y, w, h = (q * FINE for q in UV[k]); t2[y:y + h, x:x + w, 0] = (g * 235).clip(0, 255)
+    Image.fromarray(t2, 'RGBA').save(ART_TEX + N + '2.png'); K = dict(roof=(1.6, 218, 0, 'soft'), kbrick=(1.2, 226, 0), iron=(.5, 130, 150), clay=(1.2, 170, 0), wet=(1.2, 170, 0), wettop=(1.2, 170, 0), fire=(.3, 235, 0), dark=(.1, 240, 0)); material.make(N, [(*(q * FINE for q in UV[k]), *(lambda a, *b: (a * 1.5, *b))(*K.get(k, (1., 230, 0)))) for k in UV], glass=False)
 
 # ---- parts they share
+def stack(st, c, size, M, ch):
+    """a stack of bricks, of whole ones: its edges come at the edges of bricks, on every side"""
+    L, H, W = size; P = lambda i, j, k: V(*c) + M @ V(i * L / 2, j * H, k * W / 2); rows = max(round(H / .64), 1)
+    def face(q, chart, a, b, rows, turned=False):
+        x, y, w, h = UV[chart]; n = min(max(round(a / 1.85), 1), 8); rows = min(rows, 12); u = x + BL * R.integers(0, 8 - n + 1); v = y + h - 2 * BH * R.integers(0, (12 - rows) // 2 + 1); uv = [(u, v), (u + n * BL, v), (u + n * BL, v - rows * BH), (u, v - rows * BH)]; quad(st, [P(*i) for i in (q[1:] + q[:1] if turned else q)], uv)
+    face([(-1, 0, 1), (1, 0, 1), (1, 1, 1), (-1, 1, 1)], ch, L, H, rows); face([(1, 0, -1), (-1, 0, -1), (-1, 1, -1), (1, 1, -1)], ch, L, H, rows); face([(1, 0, 1), (1, 0, -1), (1, 1, -1), (1, 1, 1)], ch, W, H, rows); face([(-1, 0, -1), (-1, 0, 1), (-1, 1, 1), (-1, 1, -1)], ch, W, H, rows)
+    t = W > L; face([(-1, 1, 1), (1, 1, 1), (1, 1, -1), (-1, 1, -1)], ch + 'top', max(L, W), min(L, W), max(round(min(L, W) / .93), 1), t)
 def stock(name, i, c, size, M=np.eye(3)):
     """place i for bricks, in three colours, and one or two lying on top"""
     L, H, W = size; j = rot('y', R.uniform(-.035, .035)); s = R.uniform(-.32, .32) * L, R.uniform(-.2, .2) * W, R.uniform(-.5, .5)
     for n, ch in (('formed', 'wet'), ('dried', 'dry'), ('red', 'red')):
         if n not in name: continue
-        box('%s%d' % (n, i), c, (L * .96, H, W * .94), M @ j, side=ch, top=ch + 'top', s=2.2)
+        stack('%s%d' % (n, i), c, (L * .96, H, W * .94), M @ j, ch)
         box('%s%d' % (n, i), V(*c) + M @ V(s[0], H, s[1]), (1.9, .62, .95), M @ rot('y', s[2]), side='one' + ch)
 def pile(places):
     """pile1..: red bricks set down beside it, when there is no more room inside"""
-    for i, c in enumerate(places): box('pile%d' % (i + 1), c, (5., 3., 4.5), rot('y', R.uniform(-.04, .04)), side='red', top='redtop', s=2.)
+    for i, c in enumerate(places): stack('pile%d' % (i + 1), c, (5., 3., 4.5), rot('y', R.uniform(-.04, .04)), 'red')
 FLOOR = 2.                                                                     # how high. The ground under a building is not quite flat in the game: a floor of .7 was half under the turf
 def floor(st, c, l, w):
     """old bricks laid flat, with their edge going well down into the ground"""
@@ -152,7 +166,7 @@ def brick_press():
     for x, s in ((x0 - .9, -1), (x1 + .9, 1)): P = [V(x, E, z0), V(x, E, z1), V(x, E + SL * h, zm)]; T = patch('board', 39, 13); T = [T[0], T[1], ((T[0][0] + T[1][0]) / 2, T[2][1])]; P = P if s < 0 else [P[1], P[0], P[2]]; tri('4', P, T); tri('4', P[::-1], T[::-1])
     # in the shed: water, boards to carry the bricks on, and some that wait to go to the yard
     for x, z in ((-54, -22), (-46.5, -23.5)): round_('4', V(x, 0, z), V(x, 8.4, z), 3., 3.2, 8, 'barrel', 'dark')
-    [box('4', (-32 + .4 * (i % 2), i * .7, -19), (17, .55, 5.4), rot('y', R.uniform(-.03, .03)), side='sawn' if i % 3 else 'plank') for i in range(6)]; [box('4', (-13 + 5.4 * i, 0, -19), (5, 5.4 - 1.8 * i, 7), side='wet', top='wettop', s=2.2) for i in range(2)]
+    [box('4', (-32 + .4 * (i % 2), i * .7, -19), (17, .55, 5.4), rot('y', R.uniform(-.03, .03)), side='sawn' if i % 3 else 'plank') for i in range(6)]; [stack('4', (-13 + 5.4 * i, 0, -19), (5, 5.4 - 1.8 * i, 7), np.eye(3), 'wet') for i in range(2)]
     # the bench, out at the front where there is light: a mould on it, clay, a box of sand and a bowl of water, and a few just made
     b = '5'; bx, bz = -50., 9.; box(b, (bx, 6.1, bz), (17, .9, 8.4), side='plank', skip=''); [box(b, (bx + sx * 7.4, 0, bz + sz * 3.4), (1.1, 6.1, 1.1), side='plank') for sx in (-1, 1) for sz in (-1, 1)]; lump(b, (bx - 5., 7., bz - .6), 2.5, 2.2)
     for q in (-1, 1): box(b, (bx + .8, 7., bz + 1.6 + q * .75), (3., .95, .22), side='sawn'); box(b, (bx + .8 + q * 1.4, 7., bz + 1.6), (.22, .95, 1.5), side='sawn')
