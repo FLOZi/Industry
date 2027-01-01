@@ -315,7 +315,8 @@ end
 
 -- Fetch missing inputs, one errand per input goods per tick, while workers are free.
 -- keepWorking: always leave this many idle workers behind to work while there is input to work with
--- (fetching all the time makes nothing); when about to run dry, everyone fetches. And with its store half full, nobody
+-- (fetching all the time makes nothing). When it has run dry everyone fetches, also if some is on its way: whoever stayed
+-- would only stand there till it came. And with its store half full, nobody
 -- is sent for less than they can carry: a full store would have someone walk to the mill for one flour after every loaf.
 local function SupplyInputs(building, inputs, keepWorking)
 	for _, goods in ipairs(GG.Goods.List()) do
@@ -324,7 +325,7 @@ local function SupplyInputs(building, inputs, keepWorking)
 			local workerOid = FirstIdleWorker(building)
 			if not workerOid then return end
 			if keepWorking and Count(building.idleWorkers) <= keepWorking
-				and building:Stock(goods) + building:Incoming(goods) >= batch then
+				and building:Stock(goods) >= batch then
 				workerOid = nil -- (but it may still be short of something else)
 			end
 			local source = workerOid and FindSource(building, goods)

@@ -29,7 +29,8 @@ local State = GG.State
 -- first frame, and a bakehouse with nobody in it bakes nothing. Everybody eats a bread every 250
 -- ticks (2500 frames), so 12 folk want 12 bread per meal. The bakehouse (3 places) bakes about 13
 -- at most at the mill's distance (a bread is 30 worker-ticks of baking and half a 2-flour trip to
--- the mill), the mill (2 places) grinds 12 with room to spare, and the field (a harvest of 300
+-- the mill), the mill (2 places) grinds 12 if its two bring five wheat at a time (with two it was 6: FLOZi's log, 1 Jan 2027;
+-- on Moro River it stands twice as far from the field as is meant, as the ground nearer is steep), and the field (a harvest of 300
 -- wheat) needs only two hands to stay far ahead of that. So: three at the bakehouse, two at the
 -- mill, two on the field, two at the yard (a porter and a builder), and the three housekeepers.
 -- More than 13 folk could not be fed by this layout, so the count stays at 12.

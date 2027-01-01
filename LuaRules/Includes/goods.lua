@@ -28,7 +28,7 @@ Goods.defs = {
 	driedbricks = { name = "Dried Bricks", weight = 1.25 }, -- to be fired
 	logs   = { name = "Logs",   weight = 5 },
 	timber = { name = "Timber", weight = 5 },
-	wheat  = { name = "Wheat",  weight = 2 },
+	wheat  = { name = "Wheat",  weight = 1 }, -- five to a load: with two, the millers could not feed twelve
 	flour  = { name = "Flour",  weight = 2 },
 	bread  = { name = "Bread",  weight = 1 },
 	firewood = { name = "Firewood", weight = 2, fuel = 1 }, -- by the bundle

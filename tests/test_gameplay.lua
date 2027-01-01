@@ -697,6 +697,20 @@ test("producer: fetching input does not starve the work (one worker works while 
 	truthy(mill2:Stock("flour") >= 2, "one worker still gets work done (flour " .. mill2:Stock("flour") .. ")")
 end)
 
+test("producer: with nothing to work with everyone fetches, and nobody waits for the other to come back", function()
+	local w, State = started({ capacity = 2 })
+	makeFarm(w, 16, 2600, 1000)
+	local mill = makeProducer(w, State, "mill", 1500, 1000)
+	mill.resources.wheat, mill.stores.wheat = 0, 40
+	local most = 0
+	w.StepUntil(function()
+		local out = mill.workerCount; for _ in pairs(mill.idleWorkers) do out = out - 1 end
+		most = math.max(most, out)
+		return mill:Stock("wheat") > 0
+	end, 6000, "wheat")
+	eq(most, mill.workerCount, "all of them out")
+end)
+
 test("producer: a chain, field to mill to bakery", function()
 	local w, State, yard = started({ capacity = 2 })
 	makeFarm(w, 16)
@@ -902,6 +916,7 @@ test("producer: with its store half full nobody is sent for less than they can c
 	local w, State, yard = started({ capacity = 2 })
 	makeFarm(w, 16)
 	local mill = makeProducer(w, State, "mill", 1500, 1000)
+	mill.stores.wheat = 40
 	local load
 	for oid in pairs(mill.workers) do load = State.Get(oid).stores.wheat end
 	truthy(load > 1)
@@ -1013,13 +1028,13 @@ test("what a folk carries depends on the weight of the goods", function()
 	local w, State, yard = started({ capacity = 1 }) -- carry weight 5
 	local G = w.G.GG.Goods
 	eq(G.Load(5, "bricks"), 1); eq(G.Load(5, "timber"), 1)
-	eq(G.Load(5, "wheat"), 2); eq(G.Load(5, "flour"), 2); eq(G.Load(5, "bread"), 5)
+	eq(G.Load(5, "wheat"), 5); eq(G.Load(5, "flour"), 2); eq(G.Load(5, "bread"), 5)
 	eq(G.Load(4, "bricks"), 0, "too heavy to lift")
 	local worker
 	State.ForEach(function(o) if o.type == "worker" and not worker then worker = o end end)
 	eq(worker:Capacity("bread"), 5)
 	eq(worker:Capacity("bricks"), 1)
-	eq(worker:Capacity("wheat"), 2)
+	eq(worker:Capacity("wheat"), 5)
 end)
 
 local function lastInfo(w, unitID)
