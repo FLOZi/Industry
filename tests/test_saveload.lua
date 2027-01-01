@@ -35,7 +35,10 @@ local function liveUnits(w)
 	return n
 end
 local function placeSite(w, yard, defName, x, z)
-	assert(w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def[defName].id, { x, 0, z, 0 }, {}))
+	local function Objects() local n = 0; w.G.GG.State.ForEach(function() n = n + 1 end) return n end
+	local before = Objects()
+	w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def[defName].id, { x, 0, z, 0 }, {}) -- (false: the engine is not left with it)
+	assert(Objects() > before, "yard refused the site")
 end
 
 test("a saved game comes back: same objects, every one with a unit of its own again", function()

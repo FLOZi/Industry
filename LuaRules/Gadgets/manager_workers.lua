@@ -678,7 +678,9 @@ Building.workerCount = 0
 Building.buildTime = 0
 Building.buildLeft = 0
 Building.buildSite = true
-Building.luaPlaced = false -- true: its site is wholly ours, so the engine never sees the build order
+-- Its site is wholly ours, so the engine's yard is not given the build order as well. It would never do anything about it, as the
+-- yard is kept at 1% built (Scripts/Building.lua), but would show it as a ghost for ever, even once the site had gone
+Building.luaPlaced = true
 Building.readyToBuild = false
 Building.inProgress = false
 Building.finished = false

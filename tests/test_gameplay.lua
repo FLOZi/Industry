@@ -33,10 +33,10 @@ end
 local function placeSite(w, State, yard, defName, x, z)
 	local before = {}
 	State.ForEach(function(o) before[o.oid] = true end)
-	assert(w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def[defName].id, { x, 0, z, 0 }, {}), "yard refused the site")
+	w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def[defName].id, { x, 0, z, 0 }, {}) -- (false: the engine is not left with it)
 	local site
 	State.ForEach(function(o) if not before[o.oid] and o.type == "building" then site = o end end)
-	return site
+	return assert(site, "yard refused the site")
 end
 
 test("game start: yard, ten workers, correct types", function()
@@ -639,7 +639,7 @@ test("a long, narrow building is gone to at its own edge, not at a square of its
 	local w, State, yard = started({ capacity = 1, testMoveOrder = function(_, x, y, z) return not refused(x, z) end })
 	local before = {}
 	State.ForEach(function(o) before[o.oid] = true end)
-	assert(w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.cottage.id, { cx, 0, cz, 0 }, {}), "yard refused the site")
+	w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.cottage.id, { cx, 0, cz, 0 }, {})
 	local site
 	State.ForEach(function(o) if not before[o.oid] and o.type ~= "task" and o.unitID then site = site or o end end)
 	truthy(site, "a site")
@@ -1049,7 +1049,8 @@ end)
 test("a cottage built at the yard brings no one: it makes no new folk, only arrivals do", function()
 	local w, State, yard = started({ capacity = 1 })
 	local before = countType(State, "worker")
-	assert(w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.cottage.id, { 1400, 0, 1200, 0 }, {}), "yard refused the site")
+	local kept = w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.cottage.id, { 1400, 0, 1200, 0 }, {})
+	truthy(not kept, "the engine's yard is not left with the order: it would show it as a ghost for ever")
 	local site
 	State.ForEach(function(o) if o.type == "home" then site = o end end)
 	truthy(site, "a home site exists")
