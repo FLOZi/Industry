@@ -441,7 +441,7 @@ Clamp.Light = function(self)
 end
 
 Clamp.Work = function(self)
-	if not self.lit and next(self.idleWorkers) and self:CanWork() then self:Light() end
+	if not self.lit and self:CanWork() and GG.Stations.CountAtWork(self) > 0 then self:Light() end
 	self:ShowWorking(self.lit)
 	if not self.lit then return end
 	self.progress = self.progress + 1

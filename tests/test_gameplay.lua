@@ -861,6 +861,56 @@ test("home: a resident with a job elsewhere still eats at home, and goes hungry 
 	eq(math.max(list[1].hunger, list[2].hunger), 1)
 end)
 
+test("a worker counts at a producer only once they are there, and is sent for", function()
+	local w, State, yard = started({ capacity = 1 })
+	w.Command("spawn mill 1500 1000")
+	local mill, man
+	State.ForEach(function(o) if o.defName == "mill" then mill = o elseif o.type == "worker" then man = man or o end end)
+	for oid in pairs(mill.workers) do mill:UnassignWorker(oid) end
+	yard:UnassignWorker(man.oid)
+	mill.resources.wheat = mill:Capacity("wheat")
+	local unit = w.units[man.unitID]
+	unit.x, unit.z = 1500, 1900
+	mill:AssignWorker(man)
+	w.Step(20)
+	eq(mill.progress, 0, "still on the way"); truthy(unit.goal, "sent for")
+	w.StepUntil(function() return mill.progress > 0 end, 2000, "at work")
+	truthy(math.abs(unit.z - 1000) < 120, "and there by then")
+end)
+
+test("a worker who can't get to their work is let off in the end, so that the work does not stop for good", function()
+	local w, State, yard = started({ capacity = 1, moveSpeed = 0.001 })
+	w.Command("spawn mill 1500 1000")
+	local mill, man
+	State.ForEach(function(o) if o.defName == "mill" then mill = o elseif o.type == "worker" then man = man or o end end)
+	for oid in pairs(mill.workers) do mill:UnassignWorker(oid) end
+	yard:UnassignWorker(man.oid)
+	mill.resources.wheat = mill:Capacity("wheat")
+	w.units[man.unitID].x, w.units[man.unitID].z = 1500, 1900
+	mill:AssignWorker(man)
+	w.Step(600); eq(mill.progress, 0); eq(mill:Stock("flour"), 0)
+	w.Step(900); truthy(mill.progress > 0 or mill:Stock("flour") > 0)
+end)
+
+test("home: the hungriest eat first, so nobody goes short at every meal", function()
+	local w, State, yard = started({ capacity = 1 })
+	local home = makeHome(w, 1500, 1000)
+	local list = residents(State, home)
+	truthy(#list >= 2)
+	local worst = 0
+	for meal = 1, 12 do
+		home.resources.bread = #list - 1 -- always one too few
+		home:Eat()
+		for _, r in ipairs(list) do worst = math.max(worst, r.hunger) end
+	end
+	eq(worst, 1, "they take it in turns")
+	-- and the hungriest is the one who gets the only loaf
+	list[1].hunger, list[#list].hunger = 1, 3
+	home.resources.bread = 1
+	home:Eat()
+	eq(list[#list].hunger, 2); eq(list[1].hunger, 2)
+end)
+
 test("the jobless take a vacancy at a finished building, nearest first", function()
 	local w, State, yard = started({ capacity = 1 })
 	local near = makeProducer(w, State, "mill", 1500, 1300)

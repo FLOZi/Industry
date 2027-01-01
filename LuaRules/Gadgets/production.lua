@@ -243,12 +243,13 @@ end
 Producer.Work = function(self)
 	local r = self.recipe
 	local could = self:CanWork()
-	self:ShowWorking(could and next(self.idleWorkers) ~= nil)
+	local atWork = GG.Stations and GG.Stations.CountAtWork(self) or Count(self.idleWorkers) -- (not those still on their way)
+	self:ShowWorking(could and atWork > 0)
 	if not could then
 		if self.lastInfoState ~= false then self.lastInfoState = false; self:SendInfo() end
 		return
 	end
-	self.progress = self.progress + math.min(Count(self.idleWorkers), self:Hands())
+	self.progress = self.progress + math.min(atWork, self:Hands())
 	local step = math.floor(Fraction(self) * 20)
 	if step ~= self.lastInfoStep or self.lastInfoState ~= true then
 		self.lastInfoStep, self.lastInfoState = step, true

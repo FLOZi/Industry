@@ -24,7 +24,7 @@ end
 -- They are the building's own idle workers (idle: with no errand, so at work), attached to it with
 -- Spring.UnitAttach, and they go with the piece if that moves. The stations are filled from the first in the
 -- list. No more of them can work than there are stations (Producer.Hands), and the first to be sent on an errand is
--- whoever has none. Otherwise it is only for show: whoever is still on the way here counts as at work. As soon as they have anything else to do they step out to where they
+-- whoever has none. Whoever is still on the way here is not at work yet (AtWork, below). As soon as they have anything else to do they step out to where they
 -- came from, on foot again.
 --
 -- worker._station = { oid = building's, index, x, z (where they were standing) }. Not saved: a save has them at x, z,
@@ -35,7 +35,7 @@ end
 --
 -- ON CALL: a station with  called = true  is only wanted now and then (the windmill's: someone to push its tail
 -- round). It is on open ground, and is not a place at the work itself: it doesn't count for Producer.Hands, and
--- whoever is at it counts as at work like anyone else who is not out. The building's script has the say. It has
+-- whoever is at it, or on their way to it from the building, counts as at work like anyone else who is not out. The building's script has the say. It has
 --   OnCall(at)      called every tick, and whenever that changes. at: the piece where someone now is, or nil.
 --                   Returns the piece where someone is wanted, or nil, and how far the job has got (a number)
 --   Resume(howFar)  after a load, if someone was at it when the game was saved
@@ -121,20 +121,51 @@ local function Near(building, x, z)
 	return math.max(math.abs(x - bx), math.abs(z - bz)) <= half + NEAR
 end
 
+-- AT WORK
+-- Is this one, who has no errand, at the building? If not they are sent for (just taken on, and still somewhere else
+-- in the town, or at home when the game starts). One who gets no nearer, however often they are sent, is let off and
+-- counts as there: better that than a building that stops for good because its door is hard to get to.
+-- Runtime only: coming[oid] = { oid = building's, frame = when last sent, from = how far off they were then, tries, letBe }
+local coming = {}
+local function AtWork(worker, building)
+	if worker._station then
+		coming[worker.oid] = nil
+		return true
+	end
+	local x, _, z = Spring.GetUnitPosition(worker.unitID)
+	if Near(building, x, z) then
+		coming[worker.oid] = nil
+		return true
+	end
+	if building._sent and building._sent.oid == worker.oid then return coming[worker.oid] == nil end -- on the way to a station on call: at work, if they had got here
+	local on = coming[worker.oid]
+	if not on or on.oid ~= building.oid then
+		on = { oid = building.oid, tries = 0, frame = -CALL_FRAMES, from = math.huge }
+		coming[worker.oid] = on
+	end
+	if on.letBe then return true end
+	local frame = Spring.GetGameFrame()
+	if frame - on.frame >= CALL_FRAMES then
+		local bx, bz, half = GG.Deliver.Place(building.unitID)
+		local far = math.sqrt((x - bx) ^ 2 + (z - bz) ^ 2)
+		on.tries = far > on.from - NEARER and on.tries + 1 or 0
+		on.frame, on.from = frame, far
+		if on.tries > GIVE_UP then
+			on.letBe = true
+			Spring.Echo(string.format("[industry] %s can't get to %s %d, and is %d elmos off: counted as at work all the same",
+				tostring(worker.name), building.defName, building.oid, math.floor(far)))
+			return true
+		end
+		Spring.SetUnitMoveGoal(worker.unitID, bx, 0, bz, half + 5)
+	end
+	return false
+end
+
 local function TakeStation(worker, building, index, station)
 	local held = worker._station
 	if not held then
 		local x, _, z = Spring.GetUnitPosition(worker.unitID)
-		if not Near(building, x, z) then
-			-- just taken on, and still somewhere else in the town
-			local frame = Spring.GetGameFrame()
-			if frame >= (worker._called or 0) then
-				worker._called = frame + CALL_FRAMES
-				local bx, bz, half = GG.Deliver.Place(building.unitID)
-				Spring.SetUnitMoveGoal(worker.unitID, bx, 0, bz, half + 5)
-			end
-			return false
-		end
+		if not Near(building, x, z) then return false end -- (on the way: AtWork sends for them)
 		Spring.GiveOrderToUnit(worker.unitID, CMD.STOP, {}, 0) -- or they would walk on when they step out
 		held = { oid = building.oid, x = x, z = z }
 		worker._station = held
@@ -153,6 +184,15 @@ local function Idle(building)
 		if worker and worker.unitID then idle[#idle + 1] = worker end
 	end
 	return idle
+end
+
+-- How many of those who have no errand are at the building. The rest are sent for
+local function CountAtWork(building)
+	local n = 0
+	for _, worker in ipairs(Idle(building)) do
+		if AtWork(worker, building) then n = n + 1 end
+	end
+	return n
 end
 
 -- The stations that are always there. working: something is being made
@@ -283,4 +323,4 @@ local function Clear(building)
 	end
 end
 
-GG.Stations = { Of = StationsOf, Update = Update, Clear = Clear, Busy = Busy, Resume = Resume }
+GG.Stations = { Of = StationsOf, Update = Update, Clear = Clear, Busy = Busy, Resume = Resume, CountAtWork = CountAtWork }

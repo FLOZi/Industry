@@ -360,14 +360,19 @@ and paste the chat/infolog lines back:
       now: taken on by ...`), and `ind_dump` gives the frame, the jobless, and each building's priority
       One baker alone makes 4 or 5 loaves a meal by the sum in Phase 6, and 12 folk want 12: raising the yard for long still means hunger, more slowly
       Confirmed 1 Jan: at yard 4 the log has bakehouse 1/3, mill 1/2, field 1/5
-- [ ] Among equals the emptiest is hired for first, by the share of its places filled (DECIDED by FLOZi, 1 Jan; the yard is still last): switch the bakehouse off, and on
-      again at once, and it gets 2 of its 3 back. If it is off for long they have found other work, and equals still do not draw from each other
-- [ ] Place a cottage and press Ctrl+D on it: no ghost of it is left when the yard is selected (nor once one is finished). The engine was given the yard's order for a home as well
+- [x] Among equals the emptiest is hired for first, by the share of its places filled (DECIDED by FLOZi, 1 Jan; the yard is still last): switch the bakehouse off, and on
+      again at once, and it gets 2 of its 3 back. If it is off for long they have found other work, and equals still do not draw from each other. Confirmed 1 Jan (one came back at once; only idle hands are let go)
+- [x] (confirmed 1 Jan) Place a cottage and press Ctrl+D on it: no ghost of it is left when the yard is selected (nor once one is finished). The engine was given the yard's order for a home as well
       as our making the site, and never acts on it, as the yard is kept at 1% built; now it is refused, as for every other building (`luaPlaced`)
 - Bread at the start, from FLOZi's log of 1 Jan (nothing raised before f=9180): 3/3 bakers throughout, but not hunger 0. Loaves eaten or in a store, less the 6 at the start: 16 by
   f=4338, 22 by f=6077 and 40 by f=8883, where 12 folk want 12 every 2500 frames. All the flour had gone by f=8883, with no wheat cut yet (the harvest was on at f=10876). The same person goes
   short each time, as a home feeds its residents in the order they were made (`Home.Eat`): resident 16 was at hunger 3 with most at 0. And resident 6, a baker, had not
-  moved from the cottage in any dump: an idle worker counts as working wherever they stand (`Producer.Work`). None of this is changed: for FLOZi to decide
+  moved from the cottage in any dump: an idle worker counts as working wherever they stand (`Producer.Work`). FLOZi decided all three, 1 Jan: below
+- [ ] The hungriest in a home eat first (the most important of the three, FLOZi): when bread is short, `ind_dump` shows its residents within a level of each other, not one at 3
+- [ ] The town's field starts with its crop sown and 20% grown (`TOWN.field.grown`): it is being cut by about f=500, and there is flour throughout. Hunger 0 over the first five meals?
+- [ ] At a producer only those who are there count as working, and the rest are sent for (`AtWork`, `production_stations.lua`): at a new start the bakers and millers walk to work at once.
+      No `can't get to ... counted as at work all the same` in the infolog: that is someone let off after seven tries that got them no nearer
+- Homes do not share: in the same log one cottage had 8 loaves in store while another had 2, with its people hungry. Each housekeeper fills their own store. Not changed
 
 Player road tool (1 Jan 2027; `cmd_roads.lua`, `gui_roads.lua`, `gfx_roads.lua`, `roadtiers.lua`, `roadgeom.lua`; stub-tested, and the 1 Jan 2027 log (FLOZi: fresh start, lay, refusals, remove seen; save and reload done) confirms what is ticked below). From a FRESH start (a reload after an engine quick-save
 invalidates road speeds until the heal runs). The infolog should list `Loaded SYNCED gadget:` lines for "Road tool (synced half)" and `Loaded UNSYNCED gadget:` for "Road tool (unsynced half)" and "Roads: ground texture",
