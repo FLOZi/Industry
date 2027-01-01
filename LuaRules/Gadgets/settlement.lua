@@ -237,6 +237,30 @@ Home.Wants = function(self)
 	return wants
 end
 
+-- What a home has to have of these goods for the time being: a loaf each for the next meal, and a fire
+Home.Needs = function(self, goods)
+	if goods ~= FOOD then return self.fires end
+	local n = 0
+	for _ in pairs(self.residents) do n = n + 1 end
+	return n
+end
+
+-- Is it short of them, counting what is on its way?
+Home.Lacks = function(self, goods)
+	return self:Stock(goods) + self:Incoming(goods) < self:Needs(goods)
+end
+
+-- Homes think of each other: one that has enough for now leaves the rest for any that has not, and fills its
+-- store when they all have (FLOZi, 1 Jan: one cottage had 8 loaves, and the people of another went hungry)
+Home.LeavesIt = function(self, goods)
+	if self:Lacks(goods) then return false end
+	local leaves = false
+	State.ForEach(function(o)
+		if o ~= self and o.type == "home" and o.finished and next(o.residents) and o:Capacity(goods) > 0 and o:Lacks(goods) then leaves = true end
+	end)
+	return leaves
+end
+
 -- Listed when the home is selected: each resident, their hunger in brackets, and their job
 Home.InfoLines = function(self)
 	if not self.finished then
@@ -283,7 +307,9 @@ Home.Tick = function(self)
 		self:SendInfo()
 	end
 	for _, want in ipairs(self:Wants()) do
-		GG.SupplyInputs(self, { [want.goods] = 1 }, false)
+		if next(self.idleWorkers) and not self:LeavesIt(want.goods) then
+			GG.SupplyInputs(self, { [want.goods] = 1 }, false)
+		end
 	end
 	self:Housekeep()
 end
@@ -295,7 +321,7 @@ Home.Housekeep = function(self)
 	local source, goods
 	for _, want in ipairs(self:Wants()) do
 		goods = want.goods
-		source = self:Free(goods) > 0 and GG.FindSource(self, goods) or nil
+		source = self:Free(goods) > 0 and not self:LeavesIt(goods) and GG.FindSource(self, goods) or nil
 		if source then break end
 	end
 	if not source then return end
