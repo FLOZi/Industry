@@ -347,8 +347,184 @@ test("refused: a field, a clay pit, marked-out ground or a square kept for a par
 	truthy(r:find("6 squares"), r)
 	w.G.GG.BuildingMask.Release("field 7")
 	truthy(w.Roads.Lay("footpath", Pt(400, 400, 800, 400)), "allowed once the claim is gone")
-	-- the mask is only read: no road ever claims or releases one
+	-- the road's own claim is there now, and only that
+	eq(w.G.GG.BuildingMask.Get(37, 24), 0, "the road bars ordinary buildings on its squares")
+	w.Roads.RemoveId(1)
 	eq(w.G.GG.BuildingMask.Get(37, 24), 1)
+end)
+
+-- what a road keeps off: its squares are claimed on the building mask as "road <id>" ------------------------------------
+local function Mask(w) return w.G.GG.BuildingMask end
+local function DefID(w, name) return assert(w.def[name], "no def " .. name).id end
+local function MaskedSquares(w) local n = 0 for _, m in pairs(w.masks) do if m ~= 1 then n = n + 1 end end return n end
+
+test("mask: a laid road claims every square of its band, core and verge, and removing it lets them go", function()
+	local w = World()
+	local M = Mask(w)
+	local id = w.Roads.Lay("road", Pt(400, 608, 900, 608)) -- band z 560..656: squares 35..40; x from 392 to 908
+	eq(id, 1)
+	for sx = 25, 56 do -- (well inside: the ends are rounded)
+		for sz = 35, 40 do eq(M.Get(sx, sz), 0, "square " .. sx .. "," .. sz) end
+		eq(M.Get(sx, 34), 1, "above the band"); eq(M.Get(sx, 41), 1, "below the band")
+	end
+	eq(M.Get(18, 37), 1, "before its start (the band rounds the end: x 352)"); eq(M.Get(62, 37), 1, "after its end")
+	local line = Last(Lines(w, "[industry] road: laid #1"))
+	truthy(line:find(", %d+ building%-mask squares claimed"), line)
+	eq(tonumber(line:match(", (%d+) building%-mask squares")), MaskedSquares(w), "the log counts what was set")
+	truthy(w.Roads.RemoveId(id))
+	eq(MaskedSquares(w), 0, "nothing barred once it is gone")
+	truthy(Last(Lines(w, "[industry] road: removed #1")):find("building-mask claim released", 1, true))
+	-- the painter's cells and the mask's squares are not the same size: a footpath 32 wide is two squares across
+	local f = w.Roads.Lay("footpath", Pt(400, 400, 800, 400))
+	eq(M.Get(30, 24), 0); eq(M.Get(30, 25), 0); eq(M.Get(30, 23), 1); eq(M.Get(30, 26), 1)
+	w.Roads.RemoveId(f)
+	eq(MaskedSquares(w), 0)
+end)
+
+test("mask: with 8-elmo painter cells a square is claimed once however many cells touch it", function()
+	local w = World({ terrainCell = 8 })
+	w.Roads = w.G.GG.Roads
+	local M = Mask(w)
+	w.Roads.Lay("footpath", Pt(400, 400, 800, 400))
+	eq(M.Get(30, 24), 0); eq(M.Get(30, 25), 0)
+	w.Roads.RemoveId(1)
+	eq(MaskedSquares(w), 0)
+end)
+
+test("mask: roads cross and merge; removing one leaves the other's claim, removing both frees the squares", function()
+	local w = World()
+	local M = Mask(w)
+	local a = w.Roads.Lay("road", Pt(400, 608, 900, 608))
+	local b, why = w.Roads.Lay("road", Pt(640, 400, 640, 800))
+	truthy(b, "a road across a road is not refused by the road's own claim: " .. tostring(why))
+	local both = MaskedSquares(w)
+	truthy(w.Roads.Lay("footpath", Pt(500, 608, 800, 620)), "a footpath along a road too")
+	truthy(w.Roads.RemoveId(3))
+	eq(MaskedSquares(w), both)
+	w.Roads.RemoveId(a)
+	eq(M.Get(40, 37), 0, "the crossing is still the second road's"); eq(M.Get(30, 37), 1, "the first road's own ground is free")
+	truthy(MaskedSquares(w) < both)
+	w.Roads.RemoveId(b)
+	eq(MaskedSquares(w), 0)
+	eq(M.Get(40, 37), 1)
+end)
+
+test("mask: a road through a field is refused, also where the field overlaps a road; the road's squares are the road's again afterwards", function()
+	local w = World()
+	local M = Mask(w)
+	local a = w.Roads.Lay("footpath", Pt(400, 400, 800, 400)) -- squares x 25..49, z 24..25
+	-- a field (formed over the road: nothing stops a post on it, see below) claims squares 36..38 x 24..26 too
+	M.Claim("field 7", { 36, 37, 38, 36, 37, 38, 36, 37, 38 }, { 24, 24, 24, 25, 25, 25, 26, 26, 26 }, { bars = { "normal" }, gives = { "field" } })
+	local r = Refused(w, "footpath", Pt(600, 300, 600, 500), "field, clay pit or marked%-out ground") -- a second road through it
+	truthy(r:find("squares"), r)
+	-- a road square that is also the field's is still the field's: the road's own claim does not let it through
+	eq(M.BarredExcept(37, 24, "road "), true); eq(M.BarredExcept(30, 24, "road "), false)
+	-- the road goes: the field's squares stay barred, the rest are free
+	w.Roads.RemoveId(a)
+	eq(M.Get(37, 24) % 2, 0, "the field still bars ordinary buildings"); eq(M.Get(30, 24), 1)
+	M.Release("field 7")
+	eq(MaskedSquares(w), 0)
+end)
+
+test("mask: a clay pit, a coppice's ground and a part's reserved squares are refused the same way (owners of any name but road N)", function()
+	local w = World()
+	local M = Mask(w)
+	for i, owner in ipairs({ "claypit 3", "coppice 4", "reserved 5", "oldpits 6", "roadside 7" }) do
+		M.Claim(owner, { 50 }, { 24 }, { bars = { "normal" } })
+		Refused(w, "footpath", Pt(300 + 0 * i, 400, 800, 400), "field, clay pit or marked%-out ground")
+		M.Release(owner)
+	end
+	truthy(w.Roads.Lay("footpath", Pt(300, 400, 800, 400)))
+end)
+
+test("mask: a building is refused on a road's square by TestBuildOrder (what the yard asks), and allowed beside the road", function()
+	local w = World()
+	local S = w.G.Spring
+	local cottage, post = DefID(w, "cottage"), DefID(w, "field_post")
+	w.Roads.Lay("road", Pt(400, 608, 900, 608)) -- z 560..656
+	eq(S.TestBuildOrder(cottage, 600, 0, 608, 0), 0, "on the road")
+	eq(S.TestBuildOrder(cottage, 600, 0, 540, 0), 0, "a cottage (64 deep) that only reaches onto the band's edge")
+	eq(S.TestBuildOrder(cottage, 600, 0, 480, 0), 2, "clear of it (z 448..512)")
+	eq(S.TestBuildOrder(cottage, 600, 0, 700, 0), 2, "on the other side (z 668..732): the band ends at z 656")
+	-- a post, a gate or a marker has buildingMask 0: the engine lets it on, on a road as on a field (not changed: see the roadmap)
+	eq(S.TestBuildOrder(post, 600, 0, 608, 0), 2, "a fence post on the road")
+	w.Roads.RemoveAt(600, 608)
+	eq(S.TestBuildOrder(cottage, 600, 0, 608, 0), 2, "free again")
+end)
+
+test("mask: a game loaded (GG.Roads.Load, Afresh) makes the claims again from the roads held, and lets go of those not in the loaded game", function()
+	local w = World({ terrainSpeeds = { [3] = { 0.5, 0.5, 0.5, 0.5 } } })
+	local M = Mask(w)
+	w.Roads.Lay("road", Pt(400, 608, 900, 608))
+	w.Roads.Lay("footpath", Pt(400, 1000, 800, 1000))
+	local text = w.Roads.Serialize()
+	local marks = MaskedSquares(w)
+	-- a game with one road of those (a footpath with a different id) is loaded: the first's claim is stale
+	w.Roads.Load("{v=1,roads={{id=2,m=" .. string.format("%q", "footpath;400,1000;800,1000") .. "}}}")
+	eq(M.Get(30, 37), 1, "the road that is not in the loaded game is free"); eq(M.Get(30, 62), 0, "the footpath is claimed again")
+	truthy(Last(Lines(w, "[industry] road: building mask after a load")), "said in the log")
+	-- the whole game as it was
+	w.Roads.Load(text)
+	eq(MaskedSquares(w), marks); eq(M.Get(30, 37), 0)
+	-- no roads at all (an older save)
+	w.Roads.Load("")
+	eq(MaskedSquares(w), 0)
+	-- the claims are lost (a Lua reload of the mask gadget, or a claim made by hand) and Afresh makes them right
+	w.Roads.Load(text)
+	M.Release("road 1")
+	eq(M.Get(30, 37), 1)
+	w.Roads.Afresh()
+	eq(M.Get(30, 37), 0, "Afresh made it again"); eq(MaskedSquares(w), marks)
+	-- and a claim with no road held is let go at the next second's sync, not left for ever
+	w.G.GG.Roads.Paint.RemoveRoad(1)
+	eq(M.Get(30, 37), 0, "still claimed until the gadget looks")
+	w.Step(31)
+	eq(M.Get(30, 37), 1, "the sync let it go"); eq(M.Get(30, 62), 0, "the other road's claim stays")
+end)
+
+test("mask: the project's own save and load (game_saveload.lua) keeps the claims", function()
+	local w = World({ terrainSpeeds = { [3] = { 0.5, 0.5, 0.5, 0.5 } } })
+	w.Start()
+	local M = Mask(w)
+	local id = w.Roads.Lay("road", Pt(2400, 2400, 2800, 2500))
+	local marks = MaskedSquares(w)
+	truthy(marks > 0)
+	local SaveLoad = w.G.GG.SaveLoad
+	local text = SaveLoad.Capture()
+	w.Roads.RemoveId(id)
+	eq(MaskedSquares(w), 0)
+	local ok, err = SaveLoad.Restore(text)
+	truthy(ok, tostring(err))
+	eq(MaskedSquares(w), marks, "claimed again on the load")
+	-- a second game without roads: nothing is left of the first
+	w.Roads.Load("")
+	eq(MaskedSquares(w), 0)
+end)
+
+test("mask: the engine's own load keeps the masks and the Lua heap: the healing does not touch them, and nothing is claimed twice", function()
+	local w = World({ terrainSpeeds = { [3] = { 0.5, 0.5, 0.5, 0.5 } } })
+	w.Start()
+	w.Step(2)
+	w.Roads.Lay("road", Pt(2400, 2400, 2800, 2500))
+	local marks, snapshot = MaskedSquares(w), {}
+	for k, v in pairs(w.masks) do snapshot[k] = v end
+	for k in pairs(w.terrain) do w.terrain[k] = nil end
+	w.terrainSpeeds[0] = { 1, 1, 1, 1 }
+	for _, t in ipairs({ 200, 201, 202, 203 }) do w.terrainSpeeds[t] = { 1, 1, 1, 1 } end
+	w.Step(31)
+	eq(MaskedSquares(w), marks)
+	for k, v in pairs(snapshot) do eq(w.masks[k], v) end
+	w.callAll("RecvLuaMsg", "roadsplease", 0) -- (the unsynced half started again): claims made again, the same squares
+	eq(MaskedSquares(w), marks)
+	for k, v in pairs(snapshot) do eq(w.masks[k], v) end
+end)
+
+test("mask: the gadget stopping lets its claims go (the engine keeps the masks across a Lua reload)", function()
+	local w = World()
+	w.Roads.Lay("road", Pt(400, 608, 900, 608))
+	truthy(MaskedSquares(w) > 0)
+	w.callAll("Shutdown")
+	eq(MaskedSquares(w), 0)
 end)
 
 test("refused: ground steeper than 25 degrees, water, and terrain that folk cannot cross (a map type of speed 0)", function()

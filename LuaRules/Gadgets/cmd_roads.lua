@@ -42,14 +42,22 @@ end
 -- LIMITS.maxPoints points, points nearer than LIMITS.minSpacing, longer than LIMITS.maxLength, a bend tighter than the tier's
 -- minRadius (the drawn band would fold), off the map, and any 16-elmo square of the band that
 --   * is under a building or a building site (the footprint of anything that cannot move),
---   * is a field, a clay pit, a marked-out area (a coppice) or a square reserved for a part: GG.BuildingMask.Get says a normal
---     building may not go there (the mask is the one place that knows; only Claim and Release change it, never called here),
+--   * is a field, a clay pit, a marked-out area (a coppice) or a square reserved for a part: a claim other than a road's bars a
+--     normal building there (GG.BuildingMask.BarredExcept(x, z, "road "): the mask knows who claimed; roads' own claims are no reason,
+--     for roads may cross and merge),
 --   * is steeper than 25 degrees (folk's maxSlope 17 in GameData/MoveDefs.lua, which the engine makes half as much again: 25.5; the engine's own normal at the middle of the square),
 --     under water (ground below 0; folk's own limit is a depth of 5), or of a terrain type that neither tanks nor kbots can cross
 --     (speed 0 on the map: painting a road over it would make it passable).
 --     (Not Spring.TestMoveOrder: HYPOTHESIS that it also counts blocking features and units, which would refuse a road for a tree or
 --     for folk standing on it.)
 -- Trees are NOT a reason: blocking features inside the band are counted and reported.
+--
+-- WHAT A ROAD KEEPS OFF (1 Jan 2027, stub-tested only): each road claims every square of its band, core and verge, on the building mask
+-- as "road <id>" with { bars = { "normal" } }: no ordinary building can be placed there (the engine's own preview and
+-- Spring.TestBuildOrder say so). A part, a post, a gate or a marker has buildingMask 0 and is NOT kept off (see the roadmap). The claims
+-- come from the roads the painter holds (SyncClaims): made when a road is laid, released when it is removed, made again after a game is
+-- loaded (GG.Roads.Load is wrapped; Afresh and the second-by-second Sync do it too), and a claim for a road that is no longer held
+-- is released. The engine keeps the masks across its own save, and the Lua heap keeps this table, so nothing is done for that load.
 --
 -- Where roads cross, the painter lets the faster core win (roadpaint.lua), so a footpath over a road never slows the road's
 -- core, and taking one road away gives the squares back to what is left. Removing takes the WHOLE road (one lay command).
@@ -65,6 +73,7 @@ local MAX_NORMAL_Y = math.cos(math.rad(17 * 1.5)) -- what folk climb: maxSlope 1
 local FOOTPRINT_REACH = 192 -- elmos: the biggest building's half-diagonal, to find buildings that reach into the band from outside its box
 local MAX_BAD_SHOWN = 60 -- squares named to the preview
 
+local loadWas, loadWrapper -- GG.Roads.Load as world_roads.lua made it, and ours round it
 local landSpeed = {} -- terrain type -> can folk cross it (speed of tanks or kbots above 0)
 
 local function Log(text)
@@ -78,6 +87,18 @@ end
 local function Round(v) return math.floor(v + 0.5) end
 
 local function Paint() return GG.Roads and GG.Roads.Paint end
+
+-- The map squares (16 elmos, the building mask's) that a painter cell (ROAD_STEP elmos) covers: a list of { sx, sz }
+local ROAD_OWNER = "road " -- the owner of a road's claim is "road <id>"
+local function CellSquares(ix, iz, step, size)
+	local list = {}
+	for sx = math.floor(ix * step / size), math.floor(((ix + 1) * step - 1) / size) do
+		for sz = math.floor(iz * step / size), math.floor(((iz + 1) * step - 1) / size) do
+			list[#list + 1] = { sx, sz }
+		end
+	end
+	return list
+end
 
 -- Can folk cross this kind of ground? (the map's own speeds for the land move classes; the types of roads are never 0)
 local function Crossable(type_)
@@ -207,7 +228,13 @@ local function CheckBand(samples, tier)
 	for key, c in pairs(cells) do
 		if not flagged[key] then
 			local cx, cz = c[1] * step + step / 2, c[2] * step + step / 2
-			if GG.BuildingMask and GG.BuildingMask.Get(math.floor(cx / square), math.floor(cz / square)) % 2 == 0 then
+			local kept = false -- barred by something that is not a road: roads may cross and merge
+			if GG.BuildingMask and GG.BuildingMask.BarredExcept then
+				for _, sq in ipairs(CellSquares(c[1], c[2], step, square)) do
+					if GG.BuildingMask.BarredExcept(sq[1], sq[2], ROAD_OWNER) then kept = true; break end
+				end
+			end
+			if kept then
 				Flag(key, "marked", c)
 			else
 				local height = Spring.GetGroundHeight(cx, cz)
@@ -293,6 +320,8 @@ end
 
 -- The unsynced half is told what to draw ---------------------------------------------------------------------------------
 
+local ROAD_CLAIM = { bars = { "normal" } }
+
 local sent = {} -- id -> the note of what the unsynced half was last told is there
 
 local function ToolRoads() -- id -> note, of the roads with one (the painter's: a road laid by the spike has none)
@@ -304,7 +333,61 @@ local function ToolRoads() -- id -> note, of the roads with one (the painter's: 
 	return list
 end
 
+-- The building mask ------------------------------------------------------------------------------------------------------
+
+local claimed = {} -- id -> the note of the road whose squares are claimed as "road <id>"
+
+local function ClaimName(id) return ROAD_OWNER .. id end
+
+-- The squares of a road as the painter holds it: xs, zs, and how many
+local function RoadSquares(road, size)
+	local step, xs, zs, seen = Step(), {}, {}, {}
+	for _, key in ipairs(road.keys) do
+		for _, sq in ipairs(CellSquares(key % 4096, math.floor(key / 4096), step, size)) do
+			local k = sq[1] * 4096 + sq[2]
+			if not seen[k] then
+				seen[k] = true
+				xs[#xs + 1], zs[#zs + 1] = sq[1], sq[2]
+			end
+		end
+	end
+	return xs, zs, #xs
+end
+
+-- Makes the claims right for the roads the painter holds: a claim for each, and none for a road that is gone (a removal, a
+-- game that was loaded). all: claim every road again, whether or not it was claimed before (a load: the claims are derived from the
+-- roads held, whatever this table remembers). Returns the roads claimed, the claims released, and the squares of those claimed.
+local function SyncClaims(all)
+	local Mask, P = GG.BuildingMask, Paint()
+	if not (Mask and P) then return 0, 0, 0 end
+	local now = ToolRoads()
+	local made, released, squares = 0, 0, 0
+	local gone = {}
+	for id in pairs(claimed) do
+		if now[id] == nil then gone[#gone + 1] = id end
+	end
+	table.sort(gone)
+	for _, id in ipairs(gone) do
+		Mask.Release(ClaimName(id))
+		claimed[id] = nil
+		released = released + 1
+	end
+	local ids = {}
+	for id in pairs(now) do ids[#ids + 1] = id end
+	table.sort(ids)
+	for _, id in ipairs(ids) do
+		if all or claimed[id] ~= now[id] then -- (a new road, or the same number made again for another: the new claim takes the old one's place)
+			local xs, zs, n = RoadSquares(P.roads[id], Mask.SQUARE)
+			Mask.Claim(ClaimName(id), xs, zs, ROAD_CLAIM)
+			claimed[id] = now[id]
+			made, squares = made + 1, squares + n
+		end
+	end
+	return made, released, squares
+end
+
 local function Sync()
+	SyncClaims()
 	local now = ToolRoads()
 	local ids = {}
 	for id in pairs(sent) do ids[#ids + 1] = id end
@@ -331,10 +414,19 @@ local function Sync()
 	end
 end
 
+-- What the painter's roads are now claims the building mask too; said in the log when that was not by a lay or a removal
+local function SyncAndSay(why)
+	local made, released, squares = SyncClaims(true)
+	if made > 0 or released > 0 then
+		Log(string.format("building mask after %s: %d road%s claimed (%d squares), %d claim%s released", why, made, made == 1 and "" or "s", squares, released, released == 1 and "" or "s"))
+	end
+end
+
 -- Forget what was told and tell it all again: a game was loaded (game_saveload.lua Resend), or the unsynced half started again
 local function Afresh()
 	sent = {}
 	SendToUnsynced("RoadsAfresh")
+	SyncAndSay("a load (Afresh)")
 	Sync()
 end
 
@@ -354,7 +446,8 @@ local function Lay(tierName, points)
 	-- one note per road: its tier and its control points; the painter paints the SAME samples as are drawn
 	local id, squares = P.AddRoad(plan.samples, width, type_, shoulder, { meta = Meta(tierName, plan.ctrl) })
 	Sync()
-	Log(string.format("laid #%d %s, %d control points, %.0f elmos long, %d squares painted", id, tierName, #plan.ctrl, plan.length, squares))
+	local claimSquares = GG.BuildingMask and claimed[id] and select(3, RoadSquares(P.roads[id], GG.BuildingMask.SQUARE)) or 0
+	Log(string.format("laid #%d %s, %d control points, %.0f elmos long, %d squares painted, %d building-mask squares claimed", id, tierName, #plan.ctrl, plan.length, squares, claimSquares))
 	if info.trees > 0 then
 		Log(string.format("#%d has %d blocking feature%s (trees) inside its band: not refused", id, info.trees, info.trees == 1 and "" or "s"))
 	end
@@ -374,8 +467,9 @@ local function RemoveId(id)
 	if not road then return nil, "there is no road #" .. tostring(id) end
 	local p = Parsed(road.meta)
 	local squares = P.RemoveRoad(id)
+	local wasClaimed = claimed[id] ~= nil
 	Sync()
-	Log(string.format("removed #%d %s, %d control points, %d squares let go", id, p and p.tier or "?", p and #p.ctrl or 0, squares))
+	Log(string.format("removed #%d %s, %d control points, %d squares let go%s", id, p and p.tier or "?", p and #p.ctrl or 0, squares, wasClaimed and ", building-mask claim released" or ""))
 	return true
 end
 
@@ -510,11 +604,28 @@ function gadget:Initialize()
 	GG.Roads.Paint.SetResolver(Resolve)
 	GG.Roads.Lay, GG.Roads.RemoveId, GG.Roads.RemoveAt, GG.Roads.List = Lay, RemoveId, RemoveAt, List
 	GG.Roads.Test, GG.Roads.Afresh, GG.Roads.Tiers = Test, Afresh, Tiers
+	-- a game loaded with game_saveload.lua: the painter makes its roads again (GG.Roads.Load) and the claims follow at once
+	local Load = GG.Roads.Load
+	GG.Roads.Load = function(text)
+		local made, skipped = Load(text)
+		SyncAndSay("a load")
+		return made, skipped
+	end
+	loadWrapper, loadWas = GG.Roads.Load, Load
 	-- (a gadget that is loaded after a load: the roads are held already)
 	Sync()
 end
 
 function gadget:Shutdown()
+	local ids = {}
+	for id in pairs(claimed) do ids[#ids + 1] = id end
+	table.sort(ids)
+	for _, id in ipairs(ids) do
+		if GG.BuildingMask then GG.BuildingMask.Release(ClaimName(id)) end
+		claimed[id] = nil
+	end
+	if GG.Roads and loadWrapper and GG.Roads.Load == loadWrapper then GG.Roads.Load = loadWas end
+	loadWas, loadWrapper = nil, nil
 	if GG.Roads then
 		if GG.Roads.Paint and GG.Roads.Paint.SetResolver then GG.Roads.Paint.SetResolver(nil) end
 		GG.Roads.Lay, GG.Roads.RemoveId, GG.Roads.RemoveAt, GG.Roads.List = nil, nil, nil, nil
