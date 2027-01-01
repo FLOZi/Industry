@@ -124,16 +124,65 @@ local function AfterRemoving()
 	end
 end
 
--- What a unit has in stock, a line of plain text for each goods, by name: for the panel and the
--- tooltip. Empty if it holds nothing, or if there is no data.
-local function StockLines(unitID)
-	local resources = WG.industry and WG.industry.resources[unitID] or {}
-	local lines = {}
-	for name, amount in pairs(resources) do
-		if amount > 0 then lines[#lines + 1] = name end
+-- The goods, for what they are called and which of them burn. Without the file there are only their keys
+local gotGoods, Goods = pcall(function() return VFS.Include("LuaRules/Includes/goods.lua", nil, VFS.ZIP) end)
+if not gotGoods then Goods = nil end
+
+local function GoodsName(goods)
+	return Goods and Goods.Name(goods) or goods
+end
+
+-- A table from a unitdef's customParams, where it is text
+local function FromText(text)
+	local chunk = text and (loadstring or load)("return " .. text)
+	local ok, value = pcall(chunk or error)
+	return ok and type(value) == "table" and value or nil
+end
+
+-- What a building must have before it can make the next batch: { goods = amount }, and none for one that
+-- makes nothing. Read from its unitdef: the recipe's inputs; and for the fire, as many bundles as a clamp
+-- burns at a firing, or one to keep an oven in
+local needs = {} -- needs[unitDefID] = { goods = amount }
+local function Needs(unitDefID)
+	if needs[unitDefID] then return needs[unitDefID] end
+	local wanted = {}
+	local ud = UnitDefs[unitDefID]
+	local cp = ud and ud.customParams or {}
+	local recipe = FromText(cp.recipe)
+	if recipe then
+		for goods, amount in pairs(recipe.inputs or {}) do wanted[goods] = amount end
+		local burns = recipe.burns or cp.fuellasts and 1
+		for goods in pairs(burns and FromText(cp.stores) or {}) do
+			local fuel = Goods and Goods.Fuel(goods) or 0
+			if fuel > 0 then wanted[goods] = math.ceil(burns / fuel) end
+		end
 	end
-	table.sort(lines)
-	for i, name in ipairs(lines) do lines[i] = name .. ": " .. resources[name] end
+	needs[unitDefID] = wanted
+	return wanted
+end
+
+-- What a unit has in stock, a line of plain text for each goods, by name: for the panel and the
+-- tooltip. Empty if it holds nothing, or if there is no data. `wanted` (see Needs): these are listed even
+-- when there are none, with how many it takes: "Firewood (2 of 6 needed)", and "Firewood: 12 (6 needed)" once there are enough
+local function StockLines(unitID, wanted)
+	local resources = WG.industry and WG.industry.resources[unitID] or {}
+	local list = {}
+	for goods, amount in pairs(resources) do
+		if amount > 0 then list[#list + 1] = goods end
+	end
+	for goods in pairs(WG.industry and wanted or {}) do
+		if (resources[goods] or 0) <= 0 then list[#list + 1] = goods end
+	end
+	table.sort(list, function(a, b) return GoodsName(a) < GoodsName(b) end)
+	local lines = {}
+	for i, goods in ipairs(list) do
+		local amount, need = resources[goods] or 0, wanted and wanted[goods]
+		if need and amount < need then
+			lines[i] = string.format("%s (%d of %d needed)", GoodsName(goods), amount, need)
+		else
+			lines[i] = GoodsName(goods) .. ": " .. amount .. (need and " (" .. need .. " needed)" or "")
+		end
+	end
 	return lines
 end
 
@@ -149,10 +198,11 @@ local function Describe()
 	if ud and ud.name:find("^folk") then
 		title = Spring.GetUnitTooltip(unitID) or title -- a person's own name
 	end
-	local stock, lines = StockLines(unitID), data and data.info[unitID]
-	local parts = {}
 	-- a building site: how far it has got
 	local buildProgress = ConstructionProgress(unitID)
+	local stock = StockLines(unitID, not buildProgress and Needs(Spring.GetUnitDefID(unitID)) or nil)
+	local lines = data and data.info[unitID]
+	local parts = {}
 	if buildProgress then
 		parts[#parts + 1] = Bar("Under construction", buildProgress)
 	end

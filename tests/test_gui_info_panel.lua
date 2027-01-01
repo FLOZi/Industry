@@ -25,6 +25,7 @@ Spring = {
 	SendLuaRulesMsg = function(m) sent[#sent + 1] = m end,
 	GetUnitRulesParam = function(_, name) return params[name] end,
 }
+VFS = { Include = function(path) return dofile(path) end }
 WG = {}
 widget = {}
 local chunk = assert(loadfile("LuaUI/Widgets/gui_info_panel.lua"))
@@ -103,9 +104,32 @@ test("the tooltip lists what a unit holds, by name, without what it has none of"
 	widget:Update(); eq(model.tip, "Thing<br/>Health 1 / 1", "nothing stored")
 	SetStock(42, "timber", 3); SetStock(42, "bricks", 1); SetStock(42, "flour", 0); SetStock(43, "wheat", 9)
 	SetInfo(42, "Workers: 2")
-	widget:Update(); eq(model.tip, "Thing<br/>Health 1 / 1<br/>bricks: 1<br/>timber: 3")
+	widget:Update(); eq(model.tip, "Thing<br/>Health 1 / 1<br/>Bricks: 1<br/>Timber: 3")
 	selected = 42
-	widget:Update(); eq(model.body, '<div>bricks: 1</div><div>timber: 3</div><div class="gap"></div><div>Workers: 2</div>', "the panel")
+	widget:Update(); eq(model.body, '<div>Bricks: 1</div><div>Timber: 3</div><div class="gap"></div><div>Workers: 2</div>', "the panel")
+end)
+
+test("the panel says how much is needed for the next batch, also of what there is none of", function()
+	local model, _, SetStock = Hovering()
+	local health = Spring.GetUnitHealth
+	UnitDefs[1].customParams = { recipe = '{ inputs = { driedbricks = 20 }, output = "bricks", amount = 18, work = 360, burns = 6 }',
+		stores = "{ driedbricks = 20, firewood = 12, bricks = 36 }" }
+	-- (a widget that has not read this unitdef yet)
+	widget = {}; assert(loadfile("LuaUI/Widgets/gui_info_panel.lua"))(); widget:Initialize()
+	selected = 42
+	widget:Update(); eq(model.body, "<div>Dried Bricks (0 of 20 needed)</div><div>Firewood (0 of 6 needed)</div>")
+	SetStock(42, "driedbricks", 10); SetStock(42, "firewood", 12); SetStock(42, "bricks", 30)
+	widget:Update(); eq(model.body, "<div>Bricks: 30</div><div>Dried Bricks (10 of 20 needed)</div><div>Firewood: 12 (6 needed)</div>")
+	eq(model.tip, "Thing<br/>Health 1 / 1<br/>Bricks: 30<br/>Dried Bricks: 10<br/>Firewood: 12", "the tooltip: only what there is")
+	Spring.GetUnitHealth = function() return 1, 1, 0, 0, 0.5 end
+	widget:Update(); eq(model.body:find("needed"), nil, "nor a building site")
+	Spring.GetUnitHealth = health
+	UnitDefs[1].customParams = { recipe = '{ inputs = { flour = 1 }, output = "bread", amount = 1, work = 30 }', fuellasts = "5",
+		stores = "{ flour = 20, firewood = 20, bread = 20 }" }
+	widget = {}; assert(loadfile("LuaUI/Widgets/gui_info_panel.lua"))(); widget:Initialize()
+	SetStock(42, "driedbricks", 0); SetStock(42, "bricks", 0); SetStock(42, "firewood", 0); SetStock(42, "flour", 3)
+	widget:Update(); eq(model.body, "<div>Firewood (0 of 1 needed)</div><div>Flour: 3 (1 needed)</div>", "a bakehouse")
+	UnitDefs[1].customParams = nil
 end)
 
 test("the tooltip follows the stock while the pointer stays, and is left alone otherwise", function()
@@ -115,7 +139,7 @@ test("the tooltip follows the stock while the pointer stays, and is left alone o
 	eq(writes.tip, 1, "assigned once")
 	SetStock(42, "bricks", 2)
 	for _ = 1, 5 do widget:Update() end
-	eq(model.tip, "Thing<br/>Health 1 / 1<br/>bricks: 2"); eq(writes.tip, 2)
+	eq(model.tip, "Thing<br/>Health 1 / 1<br/>Bricks: 2"); eq(writes.tip, 2)
 	SetStock(42, "bricks", 0)
 	widget:Update(); eq(model.tip, "Thing<br/>Health 1 / 1", "all gone")
 	SetStock(42, "bricks", 4); data:UnitDestroyed(42)
@@ -136,7 +160,7 @@ test("one of the folk: their own name, and what they carry", function()
 	local model, _, SetStock = Hovering()
 	UnitDefs[1].name, Spring.GetUnitTooltip = "folk_male", function() return "Amos Holroyd" end
 	SetStock(42, "bread", 5)
-	widget:Update(); eq(model.tip, "Amos Holroyd<br/>Health 1 / 1<br/>bread: 5")
+	widget:Update(); eq(model.tip, "Amos Holroyd<br/>Health 1 / 1<br/>Bread: 5")
 	UnitDefs[1].name, Spring.GetUnitTooltip = "thing", function() end
 end)
 

@@ -459,7 +459,7 @@ end
 
 Clamp.InfoLines = function(self)
 	local lines = WorkPart.InfoLines(self)
-	if self.finished then table.insert(lines, 2, self.lit and "burning: nobody is needed till it is done" or "it is lit when it is full") end
+	if self.finished then table.insert(lines, 2, self.lit and "burning: nobody is needed till it is done" or "it is lit when it has what it needs") end
 	return lines
 end
 
