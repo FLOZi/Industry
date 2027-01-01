@@ -39,6 +39,7 @@ local GADGETS = {
 	"LuaRules/Gadgets/production_woodland.lua",
 	"LuaRules/Gadgets/production_works_bricks.lua",
 	"LuaRules/Gadgets/world_roads.lua",
+	"LuaRules/Gadgets/cmd_roads.lua",
 	"LuaRules/Gadgets/spike_roads.lua",
 }
 
@@ -366,6 +367,7 @@ function H.New(opts)
 	-- world.terrainSpeeds[type] = {tank, kbot, hover, ship}. GetGroundInfo returns the index first, then the name
 	-- (as newer engines do); opts.groundInfoOrder = "last" gives it Zero-K's way round (name, ..., index) and
 	-- "name" the old one (name, ..., receiveTracks: no index).
+	world.terrainCell = opts.terrainCell -- (opts.terrainCell = 16: the typemap cell, set before the gadgets start; nil: 8)
 	world.terrain, world.terrainSpeeds = {}, { [0] = { 1, 1, 1, 1 }, [1] = { 1, 1, 1, 1 } }
 	for i, v in pairs(opts.terrainSpeeds or {}) do world.terrainSpeeds[i] = v end -- (the map's own types, before the gadgets' Initialize)
 	local function cell(x, z) local c = world.terrainCell or 8 return math.floor(z / c) * 4096 + math.floor(x / c) end

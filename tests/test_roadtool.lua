@@ -1,6 +1,8 @@
 -- The player's road tool: the tier table, the curve through the control points, and (further down) the synced gadget
 -- cmd_roads.lua, the unsynced tool and the drawing. All against the stub engine: nothing here counts as seen in the engine.
 -- From the repo root:  texlua tests/test_roadtool.lua
+local H = dofile("tests/harness.lua")
+local RoadPaint = dofile("LuaRules/Includes/roadpaint.lua")
 local Tiers = dofile("LuaRules/Includes/roadtiers.lua")
 local Geom = dofile("LuaRules/Includes/roadgeom.lua")
 local Grades = dofile("LuaRules/Includes/roadgrades.lua")
@@ -193,6 +195,439 @@ test("ribbon: its edges are half the width from the curve (on a gentle bend: wit
 			truthy(best >= 40 and best <= 48 / math.cos(math.rad(10)) + 1, "corner at distance " .. best)
 		end
 	end
+end)
+
+-- the synced gadget (cmd_roads.lua) --------------------------------------------------------------------------------
+-- A world with 16-elmo typemap cells and a 4096 map; folk are things that move (the engine's unitdefs say speed > 0)
+local function World(opts)
+	opts = opts or {}
+	opts.terrainCell, opts.mapSize = 16, opts.mapSize or 4096
+	local w = H.New(opts)
+	for _, def in pairs(w.def) do if def.name:find("^folk") then def.speed = 45 end end
+	w.Roads = w.G.GG.Roads
+	return w
+end
+local function Cell(x, z) return math.floor(z / 16) * 4096 + math.floor(x / 16) end
+local function TypeAt(w, x, z) return w.terrain[Cell(x, z)] or 0 end
+local function Snapshot(w) local t = {} for k, v in pairs(w.terrain) do t[k] = v end return t end
+local function SameTerrain(a, b) for k, v in pairs(a) do if (b[k] or 0) ~= v then return false end end for k, v in pairs(b) do if (a[k] or 0) ~= v then return false end end return true end
+local function Count(w) local n = 0 for _, t in pairs(w.terrain) do if t >= 200 then n = n + 1 end end return n end
+local function Lines(w, text) local out = {} for _, l in ipairs(w.log) do if l:find(text, 1, true) then out[#out + 1] = l end end return out end
+local function Last(list) return list[#list] end
+local function Pt(...) local p, a = {}, { ... } for i = 1, #a, 2 do p[#p + 1] = { a[i], a[i + 1] } end return p end
+local function Msg(w, text) w.replies = {}; w.callAll("RecvLuaMsg", text, 0); return w.replies end
+local function Sent(w, name) local out = {} for _, m in ipairs(w.unsynced) do if m[1] == name then out[#out + 1] = m end end return out end
+local function RoadMsgs(w, from) local out = {} for i = (from or 0) + 1, #w.unsynced do if tostring(w.unsynced[i][1]):find("^Roads?[A-Z]") then out[#out + 1] = w.unsynced[i] end end return out end
+local function Names(list) local out = {} for i, m in ipairs(list) do out[i] = m[1] end return table.concat(out, ",") end
+
+test("the gadget adds Lay, RemoveId, RemoveAt, List, Test and Afresh to GG.Roads, and the painter has its resolver", function()
+	local w = World()
+	for _, name in ipairs({ "Lay", "RemoveId", "RemoveAt", "List", "Test", "Afresh" }) do truthy(type(w.Roads[name]) == "function", name) end
+	eq(w.Roads.Tiers.BY_NAME.road.width, 96)
+	eq(#Lines(w, "[industry] road:"), 0, "says nothing at start")
+end)
+
+test("a footpath is laid at once: 32 wide, grade 200, two squares across, no verge; the log says what it did", function()
+	local w = World()
+	local before = Snapshot(w)
+	local id, why = w.Roads.Lay("footpath", Pt(400, 400, 800, 400))
+	eq(id, 1, why)
+	-- the band is z 384..416: two rows of squares, centres 392 and 408
+	for x = 408, 792, 16 do
+		eq(TypeAt(w, x, 392), 200, "row 1 at " .. x); eq(TypeAt(w, x, 408), 200, "row 2 at " .. x)
+		eq(TypeAt(w, x, 376), 0, "nothing above"); eq(TypeAt(w, x, 424), 0, "nothing below")
+	end
+	for _, t in pairs(w.terrain) do truthy(t == 0 or t == 200, "only the track grade: " .. t) end
+	local line = Last(Lines(w, "[industry] road: laid"))
+	truthy(line:find("laid #1 footpath, 2 control points, 400 elmos long, ", 1, true), line)
+	local squares = tonumber(line:match(", (%d+) squares painted"))
+	eq(squares, Count(w), "the count of squares in the log is what was painted")
+	truthy(Paint == nil)
+end)
+
+test("a road is 96 wide: four squares of 201 between a verge of one square of 202 each side", function()
+	local w = World()
+	local id = w.Roads.Lay("road", Pt(400, 400, 800, 400))
+	eq(id, 1)
+	local rows = {}
+	for z = 344, 456, 16 do rows[#rows + 1] = TypeAt(w, 600, z + 8) end
+	-- band 352..448: rows with centres 360 .. 440
+	eq(TypeAt(w, 600, 344), 0); eq(TypeAt(w, 600, 456), 0)
+	local got = {}
+	for z = 360, 440, 16 do got[#got + 1] = TypeAt(w, 600, z) end
+	eq(table.concat(got, ","), "202,201,201,201,201,202", "verge, core of four, verge")
+	local line = Last(Lines(w, "[industry] road: laid"))
+	truthy(line:find("laid #1 road, 2 control points, 400 elmos long, ", 1, true), line)
+end)
+
+test("a curve: the squares painted are those of the band round the SAME samples that are drawn, and every control point is on it", function()
+	local w = World()
+	local ctrl = Pt(400, 400, 650, 500, 900, 450, 1150, 600)
+	local id = w.Roads.Lay("road", ctrl)
+	eq(id, 1)
+	local samples = Geom.Sample(ctrl, 8)
+	RoadPaint.ROAD_STEP = 16
+	local want = {}
+	for _, c in ipairs(RoadPaint.StripCells(samples, 96)) do want[c[2] * 4096 + c[1]] = true end
+	local P, n = w.Roads.Paint, 0
+	for key in pairs(P.painted) do truthy(want[key], "painted a square that is not in the band"); n = n + 1 end
+	for key in pairs(want) do truthy(P.painted[key], "a square of the band is not painted") end
+	truthy(n > 100, "a long curved road")
+	-- the unsynced half is sent the control points, and makes the same samples
+	local draw = Sent(w, "RoadDraw")[1]
+	eq(draw[2], 1); eq(draw[3], "road"); eq(draw[4], "400 400 650 500 900 450 1150 600")
+	-- every control point is a sample, so it lies in the middle of the core
+	for _, c in ipairs(ctrl) do eq(TypeAt(w, c[1], c[2]), 201, "core at control point " .. c[1] .. "," .. c[2]) end
+end)
+
+test("the record keeps the control points (whole elmos) and the tier, not the samples", function()
+	local w = World()
+	local id = w.Roads.Lay("footpath", { { 400.4, 400.6 }, { 700.5, 420 }, { 900, 600 } })
+	eq(id, 1)
+	local list = w.Roads.List()
+	eq(#list, 1); eq(list[1].id, 1); eq(list[1].tier, "footpath"); eq(#list[1].points, 3)
+	eq(list[1].points[1][1], 400); eq(list[1].points[1][2], 401); eq(list[1].points[2][1], 701)
+	truthy(list[1].length > 500 and list[1].squares > 20)
+	local text = w.Roads.Serialize()
+	truthy(text:find('{id=1,m="footpath;400,401;701,420;900,600"}', 1, true), text)
+	truthy(#text < 120, "small: " .. #text)
+end)
+
+-- refusals
+local function Refused(w, tier, points, pattern)
+	local before = Snapshot(w)
+	local roads = #w.Roads.List()
+	local n = #Lines(w, "[industry] road: refused:")
+	local id, reason = w.Roads.Lay(tier, points)
+	eq(id, nil, "laid when it should be refused")
+	truthy(reason and reason:find(pattern), "reason was: " .. tostring(reason))
+	truthy(SameTerrain(before, Snapshot(w)), "refused, and the typemap is untouched")
+	eq(#w.Roads.List(), roads)
+	return reason
+end
+
+test("refused: any square of the band under a building or a building site (named, with the squares)", function()
+	local w = World()
+	local site = w.G.Spring.CreateUnit("test", 600, 0, 400, 0, 0, true) -- 32 x 32, a site
+	local r = Refused(w, "footpath", Pt(400, 400, 800, 400), "under a building or site %(test%)")
+	truthy(r:find("%d+ squares? under"), r)
+	-- a band that only passes beside it is fine: the site's edge is z 384..416, a footpath at z 440 is clear
+	truthy(w.Roads.Lay("footpath", Pt(400, 440, 800, 440)), "beside it is allowed")
+	-- one square of overlap is enough: a road (96 wide) whose edge only just reaches in
+	local w2 = World()
+	w2.G.Spring.CreateUnit("test", 600, 0, 400, 0, 0, true)
+	Refused(w2, "road", Pt(400, 448, 800, 448), "under a building")  -- band z 400..496 overlaps 384..416
+	truthy(w2.Roads.Lay("road", Pt(400, 480, 800, 480)), "band z 432..528 clears z 416")
+	-- a turned building (facing 1) is measured turned: the cottage is 96 x 64, so facing 1 is 64 x 96
+	local w3 = World()
+	w3.G.Spring.CreateUnit("cottage", 600, 0, 400, 1, 0)
+	Refused(w3, "footpath", Pt(400, 440, 800, 440), "under a building") -- (turned, it reaches z 352..448)
+	-- a unit that moves is not a building
+	local w4 = World()
+	w4.G.Spring.CreateUnit("folk_male", 600, 0, 400, 0, 0)
+	truthy(w4.Roads.Lay("footpath", Pt(400, 400, 800, 400)), "folk in the way do not matter")
+end)
+
+test("refused: a field, a clay pit, marked-out ground or a square kept for a part: whatever the building mask bars", function()
+	local w = World()
+	-- squares 36..38 x, 24..26 z are x 576..624, z 384..416
+	w.G.GG.BuildingMask.Claim("field 7", { 36, 37, 38, 36, 37, 38 }, { 24, 24, 24, 25, 25, 25 }, { bars = { "normal" } })
+	local r = Refused(w, "footpath", Pt(400, 400, 800, 400), "field, clay pit or marked%-out ground")
+	truthy(r:find("6 squares"), r)
+	w.G.GG.BuildingMask.Release("field 7")
+	truthy(w.Roads.Lay("footpath", Pt(400, 400, 800, 400)), "allowed once the claim is gone")
+	-- the mask is only read: no road ever claims or releases one
+	eq(w.G.GG.BuildingMask.Get(37, 24), 1)
+end)
+
+test("refused: ground steeper than 17 degrees, water, and what folk cannot walk on (TestMoveOrder)", function()
+	local steep = World({ groundNormal = function(x, z) if x >= 600 and x < 664 then return 0, 0.9, 0.43 end return 0, 1, 0 end })
+	local r = Refused(steep, "footpath", Pt(400, 400, 800, 400), "too steep for folk %(over 17 degrees%)")
+	local gentle = World({ groundNormal = function(x, z) return 0, math.cos(math.rad(16)), math.sin(math.rad(16)) end })
+	truthy(gentle.Roads.Lay("footpath", Pt(400, 400, 800, 400)), "16 degrees is walkable")
+	local wet = World({ groundHeight = function(x, z) if x >= 600 and x < 632 then return -4 end return 10 end })
+	r = Refused(wet, "road", Pt(400, 400, 800, 400), "of water")
+	local blocked = World({ testMoveOrder = function(defID, x, y, z) return not (x >= 600 and x < 650) end })
+	Refused(blocked, "footpath", Pt(400, 400, 800, 400), "folk cannot walk on")
+end)
+
+test("refused: too few or too many points, too close, too long, too tight a bend, off the map, no such tier, not a number", function()
+	local w = World()
+	Refused(w, "footpath", Pt(400, 400), "at least 2 points")
+	local many = {}
+	for i = 1, Tiers.LIMITS.maxPoints + 1 do many[i] = { 100 + i * 20, 500 } end
+	Refused(w, "footpath", many, "the most is " .. Tiers.LIMITS.maxPoints)
+	Refused(w, "footpath", Pt(400, 400, 408, 400), "only 8 elmos apart")
+	Refused(w, "footpath", Pt(100, 400, 1000, 400, 1900, 400), "elmos long: the most is " .. Tiers.LIMITS.maxLength)
+	Refused(w, "road", Pt(400, 400, 600, 400, 600, 440, 400, 440), "too tight for a road")
+	Refused(w, "footpath", Pt(100, 400, -50, 600), "off the map")
+	Refused(w, "footpath", Pt(100, 400, 5000, 600), "off the map")
+	Refused(w, "footpath", Pt(3900, 400, 4100, 400), "off the map")
+	Refused(w, "cobbled", Pt(400, 400, 800, 400), "no such kind of road")
+	Refused(w, "footpath", { { 400, 400 }, { 0 / 0, 400 } }, "not a place")
+	-- a band that reaches over the edge of the map is refused though its points are on it
+	Refused(w, "road", Pt(100, 20, 600, 20), "off the map")
+	truthy(w.Roads.Lay("road", Pt(100, 100, 600, 100)), "and the same road well inside is fine")
+end)
+
+test("trees do not refuse a road: blocking features inside the band are counted and reported (not seen in the engine)", function()
+	local w = World()
+	w.features[20001] = { x = 600, z = 400, blocking = true, def = 1 }
+	w.features[20002] = { x = 700, z = 410, blocking = true, def = 1 }
+	w.features[20003] = { x = 700, z = 600, blocking = true, def = 1 } -- far off the band
+	w.features[20004] = { x = 650, z = 400, blocking = false, def = 1 } -- does not block
+	eq(w.Roads.Lay("footpath", Pt(400, 400, 800, 400)), 1)
+	local line = Last(Lines(w, "has 2 blocking features (trees) inside its band: not refused"))
+	truthy(line, "reported")
+	local w2 = World()
+	eq(w2.Roads.Lay("footpath", Pt(400, 400, 800, 400)), 1)
+	eq(#Lines(w2, "blocking feature"), 0, "no line when there are none")
+end)
+
+test("a refusal is said in the log and to the player when it comes by message, and nothing is painted", function()
+	local w = World()
+	w.G.Spring.CreateUnit("test", 600, 0, 400, 0, 0, true)
+	local replies = Msg(w, "indroad lay footpath 400 400 800 400")
+	truthy(replies[1] and replies[1]:find("[industry] road: refused: ", 1, true) and replies[1]:find("under a building"), tostring(replies[1]))
+	truthy(Last(Lines(w, "[industry] road: refused: ")))
+	eq(Count(w), 0)
+	-- it is laid by message too
+	Msg(w, "indroad lay road 400 700 800 700")
+	eq(#w.Roads.List(), 1)
+	-- unreadable messages are refused, not errors
+	for _, bad in ipairs({ "indroad lay", "indroad lay footpath", "indroad lay footpath 1 2 3", "indroad lay footpath a b c d", "indroad lay  road 1 2 3 4", "indroad frob", "indroad remove x", "indroad check 1 road 5" }) do
+		local ok, err = pcall(w.callAll, "RecvLuaMsg", bad, 0)
+		truthy(ok, bad .. ": " .. tostring(err))
+	end
+	eq(#w.Roads.List(), 1)
+end)
+
+test("the preview's question: indroad check is answered with RoadCheck, ok or not, with the reason and the squares in the way", function()
+	local w = World()
+	w.G.Spring.CreateUnit("test", 600, 0, 400, 0, 0, true)
+	Msg(w, "indroad check 41 footpath 400 400 800 400")
+	local a = Sent(w, "RoadCheck")[1]
+	eq(a[2], 0, "player"); eq(a[3], 41, "token"); eq(a[4], 0, "not ok"); truthy(a[5]:find("under a building"), a[5])
+	truthy(a[6] > 20, "squares"); truthy(a[8]:find("%d+ %d+"), "the squares that are in the way are named: " .. tostring(a[8]))
+	Msg(w, "indroad check 42 footpath 400 700 800 700")
+	local b = Sent(w, "RoadCheck")[2]
+	eq(b[3], 42); eq(b[4], 1); eq(b[5], ""); truthy(b[6] > 20)
+	eq(Count(w), 0, "a check paints nothing")
+	-- (an unsynced half that is not ours is not told something it did not ask: the player id is in the message)
+end)
+
+test("a footpath over a road keeps the road's core (either order); taking either away puts back exactly what was under it", function()
+	for order = 1, 2 do
+		local w = World({ terrainSpeeds = { [3] = { 0.5, 0.5, 0.5, 0.5 } } })
+		local bare = Snapshot(w)
+		local road, foot
+		if order == 1 then
+			road = w.Roads.Lay("road", Pt(400, 600, 900, 600)); foot = w.Roads.Lay("footpath", Pt(650, 400, 650, 800))
+		else
+			foot = w.Roads.Lay("footpath", Pt(650, 400, 650, 800)); road = w.Roads.Lay("road", Pt(400, 600, 900, 600))
+		end
+		truthy(road and foot)
+		for z = 568, 632, 16 do eq(TypeAt(w, 650, z), 201, "core under the footpath, order " .. order .. " z " .. z) end
+		eq(TypeAt(w, 650, 500), 200, "the footpath outside the road")
+		eq(TypeAt(w, 500, 600), 201, "the road's core elsewhere")
+		local both = Snapshot(w)
+		truthy(w.Roads.RemoveId(foot))
+		eq(TypeAt(w, 650, 600), 201); eq(TypeAt(w, 650, 500), 0, "the footpath is gone"); eq(TypeAt(w, 650, 648), 202, "the verge is back")
+		truthy(w.Roads.RemoveId(road))
+		truthy(SameTerrain(bare, Snapshot(w)), "all as it was")
+		eq(w.Roads.Paint.Count(), 0)
+	end
+end)
+
+test("remove: the whole road that was laid, nearest to the click; a click on no road is refused", function()
+	local w = World()
+	local a = w.Roads.Lay("footpath", Pt(400, 400, 800, 400))
+	local b = w.Roads.Lay("road", Pt(400, 800, 800, 900, 1200, 800))
+	eq(a, 1); eq(b, 2)
+	local snap = Snapshot(w)
+	local id, why = w.Roads.RemoveAt(900, 300)
+	eq(id, nil); truthy(why:find("no road there"), why)
+	truthy(SameTerrain(snap, Snapshot(w)))
+	-- inside the verge of the road (its edge at 48 from the middle) counts as the road
+	id = w.Roads.RemoveAt(600, 400 + 14) -- 14 off a footpath's middle: inside its 16
+	eq(id, 1)
+	eq(#w.Roads.List(), 1)
+	for x = 400, 800, 16 do eq(TypeAt(w, x, 392), 0); eq(TypeAt(w, x, 408), 0) end -- all of it, not a part
+	local last = Last(Lines(w, "[industry] road: removed"))
+	truthy(last:find("removed #1 footpath, 2 control points, ", 1, true) and last:find(" squares let go", 1, true), last)
+	eq(w.Roads.RemoveAt(800, 900 + 60), nil, "60 off the middle of the road is outside its 48")
+	id = w.Roads.RemoveAt(800, 900 + 44)
+	eq(id, 2)
+	eq(w.Roads.Paint.Count(), 0); eq(Count(w), 0)
+	local ok, reason = w.Roads.RemoveId(2)
+	eq(ok, nil); truthy(reason:find("no road #2"), reason)
+	-- by message
+	w.Roads.Lay("footpath", Pt(400, 400, 800, 400))
+	local replies = Msg(w, "indroad remove 500 400")
+	truthy(replies[1]:find("removed road #3", 1, true), tostring(replies[1]))
+	replies = Msg(w, "indroad remove 500 400")
+	truthy(replies[1]:find("refused: no road there", 1, true), tostring(replies[1]))
+end)
+
+test("only the tool's roads can be removed: a road of the spike (no note) is not touched", function()
+	local w = World()
+	local spike = w.Roads.Paint.AddRoad({ { 400, 400 }, { 800, 400 } }, 32, 200)
+	eq(w.Roads.RemoveAt(600, 400), nil)
+	local ok = w.Roads.RemoveId(spike)
+	eq(ok, nil)
+	eq(#w.Roads.List(), 0)
+	truthy(w.Roads.Paint.roads[spike])
+end)
+
+test("a junction: taking one of two crossing roads away leaves the other whole, and what only it covered goes back", function()
+	local w = World()
+	local bare = Snapshot(w)
+	local a = w.Roads.Lay("road", Pt(400, 608, 900, 608)) -- (middle lines on square edges, so that a core is four squares each side)
+	local afterA = Snapshot(w)
+	local b = w.Roads.Lay("road", Pt(640, 400, 640, 800))
+	truthy(not SameTerrain(afterA, Snapshot(w)))
+	-- where either is core the crossing is core; where both are verge it is verge
+	for x = 616, 664, 16 do for z = 584, 632, 16 do eq(TypeAt(w, x, z), 201, "junction " .. x .. "," .. z) end end
+	eq(TypeAt(w, 600, 568), 202, "two verges meeting stay a verge")
+	truthy(w.Roads.RemoveId(b))
+	truthy(SameTerrain(afterA, Snapshot(w)), "as with only the first")
+	local c = w.Roads.Lay("road", Pt(640, 400, 640, 800))
+	eq(c, 3)
+	truthy(w.Roads.RemoveId(a))
+	eq(TypeAt(w, 640, 608), 201, "the other road's core at the crossing"); eq(TypeAt(w, 500, 608), 0, "the first road is gone")
+	-- the other road's verge, which the first road's core had covered at the crossing, is a verge again
+	eq(TypeAt(w, 600, 608), 202); eq(TypeAt(w, 680, 608), 202); eq(TypeAt(w, 600, 700), 202)
+	truthy(w.Roads.RemoveId(c))
+	truthy(SameTerrain(bare, Snapshot(w)))
+end)
+
+test("limits: the number of roads is capped", function()
+	local w = World({ mapSize = 8192 })
+	local limits = w.Roads.Tiers.LIMITS -- (the gadget's own copy)
+	local keep = limits.maxRoads
+	limits.maxRoads = 3
+	for i = 1, 3 do truthy(w.Roads.Lay("footpath", Pt(400, 100 + i * 100, 600, 100 + i * 100)), "road " .. i) end
+	local id, why = w.Roads.Lay("footpath", Pt(400, 700, 600, 700))
+	eq(id, nil); truthy(why:find("3 roads already"), why)
+	limits.maxRoads = keep
+end)
+
+-- tells the unsynced half
+test("the unsynced half is told: RoadDraw on a lay, RoadGone on a remove, everything again on RoadsAfresh and on roadsplease", function()
+	local w = World()
+	w.Roads.Lay("footpath", Pt(400, 400, 800, 400))
+	w.Roads.Lay("road", Pt(400, 800, 800, 900))
+	eq(#Sent(w, "RoadDraw"), 2)
+	eq(Sent(w, "RoadDraw")[2][3], "road")
+	w.Roads.RemoveId(1)
+	eq(Sent(w, "RoadGone")[1][2], 1)
+	local n = #w.unsynced
+	w.Step(35) -- nothing changed: nothing is sent about roads
+	eq(#RoadMsgs(w, n), 0)
+	-- an unsynced half that started again asks
+	n = #w.unsynced
+	w.callAll("RecvLuaMsg", "roadsplease", 0)
+	eq(Names(RoadMsgs(w, n)), "RoadsAfresh,RoadDraw")
+	-- and the game's own load calls Afresh
+	n = #w.unsynced
+	w.Roads.Afresh()
+	eq(Names(RoadMsgs(w, n)), "RoadsAfresh,RoadDraw")
+	-- roads that vanish without the tool (the spike's ind_road_clear) are noticed within a second
+	w.Roads.Paint.RestoreAll()
+	n = #w.unsynced
+	w.Step(31)
+	eq(Names(RoadMsgs(w, n)), "RoadGone")
+end)
+
+-- save and load
+test("save -> load gives the same painted squares, the same ids (a gap kept), the same control points; a fresh world loads it too", function()
+	local w = World({ terrainSpeeds = { [3] = { 0.5, 0.5, 0.5, 0.5 } } })
+	local a = w.Roads.Lay("footpath", Pt(400, 400, 800, 450))
+	local b = w.Roads.Lay("road", Pt(400, 800, 700, 900, 1100, 800))
+	local c = w.Roads.Lay("road", Pt(500, 1200, 900, 1300))
+	w.Roads.RemoveId(a)
+	local d = w.Roads.Lay("footpath", Pt(1400, 400, 1800, 450))
+	eq(d, 4)
+	local text, squares, list = w.Roads.Serialize(), Snapshot(w), w.Roads.List()
+	-- the same game: put the typemap back and paint again from the text
+	local made, skipped = w.Roads.Load(text)
+	eq(made, 3); eq(skipped, 0)
+	truthy(SameTerrain(squares, Snapshot(w)), "the same squares")
+	local again = w.Roads.List()
+	eq(#again, 3)
+	for i, r in ipairs(list) do
+		eq(again[i].id, r.id); eq(again[i].tier, r.tier); eq(#again[i].points, #r.points); eq(again[i].squares, r.squares)
+		for k, p in ipairs(r.points) do eq(again[i].points[k][1], p[1]); eq(again[i].points[k][2], p[2]) end
+	end
+	eq(again[1].id, 2); eq(again[2].id, 3); eq(again[3].id, 4)
+	eq(w.Roads.Serialize(), text)
+	-- another world (the engine restarted, the Lua state came back from a file)
+	local w2 = World({ terrainSpeeds = { [3] = { 0.5, 0.5, 0.5, 0.5 } } })
+	eq(Count(w2), 0)
+	made = w2.Roads.Load(text)
+	eq(made, 3)
+	truthy(SameTerrain(squares, Snapshot(w2)), "a fresh world paints the same squares")
+	eq(w2.Roads.Lay("footpath", Pt(400, 1500, 800, 1500)), 5, "and the next id is after the last")
+	-- the unsynced half of the new world is told within a second
+	w2.Step(31)
+	eq(#Sent(w2, "RoadDraw"), 4)
+	-- removing then restores what the load had painted over
+	for _, r in ipairs(w2.Roads.List()) do w2.Roads.RemoveId(r.id) end
+	for k, t in pairs(w2.terrain) do truthy(t == 0 or t == 3, "left " .. t) end
+end)
+
+test("the project's own save (game_saveload.lua) keeps the roads and its load tells the unsynced half to draw them again", function()
+	local w = World({ terrainSpeeds = { [3] = { 0.5, 0.5, 0.5, 0.5 } } })
+	w.Start()
+	local id = w.Roads.Lay("road", Pt(2400, 2400, 2800, 2500))
+	truthy(id, "a lay on the starting town's map")
+	local squares = Snapshot(w)
+	local SaveLoad = w.G.GG.SaveLoad
+	local text = SaveLoad.Capture()
+	truthy(text:find("footpath", 1, true) == nil and text:find("road;2400,2400;2800,2500", 1, true), "the note is in the save text")
+	w.Roads.RemoveId(id)
+	eq(Count(w), 0)
+	local n = #w.unsynced
+	local ok, err = SaveLoad.Restore(text)
+	truthy(ok, tostring(err))
+	truthy(SameTerrain(squares, Snapshot(w)), "the roads are painted again")
+	eq(#w.Roads.List(), 1)
+	eq(Names(RoadMsgs(w, n)), "RoadsAfresh,RoadDraw", "Afresh is called from Resend")
+end)
+
+test("a lost typemap is healed and the roads are still in the list (the engine's own load)", function()
+	local w = World({ terrainSpeeds = { [3] = { 0.5, 0.5, 0.5, 0.5 } } })
+	w.Start()
+	w.Step(2)
+	w.Roads.Lay("road", Pt(2400, 2400, 2800, 2500))
+	w.Roads.Lay("footpath", Pt(2400, 2700, 2800, 2700))
+	local squares = Snapshot(w)
+	-- the engine restarted: its typemap and speeds are the map's again; the Lua heap came back
+	for k in pairs(w.terrain) do w.terrain[k] = nil end
+	w.terrainSpeeds[0] = { 1, 1, 1, 1 }
+	for _, t in ipairs({ 200, 201, 202, 203 }) do w.terrainSpeeds[t] = { 1, 1, 1, 1 } end
+	eq(Count(w), 0)
+	w.Step(31)
+	truthy(Last(Lines(w, "[industry] roads: WARNING terrain speeds were lost")), "the warning")
+	truthy(Last(Lines(w, "[industry] roads: healed: 2 road(s)")), "healed, with the roads held")
+	truthy(SameTerrain(squares, Snapshot(w)), "the same squares again")
+	eq(#w.Roads.List(), 2, "still in the list")
+	-- and the unsynced half, which did start again and asks, is told
+	local n = #w.unsynced
+	w.callAll("RecvLuaMsg", "roadsplease", 0)
+	eq(Names(RoadMsgs(w, n)), "RoadsAfresh,RoadDraw,RoadDraw")
+end)
+
+test("the spike's roads and the tool's live together: serialising keeps both, the spike's as a polyline", function()
+	local w = World()
+	w.Roads.Paint.AddRoad({ { 400, 400 }, { 800, 400 } }, 32, 200)
+	w.Roads.Lay("footpath", Pt(400, 800, 800, 800))
+	local text = w.Roads.Serialize()
+	truthy(text:find("pts={400.00,400.00,800.00,400.00}", 1, true) and text:find('m="footpath;400,800;800,800"', 1, true), text)
+	local squares = Snapshot(w)
+	eq(w.Roads.Load(text), 2)
+	truthy(SameTerrain(squares, Snapshot(w)))
+	eq(#w.Roads.List(), 1)
 end)
 
 print(string.format("road tool: %d passed, %d failed", passed, failed))

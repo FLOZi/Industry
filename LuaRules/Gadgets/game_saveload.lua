@@ -134,6 +134,7 @@ end
 function SaveLoad.Resend()
 	if GG.Fields then GG.Fields.Afresh() end
 	if GG.ClayPits then GG.ClayPits.Afresh() end
+	if GG.Roads and GG.Roads.Afresh then GG.Roads.Afresh() end -- the road tool's drawing (cmd_roads.lua): sent again
 	for _, obj in ipairs(Objects()) do
 		if obj.unitID then
 			local goods = {}
