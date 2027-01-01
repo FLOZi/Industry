@@ -21,6 +21,7 @@ local log_buildersyard = Yard:New{
 			bricks = 100,
 			timber = 100,
 		},
+		cart = 2, -- its porter has a hand cart, which takes this many times what folk carry
 	},	
 }
 

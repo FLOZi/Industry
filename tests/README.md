@@ -19,6 +19,7 @@ Plain Lua, no dependencies. Run from the repository root with any Lua 5.1+ inter
     texlua tests/test_bricks.lua     # quarries, clay pits and the ground they are dug in, the press, drying yard and clamp
     texlua tests/test_geology.lua    # what is in the ground, made up or from a map's file, and its overlay
     texlua tests/test_porter.lua     # the yard's porter, who keeps it in bricks and timber
+    texlua tests/test_cart.lua       # the yard's hand cart, which its porter takes on each errand
     texlua tests/test_saveload.lua   # saving, and making the world again from a save
     texlua tests/test_utilities.lua  # the shared helpers (include must be idempotent)
     texlua tests/test_fields.lua     # gates, posts and field forming, against the stub engine

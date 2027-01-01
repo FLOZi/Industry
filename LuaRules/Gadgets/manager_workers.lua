@@ -22,9 +22,9 @@ if (gadgetHandler:IsSyncedCode()) then
 --   * obj.unitID is the engine handle: transient, only used when calling Spring.
 --
 -- Fields that hold oids, for reference:
---   worker    workplaceOid, homeOid, taskOid
+--   worker    workplaceOid, homeOid, taskOid, cartOid (the yard whose hand cart he has)
 --   building  yardOid, costsTaskOid, buildTaskOid, workers[oid], idleWorkers[oid]
---   yard      sites[i].item                 (queue entries, see GG.pqueue)
+--   yard      sites[i].item                 (queue entries, see GG.pqueue), porterOid, cartWithOid
 --   task      yardOid, siteOid, workerIndex[oid], cmdQ[i].targetOid
 --------------------------------------------------------------------------------
 
@@ -336,6 +336,35 @@ Worker.SetStores = function(self)
 	end
 end
 
+-- THE HAND CART. The yard has one (customParams.cart: how many times a usual load it takes), and its porter
+-- has it for each errand: see Yard.LendCart. worker.cart is true while he does. It goes back when he has
+-- handed over his load, or if the errand comes to nothing. Whoever still has a load keeps the cart that it is in.
+local carts = {} -- carts[defName] = customParams.cart, or false (not saved: so that a change to it reaches old games)
+local function CartLoads(defName)
+	if carts[defName] == nil then
+		carts[defName] = tonumber(UnitDefNames[defName].customParams.cart) or false
+	end
+	return carts[defName]
+end
+-- How many usual loads they can take at once: 1 for anyone without a cart
+Worker.Loads = function(self)
+	local yard = self.cart and State.Get(self.cartOid)
+	return yard and CartLoads(yard.defName) or 1
+end
+Worker.Capacity = function(self, goods)
+	return math.floor(Object.Capacity(self, goods) * self:Loads())
+end
+local function EmptyHanded(worker)
+	for _, amount in pairs(worker.resources) do
+		if amount > 0 then return false end
+	end
+	return true
+end
+-- Forgets the cart. The yard need not be told: see Yard.CartIn
+local function GiveBackCart(worker)
+	worker.cart, worker.cartOid = nil, nil
+end
+
 -- What they carry is seen: their arms are held for it (Scripts/Folk.lua), and gfx_carried.lua draws it
 Worker.ShowLoad = function(self)
 	local load, amount
@@ -346,12 +375,13 @@ Worker.ShowLoad = function(self)
 		end
 	end
 	local still = false
-	if not load and self._tool then load, amount, still = self._tool, 1, not self._working end
+	if not load and self._tool and not self.cart then load, amount, still = self._tool, 1, not self._working end
+	local held = self.cart and GG.Folk.carried.handcart or load and GG.Folk.carried[load] -- (what is in a cart is not in their arms)
 	local env = Spring.UnitScript.GetScriptEnv(self.unitID)
 	if env and env.Carry then
-		Spring.UnitScript.CallAsUnit(self.unitID, env.Carry, load and GG.Folk.carried[load].pose, still)
+		Spring.UnitScript.CallAsUnit(self.unitID, env.Carry, held and held.pose, still)
 	end
-	SendToUnsynced("FolkCarry", self.unitID, load, amount)
+	SendToUnsynced("FolkCarry", self.unitID, load, amount, self.cart and true or nil)
 	if GG.ApplyWalkingSpeed then GG.ApplyWalkingSpeed(self) end -- (some things are heavy: settlement.lua)
 end
 -- Has them take up a tool from carried.lua, and be at work with it or only have it with them. nil: put it
@@ -370,7 +400,10 @@ Worker.ReceiveResource = function(self, ...)
 end
 Worker.TransferResource = function(self, ...)
 	local given = Object.TransferResource(self, ...)
-	if given then self:ShowLoad() end
+	if given then
+		if self.cart and EmptyHanded(self) then GiveBackCart(self) end
+		self:ShowLoad()
+	end
 	return given
 end
 
@@ -451,6 +484,10 @@ end
 
 Worker.TaskFinished = function(self)
 	self.taskOid = nil
+	if self.cart and EmptyHanded(self) then -- the errand came to nothing
+		GiveBackCart(self)
+		self:ShowLoad()
+	end
 	self:SetIdle(true)
 end
 
@@ -484,6 +521,14 @@ local RETRY_FRAMES = 30
 -- it was for has probably been taken care of by someone else. Standing tasks never give up.
 local GIVE_UP_TRIES = 4
 
+-- What a step was for is gone before it was begun. A one-off job goes on to its next step (home, with
+-- whatever they have), or its worker would stand there for good, and with the yard's cart if he is its porter.
+-- A standing task is finished by whatever it belonged to.
+local function SkipStep(workerOid, taskOid)
+	local task = State.Get(taskOid)
+	if task and task.once and task.workerIndex[workerOid] then task:NextCommand(workerOid) end
+end
+
 -- Resolves oids to unit IDs at the moment the order is given, so nothing here can go
 -- stale across the delay (or a save/load) in between.
 -- Only acts while the worker is still on the task that issued the step. If the engine
@@ -501,11 +546,13 @@ IssueStep = function(workerOid, taskOid, step, cmdName, targetOid, sourceOid, go
 	if targetOid then
 		targetUnitID = State.UnitOf(targetOid)
 		if not targetUnitID then
+			SkipStep(workerOid, taskOid)
 			return -- target no longer exists
 		end
 		if sourceOid then
 			sourceUnitID = State.UnitOf(sourceOid)
 			if not sourceUnitID then
+				SkipStep(workerOid, taskOid)
 				return -- source no longer exists
 			end
 		end
@@ -1051,6 +1098,21 @@ local function HelperErrands(yard)
 	return goods, n
 end
 
+-- The yard's hand cart: is it there? (Scripts/Builders_Yard.lua asks, to show it.) Whoever had it may have died, or
+-- have given it back: so it is they who say whether they have it, and the yard only knows whom to ask.
+Yard.CartIn = function(self)
+	if not CartLoads(self.defName) then return false end
+	local worker = State.Get(self.cartWithOid)
+	return not (worker and worker.cart and worker.cartOid == self.oid)
+end
+-- For an errand as its porter. If it is out (someone who was the porter until just now has it), he goes without
+Yard.LendCart = function(self, worker)
+	if worker.cart or not self:CartIn() then return end
+	self.cartWithOid = worker.oid
+	worker.cart, worker.cartOid = true, self.oid
+	worker:ShowLoad()
+end
+
 -- Sends the porter for whatever the yard is shortest of, of what there is to be had. (A yard with
 -- one worker sends him, when he has nothing to build.) With the porter busy and a goods well short,
 -- an idle worker from elsewhere is borrowed for one trip (see above).
@@ -1061,6 +1123,7 @@ Yard.Supply = function(self)
 	if #short == 0 then return end
 	if porterOid and self.idleWorkers[porterOid] then
 		GG.StartHaul(self, porterOid, self.oid, short[1].source.oid, short[1].goods)
+		self:LendCart(State.Get(porterOid))
 		return
 	end
 	local busyGoods, n = HelperErrands(self)

@@ -83,7 +83,7 @@ function H.New(opts)
 		{ name = "folk_test_fp2", xsize = 4, zsize = 4, customParams = { carryweight = "50" } },
 		{ name = "folk_test_fp3", xsize = 6, zsize = 6, customParams = { carryweight = "50" } },
 		{ name = "folk_female", xsize = 2, zsize = 2, customParams = { carryweight = tostring((opts.capacity or 10) * 5), names = "{{'Ada','Betsy'},{'Smith','Jones'}}" } },
-		{ name = "log_buildersyard", xsize = 14, zsize = 14, buildTime = 1, customParams = { object = "yard", keeps = "{bricks=100,timber=100}", stores = "{stone=500,bricks=500,timber=500}" } },
+		{ name = "log_buildersyard", xsize = 14, zsize = 14, buildTime = 1, customParams = { object = "yard", cart = "2", keeps = "{bricks=100,timber=100}", stores = "{stone=500,bricks=500,timber=500}" } },
 		{ name = "test", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=10}" } },
 		{ name = "mixedtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=6,timber=5}" } },
 		{ name = "mill", xsize = opts.realMill and 16 or 4, zsize = opts.realMill and 18 or 4, -- (opts.realMill: the windmill's real footprint, 128 x 144)

@@ -466,7 +466,8 @@ local function AllowFetch(unitID, worker, cp, targetID, sourceID, goods)
 		worker.idle = false
 		return true
 	end
-	local amount = math.min(GG.Goods.Load(tonumber(cp.carryweight), goods), source:Available(goods), target:Free(goods))
+	local load = math.floor(GG.Goods.Load(tonumber(cp.carryweight), goods) * worker:Loads()) -- (more than one, with a cart)
+	local amount = math.min(load, source:Available(goods), target:Free(goods))
 	if amount <= 0 or not worker:CanReceive(goods, amount) then
 		return false -- nothing to fetch, or nowhere to put it (the task retries)
 	end
