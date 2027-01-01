@@ -245,7 +245,8 @@ builder's yard uses too. The log stack has a piece for each of the sixty logs it
 - **Press** (`Brick_Press.lua`): three stations. Who moulds at the bench goes by themselves (`mould`), the lever and whoever pulls it keep time by the
   game's frame (`lever`; the numbers are `LEVER` in `walk.py`, and in the script), and the third pushes the pug mill's beam round (`push_west`, as at the
   windmill's tail): `pugman` is a piece of `sweep`, which spins. `Manned` tells the script how many are there, so that what nobody holds keeps
-  still. The ring is wide enough for a horse, for later.
+  still. The ring is wide enough for a horse, for later. The clay in the mill is the piece `pug`: it sinks as a load is used
+  (the recipe's progress), and the next one fills it again.
 - **Drying yard** (`Drying_Yard.lua`): each brick has a place, and dries where it was put.
 - **Clamp and kiln** (`Clamp.lua`): `burning` is what covers them while they burn, `fire` the kiln's fire-holes (the clamp's are in its
   covering). Both glow: that is the red of `brick_works2.png`. When new bricks need the room, those that are fired are set down beside it (`pile1`...).

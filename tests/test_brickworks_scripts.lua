@@ -46,7 +46,7 @@ local function Unit(name, built)
 		Signal = function(mask) for _, t in ipairs(threads) do if t.mask == mask then t.co = nil end end end,
 		Sleep = function(ms) coroutine.yield(math.max(math.floor(ms / 33), 1)) end,
 		StartThread = function(fn, ...) local args = { ... }; threads[#threads + 1] = { co = coroutine.create(function() fn((unpack or table.unpack)(args)) end), at = u.frame } end,
-		GG = { GetObjectFromID = function() return { Stock = function(_, goods) return u.stock[goods] or 0 end } end },
+		GG = { GetObjectFromID = function() return { Stock = function(_, goods) return u.stock[goods] or 0 end, recipe = u.recipe, progress = u.progress } end },
 		Spring = { GetUnitHealth = function() return 1, 1, 0, 0, u.built end, SetUnitHealth = function() end, GetGameFrame = function() return u.frame end,
 			GetUnitPiecePosDir = function(_, p) real(p); return 0, 0, 0 end, SpawnCEG = function() u.puffs = u.puffs + 1 end },
 	}, { __index = _G })
@@ -106,6 +106,14 @@ for _, folk in pairs(dofile("LuaRules/Configs/folk_walk.lua")) do
 	for _, pose in ipairs(folk.work.lever) do frames = frames + pose.frames; check(pose.frames == 8, "steps of the lever") end
 	check(#folk.work.lever == 10 and frames == 80 and folk.work.lever.cycle == 80, "a pull of the lever")
 end
+-- the clay in the pug mill
+u.recipe, u.progress = { work = 45 }, 0
+u.stock = { clay = 0 }; u.Run(40); local empty = u.move.pug2; check(empty < -4, "no clay: the mill is nearly empty")
+u.stock = { clay = 3 }; u.Run(40); check(u.move.pug2 == 0, "a load goes in")
+u.progress = 15; u.Run(40); local third = u.move.pug2; u.progress = 30; u.Run(40)
+check(third < 0 and u.move.pug2 < third and u.move.pug2 > empty, "and sinks as it is used")
+u.progress = 0; u.Run(40); check(u.move.pug2 == 0, "then the next")
+u.env.Manned(3, true); check(u.spin.pug > 0 and u.spin.pug < u.spin.sweep, "it is dragged round after the knives"); u.env.Manned(0, false); check(not u.spin.pug, "and stops with them")
 u = Unit("brick_press", 0.01)
 check(u.hidden.sweep and u.hidden.lever and u.hidden["5"], "no machines on a site")
 u.built = 1; u.Run(40); check(not u.hidden.sweep and not u.hidden.lever and not u.hidden.plunger, "and there when it is done")

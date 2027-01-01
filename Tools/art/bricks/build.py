@@ -48,7 +48,7 @@ def picture():
         w, h = size(k); H = .6 * noise(h, w, a * S) + .35 * noise(h, w, b * S); c = np.empty((h, w, 3), np.float32); c[:] = col; c *= (1 + .10 * noise(h, w, 22 * S))[..., None]
         if crack: v = np.min([np.abs(noise(h, w, s * S)) for s in (9, 6)], 0); c *= (1 - crack * np.exp(-(v / .035) ** 2))[..., None]
         put(k, relief(grain(c, .07), H, .42))
-    lumps('clay', (128, 102, 78), 5, 2); lumps('daub', (158, 128, 96), 7, 2.5, .5); lumps('earth', (96, 82, 58), 4, 1.6); lumps('sand', (196, 170, 124), 6, 1.)
+    lumps('clay', (118, 94, 72), 9, 3.5); lumps('daub', (158, 128, 96), 7, 2.5, .5); lumps('earth', (96, 82, 58), 4, 1.6); lumps('sand', (196, 170, 124), 6, 1.)
     x, y, w, h = (q * FINE for q in UV['daub']); Y, X = np.mgrid[0:h, 0:w].astype(np.float32); n = noise(h, w, 9 * FINE); m = np.clip(.62 * smooth(1 - Y / h + .16 * n, .62, 1.05) + .3 * np.clip(n - .8, 0, 1), 0, .8)[..., None]; img[y:y + h, x:x + w] = img[y:y + h, x:x + w] * (1 - m) + np.float32((56, 46, 40)) * m       # scorched at the top
     w, h = size('hurdle'); c = np.empty((h, w, 3), np.float32); c[:] = (44, 36, 28); H = np.zeros((h, w), np.float32); p = 24 * S; r = 4.4 * S
     for i in range(int(h / r) + 1):                                              # woven hazel
@@ -84,7 +84,7 @@ def picture():
     w, h = UV['floor'][2:]; c = laid(w, h, 4.8, 9.6, OLD, (62, 50, 42), 1.1, 0, 1.2); H_, W_ = c.shape[:2]; m = np.clip(.45 + .35 * noise(H_, W_, 24 * S) + .25 * noise(H_, W_, 7 * S), 0, 1)[..., None] * .5; c = c * (1 - m) + np.float32((98, 78, 60)) * m; d = np.clip(noise(H_, W_, 30 * S) * .5, 0, .55)[..., None]; put('floor', c * (1 - d) + np.float32((46, 38, 33)) * d)
     Image.fromarray(np.dstack([img.clip(0, 255), np.zeros((A * FINE, A * FINE))]).round().astype(np.uint8), 'RGBA').save(ART_TEX + N + '.png'); t2 = np.zeros((A * FINE, A * FINE, 4), np.uint8); t2[..., 3] = 255; x, y, w, h = (q * FINE for q in UV['fire']); Y, X = np.mgrid[0:h, 0:w].astype(np.float32) / np.float32([h, w])[:, None, None]; q = np.where(Y > .5, np.abs(X - .5), np.hypot(X - .5, (Y - .5) * .9)); t2[y:y + h, x:x + w, 0] = np.where(q < .30, 255, 40 * (q < .45))
     for k, g in glow.items(): x, y, w, h = (q * FINE for q in UV[k]); t2[y:y + h, x:x + w, 0] = (g * 235).clip(0, 255)
-    Image.fromarray(t2, 'RGBA').save(ART_TEX + N + '2.png'); K = dict(roof=(1.6, 218, 0, 'soft'), kbrick=(1.2, 226, 0), iron=(.5, 130, 150), clay=(1.2, 170, 0), wet=(1.2, 170, 0), wettop=(1.2, 170, 0), fire=(.3, 235, 0), dark=(.1, 240, 0)); material.make(N, [(*(q * FINE for q in UV[k]), *(lambda a, *b: (a * 1.5, *b))(*K.get(k, (1., 230, 0)))) for k in UV], glass=False)
+    Image.fromarray(t2, 'RGBA').save(ART_TEX + N + '2.png'); K = dict(roof=(1.6, 218, 0, 'soft'), kbrick=(1.2, 226, 0), iron=(.5, 130, 150), clay=(.55, 205, 0), wet=(1.2, 170, 0), wettop=(1.2, 170, 0), fire=(.3, 235, 0), dark=(.1, 240, 0)); material.make(N, [(*(q * FINE for q in UV[k]), *(lambda a, *b: (a * 1.5, *b))(*K.get(k, (1., 230, 0)))) for k in UV], glass=False)
 
 # ---- parts they share
 def stack(st, c, size, M, ch):
@@ -154,11 +154,42 @@ def drying_yard():
             y = (FLOOR, 7.)[t]; d = (4., .5)[t]; box('4', (0, y - d, r * 12.2), (84, d, 8.4), side='plank', skip='')
             if t: [box('4', (x, 0, r * (12.2 + q * 3.6)), (.8, y - .5, .8), side='plank') for x in np.linspace(-41.5, 41.5, 7) for q in (-1, 1)]
             for i in range(10): k += 1; stock(('formed', 'dried'), k, (-37.4 + i * 8.3, y, r * 12.2), (7.4, 3.8, 6.6))
-def lump(st, c, r, h):
-    K = 7; a0 = R.uniform(0, 6); rr = R.uniform(.82, 1.16, K); e = lambda k, q, y: V(*c) + V(np.cos(a0 + k * 2 * np.pi / K) * r * rr[k % K] * q, y, -np.sin(a0 + k * 2 * np.pi / K) * r * rr[k % K] * q)
-    for (q0, y0), (q1, y1) in zip([(1, 0), (.86, h * .55)], [(.86, h * .55), (.42, h)]):
-        for k in range(K): quad(st, [e(k, q0, y0), e(k + 1, q0, y0), e(k + 1, q1, y1), e(k, q1, y1)], patch('clay', r, h * .6))
-    for k in range(1, K - 1): tri(st, [e(0, .42, h), e(k, .42, h), e(k + 1, .42, h)], patch('clay', r, r)[:3])
+def soften(st, start, above=None):
+    """one smooth surface of the triangles of a piece from number `start` on: where they meet, they have one normal"""
+    T = out[st][start:]; N_ = {}; key = lambda p: tuple(np.round(p, 3))
+    for p, uv, n in T:
+        c = np.cross(p[1] - p[0], p[2] - p[0])
+        for q in p: N_[key(q)] = N_.get(key(q), 0) + c
+    out[st][start:] = [(p, uv, np.array([N_[key(q)] / np.linalg.norm(N_[key(q)]) for q in p])) for p, uv, n in T]
+def mound(st, c, r, rings, K, rough, ch='clay', squash=1.):
+    """a smooth heap. rings: (how far out, how high), from the foot to the top, which is one point; rough: how uneven it is"""
+    start = len(out.get(st, [])); a0 = R.uniform(0, 6); rr = 1 + rough * (np.sin(a0 + np.arange(K) * 2 * np.pi / K * 2) * .6 + R.uniform(-.5, .5, K)); hh = R.uniform(-.5, .5, (len(rings), K)) * rough; x, y, W, H = UV[ch]
+    P = [[V(*c) + V(np.cos(a) * r * q * rr[k], h + hh[i][k] * r * .35 * (0 < i < len(rings) - 1), -np.sin(a) * r * q * rr[k] * squash) for k, a in enumerate(a0 + np.arange(K) * 2 * np.pi / K)] for i, (q, h) in enumerate(rings)]
+    arc = np.concatenate([np.cumsum([np.hypot((q1 - q0) * r, h1 - h0) for (q0, h0), (q1, h1) in zip(rings, rings[1:])][::-1])[::-1], [0]]); k_ = min(PX, (H / 2 - 2) / arc[0]); T = [[(x + W / 2 + np.cos(a) * d * k_, y + H / 2 - np.sin(a) * d * k_) for a in a0 + np.arange(K) * 2 * np.pi / K] for d in arc]
+    for i in range(len(rings) - 1):                                            # its picture goes out from the top, with no joins
+        for k in range(K):
+            m = (k + 1) % K
+            if i == len(rings) - 2: tri(st, [P[i][k], P[i][m], P[-1][0]], [T[i][k], T[i][m], T[-1][0]])
+            else: quad(st, [P[i][k], P[i][m], P[i + 1][m], P[i + 1][k]], [T[i][k], T[i][m], T[i + 1][m], T[i + 1][k]])
+    soften(st, start)
+def lump(st, c, r, h): mound(st, V(*c) - V(0, .3, 0), r, [(1., 0), (.99, h * .32), (.84, h * .64), (.52, h * .92), (0, h * 1.06)], 10, .22)
+PUG = dict(full=8.3, low=3.4, rim=9.8)                                          # how high the clay in the mill is (Brick_Press.lua has these too)
+def pug_mill(mx, mz):
+    """a tub with thick staves on a round floor of boards; the post with its knives turns in the clay, which sinks as it is used"""
+    n, lo, hi = 16, 1., PUG['rim']; round_('4', V(mx, -3, mz), V(mx, lo, mz), 6.7, 6.7, n, 'plank', 'board'); ph = 0.; C = lambda k: V(np.cos(k * 2 * np.pi / n), 0, -np.sin(k * 2 * np.pi / n)); O = V(mx, 0, mz); up = V(0, 1, 0); x, y, w, h = UV['barrel']
+    ro, ri = (5.0, 5.5), (4.25, 4.75); t = lambda k, v: (x + 2 + (w - 4) * k / n, y + h - 2 - (h - 4) * v)
+    for k in range(n):
+        a, b = C(k), C(k + 1); quad('4', [O + a * ro[0] + up * lo, O + b * ro[0] + up * lo, O + b * ro[1] + up * hi, O + a * ro[1] + up * hi], [t(k, 0), t(k + 1, 0), t(k + 1, 1), t(k, 1)], n=[a, b, b, a])
+        quad('4', [O + b * ri[0] + up * lo, O + a * ri[0] + up * lo, O + a * ri[1] + up * hi, O + b * ri[1] + up * hi], [(lambda q: (q[0] + 2 + (q[2] - 4) * i / n, q[1] + q[3] * v))(UV['clay']) for i, v in ((k + 1, .95), (k, .95), (k, .05), (k + 1, .05))], n=[-b, -a, -a, -b])     # the inside, smeared with clay
+        X, Y, W, H = UV['plank']; u = X + 4 + (k * 37) % 400; quad('4', [O + a * ro[1] + up * hi, O + b * ro[1] + up * hi, O + b * ri[1] + up * hi, O + a * ri[1] + up * hi], [(u, Y + 20), (u + 14, Y + 20), (u + 14, Y + 14), (u, Y + 14)])
+    # where the clay comes out at the foot, onto a tray
+    z = mz + 5.05; quad('4', [V(mx - 1.5, 1.5, z + .06), V(mx + 1.5, 1.5, z + .06), V(mx + 1.5, 3.9, z + .2), V(mx - 1.5, 3.9, z + .2)], patch('dark', 3, 2.4)); box('4', (mx, 1., z + 1.9), (4., .4, 4.2), side='plank'); [box('4', (mx + s * 1.9, 1.4, z + 1.9), (.35, 1.1, 4.2), side='plank') for s in (-1, 1)]; box('4', (mx, 4., z + .2), (4., .5, .7), side='plank', skip='')
+    start = len(out['4']); box('4', (mx, 1.4, z + 1.3), (2.6, 1.9, 3.), side='clay', taper=.86); mound('4', (mx + .2, 1.4, z + 3.1), 1.35, [(1., 0), (1., .6), (.7, 1.2), (0, 1.45)], 8, .2)
+    # what turns: the post, its knives, and the beam
+    at_ = lambda r: POLE['high'] + POLE['slope'] * (SWEEP - r); Y0 = 10.4; round_('sweep', V(0, 1.3 - Y0, 0), V(0, 6.2, 0), .8, .7, 8, 'plank', 'logend'); beam('sweep', (-4., at_(-4) - Y0, 0), (20., at_(20) - Y0, 0), 2 * POLE['half'] * .8, 1.1, 'plank', True)
+    for i, yy in enumerate((3., 5.2, 7.4)): d = rot('y', i * 1.1) @ V(3.9, 0, 0); beam('sweep', V(0, yy - Y0, 0) - d, V(0, yy - Y0, 0) + d, .25, .8, 'iron', True)
+    mound('pug', (0, 0, 0), 4.85, [(1., .25), (.8, .1), (.55, -.15), (.3, .1), (0, .5)], 14, .07); PLACES['pug'] = (mx, PUG['full'], mz)
+    PLACES['sweep'] = (mx, Y0, mz); PLACES['pugman'] = ('sweep', (SWEEP, -Y0, POLE['ahead']))
 def brick_press():
     """an open shed with a moulder's bench and a lever press, a pug mill, the clay in a heap and the wet bricks set down"""
     x0, x1, z0, z1, E, SL = -60., -2., -29., 2.5, 18., .68; xs = np.linspace(x0, x1, 4); frame('1', xs, z0, z1, E, SL, '2'); y = gabled('3', x0, x1, z0, z1, E + .5, SL, 'roof'); zm = (z0 + z1) / 2; h = (z1 - z0) / 2
@@ -178,9 +209,7 @@ def brick_press():
     beam('lever', (-.6, 0, 0), (LEVER['long'], 0, 0), .9, 1., 'iron', True); round_('lever', V(LEVER['long'] - .5, 0, -2.2), V(LEVER['long'] - .5, 0, 2.2), .4, .4, 5, 'sawn', 'logend'); PLACES['lever'] = (px - 3.2, LEVER['y'], pz)
     [box(b, (px - 7.5 + (i % 2) * 1.5, .0 + (i // 4) * .65, pz - 5 + (i // 2 % 2) * 2.3), (1., .65, 1.9), side='onewet') for i in range(10)]
     # the pug mill, which mixes the clay: a tub, with a beam to walk round. The ring is wide enough for a horse, some day
-    mx, mz = 36., -13.; round_('4', V(mx, 0, mz), V(mx, 1., mz), 6.6, 6.2, 9, 'dark'); round_('4', V(mx, 1., mz), V(mx, 9.8, mz), 4.9, 5.4, 10, 'barrel'); K = 10
-    for k in range(1, K - 1): tri('4', [V(mx + 5. * np.cos(q * 2 * np.pi / K), 8.9, mz - 5. * np.sin(q * 2 * np.pi / K)) for q in (0, k, k + 1)], patch('clay', 8, 8)[:3])
-    box('4', (mx, 1., mz + 5.2), (3.4, 2.4, 1.6), side='plank', top='clay', skip=''); at_ = lambda r: POLE['high'] + POLE['slope'] * (SWEEP - r); round_('sweep', V(0, -1.6, 0), V(0, 6.2, 0), .8, .7, 6, 'plank', 'logend'); beam('sweep', (-4., at_(-4) - 10.4, 0), (20., at_(20) - 10.4, 0), 2 * POLE['half'] * .8, 1.1, 'plank', True); PLACES['sweep'] = (mx, 10.4, mz); PLACES['pugman'] = ('sweep', (SWEEP, -10.4, POLE['ahead']))
+    pug_mill(36., -13.)
     for i, (x, z, yy, r) in enumerate([(x - 19., z + 15., yy, r_) for x, z, yy, r_ in ((27, 8, 0, 4.4), (33.4, 5.6, 0, 4.6), (39.6, 8.4, 0, 4.2), (30.4, 12.2, 0, 4.), (36.6, 12.4, 0, 4.1), (42.4, 12.6, 0, 3.), (30.6, 8.2, 2.7, 3.8), (36.4, 8.4, 2.8, 3.9), (33.6, 11., 3.1, 3.3), (33.8, 8.6, 5.6, 2.9))]): lump('clay%d' % (i + 1), (x, yy, z), r, r * .92)
     box('4', (46, -3, 25.6), (30, 3 + FLOOR, 11.4), side='plank', skip='b')
     for i in range(20): stock(('formed',), i + 1, (34.2 + (i % 5) * 5.9, FLOOR + (i // 10) * 3.1, 22.8 + ((i // 5) % 2) * 5.6), (5.4, 3., 4.6))
