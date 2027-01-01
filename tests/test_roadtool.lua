@@ -630,5 +630,252 @@ test("the spike's roads and the tool's live together: serialising keeps both, th
 	eq(#w.Roads.List(), 1)
 end)
 
+-- the tool (gui_roads.lua) -----------------------------------------------------------------------------------------
+-- The real gadget, with a stand-in for the mouse, the clock and gl; what it sends goes to the real synced gadget, and what that
+-- sends to unsynced comes back to it.
+local function Tool(w)
+	local u = { cursor = { 1000, 1000 }, clock = 0, messages = {}, echoes = {}, colours = {}, vertices = {}, texts = {}, actions = {}, chat = {}, read = #w.unsynced }
+	local mode
+	local S = {
+		GetMouseState = function() return 100, 100 end,
+		TraceScreenRay = function(_, _, onlyCoords) if u.cursor then return "ground", { u.cursor[1], 0, u.cursor[2] } end return "sky" end,
+		GetGroundHeight = function(x, z) return 0 end,
+		GetViewGeometry = function() return 1920, 1080 end,
+		GetMyPlayerID = function() return 0 end,
+		GetTimer = function() return u.clock end,
+		DiffTimers = function(a, b) return a - b end,
+		Echo = function(text) u.echoes[#u.echoes + 1] = text end,
+		SendLuaRulesMsg = function(msg)
+			u.messages[#u.messages + 1] = msg
+			w.callAll("RecvLuaMsg", msg, 0)
+		end,
+	}
+	local function Unknown(name) return function() error("the preview calls gl." .. name .. ", which is not known here") end end
+	local gl = setmetatable({
+		Color = function(r, g, b, a) u.colour = { r, g, b, a }; u.colours[#u.colours + 1] = u.colour end,
+		Vertex = function(x, y, z) if mode == "QUADS" then u.vertices[#u.vertices + 1] = { x, y, z, u.colour } end end,
+		BeginEnd = function(m, fn, ...) mode = m; fn(...); mode = nil end,
+		Text = function(text) u.texts[#u.texts + 1] = text end,
+		Blending = function() end, DepthTest = function() end, DepthMask = function() end, PolygonOffset = function() end, LineWidth = function() end,
+	}, { __index = function(_, name) return Unknown(name) end })
+	local env
+	env = setmetatable({
+		gadget = {}, Spring = S, gl = gl, GL = { QUADS = "QUADS", LINE_STRIP = "LINE_STRIP", LINES = "LINES", LINE_LOOP = "LINE_LOOP", SRC_ALPHA = 1, ONE_MINUS_SRC_ALPHA = 2 },
+		GG = {}, UnitDefNames = w.G.UnitDefNames,
+		VFS = { ZIP = 1, Include = function(path) return w.G.VFS.Include(path, env) end },
+		gadgetHandler = {
+			IsSyncedCode = function() return false end,
+			AddSyncAction = function(_, name, fn) u.actions[name] = fn end,
+			RemoveSyncAction = function(_, name) u.actions[name] = nil end,
+			AddChatAction = function(_, name, fn) u.chat[name] = fn end,
+			RemoveChatAction = function(_, name) u.chat[name] = nil end,
+		},
+	}, { __index = _G })
+	local chunk
+	if setfenv then chunk = setfenv(assert(loadfile("LuaRules/Gadgets/gui_roads.lua")), env) else chunk = assert(loadfile("LuaRules/Gadgets/gui_roads.lua", "t", env)) end
+	chunk()
+	env.gadget:Initialize()
+	u.gadget, u.env = env.gadget, env
+	function u.Pump() -- what the synced side has sent since
+		while u.read < #w.unsynced do
+			u.read = u.read + 1
+			local m = w.unsynced[u.read]
+			if u.actions[m[1]] then u.actions[m[1]]((table.unpack or unpack)(m)) end
+		end
+	end
+	function u.Say(text) u.chat.ind_road_tool(nil, nil, { text }) end
+	function u.Click(x, z, button) u.cursor = { x, z }; return u.gadget:MousePress(100, 100, button or 1) end
+	function u.Draw() u.colours, u.vertices, u.texts = {}, {}, {}; u.gadget:DrawWorld(); u.gadget:DrawScreen() end
+	function u.Sent(pattern) local n = 0 for _, m in ipairs(u.messages) do if m:find(pattern) then n = n + 1 end end return n end
+	function u.Tick(seconds) u.clock = u.clock + (seconds or 0.2); u.gadget:Update(); w.Step(1); u.Pump() end
+	return u
+end
+
+test("the tool: /luarules ind_road_tool footpath|road|remove|off turns it on and off; a word it does not know says what it takes", function()
+	local w = World()
+	local u = Tool(w)
+	truthy(u.chat.ind_road_tool and u.actions.RoadCheck, "registered")
+	eq(u.Click(500, 500), false, "off: the click is the engine's")
+	u.Say("road"); truthy(u.echoes[#u.echoes]:find("Road: click to add a point (0 so far)", 1, true), u.echoes[#u.echoes])
+	eq(u.Click(500, 500), true, "on: the click is ours")
+	u.Say("off"); eq(u.Click(500, 500), false)
+	u.Say("cobbled"); truthy(u.echoes[#u.echoes]:find("usage: /luarules ind_road_tool footpath|road|remove|off", 1, true), u.echoes[#u.echoes])
+	u.Say("remove"); truthy(u.echoes[#u.echoes]:find("Removing", 1, true))
+	u.Say("footpath")
+	u.gadget:Shutdown(); eq(u.chat.ind_road_tool, nil); eq(u.actions.RoadCheck, nil)
+end)
+
+test("the tool: click, click, click, Enter lays the road through the points; the tool stays on for the next", function()
+	local w = World()
+	local u = Tool(w)
+	u.Say("footpath")
+	u.Click(400, 400); u.Click(600, 480); u.Click(800, 400)
+	eq(#w.Roads.List(), 0, "nothing is laid by clicking")
+	eq(u.gadget:KeyPress(13, {}, false), true, "Enter is taken")
+	eq(#w.Roads.List(), 1)
+	local road = w.Roads.List()[1]
+	eq(road.tier, "footpath"); eq(#road.points, 3); eq(road.points[2][1], 600); eq(road.points[2][2], 480)
+	eq(TypeAt(w, 400, 408), 200)
+	-- the line is empty again; the tool is still on; a second road with a right click
+	eq(u.gadget:KeyPress(13, {}, false), false, "Enter with no points is the engine's (the chat)")
+	u.Click(400, 700); u.Click(800, 700); u.Click(100, 100, 3)
+	eq(#w.Roads.List(), 2)
+	-- the message that went is the points, in whole elmos
+	truthy(u.Sent("^indroad lay footpath 400 400 600 480 800 400$") == 1)
+end)
+
+test("the tool: Backspace takes the last point back, Escape the whole line; one point is not a road", function()
+	local w = World()
+	local u = Tool(w)
+	u.Say("road")
+	eq(u.gadget:KeyPress(8, {}, false), false, "Backspace with nothing placed is the engine's")
+	eq(u.gadget:KeyPress(27, {}, false), false)
+	u.Click(400, 400); u.Click(600, 400); u.Click(600, 600)
+	eq(u.gadget:KeyPress(8, {}, false), true)
+	u.Click(800, 400) -- (the third was taken back: this is the third now)
+	u.gadget:KeyPress(13, {}, false)
+	local road = w.Roads.List()[1]
+	eq(#road.points, 3); eq(road.points[3][1], 800)
+	-- Escape throws the line away
+	u.Click(400, 900); u.Click(600, 900)
+	eq(u.gadget:KeyPress(27, {}, false), true)
+	eq(u.gadget:KeyPress(13, {}, false), false, "nothing left to lay")
+	-- one point, then right-click: not laid, and it says so
+	u.Click(400, 900)
+	local before = #u.messages
+	u.Click(100, 100, 3)
+	eq(#u.messages, before, "nothing was sent")
+	truthy(u.echoes[#u.echoes]:find("at least 2 points", 1, true))
+	eq(#w.Roads.List(), 1)
+	-- a key that is not ours
+	eq(u.gadget:KeyPress(97, {}, false), false)
+end)
+
+test("the tool: points too near the last are not taken; no more than the most; remove mode ignores the keys", function()
+	local w = World()
+	local u = Tool(w)
+	u.Say("footpath")
+	u.Click(400, 400); u.Click(405, 400)
+	truthy(u.echoes[#u.echoes]:find("too near the last point", 1, true))
+	local n = Tiers.LIMITS.maxPoints
+	for i = 2, n + 3 do u.Click(400 + i * 20, 400) end
+	truthy(u.echoes[#u.echoes]:find("the most for one road", 1, true), u.echoes[#u.echoes])
+	u.gadget:KeyPress(13, {}, false)
+	eq(#w.Roads.List()[1].points, n, "the most points, no more")
+	u.Say("remove")
+	eq(u.gadget:KeyPress(8, {}, false), false); eq(u.gadget:KeyPress(13, {}, false), false)
+	eq(u.Click(100, 100, 3), false, "right click is the engine's in remove mode")
+end)
+
+test("the preview: the band of the curve through the points and the cursor, as wide as the tier says, green when the synced side allows it", function()
+	for _, name in ipairs({ "footpath", "road" }) do
+		local tier = Tiers.BY_NAME[name]
+		local w = World()
+		local u = Tool(w)
+		u.Say(name)
+		u.Click(400, 400)
+		u.cursor = { 800, 400 }
+		u.Tick(); u.Tick()
+		eq(u.Sent("^indroad check"), 1, "one question for one line")
+		u.Draw()
+		truthy(#u.vertices > 40, name .. " drew a band")
+		local lo, hi = math.huge, -math.huge
+		for _, v in ipairs(u.vertices) do lo, hi = math.min(lo, v[3]), math.max(hi, v[3]) end
+		near(lo, 400 - tier.width / 2, 1e-6, name .. " top edge"); near(hi, 400 + tier.width / 2, 1e-6, name .. " bottom edge")
+		-- the first colour is the band's: green
+		truthy(u.colours[1][2] == 1 and u.colours[1][1] < 0.5, "green: " .. table.concat(u.colours[1], ","))
+		local alphas = {}
+		for _, c in ipairs(u.colours) do if c[4] < 0.5 then alphas[c[4]] = true end end
+		eq(alphas[0.22] and true or false, name == "road", name .. ": a verge is shown for a road only")
+		truthy(alphas[0.38], "the core")
+		truthy(#u.texts >= 2, "a hint and a line by the cursor")
+		truthy(u.texts[1]:find(tier.label .. ": click to add a point (1 so far)", 1, true), u.texts[1])
+		truthy(u.texts[2]:find("400 elmos", 1, true), u.texts[2])
+	end
+end)
+
+test("the preview: red, with the reason, when the synced side refuses (a building in the way), and the squares in the way are outlined", function()
+	local w = World()
+	w.G.Spring.CreateUnit("test", 600, 0, 400, 0, 0, true)
+	local u = Tool(w)
+	u.Say("footpath")
+	u.Click(400, 400); u.cursor = { 800, 400 }
+	u.Tick(); u.Tick()
+	u.Draw()
+	truthy(u.colours[1][1] == 1 and u.colours[1][2] < 0.5, "red")
+	truthy(u.texts[2]:find("Can't lay that here: ", 1, true) and u.texts[2]:find("under a building or site (test)", 1, true), u.texts[2])
+	-- and a line beside it is green again
+	u.Click(400, 700); u.cursor = { 800, 700 }
+	u.Tick(); u.Tick()
+	u.Draw()
+	truthy(u.colours[1][2] == 1 and u.colours[1][1] < 0.5, "green again")
+end)
+
+test("the preview: a bend too tight for the tier is red at once, without asking", function()
+	local w = World()
+	local u = Tool(w)
+	u.Say("road")
+	u.Click(400, 400); u.Click(600, 400); u.Click(600, 440); u.cursor = { 400, 440 }
+	u.Tick(); u.Tick()
+	eq(u.Sent("^indroad check"), 0, "no question: it is no road")
+	u.Draw()
+	truthy(u.colours[1][1] == 1 and u.colours[1][2] < 0.5, "red")
+	truthy(u.texts[2]:find("too tight for a road", 1, true), u.texts[2])
+end)
+
+test("the preview asks at most ten times a second, and only when the line has changed", function()
+	local w = World()
+	local u = Tool(w)
+	u.Say("footpath")
+	u.Click(400, 400)
+	for i = 1, 20 do u.cursor = { 800 + i * 8, 400 }; u.clock = u.clock + 0.02; u.gadget:Update() end -- 0.4 s of a moving mouse
+	local n = u.Sent("^indroad check")
+	truthy(n >= 3 and n <= 5, "about four questions in 0.4 s, not twenty: " .. n)
+	for i = 1, 3 do u.clock = u.clock + 0.2; u.gadget:Update() end -- a still mouse: the last place is asked (it may have been held back by the gap)
+	local settled = u.Sent("^indroad check")
+	truthy(settled <= n + 1, "at most the last one: " .. settled)
+	for i = 1, 10 do u.clock = u.clock + 0.2; u.gadget:Update() end
+	eq(u.Sent("^indroad check"), settled, "a still mouse asks nothing")
+	-- a reply for an old question is not taken for the new
+	u.Pump()
+end)
+
+test("remove mode: a click sends the point, the synced side takes the whole road; pointing at a road shows it in orange", function()
+	local w = World()
+	w.Roads.Lay("footpath", Pt(400, 400, 800, 400))
+	local u = Tool(w)
+	u.Say("remove")
+	u.Draw() -- (no view of the roads yet: nothing to show, and no error)
+	eq(#u.vertices, 0)
+	-- gfx_roads.lua keeps this view
+	local samples = Geom.Sample(Pt(400, 400, 800, 400), 8)
+	u.env.GG.RoadView = { roads = { [1] = { tier = "footpath", samples = samples } } }
+	u.cursor = { 600, 410 }
+	u.Draw()
+	truthy(#u.vertices > 10 and u.colours[1][1] == 1 and u.colours[1][2] > 0.4 and u.colours[1][2] < 0.7, "orange band")
+	u.cursor = { 600, 500 }; u.Draw(); eq(#u.vertices, 0, "not over a road")
+	truthy(u.Click(600, 410))
+	eq(#w.Roads.List(), 0)
+	truthy(u.Sent("^indroad remove 600 410$") == 1)
+	-- a click on no road: refused in the console, and the tool is still on
+	w.replies = {}
+	u.Click(900, 900)
+	truthy(w.replies[1] and w.replies[1]:find("refused: no road there", 1, true), tostring(w.replies[1]))
+end)
+
+test("the tool uses only what gl gives it, and says once if drawing fails", function()
+	local w = World()
+	local u = Tool(w)
+	u.Say("road")
+	u.Click(400, 400); u.cursor = { 700, 500 }
+	u.Tick()
+	u.Draw()
+	eq(#Lines({ log = u.echoes }, "cannot draw the preview"), 0, tostring(u.echoes[#u.echoes]))
+	-- a gl call that is not there is reported once, not every frame
+	u.env.gl.BeginEnd = function() error("boom") end
+	u.Draw(); u.Draw()
+	eq(#Lines({ log = u.echoes }, "cannot draw the preview: "), 1)
+end)
+
 print(string.format("road tool: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)
