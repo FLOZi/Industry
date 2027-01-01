@@ -257,6 +257,15 @@ builder's yard uses too. The log stack has a piece for each of the sixty logs it
 - The ground under a building is not quite flat, as seen: a floor .7 elmos high was half under the turf (1 January 2027). Make floors about 2
   high, with sides that go 4 down (`floor` in `build.py`), and look at each building empty as well as full.
 
+## Roads and footpaths
+
+The ground of them is three pictures and a round end for each (`footpath`, `road_verge`, `road_stone`, and the same with `_end`), made by
+`Tools/art/roads/build.py` at 12 pixels an elmo and drawn by `LuaRules/Gadgets/gfx_roads.lua` as Lua ground decals. Along the picture is along the
+road, and it repeats every 128 elmos (`LONG` there and in the gadget); across it is the whole width of that layer, with its edges frayed by its alpha.
+A road is macadam: small broken stone with its own dust rolled in where the wheels go, and no tar. Under it, and 16 elmos wider at each side, is its bed of
+bare earth, and that is its verge. Where roads meet, all the verges are drawn first, then the footpaths, then all the stone; in each, the older road is on top.
+They are found by their places in `graphics.decals` of `GameData/Resources.lua` (7 and 9 to 13): add new pictures to the end of that list.
+
 ## The quarry
 
 `quarry.s3o` (6 x 4 squares) is made by `Tools/art/quarry/`, with a piece for each of its 40 stones (`Quarry.lua`). `quarry_crane.s3o` goes with it, on

@@ -33,6 +33,7 @@ of `out/`, so empty it first if there are things in it that you do not want.
 | `bricks/` | The brickworks, on one picture: `brick_press`, `drying_yard`, `brick_clamp` and `brick_kiln` (a Scotch kiln). `build.py` makes them, `plate.py` their ground, `sheet.py` draws them all with folk, `film.py` the three at work at the press, `marker_pic.py` the clay marker's build picture |
 | `trees/` | The trees: `paint_leaves.py`, then `grow.py` (all the models, in `out/Objects3d/trees`, and `LuaRules/Configs/trees.lua`), `sheet.py` to see them |
 | `milestone/` | `milestone`, `letters.py` its lettering and `LuaRules/Configs/milestone_letters.lua` |
+| `roads/` | The ground of the footpath and the road, and their round ends: `build.py`. `sheet.py` lays them on grass, with folk and carts. |
 | `fields/` | Gate, post and fences: run `post_model`, `post_texture`, `gate_model`, `gate_texture`, then `peg` (it adds to what they wrote), and `fence_model`. Also the scrub and gateway decals |
 | `folk/` | The man and the woman: `build.py` (models and the texture they share), then `walk.py` (`LuaRules/Configs/folk_walk.lua`; `--film` for a film of it too). `folk_sheet.py` draws them, and `flat_cap_sheet.py` the flat caps, with a crowd picked by the game's own odds |
 | `carried/` | What folk carry, and push (`carts.py`; `carts_sheet.py` to see the barrow, hand cart and spade in use, `--film` too): `build.py` (`carried_models.lua` and the picture), and `sheet.py` to see it carried (`--film` too) |

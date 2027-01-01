@@ -24,8 +24,13 @@ local	resources = {
 			'unittextures/scrub_patch.png', -- and on this being fourth
 			'unittextures/yard_ground.png', -- LuaRules/Gadgets/gfx_yard.lua relies on this being fifth
 			'unittextures/clay_hole.png', -- LuaRules/Gadgets/production_works_bricks.lua relies on this being sixth
-			'unittextures/scrub.png', -- LuaRules/Gadgets/gfx_roads.lua relies on this being seventh: the fields' scrub band again, under a name of its own
+			'unittextures/footpath.png', -- LuaRules/Gadgets/gfx_roads.lua relies on this being seventh
 			'unittextures/stone_hole.png', -- LuaRules/Gadgets/production_works_bricks.lua relies on this being eighth
+			'unittextures/road_verge.png', -- LuaRules/Gadgets/gfx_roads.lua relies on this being ninth
+			'unittextures/road_stone.png', -- tenth
+			'unittextures/footpath_end.png', -- eleventh
+			'unittextures/road_verge_end.png', -- twelfth
+			'unittextures/road_stone_end.png', -- and thirteenth
 		},
 		groundfx = {
 			groundflash	= 'groundflash.tga',

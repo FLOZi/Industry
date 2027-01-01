@@ -1143,7 +1143,7 @@ test("the tool uses only what gl gives it, and says once if drawing fails", func
 end)
 
 -- the drawing (gfx_roads.lua) ----------------------------------------------------------------------------------------
--- opts.noDecals: ground decals are off; opts.noSeventh: the atlas has no maindecal_7; opts.noGG: there is no GG in unsynced
+-- opts.noDecals: ground decals are off; opts.noRoads: the atlas has none of the roads' pictures; opts.noGG: there is no GG in unsynced
 local function Gfx(w, opts)
 	opts = opts or {}
 	local u = { decals = {}, actions = {}, read = #w.unsynced, echoes = {}, messages = {}, created = 0 }
@@ -1161,8 +1161,8 @@ local function Gfx(w, opts)
 		GetGroundDecalTexture = function(id) return get(id).texture end,
 		SetGroundDecalTexture = function(id, name, main)
 			if main ~= true then return false end
-			local n = tonumber(name:match("^maindecal_(%d)$"))
-			if not n or n > (opts.noSeventh and 6 or 7) then return false end
+			local n = tonumber(name:match("^maindecal_(%d+)$"))
+			if not n or n > (opts.noRoads and 6 or 13) then return false end
 			get(id).texture = name
 			return true
 		end,
@@ -1200,15 +1200,18 @@ local function Gfx(w, opts)
 			local m = w.unsynced[u.read]
 			if u.actions[m[1]] then u.actions[m[1]]((table.unpack or unpack)(m)) end
 		end
+		if not u.silent then env.gadget:Update() end
 	end
-	function u.Visible(tintRed) -- decals in the order they were made, optionally of one layer (by its red)
+	function u.Visible(...) -- decals in the order they are drawn, optionally only those with these pictures
+		local wanted = #{ ... } > 0 and {}
+		for _, number in ipairs({ ... }) do wanted["maindecal_" .. number] = true end
 		local list = {}
 		local ids = {}
 		for id, d in pairs(u.decals) do if d.alpha and d.alpha > 0 and d.quad then ids[#ids + 1] = id end end
 		table.sort(ids)
 		for _, id in ipairs(ids) do
 			local d = u.decals[id]
-			if not tintRed or math.abs(d.tint[1] - tintRed) < 1e-9 then d.id = id; list[#list + 1] = d end
+			if not wanted or wanted[d.texture] then d.id = id; list[#list + 1] = d end
 		end
 		return list
 	end
@@ -1233,32 +1236,66 @@ local function InQuad(q, x, z, slack)
 	return true
 end
 
-test("a footpath is drawn as decals of the scrub picture, 32 wide along the curve, and the road as two layers: the verge 96 wide, the core 64 wide over it", function()
+-- their places in graphics.decals of GameData/Resources.lua
+local FOOTPATH, VERGE, STONE, FOOTPATH_END, VERGE_END, STONE_END = 7, 9, 10, 11, 12, 13
+local function Ids(list) local lo, hi = math.huge, 0; for _, d in ipairs(list) do lo, hi = math.min(lo, d.id), math.max(hi, d.id) end; return lo, hi end
+
+test("a footpath is drawn 32 wide along the curve, and the road as two layers, the verge 96 wide and the stone 64 wide over it, each with a round end at both ends", function()
 	local w = World()
 	local u = Gfx(w)
-	local foot = w.Roads.Lay("footpath", Pt(400, 400, 800, 450))
-	local road = w.Roads.Lay("road", Pt(400, 900, 800, 900))
+	w.Roads.Lay("footpath", Pt(400, 400, 800, 450))
+	w.Roads.Lay("road", Pt(400, 900, 800, 900))
 	u.Pump()
-	-- the footpath: one layer (its tint is the trodden one)
-	local list = u.Visible(0.66)
-	truthy(#list > 10)
-	local area = 0
-	for _, d in ipairs(list) do eq(d.texture, "maindecal_7"); eq(d.wrap, 64); eq(d.up, true); area = area + QuadArea(d.quad) end
+	local function Area(list, wrap)
+		local area = 0
+		for _, d in ipairs(list) do eq(d.wrap, wrap); eq(d.up, true); eq(d.tint[1], 0.5); eq(d.alpha, 1); area = area + QuadArea(d.quad) end
+		return area
+	end
 	local length = Geom.Length((Geom.Sample(Pt(400, 400, 800, 450))))
-	near(area, (length + 32) * 32, (length + 32) * 32 * 0.01, "area of the footpath: its length and a cap of half a width each end, 32 wide")
-	-- the road: verge layer 96 wide, core layer 64 wide
-	local verge, core = u.Visible(0.56), u.Visible(0.72)
-	local a, b = 0, 0
-	for _, d in ipairs(verge) do a = a + QuadArea(d.quad) end
-	for _, d in ipairs(core) do b = b + QuadArea(d.quad) end
-	near(a, (400 + 96) * 96, 0.01 * a, "the verge layer is the whole band"); near(b, (400 + 96) * 64, 0.01 * b, "the core is the band less a verge each side")
-	-- the core is drawn after (on top of) the verge
-	local lastVerge, firstCore = 0, math.huge
-	for _, d in ipairs(verge) do lastVerge = math.max(lastVerge, d.id) end
-	for _, d in ipairs(core) do firstCore = math.min(firstCore, d.id) end
-	truthy(firstCore > lastVerge, "order of the decals")
-	-- the texture carries on from one piece to the next
-	truthy(verge[2].travelled > verge[1].travelled)
+	truthy(#u.Visible(FOOTPATH) > 10)
+	near(Area(u.Visible(FOOTPATH), 128), length * 32, length * 32 * 0.01, "area of the footpath")
+	local verge, stone = u.Visible(VERGE), u.Visible(STONE)
+	near(Area(verge, 128), 400 * 96, 400, "the verge layer is the whole band"); near(Area(stone, 128), 400 * 64, 400, "the stone is the band less a verge each side")
+	for picture, width in pairs({ [FOOTPATH_END] = 32, [VERGE_END] = 96, [STONE_END] = 64 }) do
+		local ends = u.Visible(picture)
+		eq(#ends, 2); near(Area(ends, 0), width * width, 1e-6, "an end is as wide as its band, and half as long")
+	end
+	truthy(verge[2].travelled > verge[1].travelled, "the picture carries on from one piece to the next")
+	-- an end starts from where the band stops, and turns the same way as the band does (so the picture is not mirrored)
+	local function Turn(q) return (q[3] - q[1]) * (q[8] - q[2]) - (q[4] - q[2]) * (q[7] - q[1]) > 0 end
+	local ends, first, last = u.Visible(VERGE_END), verge[1].quad, verge[#verge].quad
+	for _, d in ipairs(ends) do eq(Turn(d.quad), Turn(first)) end
+	local a, b = ends[1].quad, ends[2].quad
+	near(a[1], first[7], 1e-6); near(a[2], first[8], 1e-6); near(a[7], first[1], 1e-6); near(a[8], first[2], 1e-6)
+	near(b[1], last[3], 1e-6); near(b[2], last[4], 1e-6); near(b[7], last[5], 1e-6); near(b[8], last[6], 1e-6)
+end)
+
+test("where roads meet: all the verges, then the footpaths, then all the stone; the ends of each under it, and the older road on top", function()
+	local w = World()
+	local u = Gfx(w)
+	w.Roads.Lay("road", Pt(400, 900, 1000, 900))
+	u.Pump()
+	w.Roads.Lay("footpath", Pt(600, 600, 600, 900))
+	u.Pump()
+	w.Roads.Lay("road", Pt(800, 900, 800, 1300)) -- joins the first
+	u.Pump()
+	local under = 0
+	for _, picture in ipairs({ VERGE_END, VERGE, FOOTPATH_END, FOOTPATH, STONE_END, STONE }) do
+		local lo, hi = Ids(u.Visible(picture))
+		truthy(lo > under, "picture " .. picture); under = hi
+	end
+	local newer, older = 0, math.huge
+	for _, d in ipairs(u.Visible(STONE)) do
+		if math.abs(d.quad[1] - d.quad[7]) > 60 then newer = math.max(newer, d.id) else older = math.min(older, d.id) end -- (the one that joins runs down the map)
+	end
+	truthy(newer > 0 and older < math.huge and older > newer, "the first road's stone is over the second's")
+	-- a second look changes nothing
+	local before = u.created
+	local touched = 0
+	local set = u.env.Spring.SetGroundDecalTexture
+	u.env.Spring.SetGroundDecalTexture = function(...) touched = touched + 1; return set(...) end
+	u.gadget:Update()
+	eq(touched, 0); eq(u.created, before)
 end)
 
 test("what is drawn covers what is painted: every painted square's middle is inside the drawn band, on a curve too", function()
@@ -1269,7 +1306,7 @@ test("what is drawn covers what is painted: every painted square's middle is ins
 		local id = w.Roads.Lay(tier, ctrl)
 		truthy(id)
 		u.Pump()
-		local layer = u.Visible(tier == "road" and 0.56 or 0.66) -- (the whole band: the verge layer)
+		local layer = tier == "road" and u.Visible(VERGE, VERGE_END) or u.Visible(FOOTPATH, FOOTPATH_END) -- (the whole band)
 		local painted, missed = 0, 0
 		for key in pairs(w.Roads.Paint.painted) do
 			local ix, iz = key % 4096, math.floor(key / 4096)
@@ -1289,7 +1326,7 @@ test("a bend is smooth: neighbouring pieces share their corners, and the pieces 
 	local u = Gfx(w)
 	w.Roads.Lay("footpath", Pt(400, 400, 650, 600, 900, 450))
 	u.Pump()
-	local list = u.Visible()
+	local list = u.Visible(FOOTPATH)
 	truthy(#list > 15, "many pieces on a bend: " .. #list)
 	for i = 2, #list do
 		local a, b = list[i - 1].quad, list[i].quad
@@ -1335,7 +1372,9 @@ test("after an engine load (this half starts again, nothing is sent): it asks at
 	-- the restart: a new unsynced gadget, with no decals (the engine's are lost), that has heard nothing
 	local second = Gfx(w)
 	eq(#second.Visible(), 0)
+	second.silent = true
 	second.Pump()
+	second.silent = nil
 	eq(#second.Visible(), 0, "nobody sends them")
 	second.gadget:Update()
 	eq(second.messages[1], "roadsplease")
@@ -1364,12 +1403,12 @@ test("RoadsAfresh clears what is drawn and any stray decal of ours that the engi
 	eq(u.env.GG.RoadView.roads[1], nil)
 	-- and what came back (stub: a hidden decal is reused, no harm)
 	w.callAll("RecvLuaMsg", "roadsplease", 0); u.Pump()
-	truthy(#u.Visible() > 10)
+	truthy(#u.Visible(FOOTPATH) > 10)
 end)
 
-test("if the atlas has no seventh picture it draws with the fields' copy and says so once; with decals off it says so and the tool still knows the road", function()
+test("if the atlas has none of the roads' pictures it draws with the fields' scrub and says so once for each; with decals off it says so and the tool still knows the road", function()
 	local w = World()
-	local u = Gfx(w, { noSeventh = true })
+	local u = Gfx(w, { noRoads = true })
 	w.Roads.Lay("footpath", Pt(400, 400, 800, 400))
 	u.Pump()
 	local list = u.Visible()
@@ -1396,14 +1435,16 @@ test("no GG in the unsynced half: it draws all the same", function()
 	u.gadget:Shutdown()
 end)
 
-test("the seventh decal texture is the scrub picture, and the art is one table", function()
+test("the pictures are in their places in the decal list, and there", function()
 	local list = assert(io.open("GameData/Resources.lua")):read("*a"):match("decals = (%b{})")
 	local names = {}
 	for name in list:gmatch("'([^']+)'") do names[#names + 1] = name end
-	eq(names[5], "unittextures/yard_ground.png"); eq(names[6], "unittextures/clay_hole.png"); eq(names[7], "unittextures/scrub.png")
-	truthy(io.open("UnitTextures/scrub.png", "rb") ~= nil, "no new art file")
-	local text = assert(io.open("LuaRules/Gadgets/gfx_roads.lua")):read("*a")
-	truthy(text:find("local ART = {", 1, true))
+	eq(names[5], "unittextures/yard_ground.png"); eq(names[6], "unittextures/clay_hole.png"); eq(names[8], "unittextures/stone_hole.png")
+	for place, name in pairs({ [FOOTPATH] = "footpath", [VERGE] = "road_verge", [STONE] = "road_stone", [FOOTPATH_END] = "footpath_end", [VERGE_END] = "road_verge_end", [STONE_END] = "road_stone_end" }) do
+		eq(names[place], "unittextures/" .. name .. ".png")
+		local file = io.open("UnitTextures/" .. name .. ".png", "rb")
+		truthy(file, name); file:close()
+	end
 end)
 
 print(string.format("road tool: %d passed, %d failed", passed, failed))
