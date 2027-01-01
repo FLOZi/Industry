@@ -12,7 +12,7 @@ A = 1024; SIZE = 1024.; PX = 7.; R = np.random.default_rng(1850); V = lambda *a:
 UV = dict(roof=(0, 0, 560, 180), kbrick=(0, 188, 560, 224), soot=(568, 188, 200, 120), rafter=(568, 0, 240, 180), wicket=(776, 188, 90, 140), board=(0, 420, 520, 110), plank=(0, 538, 520, 56), sawn=(0, 602, 300, 40), bark=(308, 602, 212, 56),
           wet=(816, 0, 100, 88), wettop=(920, 0, 100, 88), dry=(816, 94, 100, 88), drytop=(920, 94, 100, 88), red=(874, 188, 72, 88), redtop=(950, 188, 72, 88), arch=(874, 284, 60, 60), fire=(942, 284, 60, 60),
           clay=(568, 336, 200, 90), daub=(776, 352, 246, 130), earth=(528, 434, 240, 90), hurdle=(528, 532, 240, 100), stone=(776, 490, 246, 50), barrel=(776, 548, 246, 70), iron=(776, 626, 246, 26), dark=(528, 640, 60, 40), logend=(596, 640, 64, 64), sand=(668, 640, 90, 60),
-          casing=(0, 712, 348, 126), casend=(356, 712, 236, 126), cap=(0, 846, 340, 172), kcap=(348, 846, 420, 172), floor=(776, 846, 246, 172))
+          casing=(0, 712, 348, 126), casend=(356, 712, 236, 126), cap=(0, 846, 340, 172), kcap=(348, 846, 420, 172), floor=(776, 846, 246, 172), onewet=(600, 712, 90, 44), onedry=(698, 712, 90, 44), onered=(796, 712, 90, 44))
 exec(open(ART_DIR + 'artlib/shapes.py').read())
 from walk import POLE, LEVER                                                   # where whoever pushes a beam has their hands, and whoever pulls the lever
 SWEEP = 18.                                                                    # how far out they walk
@@ -70,8 +70,9 @@ def picture():
         put(k, c); glow[k] = cv2.resize(hot, (w, h), interpolation=cv2.INTER_AREA)
     # and its top, and the kiln's: old bricks laid flat and close, ash over them, and the fire seen in a few of the joints
     for k in ('cap', 'kcap'):
-        x, y, w, h = UV[k]; c = laid(w, h, 11, 23, OLD, (40, 32, 28), 1.6, 0, 2.2); H_, W_ = c.shape[:2]; gap = smooth(-(c.sum(2) / 3), -62, -44); ash = np.clip(.5 + .5 * noise(H_, W_, 22 * S) + .25 * noise(H_, W_, 6 * S), 0, 1) * .7; c = c * (1 - ash[..., None]) + np.float32((132, 122, 110)) * (1 + .08 * noise(H_, W_, 3 * S))[..., None] * ash[..., None]; dark = np.clip(noise(H_, W_, 34 * S) * .6, 0, .7)[..., None]; c = c * (1 - dark) + np.float32((40, 34, 31)) * dark
+        x, y, w, h = UV[k]; c = laid(w, h, 6.9, 14, OLD, (40, 32, 28), 1.3, 0, 1.6); H_, W_ = c.shape[:2]; gap = smooth(-(c.sum(2) / 3), -62, -44); ash = np.clip(.5 + .5 * noise(H_, W_, 22 * S) + .25 * noise(H_, W_, 6 * S), 0, 1) * .7; c = c * (1 - ash[..., None]) + np.float32((132, 122, 110)) * (1 + .08 * noise(H_, W_, 3 * S))[..., None] * ash[..., None]; dark = np.clip(noise(H_, W_, 34 * S) * .6, 0, .7)[..., None]; c = c * (1 - dark) + np.float32((40, 34, 31)) * dark
         hot = gap * smooth(noise(H_, W_, 20 * S), .55, 1.25) * (1 - .8 * ash); c = c * (1 - hot[..., None]) + np.float32((250, 128, 34)) * hot[..., None]; put(k, c); glow[k] = cv2.resize(hot.astype(np.float32), (w, h), interpolation=cv2.INTER_AREA)
+    for k, col in (('onewet', WET[2]), ('onedry', DRY[0]), ('onered', RED[2])): h, w = size(k)[::-1]; put(k, relief(grain(np.float32(col) * np.ones((h, w, 1), np.float32) * (1 + .09 * noise(h, w, 26) + .05 * noise(h, w, 6))[..., None], .06), .5 * noise(h, w, 9) + .25 * noise(h, w, 3), .05))       # one brick by itself: no joints
     # the floor that bricks are stacked on: old ones laid flat, trodden, with ash and dust in the joints
     w, h = UV['floor'][2:]; c = laid(w, h, 4.8, 9.6, OLD, (62, 50, 42), 1.1, 0, 1.2); H_, W_ = c.shape[:2]; m = np.clip(.45 + .35 * noise(H_, W_, 24 * S) + .25 * noise(H_, W_, 7 * S), 0, 1)[..., None] * .5; c = c * (1 - m) + np.float32((98, 78, 60)) * m; d = np.clip(noise(H_, W_, 30 * S) * .5, 0, .55)[..., None]; put('floor', c * (1 - d) + np.float32((46, 38, 33)) * d)
     Image.fromarray(np.dstack([img.clip(0, 255), np.zeros((A, A))]).round().astype(np.uint8), 'RGBA').save(ART_TEX + N + '.png'); t2 = np.zeros((A, A, 4), np.uint8); t2[..., 3] = 255; x, y, w, h = UV['fire']; Y, X = np.mgrid[0:h, 0:w].astype(np.float32) / np.float32([h, w])[:, None, None]; q = np.where(Y > .5, np.abs(X - .5), np.hypot(X - .5, (Y - .5) * .9)); t2[y:y + h, x:x + w, 0] = np.where(q < .30, 255, 40 * (q < .45))
@@ -85,7 +86,7 @@ def stock(name, i, c, size, M=np.eye(3)):
     for n, ch in (('formed', 'wet'), ('dried', 'dry'), ('red', 'red')):
         if n not in name: continue
         box('%s%d' % (n, i), c, (L * .96, H, W * .94), M @ j, side=ch, top=ch + 'top', s=2.2)
-        box('%s%d' % (n, i), V(*c) + M @ V(s[0], H, s[1]), (1.9, .62, .95), M @ rot('y', s[2]), side=ch, top=ch + 'top', s=1.5)
+        box('%s%d' % (n, i), V(*c) + M @ V(s[0], H, s[1]), (1.9, .62, .95), M @ rot('y', s[2]), side='one' + ch)
 def pile(places):
     """pile1..: red bricks set down beside it, when there is no more room inside"""
     for i, c in enumerate(places): box('pile%d' % (i + 1), c, (5., 3., 4.5), rot('y', R.uniform(-.04, .04)), side='red', top='redtop', s=2.)
@@ -155,13 +156,13 @@ def brick_press():
     # the bench, out at the front where there is light: a mould on it, clay, a box of sand and a bowl of water, and a few just made
     b = '5'; bx, bz = -50., 9.; box(b, (bx, 6.1, bz), (17, .9, 8.4), side='plank', skip=''); [box(b, (bx + sx * 7.4, 0, bz + sz * 3.4), (1.1, 6.1, 1.1), side='plank') for sx in (-1, 1) for sz in (-1, 1)]; lump(b, (bx - 5., 7., bz - .6), 2.5, 2.2)
     for q in (-1, 1): box(b, (bx + .8, 7., bz + 1.6 + q * .75), (3., .95, .22), side='sawn'); box(b, (bx + .8 + q * 1.4, 7., bz + 1.6), (.22, .95, 1.5), side='sawn')
-    box(b, (bx + 6.2, 7., bz - 1.6), (3.6, 1.5, 3.2), side='plank', top='sand'); [box(b, (bx + 4.6 + i * 1.3, 7., bz + 2.4), (1., .65, 1.9), side='wet', top='wettop', s=1.5) for i in range(3)]
+    box(b, (bx + 6.2, 7., bz - 1.6), (3.6, 1.5, 3.2), side='plank', top='sand'); [box(b, (bx + 4.6 + i * 1.3, 7., bz + 2.4), (1., .65, 1.9), side='onewet') for i in range(3)]
     # the press: an iron frame on a block, a plunger, and a long lever to pull down, out to the right
     px, pz = -25., 9.; box(b, (px, 0, pz), (7, 1.6, 9), side='plank', skip=''); box(b, (px, 1.6, pz), (4.6, 3.6, 6.4), side='iron', skip='', taper=.86); box(b, (px, 5.2, pz), (5., .8, 7.6), side='iron', skip='')
     for q in (-1, 1): box(b, (px, 6., pz + q * 2.9), (1.4, 8.6, .9), side='iron'); box(b, (px - 3.2, 6., pz + q * 1.3), (.8, LEVER['y'] - 5.4, .6), side='iron')
-    box(b, (px, 14.6, pz), (2., 1.3, 7.4), side='iron', skip=''); round_('plunger', V(0, .7, 0), V(0, LEVER['y'] - 8.1, 0), .5, .5, 6, 'iron'); box('plunger', (0, 0, 0), (1.6, .7, 2.6), side='iron', skip=''); PLACES['plunger'] = (px, 7.9, pz); box(b, (px, 6., pz), (1.8, .7, 2.8), side='wet', top='wettop', s=1.5)
+    box(b, (px, 14.6, pz), (2., 1.3, 7.4), side='iron', skip=''); round_('plunger', V(0, .7, 0), V(0, LEVER['y'] - 8.1, 0), .5, .5, 6, 'iron'); box('plunger', (0, 0, 0), (1.6, .7, 2.6), side='iron', skip=''); PLACES['plunger'] = (px, 7.9, pz); box(b, (px, 6., pz), (1.8, .7, 2.8), side='onewet')
     beam('lever', (-.6, 0, 0), (LEVER['long'], 0, 0), .9, 1., 'iron', True); round_('lever', V(LEVER['long'] - .5, 0, -2.2), V(LEVER['long'] - .5, 0, 2.2), .4, .4, 5, 'sawn', 'logend'); PLACES['lever'] = (px - 3.2, LEVER['y'], pz)
-    [box(b, (px - 7.5 + (i % 2) * 1.5, .0 + (i // 4) * .65, pz - 5 + (i // 2 % 2) * 2.3), (1., .65, 1.9), side='wet', top='wettop', s=1.5) for i in range(10)]
+    [box(b, (px - 7.5 + (i % 2) * 1.5, .0 + (i // 4) * .65, pz - 5 + (i // 2 % 2) * 2.3), (1., .65, 1.9), side='onewet') for i in range(10)]
     # the pug mill, which mixes the clay: a tub, with a beam to walk round. The ring is wide enough for a horse, some day
     mx, mz = 36., -13.; round_('4', V(mx, 0, mz), V(mx, 1., mz), 6.6, 6.2, 9, 'dark'); round_('4', V(mx, 1., mz), V(mx, 9.8, mz), 4.9, 5.4, 10, 'barrel'); K = 10
     for k in range(1, K - 1): tri('4', [V(mx + 5. * np.cos(q * 2 * np.pi / K), 8.9, mz - 5. * np.sin(q * 2 * np.pi / K)) for q in (0, k, k + 1)], patch('clay', 8, 8)[:3])
@@ -194,7 +195,7 @@ def clamp():
         X, Y, W, H = UV['cap']; t = lambda p: (X + W / 2 + p[0] / 23 * (W / 2 - 2), Y + H / 2 + (p[2] - cz) / 16 * (H / 2 - 2)); m = P(1.5, y1 + top, -.5)
         for n in range(4): tri(b, [hi[n], hi[(n + 1) % 4], m], [t(hi[n]), t(hi[(n + 1) % 4]), t(m)])
     tier(25.4, 17.9, 0, 22.4, 15.2, 13.4, 'casing', 'casend', 0); tier(20.6, 13.2, 13.4, 19.2, 11.8, 17.2, 'casend', 'casend', 1.1, .34)
-    for x, y, z, a in ((-15, 17.3, 6, .3), (-4, 17.7, -7, 1.2), (13, 17.4, 5, .1), (16, 17.2, -6, 1.5), (-9, 17.8, -2, .2), (7, 17.9, 2, 1.), (-21.3, 13.4, 9, 1.5), (-12, 13.4, 14.3, .1), (4, 13.4, 14.1, -.1), (10.5, 13.4, 14.3, .2), (21.5, 13.4, -3, 1.6), (21.4, 13.4, 8, 1.4)): box(b, (x, y, cz + z), (1.9, .65, .95), rot('y', a), side='red', top='redtop', s=1.5)
+    for x, y, z, a in ((-15, 17.3, 6, .3), (-4, 17.7, -7, 1.2), (13, 17.4, 5, .1), (16, 17.2, -6, 1.5), (-9, 17.8, -2, .2), (7, 17.9, 2, 1.), (-21.3, 13.4, 9, 1.5), (-12, 13.4, 14.3, .1), (4, 13.4, 14.1, -.1), (10.5, 13.4, 14.3, .2), (21.5, 13.4, -3, 1.6), (21.4, 13.4, 8, 1.4)): box(b, (x, y, cz + z), (1.9, .65, .95), rot('y', a), side='onered')
     faggots([(x, y * 2.35, 23.4 + z * 2.6) for y in range(3) for x in (-14.5, -3.8) for z in (0, 1)], 0.); [log('1', (x, -.5, 28.), (x, 8.6, 27.7), .45, .36) for x in (-17.5, -11.5, -6.8, -.8)]
     pile([(12.4 + x * 5.3, y * 3.1, 18.4 + z * 4.8) for y in range(2) for z in range(2) for x in range(3)][:10])
     beam('1', (-22.4, .4, 21), (-22., 13.4, 12.8), .5, .5, 'sawn'); box('1', (-22.4, 0, 21.4), (2.2, 3.4, .35), rot('x', -.5), side='iron', skip='')                    # a spade
