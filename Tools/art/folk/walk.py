@@ -50,6 +50,21 @@ def saw(F, below):
         lift = SAW['stroke'] * np.sin(2 * np.pi * i / SAW['steps']); lean = 0. if below else 4 - 4 * lift; q = np.radians(lean); y, z = (10.9 if below else 9.6) + lift - T[1], (3.4 if below else 3.2) - T[2]        # the handle, above their feet and in front of them
         a = reach(F, 'carry', 'lr', np.cos(q) * y + np.sin(q) * z + T[1] - c[1], np.cos(q) * z - np.sin(q) * y + T[2] - c[2]); ps.append((SAW['cycle'] // SAW['steps'], dict(**a, torso=lean, head=-22 if below else -.4 * lean), {}))
     return ps
+# The brick press's lever: how high its pin is, how long it is, how far beyond its end they stand, and for each step of one pull,
+# how far it is down (degrees). Scripts/Brick_Press.lua and ../bricks/build.py go by the same numbers
+LEVER = dict(y=12.4, long=14.4, stand=3.3, frames=8, steps=(-5, 0, 10, 19, 19, 11, 2, -5, -5, -5))
+def lever(F):
+    ps, c, T = [], np.array(F.joints['carry'][1], float), np.array(F.joints['torso'][1], float)
+    for a in LEVER['steps']:
+        down = (a + 5) / 24; lean = 2 + 20 * down; q = np.radians(lean); L = LEVER['long'] - .5; y = LEVER['y'] - L * np.sin(np.radians(a)) - T[1]; z = LEVER['stand'] + L * (1 - np.cos(np.radians(a))) - T[2]
+        ps.append((LEVER['frames'], dict(**reach(F, 'carry', 'lr', np.cos(q) * y + np.sin(q) * z + T[1] - c[1], np.cos(q) * z - np.sin(q) * y + T[2] - c[2]), torso=lean, head=-.5 * lean + 6), {}))
+    return ps
+def mould(F):
+    """at the bench (its top is 7 up): a lump of clay from the heap on their right, thrown down in the mould, pressed in and struck off, and the brick set down on their left"""
+    c, T = np.array(F.joints['carry'][1], float), np.array(F.joints['torso'][1], float)
+    def to(frames, y, z, lean, turned, head=0):
+        q = np.radians(lean); y, z = y - T[1], z - T[2]; return frames, dict(**reach(F, 'carry', 'lr', np.cos(q) * y + np.sin(q) * z + T[1] - c[1], np.cos(q) * z - np.sin(q) * y + T[2] - c[2]), torso=lean), dict(torso=turned, head=-.3 * turned)
+    return [to(16, 8.6, 4.6, 14, -42), to(8, 8.2, 4.8, 18, -42), to(14, 12.2, 3.4, 0, 0), to(4, 8., 4.4, 18, 0), to(8, 8., 5., 20, 0), to(8, 8., 3.8, 14, 0), to(8, 8., 5., 20, 0), to(10, 8.2, 3.8, 14, 0), to(16, 8.6, 4.4, 10, 38), to(6, 7.8, 4.8, 16, 38), to(10, 8.8, 4., 8, 30)]
 def work(F):
     on = lambda side, up, fwd: reach(F, 'carry', side, up, fwd)
     return dict(
@@ -57,7 +72,7 @@ def work(F):
         scythe=[(20, {**on('l', -.85, .5), **on('r', -2.5, 1.5)}, dict(torso=-34, head=20)), (13, {}, dict(torso=36, head=-14)), (3, {}, {})],
         sow=[(13, {**on('l', -1.2, .2), **on('r', -.7, .3)}, dict(torso=6, head=0)), (3, {}, {}), (8, dict(ruparm=-58, rloarm=-22), dict(torso=-20, head=10)), (3, {}, {})],
         axe=[(18, {**on('l', -.8, .5), **on('r', -2.2, 1.1)}, dict(torso=-22, head=24)), (4, {}, {}), (6, {}, dict(torso=62, head=-34)), (7, {}, {})],
-        saw=saw(F, False), pit=saw(F, True),
+        saw=saw(F, False), pit=saw(F, True), lever=lever(F), mould=mould(F),
         plant=[(16, dict(torso=34, head=-6, luparm=-46, lloarm=-30, ruparm=-40, rloarm=-42), {}), (8, dict(ruparm=-62, rloarm=-14, torso=40), {}), (8, dict(ruparm=-40, rloarm=-42), {}), (8, dict(luparm=-60, lloarm=-14), {})])
 # Pushing: a walk bent to something heavy, both hands on it all the while. The only one is the windmill's tailpole, on
 # the ground behind it: how far from the post they walk, how high the middle of the pole is there, how much
@@ -99,7 +114,7 @@ if __name__ == '__main__':
             f.write('\t\t},\n\t\thold = { -- how the arms are when carrying: these stay as they are\n')
             for h in HOLD: f.write('\t\t\t%s = { %s },\n' % (h, ', '.join('%s = %.0f' % i for i in hold(figs[kind], h).items())))
             f.write('\t\t},\n\t\twork = { -- poses one after another, each taking so many frames; what is not named stays put\n')
-            for w, ps in work(figs[kind]).items(): f.write('\t\t\t%s = {\n' % w + ('\t\t\t\tcycle = %d, -- all in step\n' % SAW['cycle'] if w in ('saw', 'pit') else '') + ''.join('\t\t\t\t{ frames = %d, x = { %s }, y = { %s } },\n' % (n, *(', '.join('%s = %.0f' % i for i in d.items()) for d in (x, y))) for n, x, y in ps) + '\t\t\t},\n')
+            for w, ps in work(figs[kind]).items(): f.write('\t\t\t%s = {\n' % w + ('\t\t\t\tcycle = %d, -- all in step\n' % sum(p[0] for p in ps) if w in ('saw', 'pit', 'lever') else '') + ''.join('\t\t\t\t{ frames = %d, x = { %s }, y = { %s } },\n' % (n, *(', '.join('%s = %.0f' % i for i in d.items()) for d in (x, y))) for n, x, y in ps) + '\t\t\t},\n')
             f.write('\t\t},\n\t\tpush = { -- walking bent to a load: as the walk itself, with the hands on it\n')
             for name, left in (('push_west', 1), ('push_east', -1)): f.write('\t\t\t%s = {\n\t\t\t\tcycle = %.4g,\n' % (name, PUSH[kind]['cycle']) + ''.join('\t\t\t\t{ drop = %.2f, x = { %s }, y = {} },\n' % (d, ', '.join('%s = %.1f' % i for i in x.items())) for x, d in push(kind, figs[kind], left)) + '\t\t\t},\n')
             f.write('\t\t},\n\t},\n')

@@ -5,7 +5,7 @@
 -- Nothing here is made of bricks but the kiln, which only does what the clamp does better: a town that has run out of
 -- them has to be able to begin again.
 --
--- PLACEHOLDER MODELS: all but the markers are the test model.
+-- The models and the picture they share are made by Tools/art/bricks/. What is in store is seen, a piece for each.
 
 local function SolidYardmap(x, z)
 	return string.rep("o", x * z)
@@ -13,19 +13,43 @@ end
 
 local REACH = 40 -- squares from the press to its markers
 
-local brick_press = Building:New{
+-- What the four buildings have in common. height: of the model, and middle: how high up its middle is (build.py has it)
+local function Works(name, x, z, height, middle, t)
+	t.objectName				= "building/" .. name .. ".s3o"
+	t.footprintX				= x
+	t.footprintZ				= z
+	t.yardmap					= SolidYardmap(x, z)
+	t.collisionVolumeType		= "box"
+	t.collisionVolumeScales		= string.format("%d %d %d", x * 16, height, z * 16)
+	t.collisionVolumeOffsets	= string.format("0 %.1f 0", height / 2 - middle)
+	t.useBuildingGroundDecal	= true
+	t.buildingGroundDecalType	= name .. "_plate.png"
+	t.buildingGroundDecalSizeX	= x + 1 -- in footprint squares, centred on the footprint
+	t.buildingGroundDecalSizeY	= z + 1
+	t.customParams.normaltex	= "unittextures/brick_works_normal.png"
+	return Building:New(t)
+end
+
+-- Wide enough for a horse to go round the pug mill, some day, and for an engine and its chimney
+local brick_press = Works("brick_press", 8, 5, 32, 14, {
 	description			= "Brick Press",
-	objectName			= "building/test.s3o",
-	buildPic			= "test.png",
+	script				= "Brick_Press.lua",
+	buildPic			= "brick_press.png",
 	buildTime			= 40,
-	footprintX			= 3,
-	footprintZ			= 3,
-	yardmap				= SolidYardmap(3, 3),
+	-- those who work here stand in it (stations, below), turned as their pieces are, and outlive it
+	holdSteady			= true,
+	releaseHeld			= true,
 	customParams = {
 		object = "brickpress",
 		geology = "clay", -- shown while it is placed (world_geology.lua)...
 		geologyreach = REACH, -- ...and whether there is any near enough
-		maxworkers = 4, -- two at the press, and two to dig and carry
+		-- where they are seen at work, the first one first (production_stations.lua, and Brick_Press.lua)
+		stations = {
+			{ at = "moulder", pose = "mould" },
+			{ at = "presser", pose = "lever" },
+			{ at = "pugman", pose = "push_west" },
+		},
+		maxworkers = 5, -- three at the press, and two to dig and carry
 		costs = {
 			timber = 12,
 		},
@@ -37,15 +61,15 @@ local brick_press = Building:New{
 			inputs = { clay = 1 },
 			output = "formedbricks",
 			amount = 2,
-			work = 30,
+			work = 45, -- (shared by the three)
 		},
 	},
-}
+})
 
 local clay_marker = Building:New{
 	description			= "Clay Pit Marker",
 	objectName			= "building/field_post.s3o",
-	buildPic			= "field_post.png",
+	buildPic			= "clay_marker.png",
 	script				= "Coppice_Marker.lua",
 	footprintX			= 1,
 	footprintZ			= 1,
@@ -70,14 +94,11 @@ local clay_marker = Building:New{
 	},
 }
 
-local drying_yard = Building:New{
+local drying_yard = Works("drying_yard", 6, 4, 28, 12, {
 	description			= "Drying Yard",
-	objectName			= "building/test.s3o",
-	buildPic			= "test.png",
+	buildPic			= "drying_yard.png",
+	script				= "Drying_Yard.lua",
 	buildTime			= 20,
-	footprintX			= 3,
-	footprintZ			= 3,
-	yardmap				= SolidYardmap(3, 3),
 	buildingMask		= 0,
 	customParams = {
 		object = "dryingyard",
@@ -94,17 +115,13 @@ local drying_yard = Building:New{
 		-- (a tick is a third of a second: two minutes)
 		dries = { input = "formedbricks", output = "driedbricks", ticks = 360 },
 	},
-}
+})
 
-local clamp = Building:New{
+local clamp = Works("brick_clamp", 4, 4, 20, 10, {
 	description			= "Brick Clamp",
-	objectName			= "building/test.s3o",
-	buildPic			= "test.png",
+	buildPic			= "clamp.png",
 	script				= "Clamp.lua",
 	buildTime			= 10,
-	footprintX			= 3,
-	footprintZ			= 3,
-	yardmap				= SolidYardmap(3, 3),
 	buildingMask		= 0,
 	customParams = {
 		object = "clamp",
@@ -130,25 +147,21 @@ local clamp = Building:New{
 			burns = 6,
 		},
 	},
-}
+})
 
--- Twice the batch in two thirds of the time, for a third more fuel, and hardly any spoilt. How many there can be depends on the size
--- that its model comes to: 3, or 2 if it is a big one
-local brick_kiln = Building:New{
+-- Twice the batch in two thirds of the time, for a third more fuel, and hardly any spoilt. A Scotch kiln: thick walls, open at the
+-- top, with fire-holes along both sides
+local brick_kiln = Works("brick_kiln", 6, 4, 32, 16, {
 	description			= "Brick Kiln",
-	objectName			= "building/test.s3o",
-	buildPic			= "test.png",
-	script				= "Clamp.lua", -- (smoke)
+	buildPic			= "brick_kiln.png",
+	script				= "Clamp.lua",
 	buildTime			= 60,
-	footprintX			= 4,
-	footprintZ			= 4,
-	yardmap				= SolidYardmap(4, 4),
 	buildingMask		= 0,
 	customParams = {
 		object = "clamp", -- it is worked in the same way
 		partof = "brick_press",
 		within = 16,
-		max = 3,
+		max = 2,
 		nobuild = true,
 		maxworkers = 3,
 		costs = {
@@ -168,7 +181,7 @@ local brick_kiln = Building:New{
 			burns = 8,
 		},
 	},
-}
+})
 
 return lowerkeys({
 	["brick_press"] = brick_press,

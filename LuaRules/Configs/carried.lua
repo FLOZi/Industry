@@ -27,6 +27,8 @@ return {
 	-- at a station (production_stations.lua): what they work with is part of the building
 	saw = { at = "carry", pose = "saw", models = {} }, -- on top of the baulk
 	pit = { at = "carry", pose = "pit", models = {} }, -- and under it
-	push_west = { at = "carry", pose = "push_west", models = {} }, -- the windmill's tail, with the mill on their left
+	mould = { at = "carry", pose = "mould", models = {} }, -- bricks, at the bench
+	lever = { at = "carry", pose = "lever", models = {} }, -- of the brick press
+	push_west = { at = "carry", pose = "push_west", models = {} }, -- the windmill's tail, with the mill on their left, and the pug mill's beam
 	push_east = { at = "carry", pose = "push_east", models = {} }, -- and on their right
 }

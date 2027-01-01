@@ -203,7 +203,16 @@ for defName, path in pairs(FILES) do
 			end
 			local n = 0
 			for _ in pairs(places) do n = n + 1 end
-			check(n >= 5 and n < 18, pose .. ": works, and the walk does not get in the way: " .. n)
+			local own, count = {}, 0 -- as many as its own poses have, and how it started
+			for _, p in ipairs(work) do
+				for axis, list in pairs({ p.x, p.y }) do
+					for _, name in ipairs({ "torso", "ruparm" }) do
+						local key = name .. axis .. tostring(list[name])
+						if not own[key] then own[key] = true; count = count + 1 end
+					end
+				end
+			end
+			check(n >= 5 and n <= count + 4, pose .. ": works, and the walk does not get in the way: " .. n)
 			if moving then check(u.turns[u.pieces.lthigh .. "/1"] ~= 0, "the legs go on walking"); u.env.script.StopMoving() end
 			u.env.Carry(nil)
 			u.Run(100)

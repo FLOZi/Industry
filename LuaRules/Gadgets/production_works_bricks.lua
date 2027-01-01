@@ -18,7 +18,8 @@ end
 --   (pit)     (brick press)      (drying yard)     (clamp or kiln, with fuel)
 --
 -- BRICK PRESS, the anchor. A producer whose folk get its input for themselves: they dig it, in ground marked out
--- with pegs as a coppice's is (production_areas.lua). Two of them stay at the press while there is clay to press, and
+-- with pegs as a coppice's is (production_areas.lua). Three of them stay at the press while there is clay to press (one for each
+-- of its stations: to mould by hand, to pull the lever, and to turn the pug mill that mixes the clay), and
 -- the others dig, and take the bricks to dry.
 --
 -- THE CLAY PIT is the ground marked out. In it are several holes (LuaRules/Includes/claypit.lua), as many as there is room
@@ -61,7 +62,6 @@ local SiteRules = VFS.Include("LuaRules/Includes/siterules.lua", nil, VFS.ZIP)
 
 local CMD_DIG = GG.CustomCommands.GetCmdID("CMD_DIG")
 
-local HANDS = 2 -- at the press
 local FIRST_HOLES, LOADS_A_HOLE = 2, 40 -- how many holes are worked to begin with, and one more after each so many loads
 local MIN_NORMAL_Y = math.cos(math.rad(9)) -- the steepest ground to dig in
 
@@ -255,12 +255,20 @@ Digger.Claim = function(self, worker)
 	return best
 end
 
--- Sends the idle workers out to dig, but for those who are wanted at the press. Lowest oid first
+-- Sends the idle workers out to dig, but for those who are wanted at the press. First those with no place there, lowest oid first
 Digger.SendWorkers = function(self)
 	local idle = {}
 	for oid in pairs(self.idleWorkers) do idle[#idle + 1] = oid end
-	table.sort(idle)
-	local spare = #idle - (self:CanWork() and HANDS or 0)
+	local at = {} -- the place they have (production_stations.lua)
+	for _, oid in ipairs(idle) do
+		local station = State.Get(oid)._station
+		at[oid] = station and station.index or math.huge
+	end
+	table.sort(idle, function(a, b)
+		if at[a] ~= at[b] then return at[a] > at[b] end
+		return a < b
+	end)
+	local spare = #idle - (self:CanWork() and self:Hands() or 0)
 	for _, oid in ipairs(idle) do
 		local worker = State.Get(oid)
 		local steps
@@ -288,8 +296,6 @@ end
 
 -- BRICK PRESS
 local Press = NewDigger("brickpress", "claypit")
-
-Press.Hands = function(self) return HANDS end
 
 Press.Tick = function(self)
 	if not self.recipe then return end

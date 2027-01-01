@@ -25,6 +25,9 @@ def load(name, stages=99, x=0.):
     path = find('Objects3d/Building/', name + '.s3o')
     def shown(piece):
         if piece == 'peg': return False
+        kind = piece.rstrip('0123456789'); n = int('0' + piece[len(kind):]) # (the brickworks: some of what is in store, and the fires lit)
+        if name in ('brick_clamp', 'brick_kiln') and kind in ('dried', 'red'): return False
+        if name == 'drying_yard' and kind in ('formed', 'dried'): return stages > 9 and (kind == 'dried') == (n % 20 in range(1, 15))
         if piece.startswith('option_'): return piece.rsplit('_', 1)[0] in ('option_door_green', 'option_stack_mid', 'option_back_plain', 'option_doorl_red', 'option_doorm_green', 'option_doorr_wood', 'option_porch_leanto' if name == 'res_weavers' else '', 'option_endstack_yes') # (the cottage's plainest)
         if piece.startswith('year'): return stages > 9 and piece in ['year%d_%s' % (i + 1, c) for i, c in enumerate(a.show)]
         return not piece.isdigit() or int(piece) <= stages

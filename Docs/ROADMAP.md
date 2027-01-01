@@ -756,7 +756,7 @@ art thread's.
   `GG.Geology.Richness(kind, x, z)`). A map's are in `LuaRules/Configs/geology/<map>.lua` (its README says how to draw
   them in the game); a map without a file has them made up, the same every time. A building with
   `customParams.geology = "clay"` has them shown while it is placed. Nothing runs out, for now.
-- Done, with test models: the brickworks (`production_works_bricks.lua`). A brick press (the anchor), a clay pit marked out
+- Done: the brickworks (`production_works_bricks.lua`). A brick press (the anchor), a clay pit marked out
   like a coppice (`production_areas.lua`, shared by both) in which folk dig several holes that grow wider and deeper
   (`claypit.lua`: shape and limits), drying yards and clamps. None of it costs bricks.
 - Done: the kiln, a faster clamp that needs less fuel, and costs bricks.
@@ -764,7 +764,8 @@ art thread's.
   stone. It is slow to dig and slows whoever carries it; bricks go four to a hod. Each building has one walling material. Warehouses are out of the
   menu (`nobuild`) until a town has a need of them: perhaps a small one of stone, then large, extensible ones of brick.
 - Later: parts of the quarry that dress stone; semi-detached houses (brick, and a little stone); the player's manor house, of stone.
-- Next: coal to burn. Models: press, drying yard, clamp, kiln, a spade and a barrow.
+- Done, to be checked in the engine: models for the press (three at work in it), drying yard, clamp and kiln, by `Tools/art/bricks/`.
+- Next: coal to burn. A horse at the pug mill. Models: a spade and a barrow.
 
 ## Phase 8: transport
 

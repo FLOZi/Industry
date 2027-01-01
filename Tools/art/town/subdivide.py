@@ -25,10 +25,10 @@ def divide(v, f):
     return np.array(v, '<f4').reshape(-1, 8), np.array(done, '<i4').reshape(-1)
 
 def write(path, names, base, kids, head):
-    """an .s3o: base, and its children (name, (vertices, triangles), place)"""
+    """an .s3o: base, and its children (name, (vertices, triangles), place, and its own children if it has any)"""
     b = bytearray(52); put = lambda x: (len(b), b.extend(x))[0]
     def node(name, g, kids, at=(0., 0., 0.)):
-        v, i = g; o = put(bytes(52)); n = put(name.encode() + b'\0'); b.extend(bytes(-len(b) % 4)); pv = put(v.tobytes()) if len(v) else 0; pi = put(i.tobytes()) if len(i) else 0; ks = [node(k, g_, [], p) for k, g_, p in kids]; c = put(struct.pack('<%di' % len(ks), *ks)) if ks else 0
+        v, i = g; o = put(bytes(52)); n = put(name.encode() + b'\0'); b.extend(bytes(-len(b) % 4)); pv = put(v.tobytes()) if len(v) else 0; pi = put(i.tobytes()) if len(i) else 0; ks = [node(k, g_, more[0] if more else [], p) for k, g_, p, *more in kids]; c = put(struct.pack('<%di' % len(ks), *ks)) if ks else 0
         b[o:o + 52] = struct.pack('<10i3f', n, len(ks), c, len(v), pv, 0, 0, len(i), pi, 0, *at); return o
     r = node('base', base, kids); t = [put(x.encode() + b'\0') for x in names]; b.extend(bytes(-len(b) % 4)); b[:52] = struct.pack('<12si5f4i', b'Spring unit\0', 0, *head, r, 0, *t); open(path, 'wb').write(b)
 

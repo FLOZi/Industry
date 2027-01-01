@@ -29,7 +29,7 @@ of `out/`, so empty it first if there are things in it that you do not want.
 | `weavers/` | `res_weavers`, the weavers' cottages: `build.py`, then `town/atlas.py` and `town/subdivide.py`; `plate.py` its ground, `sheet.py` to look at it |
 | `bakehouse/` | `communal_bakehouse`: **the best one to copy for a new building** |
 | `timber/` | The timber yard, on one picture: `woodmans_shelter`, `saw_pit`, `log_stack` and `drying_shed`. `plate.py` their ground, `sheet.py` to see the first two with folk (`--film` too), `stores.py` the others, `firewood.py` the shelter's firewood, `woodstore.py` the wood store |
-| `bricks/` | The brickworks, on one picture: `brick_press`, `drying_yard`, `brick_clamp` and `brick_kiln` (a Scotch kiln). `build.py` makes them, `plate.py` their ground, `sheet.py` draws them all with folk |
+| `bricks/` | The brickworks, on one picture: `brick_press`, `drying_yard`, `brick_clamp` and `brick_kiln` (a Scotch kiln). `build.py` makes them, `plate.py` their ground, `sheet.py` draws them all with folk, `film.py` the three at work at the press, `marker_pic.py` the clay marker's build picture |
 | `trees/` | The trees: `paint_leaves.py`, then `grow.py` (all the models, in `out/Objects3d/trees`, and `LuaRules/Configs/trees.lua`), `sheet.py` to see them |
 | `milestone/` | `milestone`, `letters.py` its lettering and `LuaRules/Configs/milestone_letters.lua` |
 | `fields/` | Gate, post and fences: run `post_model`, `post_texture`, `gate_model`, `gate_texture`, then `peg` (it adds to what they wrote), and `fence_model`. Also the scrub and gateway decals |

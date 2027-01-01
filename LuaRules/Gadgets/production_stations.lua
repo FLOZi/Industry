@@ -30,6 +30,9 @@ end
 -- worker._station = { oid = building's, index, x, z (where they were standing) }. Not saved: a save has them at x, z,
 -- and the next tick after a load puts them back.
 --
+-- The building's script may have  Manned(count, working)  which is called every tick, with how many stations have someone at them,
+-- so that what nobody has hold of keeps still (Brick_Press.lua).
+--
 -- ON CALL: a station with  called = true  is only wanted now and then (the windmill's: someone to push its tail
 -- round). It is on open ground, and is not a place at the work itself: it doesn't count for Producer.Hands, and
 -- whoever is at it counts as at work like anyone else who is not out. The building's script has the say. It has
@@ -171,6 +174,8 @@ local function Fill(building, stations, working)
 			worker:Use(station.pose, working)
 		end
 	end
+	local env = Spring.UnitScript.GetScriptEnv(building.unitID)
+	if env and env.Manned then Spring.UnitScript.CallAsUnit(building.unitID, env.Manned, filled, working) end
 end
 
 -- ON CALL

@@ -94,6 +94,18 @@ test("where holes go: on the clay, clear of each other, the edge and what is in 
 	truthy(wet >= 3, "but near it")
 end)
 
+test("three are seen at work at the press, and the others dig", function()
+	local w = started()
+	local p = press(w); pit(w, p); p.resources.clay = 9; staff(w, p, 5)
+	w.Step(60)
+	local at, digging = {}, 0
+	for oid in pairs(p.workers) do
+		local worker = w.G.GG.State.Get(oid)
+		if worker._station then at[worker._station.index] = worker._tool else digging = digging + 1 end
+	end
+	eq(p:Hands(), 3); eq(at[1], "mould"); eq(at[2], "lever"); eq(at[3], "push_west"); eq(digging, 2)
+end)
+
 test("the shape of a hole: it only ever gets deeper, can be walked out of, and keeps to its own ground", function()
 	local grounds = {
 		flat = function() return 100 end,
@@ -298,7 +310,7 @@ test("bricks are taken from the clamp to the builder's yard, and to a warehouse"
 	end
 end)
 
-test("a kiln is filled, fired and emptied like a clamp, and there can be three", function()
+test("a kiln is filled, fired and emptied like a clamp, and there can be two", function()
 	local w, State = started()
 	press(w)
 	local drying = State.classes.dryingyard:Begin("drying_yard", 1900, 0, 1200, 0, true)
@@ -310,8 +322,8 @@ test("a kiln is filled, fired and emptied like a clamp, and there can be three",
 	for _ = 1, 600 do w.Step(20); if kiln:Stock("bricks") > 0 then break end end
 	eq(kiln:Stock("bricks"), 39); eq(kiln:Stock("driedbricks"), 0); eq(kiln:Stock("firewood"), 0)
 	truthy(kiln:Offers("bricks") and not kiln.lit)
-	truthy(State.classes.clamp:Begin("brick_kiln", 1700, 0, 1200, 0, true) and State.classes.clamp:Begin("brick_kiln", 1800, 0, 1000, 0, true))
-	eq(State.classes.clamp:Begin("brick_kiln", 1800, 0, 1300, 0, true), nil, "no more than three")
+	truthy(State.classes.clamp:Begin("brick_kiln", 1700, 0, 1200, 0, true))
+	eq(State.classes.clamp:Begin("brick_kiln", 1800, 0, 1300, 0, true), nil, "no more than two")
 	truthy(State.classes.clamp:Begin("clamp", 1900, 0, 1300, 0, true), "a clamp is counted apart")
 end)
 

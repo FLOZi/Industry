@@ -230,6 +230,20 @@ and the legs going by how far they are taken, so that the feet do not slide and 
 (from y = 772 down). The logs and timber seen at them are what they have in store: `Scripts/Piles.lua`, which the
 builder's yard uses too. The log stack has a piece for each of the sixty logs it holds, and the wood store one for each of its ninety bundles of firewood. The ground can't have a hole in it, so the pit is a low wall round a dark floor.
 
+## The brickworks
+
+`brick_press.s3o` (8 x 5 squares), `drying_yard.s3o` (6 x 4), `brick_clamp.s3o` (4 x 4) and `brick_kiln.s3o` (6 x 4, a Scotch kiln) share
+`brick_works.png`, and are made by `Tools/art/bricks/`. A brick in store is a piece, in three colours at the same place: `formed1`...
+(wet), `dried1`... and `red1`...
+
+- **Press** (`Brick_Press.lua`): three stations. Who moulds at the bench goes by themselves (`mould`), the lever and whoever pulls it keep time by the
+  game's frame (`lever`; the numbers are `LEVER` in `walk.py`, and in the script), and the third pushes the pug mill's beam round (`push_west`, as at the
+  windmill's tail): `pugman` is a piece of `sweep`, which spins. `Manned` tells the script how many are there, so that what nobody holds keeps
+  still. The ring is wide enough for a horse, for later.
+- **Drying yard** (`Drying_Yard.lua`): each brick has a place, and dries where it was put.
+- **Clamp and kiln** (`Clamp.lua`): `burning` is what covers them while they burn, `fire` the kiln's fire-holes (the clamp's are in its
+  covering). Both glow: that is the red of `brick_works2.png`. When new bricks need the room, those that are fired are set down beside it (`pile1`...).
+
 ## Trees
 
 `Tools/art/trees` grows them: `species.py` (the kinds, and their sizes), `paint_leaves.py` (the picture they share, `trees.png`; the
