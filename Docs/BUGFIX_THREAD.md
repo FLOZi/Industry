@@ -50,37 +50,15 @@ features and the like, and starting the engine on that file restores them. **The
 `Initialize` does not run again**, so anything a gadget set in the engine from Lua (not kept
 by the engine) goes back to the map's defaults while the Lua tables still say it was done.
 
-Seen so far:
-- Terrain-type speeds and the typemap (roads): folk walked 2.5x too fast after a reload. Fixed
-  and tested against the stub in `58c75c5`: `world_roads.lua` reads speeds back on the first
-  frame and every 30 frames after, and normalises and repaints when they are lost. **Not yet seen
-  in the engine.** The log FLOZi sent (a reload that ends at `Loading Saved Game`) does not reach
-  the new session. Expected in the new session's log: `roads: WARNING terrain speeds were lost`,
-  then `healed: N road(s) ...`, and an `ind_road_detour` control of about 1045 frames (436 when it
-  is broken).
-- Clay pits (an engine heightmap): lost by the engine's load until the fields thread's `2df7530`
-  (`GG.ClayPits.Afresh()` in `game_saveload.lua`). Not yet confirmed in the engine.
+**Mostly done (1 Jan 2027).** What the engine keeps and loses is in the roadmap's Phase 5, from its source and FLOZi's test:
+- Terrain-type speeds are lost, and healed by `world_roads.lua`: confirmed (control 1045 frames after a reload).
+- Unit tooltips are lost, and with them folk's names in the info panel: set again by `SaveLoad.Resend`. Stub-tested only.
+- Masks, rules params, `maxSpeed`, heights and the typemap are in the save. No `GG.Afresh` list is needed.
+- OPEN: a site's or yard's ground decal may be there twice after a load, and the old one stay when the building goes. Test: `/save`
+  while a site's ground plate shows, load, remove the site.
 
-Still unchecked: the other items of the 10-item SURVEY in the roadmap's Phase 5. The likely
-losses are building masks (`api_building_mask.lua:82`), game rules params, unit rules params
-and tooltips, the hunger `maxSpeed`, and ground decals from unsynced gadgets.
-
-What to do:
-1. Ask FLOZi for one reload test that covers all of them: quick-save (`/save`), reload, then
-   report: can you build on a field or clay pit (masks); do the units' tooltips and info panel
-   still show; are decals, fences and carried goods drawn; do hungry folk walk slowly; do the
-   custom commands (deliver, remove) still exist. Then paste the infolog **from the reloaded
-   session**, not the one that ends at `Loading Saved Game`.
-2. From that, decide on one generic mechanism rather than ten fixes. The roadmap's own suggestion
-   is that `world_roads.lua`'s heal publishes a counter (`GG.Roads.Heals()`) others poll. A neater
-   shape: a small `GG.Afresh` list that each gadget registers a re-apply function with, called
-   from `game_saveload.lua` and from the first frame after a reload.
-3. Add the stub-engine tests (the harness can already model lost terrain speeds with the
-   `terrainSpeeds` option; extend it for the others) and record each result in the roadmap.
-
-Also open here: `game_saveload.lua`'s Save callin runs but its `Spring.Echo` does not show in
-the log. Four `Bandwidth limit was reached` warnings follow a quick-save: something sends a large
-payload then. Both are minor.
+`game_saveload.lua`'s Save callin is silent because `/save` never calls it: only `/luasave` does. Still open, and minor: four
+`Bandwidth limit was reached` warnings after a quick-save (none in the log of 1 Jan).
 
 ## Task 2: things built but not yet seen in the engine
 
@@ -109,7 +87,8 @@ Each comes from "To confirm in the engine". Give FLOZi the check, wait for a log
 - Speeds: `GetUnitVelocity` is elmos per frame; `maxSpeed` in the move data is elmos a second.
   Folk `maxVelocity` is 1.5 a frame (45 a second); the ground is 0.4 and the hunger slowdown 0.7.
 - The pathfinder must be HAPFS (the engine log says `using HAPFS`). Do not switch to QTPFS.
-- A reloaded engine save writes a new infolog. Always ask for the one after `Loaded SYNCED gadget` lines (or their absence).
+- Loading an engine save from the panel goes on in the same `infolog.txt`. The reloaded game begins after `Loading Saved Game`, with
+  `Loading Unsynced LuaRules`. Ask for the log after the game has been quit, or it may be cut short.
 
 ## Where things are
 

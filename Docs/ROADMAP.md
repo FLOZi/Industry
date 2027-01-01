@@ -343,10 +343,14 @@ and paste the chat/infolog lines back:
 - [ ] `/luarules ind_road_paint x1 z1 x2 z2 [width] [fast]`, then `/luarules ind_road_clear`: (6) the squares come back
       (probe again: "reads type ... again"), and with a road painted, `ind_save` then `ind_load` (and the engine's
       /save and a load) repaints it from the saved polylines (the engine does not keep typemap changes)
-- [ ] BUG 31 Dec (user's log, quick-save then reload): after the engine's own save is loaded folk walk 2.5x too fast and roads give nothing (`ind_road_detour` control 436 frames, was 1045; gain 1.00x of ideal 2.50x).
+- [x] BUG 31 Dec (user's log, quick-save then reload): after the engine's own save is loaded folk walk 2.5x too fast and roads give nothing (`ind_road_detour` control 436 frames, was 1045; gain 1.00x of ideal 2.50x).
       CAUSE (hypothesis from the log: no `Loaded SYNCED gadget` and no `[industry] roads:` lines after the reload): terrain speeds and the typemap are engine state, back at the map's after the restart, while the synced Lua state (and the folk's x2.5 unit definition) came back without `Initialize`.
       FIX BUILT 31 Dec (stub tests only): `world_roads.lua` checks on the first frame and every 30 frames; if type 0 reads as the map's value it logs `[industry] roads: WARNING terrain speeds were lost (engine save loaded?): normalising again` (rate-limited, max 5 heals), normalises as at start and repaints the roads it holds (`healed: N road(s) ...`); lost grades or typemap alone are put back too.
-      TO CONFIRM: quick-save, reload: the WARNING appears ONCE (in the first second), then `healed: ...` with the number of roads (0 held = the Lua heap did not keep the road list: then say so), and `ind_road_detour` control takes ~1045 frames again, with road ~1.5x quicker. Whether gadget:Save/Load run is separate: their Spring.Echo may simply not show (see above).
+      CONFIRMED IN THE ENGINE 1 Jan 2027 (FLOZi's log, `/save`, loaded from the panel): one WARNING 19 frames after the load, `healed: 1 road(s) and 27 painted squares`,
+      then `ind_road_detour` control 1045 frames and 923 with the road, as from a fresh start. (The typemap itself is in the engine's save, by its source: only the speeds are lost.)
+- [ ] Folk have their names in the info panel after an engine save is loaded (they had none: the save leaves tooltips out; fixed 1 Jan, stub-tested only)
+- [ ] A building site whose ground plate shows when `/save` is used: after the load, remove it. Does a plate stay behind? (HYPOTHESIS from the engine's source: the save
+      brings back the old decal, and `gfx_sites.lua` makes another. The 1 Jan test could not tell: that site had had no materials, so it had no plate yet)
 
 Player road tool (1 Jan 2027; `cmd_roads.lua`, `gui_roads.lua`, `gfx_roads.lua`, `roadtiers.lua`, `roadgeom.lua`; stub-tested only, nothing seen in the engine). From a FRESH start (a reload after an engine quick-save
 invalidates road speeds until the heal runs). The infolog should list `Loaded SYNCED gadget:` lines for "Road tool (synced half)" and `Loaded UNSYNCED gadget:` for "Road tool (unsynced half)" and "Roads: ground texture",
@@ -524,31 +528,30 @@ Status: done apart from loading an engine save from inside the game (`game_savel
   `GG.Delay` calls and trip reservations, and next frame gives each worker on a task the step
   it was on again.
 - `gadget:Save(zip)` / `gadget:Load(zip)` write and read the same text as `industry.lua` in an
-  engine savegame. Confirmed in Recoil: `/save <name>` writes `Saves/<name>.ssf` (the `Save` hook
-  does run in the synced half, though it prints nothing), and starting the engine on that file
-  loads it. There is no `/load` or `/loadgame`, and `/reloadgame` does not load a save.
+  engine savegame made with `/luasave` (`.slsf`; not tried). `/save <name>` writes `Saves/<name>.ssf`, which
+  is another kind: the engine keeps the whole of synced Lua and its own state, and calls neither hook (read in
+  its source, 2026.09.02), so they print nothing. Starting the engine on that file loads it (confirmed). There is no `/load` or `/loadgame`, and `/reloadgame` does not load a save.
 - Save panel (`gui_save_load.lua`): a name field and Save and Load. Save writes both
   `Saves/<name>.isave` (our own text, loaded back into the running game with no restart:
   same map and game only) and the engine's `Saves/<name>.ssf` (loads from any session), and asks
   before overwriting. Load lists both. Loading an engine save from the panel calls
   `Spring.Restart("", script)` with a start script `[GAME] { SaveFile=Saves/<name>.ssf; }`. (The
   first attempt, `Spring.Restart(path, "")`, dropped to the menu: the engine ignores Restart's
-  command line and an empty script means menu.) Not yet confirmed in the engine.
+  command line and an empty script means menu.) Confirmed. It reloads in the same process, so `infolog.txt` carries on.
 - Not saved: which way a unit faces (folk), anything a gadget keeps in local tables, and a
   worker's progress through a step (it starts the step again). A worker part-way through a
   field furrow is untested.
-- SURVEY 31 Dec: engine-side state that Lua sets at Initialize or start and that an engine-save load (process restart, Lua heap back, no Initialize) may leave at the map's defaults. Nothing here is fixed; "unknown" = not looked up in the engine, confirm with a quick-save and reload. The unsynced gadgets did run Initialize again in the log.
-  1. `api_building_mask.lua:82` SetSquareBuildingMask: engine masks; `squares`/`claims` are Lua. Engine keeps them? unknown, probably not. Lost masks = building on fields and old pits again. Fix: a Reapply that sets every held square again, run when the heal fires.
-  2. `production_works_bricks.lua:501` SetHeightMapFunc (clay pits dug): engine heightmap; `shaped` (Lua) says it is dug, so Sweep (:569) never digs again. Engine keeps it? unknown. Fix: on a lost-state signal clear `shaped` (re-dig) and `claims` (:497).
-  3. `0_api_commands.lua:52` and `production_sites.lua:127` SetGameRulesParam (command IDs, `siteAnchor`): engine keeps rules params? unknown. Fix: set them again at the first frame.
-  4. `production_sites.lua:183`, `cmd_remove.lua:33,35`, `production_woodland.lua:310`, `settlement_milestones.lua:121-122`, `manager_workers.lua:702` SetUnitRulesParam/SetUnitTooltip: per-unit, set when made; units are saved by the engine, their rules params? unknown. Fix: one pass over the objects (as SaveLoad.Resend) after a load.
-  5. `settlement.lua:62` MoveCtrl.SetGroundMoveTypeData maxSpeed (hunger): unit state; `baseSpeed` is Lua, so if the engine keeps the slowed speed and the heap the base nothing is lost; unknown.
-  6. `gfx_sites.lua:224`, `gfx_fields.lua:330`, `gfx_yard.lua:77`, `production_works_bricks.lua:631` ground decals (engine objects made by unsynced gadgets from synced messages): unsynced Initialize ran again but synced does not resend; gfx_yard rescans units, the others wait for messages. Decals kept? unknown. Fix: like `world_geology.lua` (asks with `geologyplease`): ask the synced side to resend once at the first unsynced frame.
-  7. `map_trees.lua:62-68` replaced trees: features are saved by the engine, so they stay replaced; the first-frame pass would not run again (`first` is Lua). Low risk.
-  8. `production_fields.lua:1034` Fence.RemoveStrays and fence features: engine features, saved; `edges` (Lua) kept by the heap. Low risk.
-  9. `game_setup.lua:348` GameStart (starting town): not run again on a load (and guarded by `GG.SaveLoad.loaded`); units are the engine's. No engine state of its own.
-  10. `spike_roads.lua:488,799,800` SetTerrainTypeData and `game_trains.lua:71-155` MoveCtrl: dev harness and the train prototype only. SetCustomCommandDrawData (`cmd_deliver.lua:895`, `production_fields.lua:1036`, `production_woodland.lua:749`, `production_works_bricks.lua:587`) is engine state set at Initialize: unknown, cosmetic. Unit defs and `Folk.lua`'s x2.5 maxVelocity are rebuilt from gamedata on every load, so they are always right: that is why only the terrain half was lost.
-  A shared fix: `world_roads.lua` detects the lost state first (speeds read back); it could publish a counter (`GG.Roads.Heals()`) that the others poll, rather than each guessing.
+- What an engine save (`.ssf`) leaves out. Read in the engine's source (2026.09.02) and tried by FLOZi on 1 Jan 2027; it answers the
+  survey of 31 Dec. Synced `Initialize` is not run again on a load; unsynced gadgets and widgets start afresh.
+  - LOST: terrain types' speeds (`world_roads.lua` puts them back: confirmed) and unit tooltips (`SaveLoad.Resend` does: stub-tested only).
+  - KEPT, and seen: building masks (no building on a field after the load), fences.
+  - KEPT, by the source only: game and unit rules params, `maxSpeed` (hunger; all were at 0 in the test), the heights of the ground
+    (clay pits), the typemap, features. `GG.ClayPits.Afresh` is still wanted, for the bare clay.
+  - Ground decals are KEPT, though the unsynced gadgets that made them have forgotten them and make more. `gfx_fields.lua` clears the old
+    ones (furrows seen right after the load). `gfx_yard.lua` and `gfx_sites.lua` do not: see "To confirm in the engine". The yard looked no different.
+  - Sent again by `SaveLoad.Resend`, when the widget asks (`indresync`): stock, info, carried goods (seen), site outlines and plates.
+  - No general mechanism is needed: two things are lost, and each has its cure. Anything new that Lua sets in the engine: check that
+    its class is saved (`CR_MEMBER` in the engine's source), and if not, set it in `Resend`.
 
 ## Phase 6: starting town and newcomers
 

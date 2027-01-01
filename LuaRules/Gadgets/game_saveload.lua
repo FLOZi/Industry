@@ -37,8 +37,8 @@ end
 --   GG.SaveLoad.Quick(slot) / GG.SaveLoad.QuickLoad(slot)   keep a save in memory, for the
 --                                  dev commands ind_save and ind_load
 --
--- The engine's /save <name> and starting the engine on the .ssf call gadget:Save and gadget:Load below, which write
--- the same text into the save file.
+-- The engine's /save <name> (a .ssf) does NOT come through here: the engine keeps all of synced Lua as it is, and calls
+-- neither gadget:Save nor gadget:Load. Only its /luasave (a .slsf) does. What a .ssf leaves out is in Docs/ROADMAP.md, Phase 5.
 --------------------------------------------------------------------------------
 
 if not gadgetHandler:IsSyncedCode() then
@@ -305,8 +305,8 @@ function gadget:RecvLuaMsg(msg, playerID)
 	return false
 end
 
--- The engine's own /save and loading of a save ------------------------------------------------
--- Not yet tried in the engine: if /save prints nothing, the callin is not reaching here.
+-- The engine's /luasave, and loading what it makes ----------------------------------------------
+-- Not yet tried in the engine. (/save doesn't call these: see the top.)
 
 function gadget:Save(zip)
 	local text = SaveLoad.Capture()
