@@ -5,7 +5,7 @@ import numpy as np, struct
 R=np.random.default_rng(1851); A=1024; PX=8.
 UV={'sideE':(0,0,424,184),'sideW':(432,0,424,184),'door':(864,0,156,184),'gabF':(0,192,300,272),'gabB':(308,192,300,272),'roof1':(616,192,404,200),'roof2':(616,400,404,200),
  'fence':(0,472,608,96),'tin':(0,576,300,140),'plank':(308,576,300,140),'pend':(0,724,200,110),'pside':(208,724,400,110),'brick':(616,608,404,200),'btop':(616,816,200,150),
- 'bark':(0,842,300,110),'logend':(308,842,104,104),'barrel':(420,842,188,104),'canvas':(824,816,196,120),'dark':(824,944,100,60)}
+ 'bark':(0,842,300,110),'logend':(308,842,104,104),'barrel':(420,842,188,104),'canvas':(824,816,196,120),'dark':(824,944,100,60),'stone':(0,968,460,54),'stop':(468,968,200,54),'rock':(676,968,140,54)}
 out={}
 def tri(st,p,uv,n=None):
     p=np.array(p,float); uv=np.array(uv,float); c=np.cross(p[1]-p[0],p[2]-p[0]); l=np.linalg.norm(c)
@@ -132,7 +132,7 @@ for x in(13.,20.):
     beam(3,(x,5.,15.6),(x,5.2,20.4),.9)
 box(3,(16.8,5.5,18.),(17,.5,1.9),rot('y',.08)@rot('z',.02)); box(3,(17.5,0,24.),(5,.45,1.4),rot('y',.7)); box(3,(12.5,0,22.6),(4,.45,1.2),rot('y',-.4))
 bM=rot('y',2.2); bc=V(20,0,34)
-box(3,bc+V(0,2.0,0),(6.5,2.6,4.4),bM,skip='bt',taper=1.18); quad(3,[bc+bM@V(*p) for p in((-3.4,3.6,2.3),(3.4,3.6,2.3),(3.4,3.6,-2.3),(-3.4,3.6,-2.3))],patch('btop',6,4))
+box(3,bc+V(0,2.0,0),(6.5,2.6,4.4),bM,skip='bt',taper=1.18); quad(3,[bc+bM@V(*p) for p in((-3.4,3.6,2.3),(3.4,3.6,2.3),(3.4,3.6,-2.3),(-3.4,3.6,-2.3))],patch('stop',6,4))
 for s in(-1,1): beam(3,bc+bM@V(-9,2.6,s*1.9),bc+bM@V(5.6,1.7,s*.8),.55); beam(3,bc+bM@V(-3.2,2.4,s*1.7),bc+bM@V(-3.6,-.6,s*1.8),.5)
 round_(3,bc+bM@V(5.4,1.6,-.45),bc+bM@V(5.4,1.6,.45),1.9,1.9,8,'dark','dark')
 # ---------------------------------------------------------------- the stock. brick1..5 and timber1..5 come and go
@@ -153,3 +153,23 @@ bricks('brick2',39.6,-1,-23.6,13,6.9,8,-.06,1.4); [brick('brick2',*p) for p in((
 bricks('brick3',40.2,6.6,-35.8,12,5.6,7.4,-.03,1.4); bricks('brick3',40.4,-1,-11.4,13,5.0,8,.04)
 bricks('brick4',39.4,5.9,-23.8,12,5.9,7.4,.05,1.4); bricks('brick4',40.8,4,-11.2,12,4.6,7.4,-.05,.7)
 bricks('brick5',40.,-1,1.2,13,8.4,8,-.04,2.1); bricks('brick5',26,-1,-40.,8,6.5,12,.06,.7)
+
+# ---- and undressed stone, stone1..5: rough blocks stacked up, and a few on top and about. (With dice of its own, so that nothing above changes)
+RS=np.random.default_rng(1852)
+def block(st,x,y,z,a,l=2.9,h=1.7,w=1.8):
+    M=rot('y',a); c={(i,j,k):V(x,y,z)+M@V(i*l/2,(j+1)*h/2,k*w/2)+RS.uniform(-.2,.2,3) for i in(-1,1) for j in(-1,1) for k in(-1,1)}
+    for q,a_,b_ in(([(-1,-1,1),(1,-1,1),(1,1,1),(-1,1,1)],l,h),([(1,-1,-1),(-1,-1,-1),(-1,1,-1),(1,1,-1)],l,h),([(1,-1,1),(1,-1,-1),(1,1,-1),(1,1,1)],w,h),([(-1,-1,-1),(-1,-1,1),(-1,1,1),(-1,1,-1)],w,h),([(-1,1,1),(1,1,1),(1,1,-1),(-1,1,-1)],l,w)):
+        x_,y_,W,H=UV['rock']; k=PX*.9; u=x_+2+RS.uniform(0,max(W-4-a_*k,0)); v=y_+2+RS.uniform(0,H-4-b_*k); quad(st,[c[i] for i in q],[(u,v+b_*k),(u+a_*k,v+b_*k),(u+a_*k,v),(u,v)])
+def stones(st,x,y,z,l,h,w,a,top,about=()):
+    """a stack, leaning in a little; top: how many lie on it; about: (x, z, turn) of some on the ground"""
+    M=rot('y',a); f=.88; P=lambda i,j,k:V(x,y,z)+M@V(i*l/2*(f if j else 1),j*h,k*w/2*(f if j else 1)); x_,y_,W,H=UV['stone']
+    for q,b_ in(([(-1,0,1),(1,0,1),(1,1,1),(-1,1,1)],l),([(1,0,-1),(-1,0,-1),(-1,1,-1),(1,1,-1)],l),([(1,0,1),(1,0,-1),(1,1,-1),(1,1,1)],w),([(-1,0,-1),(-1,0,1),(-1,1,1),(-1,1,-1)],w)):
+        u=x_+2+RS.uniform(0,W-4-b_*PX); quad(st,[P(*i) for i in q],[(u,y_+H-1),(u+b_*PX,y_+H-1),(u+b_*PX,y_+H-1-h*PX),(u,y_+H-1-h*PX)])
+    x_,y_,W,H=UV['stop']; quad(st,[P(*i) for i in((-1,1,1),(1,1,1),(1,1,-1),(-1,1,-1))],[(x_+2,y_+2+w*6),(x_+2+l*7,y_+2+w*6),(x_+2+l*7,y_+2),(x_+2,y_+2)])
+    for i in range(top): p=P(0,1,0)+M@V((i-(top-1)/2)*(l*.78/max(top,1)),-.15,RS.uniform(-.24,.24)*w); block(st,*p,a+RS.uniform(-.5,.5))
+    for q in about: block(st,q[0],-.15,q[1],q[2])
+stones('stone1',40.6,-1,13.2,12.6,6.2,8,.05,3,((32.2,11.4,.4),(31.6,15.,1.9)))
+stones('stone2',40.2,-1,24.6,12.8,6.6,8.2,-.07,4,((32.,23.6,1.),))
+stones('stone3',40.8,-1,36.4,12.4,6.,8.4,.06,3,((32.6,35.,.2),(32.,38.6,1.2)))
+stones('stone4',40.6,5.1,13.3,10.4,5.2,6.6,.0,3); stones('stone4',40.1,5.5,24.5,10.6,4.9,6.8,-.02,2)
+stones('stone5',40.7,4.9,36.3,10.2,5.1,6.9,.1,3); stones('stone5',40.,-1,45.6,10,4.2,5.4,-.03,2)

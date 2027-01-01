@@ -156,6 +156,17 @@ for q in(.08,.33,.70,.93): a=int(q*h); c[a:a+12]=(52,48,46); c[a+12:a+16]*=.5
 place('barrel',c)
 w,h=blank('canvas'); c=np.empty((h,w,3),np.float32); c[:]=(118,112,92); c*=(1+.10*noise(h,w,14,40)+.08*noise(h,w,40,12))[...,None]; place('canvas',grain(c,.04))
 w,h=blank('dark'); c=np.empty((h,w,3),np.float32); c[:]=(42,39,37); place('dark',grain(c,.1))
+# undressed stone: rough blocks in courses that are anything but even, the same stone as the block that folk carry. (With dice of its own)
+paint.rng=rs=np.random.default_rng(1852); GRIT=[(146,130,100),(132,118,94),(152,136,106),(120,108,88),(138,124,102),(128,110,84)]
+for ch_,ry,rx in(('stone',(1.35,2.1),(1.8,3.6)),('stop',(1.5,2.1),(2.,3.4))):
+    w,h=blank(ch_); c=np.empty((h,w,3),np.float32); c[:]=(40,35,30); Hh=np.zeros((h,w),np.float32); y=float(h)
+    while y>0:
+        t=rs.uniform(*ry)*E; x=-rs.uniform(0,2)*E
+        while x<w: l=rs.uniform(*rx)*E; d_=rs.uniform(0,.22)*E; draw(c,Hh,x+2,y-t+2+d_,x+l-2,y-2,np.array(GRIT[rs.integers(6)])*rs.uniform(.8,1.1),5.,1.2); x+=l
+        y-=t
+    c=relief(c*(1+.09*noise(h,w,5)+.07*noise(h,w,20))[...,None],Hh+.5*noise(h,w,7),.06); place(ch_,moss(grain(c,.06),np.clip(noise(h,w,26)*.5-.35,0,.3)))
+w,h=blank('rock'); c=np.empty((h,w,3),np.float32); c[:]=GRIT[0]; place('rock',grain(relief(c*(1+.10*noise(h,w,9)+.08*noise(h,w,30))[...,None],1.*noise(h,w,8)+.5*noise(h,w,3),.06),.07))
+paint.rng=rng
 # take the edge off the reds
 for c_,k in(('roof1',.26),('roof2',.26),('brick',.24),('btop',.24),('tin',.30)):
     x,y,w,h=UV[c_]; q=img[y:y+h,x:x+w]; g=q.mean(2,keepdims=True)*np.array((1.05,.98,.9)); img[y:y+h,x:x+w]=(q*(1-k)+g*k)*.95
@@ -178,5 +189,5 @@ b[:52]=struct.pack('<12si5f4i',b'Spring unit\0',0,72.,40.,0.,16.,0.,r,0,a_,c_); 
 
 # ---- normals and roughness
 import material; Y=UV
-k=dict(sideE=(1.,228,0),sideW=(1.,228,0),door=(.8,205,0),gabF=(1.,228,0),gabB=(1.,228,0),roof1=(1.7,222,0,'roll'),roof2=(1.7,222,0,'roll'),fence=(1.,230,0),tin=(1.5,140,110,'sheet'),plank=(.7,226,0),pend=(1.,225,0),pside=(1.1,222,0),brick=(1.5,232,0,'soft'),btop=(1.5,232,0,'soft'),bark=(1.1,240,0),logend=(.6,225,0),barrel=(1.,205,0),canvas=(.12,245,0),dark=(.2,170,60))
+k=dict(sideE=(1.,228,0),sideW=(1.,228,0),door=(.8,205,0),gabF=(1.,228,0),gabB=(1.,228,0),roof1=(1.7,222,0,'roll'),roof2=(1.7,222,0,'roll'),fence=(1.,230,0),tin=(1.5,140,110,'sheet'),plank=(.7,226,0),pend=(1.,225,0),pside=(1.1,222,0),brick=(1.5,232,0,'soft'),btop=(1.5,232,0,'soft'),bark=(1.1,240,0),logend=(.6,225,0),barrel=(1.,205,0),canvas=(.12,245,0),dark=(.2,170,60),stone=(1.4,236,0,'soft'),stop=(1.4,236,0,'soft'),rock=(1.1,236,0))
 material.make('log_buildersyard',[(*Y[c],*v) for c,v in k.items()])

@@ -6,8 +6,8 @@ The scripts that make the models and textures, and draw previews of them, are in
 Models live in `Objects3d/` and are named in a unitdef's `objectName`, e.g.
 `objectName = "building/test.s3o"`. The warehouse still uses the placeholder
 `building/test.s3o`. The cottage (`res_cottage.s3o`) and the windmill (`post_mill.s3o`), both made
-from Rhino models, and the field gate and post have their own textured models. So has the builder's yard, whose piles of bricks and
-timber (`brick1` to `brick5`, `timber1` to `timber5`) show what is in store: see
+from Rhino models, and the field gate and post have their own textured models. So has the builder's yard, whose piles of stone, bricks and
+timber (`stone1` to `stone5`, `brick1` to `brick5`, `timber1` to `timber5`) show what is in store: see
 `Scripts/Builders_Yard.lua`. The aqueduct and the terrace (`res_terrace.s3o`) have their own
 models, but those are untextured and have no usable UVs yet. The old `field_N` placeholder fields (disabled) use
 `empty.s3o`, which is invisible.
