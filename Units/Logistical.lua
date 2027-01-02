@@ -1,7 +1,10 @@
--- Where folk can't walk in the yard, 8 elmos to a letter ("o" solid, "u" not; the first line is the back, the left is -x): its fence, two
--- squares thick, with the gateway in front, and the shed on the left. NOT a yardmap: with one the engine would take the yard for a
--- factory. See LuaRules/Includes/walls.lua. The fence and shed are at B and X0 to Z1 in Tools/art/yard/build.py.
-local YARD_WALLS = ""
+-- WALLS FOR THE YARD, FOR WHEN THE ENGINE IS UPDATED. In 2026.09.02 a building that builds and has a yardmap IS a factory, which queues what it
+-- is asked for with no say in where: so the yard has no yardmap, and folk walk through its fence. Later engines read isFactory = false
+-- from the unitdef. Once the game runs on one that does, set this to true and test it: the list is in Docs/ROADMAP.md (Builder's yard).
+local ENGINE_READS_ISFACTORY = false
+-- 8 elmos to a letter, as the homes have it (see Units/Housing.lua): the fence, two squares thick, with the gateway in front, and the shed on
+-- the left. They are at B and X0 to Z1 in Tools/art/yard/build.py.
+local YARD_YARDMAP = "h"
 	.. "oooooooooooooo"
 	.. "oooooooooooooo"
 	.. "oouuuuuuuuuuoo"
@@ -22,6 +25,8 @@ local log_buildersyard = Yard:New{
 	objectName			= "building/log_buildersyard.s3o",
 	script				= "Builders_Yard.lua", -- shows its stock as piles of bricks and timber
 	builddistance		= 9999999999999,
+	isFactory			= false,
+	yardmap				= ENGINE_READS_ISFACTORY and YARD_YARDMAP or nil,
 	buildTime			= 100,
 	customParams = {
 		normaltex = "unittextures/log_buildersyard_normal.png",
@@ -40,7 +45,7 @@ local log_buildersyard = Yard:New{
 			bricks = 100,
 			timber = 100,
 		},
-		walls = YARD_WALLS,
+		walled = ENGINE_READS_ISFACTORY or nil, -- it has that yardmap (Scripts/Building.lua, cmd_deliver.lua)
 		cart = 3, -- its porter has a hand cart, which takes this many times what folk carry
 	},	
 }

@@ -70,6 +70,13 @@ New folk:
       newcomers who walk in from the mile marker (`settlement_arrivals.lua`) and take a free bed.
       `ind_spawn cottage` still places one with its residents (a dev shortcut)
 
+Builder's yard walls, WHEN THE ENGINE IS UPDATED (folk walk through its fence until then: a yardmap makes a builder a factory in 2026.09.02, and
+`isFactory = false`, which is set, is only read by later engines). Set `ENGINE_READS_ISFACTORY` to true in `Units/Logistical.lua`, and then:
+- [ ] The infolog says nothing of the yard's yardmap or of `isFactory`
+- [ ] Placing buildings from the yard works as before (the ghost, the queue, a site's parts): it is not a factory
+- [ ] Folk go round the fence and the shed, in and out by the gateway, and nobody is stuck at a wall; the porter's hand cart too
+- [ ] The same for a second yard that is built, and after a save and load
+
 Builder's yard crew:
 - [x] How many work one site at once is the site's own (`Building:BuilderLimit()`): from its footprint,
       ceil(sqrt(squares)) from 1 (a field post) to 9 (a big site, all but the porter): a cottage five, a

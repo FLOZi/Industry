@@ -102,7 +102,7 @@ function script.Create()
 		OnStage(numParts)
 	end
 	--StartThread(BuildUp)
-	if unitDef.name == "log_buildersyard" then
+	if unitDef.name == "log_buildersyard" and not unitDef.customParams.walled then -- (see Units/Logistical.lua)
 		Spring.SetUnitBlocking(unitID, false, false)
 	end
 	-- One that is created finished must stay so: the engine fades a building's ground plate by

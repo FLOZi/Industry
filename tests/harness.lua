@@ -58,14 +58,6 @@ local function RunFile(path, env)
 	return chunk()
 end
 
--- The yard's walls, as they are in the game
-function H.YardWalls()
-	local file = assert(io.open("Units/Logistical.lua"))
-	local text = file:read("a"); file:close()
-	local walls = text:match("local YARD_WALLS = (.-)\n\nlocal")
-	return assert((loadstring or load)("return " .. walls))()
-end
-
 function H.New(opts)
 	opts = opts or {}
 	local world = { frame = 0, log = {}, replies = {}, unsynced = {}, gadgets = {}, units = {} }
@@ -83,7 +75,6 @@ function H.New(opts)
 	G.loadstring = loadstring or load
 	world.G = G
 
-	local YARD_WALLS = H.YardWalls()
 	-- Unit definitions ------------------------------------------------------------
 	local defs = {
 		{ name = "folk_male", xsize = 2, zsize = 2, customParams = { carryweight = tostring((opts.capacity or 10) * 5), names = "{{'Adam','Bert'},{'Smith','Jones'}}" } },
@@ -93,7 +84,7 @@ function H.New(opts)
 		{ name = "folk_test_fp3", xsize = 6, zsize = 6, customParams = { carryweight = "50" } },
 		{ name = "folk_female", xsize = 2, zsize = 2, customParams = { carryweight = tostring((opts.capacity or 10) * 5), names = "{{'Ada','Betsy'},{'Smith','Jones'}}" } },
 		-- (its cart takes 3 loads in the game)
-		{ name = "log_buildersyard", xsize = 14, zsize = 14, buildTime = 1, customParams = { object = "yard", walls = YARD_WALLS, cart = "2", keeps = "{bricks=100,timber=100}", stores = "{stone=500,bricks=500,timber=500}" } },
+		{ name = "log_buildersyard", xsize = 14, zsize = 14, buildTime = 1, customParams = { object = "yard", cart = "2", keeps = "{bricks=100,timber=100}", stores = "{stone=500,bricks=500,timber=500}" } },
 		{ name = "test", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=10}" } },
 		{ name = "mixedtest", xsize = 4, zsize = 4, buildTime = opts.buildTime or 5, customParams = { object = "building", costs = "{bricks=6,timber=5}" } },
 		{ name = "mill", xsize = opts.realMill and 16 or 4, zsize = opts.realMill and 18 or 4, -- (opts.realMill: the windmill's real footprint, 128 x 144)
@@ -323,32 +314,13 @@ function H.New(opts)
 		G.FeatureDefs[id] = { name = name, xsize = 2, zsize = 2, customParams = { fence = tostring(fd.customParams.fence) } }
 		G.FeatureDefNames[name] = { id = id }
 	end
-	for name, fd in pairs(dofile("Features/Walls.lua")) do
-		local id = #G.FeatureDefs + 1
-		G.FeatureDefs[id] = { name = name, xsize = 2, zsize = 2, customParams = { walls = tostring(fd.customParams.walls) }, blocks = fd.blocking }
-		G.FeatureDefNames[name] = { id = id }
-	end
 	local nextFeature = 10000
 	S.CreateFeature = function(name, x, y, z, heading, team)
 		assert(G.FeatureDefNames[name], "no such feature def " .. tostring(name))
 		assert(heading >= -32768 and heading <= 32767 and team == -1)
 		nextFeature = nextFeature + 1
-		world.features[nextFeature] = { x = x, y = y, z = z, heading = heading, blocking = G.FeatureDefs[G.FeatureDefNames[name].id].blocks or false, def = G.FeatureDefNames[name].id }
+		world.features[nextFeature] = { x = x, y = y, z = z, heading = heading, blocking = false, def = G.FeatureDefNames[name].id }
 		return nextFeature
-	end
-	-- the features that are not part of the yard's walls
-	world.Unwalled = function()
-		local list = {}
-		for id, f in pairs(world.features) do if G.FeatureDefs[f.def].name ~= "wall_block" then list[id] = f end end
-		return list
-	end
-	world.UnwalledMasks = function()
-		local list = {}
-		for key, mask in pairs(world.masks) do
-			local x, z = key:match("^(%-?%d+),(%-?%d+)$")
-			if not G.GG.BuildingMask.BarredBy(tonumber(x), tonumber(z), "walls ") then list[key] = mask end
-		end
-		return list
 	end
 	S.DestroyFeature = function(id) assert(world.features[id]); world.features[id] = nil end
 	S.GetFeatureHeading = function(id) return world.features[id].heading or 0 end

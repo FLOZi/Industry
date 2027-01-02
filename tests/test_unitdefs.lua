@@ -79,6 +79,14 @@ for name, def in pairs(defs) do
 		check(def.yardmap and (cp.solid or not def.yardmap:find("[^o]")), name .. " is solid, or says which part is")
 	end
 end
+do -- the yard: a yardmap would make it a factory, until the engine reads isFactory. The one it will have is ready
+	local yard = defs.log_buildersyard
+	local file = io.open("Units/Logistical.lua"); local text = file:read("*a"); file:close()
+	local map = (loadstring or load)("return " .. text:match("local YARD_YARDMAP = (.-)\n\nlocal"))()
+	local on = text:find("ENGINE_READS_ISFACTORY = true", 1, true) ~= nil
+	check(yard.isfactory == false and (yard.yardmap ~= nil) == on and (serialize(yard.customparams).walled ~= nil) == on, "the yard has walls only if the engine lets it")
+	check(#map == 1 + 14 * 14 and not map:sub(2):find("[^ou]") and map:sub(-6, -4) == "uuu", "the yard's map fits it")
+end
 for name, def in pairs(defs) do
 	local cp = serialize(def.customparams)
 	if cp.object == "home" then

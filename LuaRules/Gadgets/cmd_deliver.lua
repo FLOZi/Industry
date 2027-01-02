@@ -313,12 +313,10 @@ local function EdgeGoal(unitID, rec, x, z)
 	if rec.edgeChecked then return rec.edgeX, rec.edgeZ end
 	rec.edgeChecked = true
 	local defID = GetUnitDefID(unitID)
-	-- (the middle of the yard can be stood on, but it has a fence round it: whoever brings something over that would otherwise be
-	-- sent round to the gateway first, or nowhere at all if the gateway is shut off by something)
+	-- (the middle of a yard with walls can be stood on, but whoever brings something over the fence has no need to go round by the gateway)
 	local target = rec.targetOid and GG.State.Get(rec.targetOid)
-	local def = target and UnitDefNames[target.defName]
-	local fenced = def and def.customParams.walls
-	if not fenced and CanStand(defID, rec.x, rec.z) then return nil end
+	local walled = target and UnitDefNames[target.defName].customParams.walled
+	if not walled and CanStand(defID, rec.x, rec.z) then return nil end
 	-- the footprint as it is (a rectangle: x 8592-8720 z 2400-2464 for the shelter), not a square of its longer side, which put
 	-- the ring 44 elmos off its short sides and its corners 76 off the middle both ways
 	local hx, hz = rec.half, rec.half

@@ -356,7 +356,7 @@ end)
 -- what a road keeps off: its squares are claimed on the building mask as "road <id>" ------------------------------------
 local function Mask(w) return w.G.GG.BuildingMask end
 local function DefID(w, name) return assert(w.def[name], "no def " .. name).id end
-local function MaskedSquares(w) local n = 0 for _, m in pairs(w.UnwalledMasks()) do if m ~= 1 then n = n + 1 end end return n end
+local function MaskedSquares(w) local n = 0 for _, m in pairs(w.masks) do if m ~= 1 then n = n + 1 end end return n end
 
 test("mask: a laid road claims every square of its band, core and verge, and removing it lets them go", function()
 	local w = World()

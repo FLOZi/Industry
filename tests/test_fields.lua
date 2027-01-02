@@ -312,7 +312,7 @@ test("the Remove button takes a post away, but only from a fallow field", functi
 	eq(remove(w, b), nil); eq(gate.formed, false); eq(#gate.posts, 2); eq(#gate.furrows, 0)
 	w.Step(400)
 	eq(yard.resources.timber, timber, "no refund")
-	eq(next(w.Unwalled()), nil, "no fence"); for _, mask in pairs(w.UnwalledMasks()) do eq(mask, 1) end
+	eq(next(w.features), nil, "no fence"); for _, mask in pairs(w.masks) do eq(mask, 1) end
 	local info
 	for _, m in ipairs(w.unsynced) do if m[1] == "SetUnitInfoEvent" and m[2] == gate.unitID then info = m[3] end end
 	truthy(not info:find("~bar"), "nor of its crop bar")
@@ -369,7 +369,7 @@ end)
 test("a post can be removed while it is being built, and the field stays as it was", function()
 	local w, State, yard, place, spawn = started()
 	local gate = square(spawn, 1200, 1200); w.Step(400)
-	local fence = 0; for _ in pairs(w.Unwalled()) do fence = fence + 1 end
+	local fence = 0; for _ in pairs(w.features) do fence = fence + 1 end
 	local timber = yard.resources.timber
 	local first, second = place("field_post", 1360, 1100), place("field_post", 1620, 1360)
 	truthy(first and second); eq(param(w, first, "removable"), 1)
@@ -378,7 +378,7 @@ test("a post can be removed while it is being built, and the field stays as it w
 	local outline = gate.outline
 	eq(remove(w, first), nil)
 	truthy(gate.formed, "still a field while it waits for the other"); eq(gate.outline, outline); eq(#gate.posts, 5)
-	local now = 0; for _ in pairs(w.Unwalled()) do now = now + 1 end
+	local now = 0; for _ in pairs(w.features) do now = now + 1 end
 	eq(now, fence, "the fence is not touched")
 	w.StepUntil(function() return second.finished end, 8000, "the other"); eq(#gate.outline, 5 + 1)
 	w.Step(600)
@@ -513,7 +513,7 @@ end)
 local SQUARE = 21 * 21 + 10
 local function blocked(w)
 	local n = 0
-	for _, mask in pairs(w.UnwalledMasks()) do if mask ~= 1 then n = n + 1 end end
+	for _, mask in pairs(w.masks) do if mask ~= 1 then n = n + 1 end end
 	return n
 end
 
@@ -987,7 +987,7 @@ test("neighbours share a fence, and it outlives either of them", function()
 	eq(#panels(w), n, "the first still has all of its fence")
 	eq(select(2, panels(w)), n - 4)
 	for _, g in ipairs(w.gadgets) do if g.path:find("production_fields") then g.gadget:Shutdown() end end
-	eq(next(w.Unwalled()), nil, "cleared when the gadgets are reloaded")
+	eq(next(w.features), nil, "cleared when the gadgets are reloaded")
 end)
 
 test("no fence across deep water", function()
@@ -1004,7 +1004,7 @@ test("a field lost while its fence is going up leaves none behind", function()
 	w.Step(50)
 	truthy(#panels(w) > 0)
 	w.G.Spring.DestroyUnit(gate.unitID); w.Step(400)
-	eq(next(w.Unwalled()), nil)
+	eq(next(w.features), nil)
 end)
 
 test("loading a game from before the field formed takes its fence and masks away", function()
@@ -1017,8 +1017,8 @@ test("loading a game from before the field formed takes its fence and masks away
 	w.Command("load"); w.Step(31)
 	gate = State.Get(gate.oid)
 	truthy(gate and not gate.formed)
-	eq(next(w.Unwalled()), nil, "no fence")
-	for _, mask in pairs(w.UnwalledMasks()) do eq(mask, 1) end
+	eq(next(w.features), nil, "no fence")
+	for _, mask in pairs(w.masks) do eq(mask, 1) end
 	w.StepUntil(function() return gate.formed end, 20000, "the field, again")
 	w.Step(400); truthy(#panels(w) > 0)
 end)

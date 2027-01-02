@@ -30,8 +30,7 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   In a yardmap `o` is solid, `u` can be walked on but not built on, and `y` is open ground for both, so never for a building. Homes have a
   fine one (`h`, then a letter for every 8 elmos): solid walls, doors two squares wide and floors to walk on, one way in to each dwelling.
   Outer walls must be two squares thick, or the pathfinder, which looks at every second one, plans ways through them.
-  The builder's yard can't have one: in engine 2026.09.02 a builder with a yardmap is a factory. Its walls are in `customParams.walls`, a map of the
-  same kind, and stand as unseen features (`LuaRules/Includes/walls.lua`, `Features/Walls.lua`). Later engines have `isFactory = false` instead.
+  The builder's yard has none yet, as the engine would take it for a factory: `ENGINE_READS_ISFACTORY` in `Units/Logistical.lua`.
 - **Volumes.** Give a building a box to be hit (`collisionVolumeType = "box"`, scales and offsets, which are from the model's middle) that fits
   its body. `unitdefs_post.lua` makes the one to be clicked on from it, 6 elmos wider and deeper and 4 taller, unless the unitdef has its own.
 - **Building stages.** Pieces named `1`, `2`, `3`... appear in turn as it is built (the cottage:
@@ -256,7 +255,6 @@ what stands about, `cart`, and five piles of each goods.
 - Everything in a pile is whole: `stone_block` is the size of the one folk carry, and each of its faces has a place in the picture with its own worn edges;
   bricks are the brickworks' (`bricks`, as `stack` there); sawn boards lie in layers on sticks.
 - Its picture is 2048 x 2048, 14 pixels an elmo.
-- Its fence and shed are in folk's way, and the gateway is open: `YARD_WALLS` in `Units/Logistical.lua`, to be kept in step with the model.
 
 ## The timber yard
 
