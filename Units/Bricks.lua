@@ -41,6 +41,7 @@ local brick_press = Works("brick_press", 8, 5, 32, 14, {
 	releaseHeld			= true,
 	customParams = {
 		object = "brickpress",
+		areas = 2, -- at most, of ground marked out for it (production_areas.lua)
 		geology = "clay", -- shown while it is placed (world_geology.lua)...
 		geologyreach = REACH, -- ...and whether there is any near enough
 		-- where they are seen at work, the first one first (production_stations.lua, and Brick_Press.lua)

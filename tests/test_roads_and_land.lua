@@ -165,11 +165,22 @@ local function send(w, msg)
 	end
 	error("nobody took " .. msg)
 end
+-- All the markers of a building with areas, in order
+local function markersOf(w, o)
+	local list = {}
+	for _, oid in ipairs(o.areas) do for _, m in ipairs(w.G.GG.State.Get(oid).markers) do list[#list + 1] = m end end
+	return list
+end
+-- What to choose the next marker from: one that is there, or the building
+local function menuOf(w, o)
+	local first = markersOf(w, o)[1]
+	return first and w.G.GG.State.UnitOf(first) or o.unitID
+end
 local function press(w) return w.G.GG.State.classes.brickpress:Begin("brick_press", 1900, 0, 1100, 0, true) end
 local function mark(w, p, x, z)
 	local yard
 	w.State.ForEach(function(o) if o.type == "yard" then yard = o end end)
-	send(w, "indanchor " .. p.unitID)
+	send(w, "indanchor " .. menuOf(w, p))
 	w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.clay_marker.id, { x, 0, z, 0 }, {})
 	send(w, "indanchor 0")
 end
@@ -233,11 +244,11 @@ local function Wood(w, c)
 	w.State.ForEach(function(o) if o.type == "yard" then yard = o end end)
 	local ok = true
 	for _, at in ipairs({ { 2008, 1064 }, { 2264, 1064 }, { 2264, 1240 }, { 2008, 1240 } }) do
-		local before = #c.markers
-		send(w, "indanchor " .. c.unitID)
+		local before = #markersOf(w, c)
+		send(w, "indanchor " .. menuOf(w, c))
 		w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.coppice_marker.id, { at[1], 0, at[2], 0 }, {})
 		send(w, "indanchor 0")
-		ok = ok and #c.markers > before
+		ok = ok and #markersOf(w, c) > before
 	end
 	return ok
 end

@@ -42,14 +42,25 @@ end
 local function shelter(w, x, z)
 	return w.G.GG.State.classes.coppice:Begin("woodmans_shelter", x or 1900, 0, z or 1100, 0, true)
 end
-local function mark(w, coppice, x, z)
+-- All the markers of a building with areas, in order
+local function markersOf(w, o)
+	local list = {}
+	for _, oid in ipairs(o.areas) do for _, m in ipairs(w.G.GG.State.Get(oid).markers) do list[#list + 1] = m end end
+	return list
+end
+-- What to choose the next marker from: one that is there, or the building
+local function menuOf(w, o)
+	local first = markersOf(w, o)[1]
+	return first and w.G.GG.State.UnitOf(first) or o.unitID
+end
+local function mark(w, coppice, x, z, from)
 	local yard
 	w.G.GG.State.ForEach(function(o) if o.type == "yard" then yard = o end end)
-	local before = #coppice.markers
-	send(w, "indanchor " .. coppice.unitID)
+	local before = #markersOf(w, coppice)
+	send(w, "indanchor " .. (from or menuOf(w, coppice)))
 	w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.coppice_marker.id, { x, 0, z, 0 }, {})
 	send(w, "indanchor 0")
-	return #coppice.markers > before
+	return #markersOf(w, coppice) > before
 end
 local function wood(w, coppice, x1, z1, x2, z2)
 	coppice:SetFirewood(0) -- all for logs, but in the tests of firewood
@@ -371,7 +382,7 @@ test("more markers can be added, and losing one gives up the trees that are left
 	eq(count(s, STANDING), 3); staff(w, s, 3); w.Step(300)
 	truthy(mark(w, s, 2264, 1150)); truthy(count(s, STANDING) + count(s, LYING) > 3, "with folk at work in it")
 	w.StepUntil(function() return s:Stock("logs") > 3 end, 8000, "logs")
-	for _ = 1, 3 do w.G.Spring.DestroyUnit(State.UnitOf(s.markers[1])) end
+	for _ = 1, 3 do w.G.Spring.DestroyUnit(State.UnitOf(markersOf(w, s)[1])) end
 	eq(s.formed, false); eq(#s.trees, 0); eq(features(w, FELLED) + features(w, YOUNG), 0, "nobody tends them now")
 	w.Step(1000)
 	eq(w.G.Spring.TestBuildOrder(w.def.cottage.id, 2136, 0, 1150, 0), 2, "it can be built on again")
@@ -383,7 +394,7 @@ test("the Remove button takes a marker away, unless that makes a mess of the out
 	-- a notch in the top side, with a field reaching into it
 	local corners = { { 2008, 1064 }, { 2264, 1064 }, { 2264, 1400 }, { 2008, 1400 } }
 	for _, c in ipairs(corners) do truthy(mark(w, s, c[1], c[2])) end
-	truthy(mark(w, s, 2136, 1304)); eq(#s.markers, 5)
+	truthy(mark(w, s, 2136, 1304)); eq(#markersOf(w, s), 5)
 	local function at(x, z)
 		local found
 		State.ForEach(function(o) if o.type == "coppicemarker" and o.xyz[1] == x and o.xyz[3] == z then found = o end end)
@@ -395,7 +406,7 @@ test("the Remove button takes a marker away, unless that makes a mess of the out
 	truthy(State.classes.fieldpost:Begin("field_post", 2216, 0, 1560, 0, true))
 	truthy(State.classes.fieldpost:Begin("field_post", 2136, 0, 1352, 0, true), "the field goes up into the notch")
 	send(w, "indremove " .. notch.unitID)
-	eq(#s.markers, 5, "it would overlap the field"); truthy(w.replies[#w.replies]:find("overlap a field"), w.replies[#w.replies])
+	eq(#markersOf(w, s), 5, "it would overlap the field"); truthy(w.replies[#w.replies]:find("overlap a field"), w.replies[#w.replies])
 	send(w, "indremove " .. s.unitID); truthy(State.Get(s.oid), "the shelter has no such button")
 	send(w, "indremove 99999")
 	w.G.Spring.DestroyUnit(gate.unitID)
@@ -405,10 +416,53 @@ test("the Remove button takes a marker away, unless that makes a mess of the out
 	notch = at(2136, 1304)
 	eq(w.G.Spring.GetUnitRulesParam(notch.unitID, "removable"), 1); eq(w.G.Spring.GetUnitRulesParam(notch.unitID, "anchorUnit"), s.unitID)
 	send(w, "indremove " .. notch.unitID)
-	eq(#s.markers, 4); truthy(s.formed); eq(#s.outline, 4)
-	send(w, "indremove " .. at(2264, 1400).unitID); eq(#s.outline, 3)
+	eq(#markersOf(w, s), 4); truthy(s.formed); eq(#s:Formed()[1].outline, 4)
+	send(w, "indremove " .. at(2264, 1400).unitID); eq(#s:Formed()[1].outline, 3)
 	send(w, "indremove " .. at(2264, 1064).unitID); eq(s.formed, false, "two are not enough"); eq(#s.trees, 0)
 	truthy(mark(w, s, 2264, 1240) and s.formed, "and it can be put somewhere else")
+end)
+
+test("a shelter can have several coppices, and its folk see to them all", function()
+	local w, State, yard = started()
+	local s = shelter(w)
+	local function put(x, z) w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.coppice_marker.id, { x, 0, z, 0 }, {}) end
+	-- with shift held, all four go to the one that was begun
+	send(w, "indanchor " .. s.unitID)
+	put(2008, 1064); put(2130, 1064); put(2130, 1240); put(2008, 1240)
+	send(w, "indanchor 0")
+	eq(#s:Formed(), 1); eq(#s:Formed()[1].markers, 4); eq(count(s, STANDING), 3)
+	-- chosen from the shelter again: another
+	truthy(mark(w, s, 2146, 1064, s.unitID)); eq(#s:Formed()[1].markers, 4)
+	truthy(table.concat(s:InfoLines(), "|"):find("another is begun: 1 markers", 1, true))
+	truthy(mark(w, s, 2264, 1064, s.unitID) and mark(w, s, 2264, 1240, s.unitID)); eq(#s:Formed(), 2)
+	-- and from one of its markers: that one
+	local second = s:Formed()[2]
+	truthy(mark(w, s, 2146, 1240, State.UnitOf(second.markers[2]))); eq(#second.markers, 4); eq(count(s, STANDING), 6)
+	eq(w.G.Spring.TestBuildOrder(w.def.cottage.id, 2070, 0, 1150, 0), 0); eq(w.G.Spring.TestBuildOrder(w.def.cottage.id, 2200, 0, 1150, 0), 0)
+	eq(mark(w, s, 2200, 1150, s.unitID), false, "a third may not begin in the second"); truthy(w.Log("inside another coppice") == 1)
+	-- a third, and no more
+	for _, p in ipairs({ { 2008, 1304 }, { 2264, 1304 }, { 2264, 1400 } }) do truthy(mark(w, s, p[1], p[2], s.unitID)) end
+	eq(#s:Formed(), 3); eq(s:InHand(), nil)
+	eq(mark(w, s, 1800, 1300, s.unitID), false); truthy(w.Log("as many as it can") == 1)
+	truthy(mark(w, s, 2008, 1400, State.UnitOf(s:Formed()[3].markers[1])), "but it can be added to")
+	-- it is all there after a load
+	truthy(w.G.GG.SaveLoad.Restore(w.G.GG.SaveLoad.Capture())); w.Step(20)
+	s = State.Get(s.oid); eq(#s:Formed(), 3); eq(count(s, STANDING), 6)
+	s:SetFirewood(0); staff(w, s, 3)
+	local cut = {}
+	w.StepUntil(function()
+		s.resources.logs = 0
+		for _, t in ipairs(s.trees) do if t.state == LYING then cut[s:AreaAt(t.x, t.z).oid] = true end end
+		return cut[s.areas[1]] and cut[s.areas[2]]
+	end, 30000, "trees are felled in both")
+	-- one is given up: its ground is free, and the others are as they were
+	local third = State.Get(s.areas[3])
+	for _ = 1, 4 do w.G.Spring.DestroyUnit(State.UnitOf(third.markers[1])) end
+	eq(#s:Formed(), 2); eq(#s.areas, 3, "the third is in hand again"); eq(State.Get(s.areas[3]).formed, false)
+	w.G.Spring.DestroyUnit(s.unitID)
+	local left = 0
+	State.ForEach(function(o) if o.type == "area" or o.type == "coppicemarker" then left = left + 1 end end)
+	eq(left, 0, "nothing is left of them")
 end)
 
 test("losing the shelter takes the markers with it", function()

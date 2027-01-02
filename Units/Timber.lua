@@ -27,6 +27,7 @@ local woodmans_shelter = Building:New{
 	customParams = {
 		normaltex = "unittextures/timber_works_normal.png",
 		object = "coppice",
+		areas = 3, -- at most, of ground marked out for it (production_areas.lua)
 		costs = {
 			timber = 8,
 		},

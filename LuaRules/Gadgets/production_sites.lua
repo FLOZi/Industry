@@ -27,7 +27,7 @@ if (gadgetHandler:IsSyncedCode()) then
 --     parts as options (hidden from its own menu), and choosing one from the anchor's menu
 --     (gui_site_parts.lua) selects the nearest yard, starts the engine's placement for it, and
 --     tells us which anchor it was chosen from:
---         indanchor <anchor's unit ID>     (0 when done)
+--         indanchor <anchor's unit ID>     (0 when done; or a marker's, for another in the same area: production_areas.lua)
 --     The yard's build order then reaches cmd_deliver.lua, which makes the site through
 --     SitePart.Begin, which checks the rules and refuses (the order is dropped) if it may not go
 --     there. A part is its anchor's by that choice: there is no guessing which of two nearby
@@ -67,6 +67,7 @@ if (gadgetHandler:IsSyncedCode()) then
 local State = GG.State
 local Building = State.classes.building
 local SiteRules = VFS.Include("LuaRules/Includes/siterules.lua", nil, VFS.ZIP)
+local FieldPlan = VFS.Include("LuaRules/Includes/fieldplan.lua", nil, VFS.ZIP)
 local SQUARE = 16
 
 -- WORKS
@@ -249,9 +250,25 @@ local function Chosen(partof)
 end
 
 -- What an unsynced gadget can read: the chosen anchor's unit ID, 0 for none
-local function Publish(anchor)
+-- siteArea: the oid of the area that a marker would go to, 0 if it has none, or FieldPlan.NO_MORE (production_areas.lua)
+local chosenArea = 0
+local function Publish(from)
+	local anchor, area = from, nil
+	if from and from.areaOid then -- a marker
+		area = State.Get(from.areaOid)
+		anchor = area and area:Anchor()
+	elseif from and from.areas then
+		area = from:InHand()
+	end
 	chosenOid = anchor and anchor.oid or nil
+	chosenArea = area and area.oid or anchor and anchor.areas and FieldPlan.NO_MORE or 0
 	Spring.SetGameRulesParam("siteAnchor", anchor and anchor.unitID or 0, { public = true })
+	Spring.SetGameRulesParam("siteArea", chosenArea, { public = true })
+end
+
+-- The area for markers chosen from an anchor of this kind, as above, or nil
+local function ChosenArea(partof)
+	return Chosen(partof) and chosenArea ~= 0 and chosenArea or nil
 end
 
 function gadget:Initialize()
@@ -458,7 +475,7 @@ end
 
 GG.SiteRules = SiteRules
 GG.Sites = {
-	Sweep = SweepReserved, Chosen = Chosen, WhyBlocked = WhyBlocked,
+	Sweep = SweepReserved, Chosen = Chosen, ChosenArea = ChosenArea, WhyBlocked = WhyBlocked,
 	Found = Found, Left = Left, WorksOf = WorksOf, SameWorks = SameWorks,
 	Afresh = function() -- after a load: the units are new, and know nothing (game_saveload.lua)
 		State.ForEach(function(o) if o.type == "works" then o:Tell() end end)

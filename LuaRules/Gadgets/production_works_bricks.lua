@@ -22,9 +22,9 @@ end
 -- of its stations: to mould by hand, to pull the lever, and to turn the pug mill that mixes the clay), and
 -- the others dig, and take the bricks to dry.
 --
--- THE CLAY PIT is the ground marked out. In it are several holes (LuaRules/Includes/claypit.lua), as many as there is room
--- for clear of trees and buildings and where there is clay below (GG.Geology). A few are worked at a time, and more as time
--- goes by. Each grows wider and deeper, up to a limit, with every load that is had from it. Clay does not run
+-- THE CLAY PIT is the ground marked out, and a press can have more than one. In each are several holes
+-- (LuaRules/Includes/claypit.lua), as many as there is room for clear of trees and buildings and where there is clay below
+-- (GG.Geology). A few are worked at a time in each, and more as time goes by. Each grows wider and deeper, up to a limit, with every load that is had from it. Clay does not run
 -- out. Where it is richer it is dug sooner.
 --
 -- Digging changes the height of the ground, always worked out from the ground as the map has it, so that it comes to the
@@ -42,7 +42,7 @@ end
 -- batch and all its fuel at once (recipe.burns: as much as so many bundles of firewood), and then needs nobody:
 -- recipe.work is how many ticks it burns. The kiln is a clamp too, with better numbers (Units/Bricks.lua).
 --
--- Fields that hold oids:  brickpress, quarry markers[i] (production_areas.lua)
+-- Fields that hold oids:  brickpress, quarry areas[i], holes[i].areaOid (production_areas.lua)
 --
 -- To unsynced:
 --   ClayHole      number, x, z, radius, dx, dz, kind   how it is now, the way its bank faces, and "clay" or "stone"
@@ -162,17 +162,16 @@ local function KindOf(hole) return hole.kind or "clay" end
 
 -- The markers have changed: keeps the holes that are still inside, lets go of the others, and finds places for more
 Digger.Form = function(self)
-	self:Outline()
 	local mine, left = {}, {}
 	local old = Old()
 	for _, hole in ipairs(self.holes) do
 		if hole.dug > 0 then -- (else it is only a place for one, and they are chosen afresh)
-			local list = self.formed and FieldShape.Contains(self.outline, hole.x, hole.z) and mine or left
+			local list = self:AreaAt(hole.x, hole.z) and mine or left
 			list[#list + 1] = hole
 		end
 	end
 	for _, hole in ipairs(old and old.holes or {}) do
-		local list = self.formed and FieldShape.Contains(self.outline, hole.x, hole.z) and KindOf(hole) == self.digs
+		local list = self:AreaAt(hole.x, hole.z) and KindOf(hole) == self.digs
 			and GG.Geology.Richness(self.digs, hole.x, hole.z) > 0 and mine or left
 		if list == mine then hole.number = nil end
 		list[#list + 1] = hole
@@ -180,13 +179,18 @@ Digger.Form = function(self)
 	if #left > 0 and not old then old = State.Create(OldPits) end
 	if old then old.holes = left end
 	self.holes = mine
-	if self.formed then
+	local many = {} -- [area's oid] = the holes there
+	for _, hole in ipairs(mine) do
+		hole.areaOid = self:AreaAt(hole.x, hole.z).oid
+		many[hole.areaOid] = (many[hole.areaOid] or 0) + 1
+	end
+	for _, area in ipairs(self:Formed()) do
 		local all = {}
 		EachHole(function(hole) all[#all + 1] = hole end)
-		for _, hole in ipairs(ClayPit.Place({ outline = self.outline, holes = all, things = Things(self.outline),
+		for _, hole in ipairs(ClayPit.Place({ outline = area.outline, holes = all, things = Things(area.outline),
 			richness = function(x, z) return GG.Geology.Richness(self.digs, x, z) end,
-			height = Spring.GetGroundOrigHeight, gentle = Gentle, x = self.xyz[1], z = self.xyz[3], most = ClayPit.MOST - #mine })) do
-			hole.kind = self.digs
+			height = Spring.GetGroundOrigHeight, gentle = Gentle, x = self.xyz[1], z = self.xyz[3], most = ClayPit.MOST - (many[area.oid] or 0) })) do
+			hole.kind, hole.areaOid = self.digs, area.oid
 			mine[#mine + 1] = hole
 		end
 	end
@@ -208,22 +212,31 @@ Digger.InfoLines = function(self)
 	local lines = Producer.InfoLines(self)
 	local line
 	if not self.formed then
-		line = "mark out some " .. self.digs .. ": " .. #self.markers .. " markers of at least 3"
+		line = "mark out some " .. self.digs .. ": " .. self:ToMark()
 	elseif #self.holes == 0 then
 		line = "nowhere to dig here: no " .. self.digs .. ", or too little room for a hole"
 	else
 		line = self.digHow .. " in " .. self:Open() .. " of " .. #self.holes .. " places"
 	end
 	table.insert(lines, 1, line)
+	local more = self.formed and self:ToMark()
+	if more then table.insert(lines, 2, more) end
 	return lines
 end
 
--- How many of the holes are worked now: the first so many
-Digger.Open = function(self)
-	local loads = 0
-	for _, hole in ipairs(self.holes) do loads = loads + hole.dug end
-	return math.min(FIRST_HOLES + math.floor(loads / LOADS_A_HOLE), #self.holes)
+-- Those of the holes that are worked now: the first so many in each area
+Digger.OpenHoles = function(self)
+	local loads, seen, open = {}, {}, {}
+	for _, hole in ipairs(self.holes) do loads[hole.areaOid] = (loads[hole.areaOid] or 0) + hole.dug end
+	for _, hole in ipairs(self.holes) do
+		local n = (seen[hole.areaOid] or 0) + 1
+		seen[hole.areaOid] = n
+		if n <= FIRST_HOLES + math.floor(loads[hole.areaOid] / LOADS_A_HOLE) then open[#open + 1] = hole end
+	end
+	return open
 end
+
+Digger.Open = function(self) return #self:OpenHoles() end
 
 Digger.HoleOf = function(self, worker)
 	for _, hole in ipairs(worker.hole and self.holes or {}) do
@@ -267,8 +280,7 @@ Digger.Claim = function(self, worker)
 		if IsDigging(self, other) then folk[other.hole] = (folk[other.hole] or 0) + 1 end
 	end
 	local best, bestKey
-	for i = 1, self:Open() do
-		local hole = self.holes[i]
+	for _, hole in ipairs(self:OpenHoles()) do
 		local key = (folk[hole.number] or 0) * 1e5 + hole.dug
 		if not best or key < bestKey then best, bestKey = hole, key end
 	end
@@ -616,14 +628,14 @@ end
 local function ClaimGround()
 	local wanted = {}
 	State.ForEach(function(obj)
-		if obj.digs and obj.formed then
+		for _, area in ipairs(obj.digs and obj:Formed() or {}) do
 			local corners = {}
-			for i, c in ipairs(obj.outline) do corners[i] = c.x .. " " .. c.z end
-			local name, key = "claypit " .. obj.oid, table.concat(corners, " ")
+			for i, c in ipairs(area.outline) do corners[i] = c.x .. " " .. c.z end
+			local name, key = "claypit " .. area.oid, table.concat(corners, " ")
 			wanted[name] = true
 			if claims[name] ~= key then
 				claims[name] = key
-				GG.Areas.Claim(name, obj)
+				GG.Areas.Claim(name, area)
 			end
 		end
 		if obj.digs and #obj.holes > 0 then

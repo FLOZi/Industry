@@ -401,7 +401,7 @@ test("after an engine load the outlines are sent again", function()
 	w.Step(60)
 	local function plans()
 		local n = 0
-		for i = before + 1, #w.unsynced do if w.unsynced[i][1] == "FieldPlan" and w.unsynced[i][2] == s.oid then n = n + 1 end end
+		for i = before + 1, #w.unsynced do if w.unsynced[i][1] == "FieldPlan" and w.unsynced[i][2] == s.areas[1] then n = n + 1 end end
 		return n
 	end
 	eq(plans(), 0, "not for nothing")

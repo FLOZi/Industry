@@ -269,14 +269,20 @@ do
 		w.G.Spring.GiveOrderToUnit(yard.unitID, MARKER, { x, 0, z, 0 }, {}); step()
 		return allowed
 	end
-	check(mark(5000, 3000) and mark(5304, 3000) and #shelter.markers == 2, "two are placed")
+	check(mark(5000, 3000) and mark(5304, 3000) and #State.Get(shelter.areas[1]).markers == 2, "two are placed")
 	draw(5304, 3304); check(green() == 2 and white() == 1 and not text, "the third closes it")
 	check(mark(5304, 3304) and shelter.formed, "and does")
+	-- chosen from the shelter: another is begun. From one of its markers: that one is added to
+	env.Spring.SendLuaRulesMsg("indanchor " .. shelter.unitID)
+	draw(5000, 3304); check(#lines <= 1 and white() == 0 and not text, "the first of another: " .. #lines)
+	env.Spring.SendLuaRulesMsg("indanchor " .. State.UnitOf(State.Get(shelter.areas[1]).markers[1]))
+	draw(5000, 3304); check(green() == 2 and grey() == 1 and not text, "a corner more")
+	env.Spring.SendLuaRulesMsg("indanchor 0")
 	active = nil
 	draw(0, 0); check(#lines == 0, "a coppice is not marked out all the time")
 	selected = shelter.unitID
 	draw(0, 0); check(planned() == 3, "but it is while its shelter is selected")
-	selected = State.UnitOf(shelter.markers[1])
+	selected = State.UnitOf(State.Get(shelter.areas[1]).markers[1])
 	draw(0, 0); check(planned() == 3, "or one of its markers")
 	selected = yard.unitID
 	draw(0, 0); check(planned() == 0, "and not something else")

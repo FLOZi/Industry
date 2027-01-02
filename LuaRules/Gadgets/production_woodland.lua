@@ -17,8 +17,9 @@ if (gadgetHandler:IsSyncedCode()) then
 -- NOTE: this file is named to load AFTER manager_workers.lua, production.lua, production_areas.lua and
 -- production_sites.lua, which it builds on (gadgets load in file name order).
 --
--- The woodman's shelter is the coppice's object. Its ground is marked out with pegs (production_areas.lua). When
--- markers are taken away, trees then outside are let go: those not grown are lost.
+-- The woodman's shelter is the coppice's object. Its ground is marked out with pegs, in one piece or several
+-- (production_areas.lua): its folk see to the trees in all of them. When markers are taken away, trees then outside are let
+-- go: those not grown are lost.
 --
 -- Inside the outline is a list of places where a tree is or could be. Each goes round:
 --   GAP       nothing there: room for a tree, to be planted
@@ -58,7 +59,7 @@ if (gadgetHandler:IsSyncedCode()) then
 -- and the features are made to match: see THE FEATURES.
 --
 -- Fields that hold oids:
---   coppice        markers[i], trees[i].workerOid
+--   coppice        areas[i], trees[i].workerOid
 --   coppicemarker  areaOid
 --------------------------------------------------------------------------------
 
@@ -220,15 +221,22 @@ end
 -- loaded brings new ones, and they are not here
 local known = {}
 local function ClaimName(oid) return "coppice " .. oid end
-local claimed = {} -- [oid] = true: has a claim on the building mask
+local claimed = {} -- [area's oid] = the coppice's: has a claim on the building mask
 
 local function ClaimGround(coppice)
-	if coppice.formed then
-		GG.Areas.Claim(ClaimName(coppice.oid), coppice)
-		claimed[coppice.oid] = true
-	elseif claimed[coppice.oid] then
-		GG.BuildingMask.Release(ClaimName(coppice.oid))
-		claimed[coppice.oid] = nil
+	local formed, gone = {}, {}
+	for _, area in ipairs(coppice:Formed()) do
+		formed[area.oid] = true
+		GG.Areas.Claim(ClaimName(area.oid), area)
+		claimed[area.oid] = coppice.oid
+	end
+	for oid, owner in pairs(claimed) do
+		if owner == coppice.oid and not formed[oid] then gone[#gone + 1] = oid end
+	end
+	table.sort(gone)
+	for _, oid in ipairs(gone) do
+		GG.BuildingMask.Release(ClaimName(oid))
+		claimed[oid] = nil
 	end
 end
 
@@ -266,7 +274,10 @@ end
 Coppice.Begin = function(cls, defName, x, y, z, facing, noBuild)
 	RebuildIfLoaded() -- (so that being new is not taken for having been loaded)
 	local coppice = Building.Begin(cls, defName, x, y, z, facing, noBuild)
-	if coppice then known[coppice] = true end
+	if coppice then
+		known[coppice] = true
+		coppice:TidyAreas()
+	end
 	return coppice
 end
 
@@ -316,9 +327,8 @@ Coppice.TakesWorkers = function(self)
 	return self.formed and Building.TakesWorkers(self)
 end
 
--- The outline from the markers, and the trees from the outline
+-- The markers have changed
 Coppice.Form = function(self)
-	self:Outline()
 	self:FindTrees()
 	self:Assign()
 	ClaimGround(self)
@@ -369,13 +379,13 @@ local function IsRoom(x, z)
 		and Spring.TestMoveOrder(folkDefID, x, y, z) and not NearBuilding(x, z) and not OnRoad(x, z)
 end
 
--- Makes the list of trees fit the outline: those outside it are let go, the map's trees inside it
+-- Makes the list of trees fit the outlines: those outside them are let go, the map's trees inside
 -- are added, and gaps wherever there is room
 Coppice.FindTrees = function(self)
 	local trees = {}
 	for _, tree in ipairs(self.trees) do
 		tree.workerOid = nil -- (their places in the list have changed: they are claimed afresh)
-		if self.formed and FieldShape.Contains(self.outline, tree.x, tree.z) then
+		if self:AreaAt(tree.x, tree.z) then
 			if tree.state ~= GAP then trees[#trees + 1] = tree end
 		elseif tree.state ~= STANDING and live[tree] then
 			Hide(tree) -- nobody is going to tend it
@@ -385,10 +395,13 @@ Coppice.FindTrees = function(self)
 		end
 	end
 	self.trees = trees
-	if not self.formed then return end
+	for _, area in ipairs(self:Formed()) do self:FindTreesIn(area.outline) end
+end
 
+Coppice.FindTreesIn = function(self, outline)
+	local trees = self.trees
 	local xMin, xMax, zMin, zMax = math.huge, -math.huge, math.huge, -math.huge
-	for _, c in ipairs(self.outline) do
+	for _, c in ipairs(outline) do
 		xMin, xMax = math.min(xMin, c.x), math.max(xMax, c.x)
 		zMin, zMax = math.min(zMin, c.z), math.max(zMax, c.z)
 	end
@@ -399,7 +412,7 @@ Coppice.FindTrees = function(self)
 	for _, id in ipairs(Spring.GetFeaturesInRectangle(xMin, zMin, xMax, zMax)) do
 		if not ours[id] and IsTree(id) then
 			local x, _, z = Spring.GetFeaturePosition(id)
-			if FieldShape.Contains(self.outline, x, z) then
+			if FieldShape.Contains(outline, x, z) then
 				local tree = NewTree(x, z, Trees.Grown(FeatureDefs[Spring.GetFeatureDefID(id)].name), Spring.GetFeatureHeading(id), STANDING)
 				live[tree] = id
 				trees[#trees + 1] = tree
@@ -413,9 +426,9 @@ Coppice.FindTrees = function(self)
 		row = row + 1
 		for x0 = xMin + (row % 2) * SPACING / 2 + SPACING / 4, xMax, SPACING do
 			local x, z = x0 + math.random(-JITTER, JITTER), z0 + math.random(-JITTER, JITTER)
-			local room = FieldShape.Contains(self.outline, x, z)
-			for i, a in ipairs(room and self.outline or {}) do
-				room = room and FieldShape.DistanceToEdge(x, z, a, self.outline[i % #self.outline + 1]) >= FROM_EDGE
+			local room = FieldShape.Contains(outline, x, z)
+			for i, a in ipairs(room and outline or {}) do
+				room = room and FieldShape.DistanceToEdge(x, z, a, outline[i % #outline + 1]) >= FROM_EDGE
 			end
 			for _, tree in ipairs(room and trees or {}) do
 				room = room and Distance2(tree.x, tree.z, x, z) >= CLEARANCE ^ 2
@@ -608,13 +621,16 @@ Coppice.InfoLines = function(self)
 	local lines = Building.InfoLines(self)
 	if self.formed then
 		local count = self:Count()
+		local areas = #self:Formed()
 		table.insert(lines, 1, "trees " .. count[STANDING] .. ", growing " .. (count[GROWING] + count[LYING])
-			.. ", room for " .. count[GAP] .. " more")
+			.. ", room for " .. count[GAP] .. " more" .. (areas > 1 and ", in " .. areas .. " coppices" or ""))
 		local many = 0
 		for _, tree in ipairs(self.trees) do if tree.firewood then many = many + 1 end end
 		table.insert(lines, 2, many .. " of them for firewood")
+		local toMark = self:ToMark()
+		if toMark then table.insert(lines, 3, toMark) end
 	else
-		table.insert(lines, 1, "mark out some trees: " .. #self.markers .. " markers of at least 3")
+		table.insert(lines, 1, "mark out some trees: " .. self:ToMark())
 	end
 	return lines
 end
@@ -636,13 +652,9 @@ end
 
 Coppice.OnDestroyed = function(self)
 	known[self] = nil
-	self.formed = false
-	local markers = self.markers
-	self.markers, self.outline = {}, {}
+	self:Unmark()
 	self:FindTrees() -- (lets go of them all)
 	ClaimGround(self)
-	self.markers = markers
-	self:Unmark()
 end
 
 

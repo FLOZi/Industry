@@ -21,6 +21,9 @@ end
 --      pointer if the spot is refused (the same SiteRules the gadget checks again)
 --   5. when the placement ends (placed without shift held, or cancelled), says so
 --      (indanchor 0) and selects the anchor again
+--
+-- A marker of a coppice or a pit (rules param addsTo) offers one thing: another marker, for the same piece of ground. Then
+-- indanchor has the marker's unit ID, and it is the marker that is selected again.
 
 local SiteRules = VFS.Include("LuaRules/Includes/siterules.lua", nil, VFS.ZIP)
 
@@ -34,8 +37,8 @@ local SQUARE = 16
 local RING = { 1, 1, 1, 0.5 }
 local WAIT_FRAMES = 30 -- how long to wait for the yard's commands to arrive after selecting it
 
-local pending -- chosen, waiting for the yard's command list: { defID, anchorID, yardID, waited }
-local placing -- the engine's placement is on: { defID, anchorID, rules }
+local pending -- chosen, waiting for the yard's command list: { defID, anchorID, fromID, yardID, waited }
+local placing -- the engine's placement is on: { defID, anchorID, fromID, rules }. fromID: what it was chosen from, the anchor or a marker
 
 local function DisplayName(ud)
 	if ud.tooltip and ud.tooltip ~= "" then return ud.tooltip end
@@ -47,10 +50,15 @@ local function IsPart(unitDefID)
 	return ud and ud.customParams and ud.customParams.partof ~= nil
 end
 
+local function IsMarker(unitID)
+	return Spring.GetUnitRulesParam(unitID, "addsTo") == 1
+end
+
 -- The parts the unit offers: its unitdef is the `partof` of theirs
 local function Parts(unitID)
 	local parts = {}
 	local defID = unitID and Spring.GetUnitDefID(unitID)
+	if defID and IsMarker(unitID) then return { defID } end
 	local anchor = defID and UnitDefs[defID]
 	if not anchor then return parts end
 	for id, ud in pairs(UnitDefs) do
@@ -83,25 +91,27 @@ end
 
 local function Finish()
 	if not (placing or pending) then return end
-	local anchorID = (placing or pending).anchorID
+	local fromID = (placing or pending).fromID
 	placing, pending = nil, nil
 	Spring.SendLuaRulesMsg("indanchor 0")
 	-- back to the anchor, if the yard is still what is selected
-	if Spring.GetUnitDefID(anchorID) then Spring.SelectUnitArray({ anchorID }) end
+	if Spring.GetUnitDefID(fromID) then Spring.SelectUnitArray({ fromID }) end
 end
 
 local function Begin(unitDefID)
-	local anchorID = Spring.GetSelectedUnits()[1]
-	if not (anchorID and IsPart(unitDefID)) then return end
+	local fromID = Spring.GetSelectedUnits()[1]
+	if not (fromID and IsPart(unitDefID)) then return end
+	local anchorID = IsMarker(fromID) and Spring.GetUnitRulesParam(fromID, "anchorUnit") or fromID
+	if not Spring.GetUnitDefID(anchorID) then return end
 	local yardID, note = NearestYard(anchorID)
 	if not yardID then
 		Spring.Echo("Can't build " .. DisplayName(UnitDefs[unitDefID]) .. ": there is no builder's yard to build it with (" .. tostring(note) .. ")")
 		return
 	end
-	Spring.SendLuaRulesMsg("indanchor " .. anchorID)
+	Spring.SendLuaRulesMsg("indanchor " .. fromID)
 	Spring.SelectUnitArray({ yardID })
 	placing = nil
-	pending = { defID = unitDefID, anchorID = anchorID, yardID = yardID, waited = 0 }
+	pending = { defID = unitDefID, anchorID = anchorID, fromID = fromID, yardID = yardID, waited = 0 }
 end
 
 -- What SiteRules needs besides where: how many of this part the anchor has (each says which
@@ -152,6 +162,7 @@ function widget:Update()
 				placing = {
 					defID = pending.defID,
 					anchorID = pending.anchorID,
+					fromID = pending.fromID,
 					rules = SiteRules.FromParams(cp, anchorDef and DisplayName(anchorDef), DisplayName(ud), ud),
 				}
 				-- a site can have more than the unitdefs say: its anchor tells (production_sites.lua)

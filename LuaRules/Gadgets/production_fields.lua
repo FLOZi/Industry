@@ -435,7 +435,7 @@ local function SendPlans()
 	for _, plan in ipairs(Plans()) do
 		local formed, open = plan.formed and 1 or 0, plan.open and 1 or 0
 		local corners, outline = Text(plan.corners), Text(plan.outline)
-		local gateID = State.Get(plan.oid).unitID or 0
+		local gateID = State.UnitOf(plan.anchorOid or plan.oid) or 0
 		local text = table.concat({ formed, open, corners, outline, gateID }, "|") -- (its kind never changes)
 		present[plan.oid] = true
 		if sentPlans[plan.oid] ~= text then

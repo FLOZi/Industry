@@ -31,14 +31,25 @@ local function send(w, msg)
 	error("nobody took " .. msg)
 end
 local function press(w, x, z) return w.G.GG.State.classes.brickpress:Begin("brick_press", x or 1900, 0, z or 1100, 0, true) end
-local function mark(w, p, x, z)
+-- All the markers of a building with areas, in order
+local function markersOf(w, o)
+	local list = {}
+	for _, oid in ipairs(o.areas) do for _, m in ipairs(w.G.GG.State.Get(oid).markers) do list[#list + 1] = m end end
+	return list
+end
+-- What to choose the next marker from: one that is there, or the building
+local function menuOf(w, o)
+	local first = markersOf(w, o)[1]
+	return first and w.G.GG.State.UnitOf(first) or o.unitID
+end
+local function mark(w, p, x, z, from)
 	local yard
 	w.G.GG.State.ForEach(function(o) if o.type == "yard" then yard = o end end)
-	local before = #p.markers
-	send(w, "indanchor " .. p.unitID)
+	local before = #markersOf(w, p)
+	send(w, "indanchor " .. (from or menuOf(w, p)))
 	w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.clay_marker.id, { x, 0, z, 0 }, {})
 	send(w, "indanchor 0")
-	return #p.markers > before
+	return #markersOf(w, p) > before
 end
 local function pit(w, p, x1, z1, x2, z2)
 	x1, z1, x2, z2 = x1 or 2040, z1 or 904, x2 or 2408, z2 or 1304
@@ -149,6 +160,26 @@ test("a pit is marked out like a coppice, and only then is anyone taken on", fun
 	truthy(not mark(w, p, 2700, 1100), "too far off")
 end)
 
+test("a press can have two pits, and both are dug", function()
+	local w, State = started()
+	local p = press(w)
+	truthy(pit(w, p, 2040, 904, 2312, 1096)); local one = p:Open(); truthy(one > 0)
+	for _, at in ipairs({ { 2040, 1128 }, { 2312, 1128 }, { 2312, 1400 } }) do truthy(mark(w, p, at[1], at[2], p.unitID)) end
+	eq(#p:Formed(), 2); eq(p:InHand(), nil)
+	local open = {}
+	for _, hole in ipairs(p:OpenHoles()) do
+		eq(p:AreaAt(hole.x, hole.z).oid, hole.areaOid); open[hole.areaOid] = (open[hole.areaOid] or 0) + 1
+	end
+	truthy(open[p.areas[1]] and open[p.areas[2]], "each has holes that are worked from the start"); truthy(p:Open() > one)
+	for _, hole in ipairs(p.holes) do for _, other in ipairs(p.holes) do truthy(hole == other or hole.number ~= other.number) end end
+	for i = 1, 4 do p:AssignWorker(State.classes.worker:Begin(1940, 0, 1140 + i)) end
+	w.StepUntil(function()
+		local dug = {}
+		for _, hole in ipairs(p.holes) do if hole.dug > 0 then dug[hole.areaOid] = true end end
+		return dug[p.areas[1]] and dug[p.areas[2]]
+	end, 20000, "both are dug")
+end)
+
 test("where there is no clay it says so", function()
 	local w = started()
 	local p = press(w, 1500, 2500)
@@ -257,7 +288,7 @@ test("taking a marker away lets go of the holes outside, and keeps the others", 
 	local n = #p.holes
 	State.ForEach(function(o) if o.type == "claymarker" and o.xyz[1] > 2300 and o.xyz[3] > 1200 then send(w, "indremove " .. o.unitID) end end)
 	w.Step(10)
-	eq(#p.markers, 3); truthy(n > 0)
+	eq(#markersOf(w, p), 3); truthy(n > 0)
 	local total = 0
 	State.ForEach(function(o) for _, h in ipairs(o.holes or {}) do if h.dug == 10 then total = total + 1 end end end)
 	eq(total, n, "none is lost")
@@ -358,14 +389,14 @@ test("a quarry: stone is dug as clay is, but slowly, and is a weight to carry to
 	local q = State.classes.quarry:Begin("quarry", 1940, 0, 1100, 0, true)
 	truthy(not q:TakesWorkers() and says(q, "mark out some stone"))
 	local function peg(x, z)
-		local before = #q.markers
-		send(w, "indanchor " .. q.unitID)
+		local before = #markersOf(w, q)
+		send(w, "indanchor " .. menuOf(w, q))
 		w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.quarry_marker.id, { x, 0, z, 0 }, {})
 		send(w, "indanchor 0")
-		return #q.markers > before
+		return #markersOf(w, q) > before
 	end
 	truthy(peg(2040, 904) and peg(2408, 904) and peg(2408, 1304) and peg(2040, 1304))
-	truthy(#q.holes > 1 and q:TakesWorkers() and q:Plan().kind == "quarry"); eq(q.holes[1].kind, "stone")
+	truthy(#q.holes > 1 and q:TakesWorkers() and q:Formed()[1].kind == "quarry"); eq(q.holes[1].kind, "stone")
 	staff(w, q, 4)
 	yard.resources.stone = 0
 	local slow, usual

@@ -160,8 +160,10 @@ local function Snap(x)
 	return math.floor(x / GRID) * GRID + GRID / 2
 end
 
--- The oid of the field whose gate the posts are being chosen from, if any (production_sites.lua)
+-- The oid of the field whose gate the posts are being chosen from, or the area the markers are for, if any (production_sites.lua)
 local function Chosen()
+	local area = Spring.GetGameRulesParam("siteArea") or 0
+	if area ~= 0 then return area end
 	local gateID = Spring.GetGameRulesParam("siteAnchor") or 0
 	for _, plan in ipairs(gateID ~= 0 and plans or {}) do
 		if plan.gateID == gateID then return plan.oid end

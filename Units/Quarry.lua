@@ -28,6 +28,7 @@ local quarry = Building:New{
 	buildingGroundDecalSizeY	= 5,
 	customParams = {
 		object = "quarry",
+		areas = 2, -- at most, of ground marked out for it (production_areas.lua)
 		normaltex = "unittextures/quarry_works_normal.png",
 		geology = "stone", -- shown while it is placed (world_geology.lua)...
 		geologyreach = REACH, -- ...and whether there is any near enough

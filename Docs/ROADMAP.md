@@ -207,6 +207,11 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
+- [ ] Several areas: with a coppice marked out, a marker chosen from the shelter begins another (up to 3; a brick press and a quarry 2 each);
+      with shift held, all those placed go to the same one
+- [ ] A marker has a menu of its own, with a marker in it: that adds a corner to its own area, and the preview shows that outline
+- [ ] The shelter's folk fell and plant in all its coppices; a press's folk dig in both pits, a couple of holes in each from the start
+- [ ] Removing a second area's markers gives up that one only; after a quick and an engine load all are there, outlines too
 - [x] Moro River's stone is west of the road now (x 8024-8488, z 2536-2912): a quarry at about (7925, 2645) stands just outside it, and
       the old place is free for a woodman's shelter; to check: the holes are deep enough there (`ind_dig 80` says what limits them)
 - [x] Hiring by the site: an anchor has `Site priority`, and "on the whole site n/m"; its parts have none; each place to work on a site

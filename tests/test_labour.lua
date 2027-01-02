@@ -366,8 +366,8 @@ local function brickworks(n)
 	local State = w.G.GG.State
 	local yard = ofType(State, "yard")[1]
 	local press = State.classes.brickpress:Begin("brick_press", 1900, 0, 1100, 0, true)
+	send(w, "indanchor " .. press.unitID)
 	for _, at in ipairs({ { 2040, 904 }, { 2408, 904 }, { 2408, 1304 }, { 2040, 1304 } }) do
-		send(w, "indanchor " .. press.unitID)
 		w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.clay_marker.id, { at[1], 0, at[2], 0 }, {})
 	end
 	send(w, "indanchor 0")

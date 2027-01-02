@@ -19,6 +19,7 @@
 --   plans  Array of them, in oid order
 --   chosen The oid of the field whose gate the post was chosen from, if it was: it goes to that
 --          one or none. Otherwise it is worked out: see Choose
+--          FieldPlan.NO_MORE: the building it was chosen from can have no more areas (coppices and pits: production_areas.lua)
 --   kind   of field that the post is for, as above
 --   roadAt function(sx, sz) -> is there a road on that 16-elmo map square? (Optional, for Try and TryRemove: the
 --          synced half asks the building mask, the preview what it was told.) A FIELD may not cover a road square;
@@ -95,6 +96,7 @@ local NONE = {
 	quarry = "build a quarry first",
 }
 local NAMES = { claypit = "clay pit" }
+FieldPlan.NO_MORE = -1
 local function NameOf(kind) return NAMES[kind] or kind end
 
 local function HasCorner(plan, x, z)
@@ -109,6 +111,9 @@ end
 -- if it belongs to the one that is being laid out, none at all, and returns why as well.
 function FieldPlan.Choose(plans, x, z, joining, chosen, kind)
 	kind = kind or "field"
+	if chosen == FieldPlan.NO_MORE then
+		return nil, "it has as many as it can (to add to one, select one of its markers first)"
+	end
 	for _, plan in ipairs(chosen and plans or {}) do
 		if plan.oid == chosen and KindOf(plan) == kind then
 			if not plan.open then

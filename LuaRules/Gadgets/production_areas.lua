@@ -16,19 +16,37 @@ if not (gadgetHandler:IsSyncedCode()) then return end
 --------------------------------------------------------------------------------
 -- NOTE: named to load AFTER manager_workers.lua, whose Building it builds on, and before the gadgets that use it.
 --
--- The markers are chosen from the building's menu, as posts are from a field's gate, and are the corners of the
--- ground that is its to work: three or more make an outline (LuaRules/Includes/fieldplan.lua). The building is not a
--- corner, and need not be inside. Markers are free and stand at once. They can be added at any time, and taken away
--- (the Remove button: cmd_remove.lua).
+-- A building can have several areas, as many as its unitdef says (customParams.areas; 1 if it does not). Each is an
+-- object of its own, of class `area`, that has its corners and its outline. What is done there (trees, holes) is the building's
+-- affair: it keeps one list for all of them.
 --
---   GG.Areas.Give(cls, kind)   makes a class of building one that has such an area. kind: as in fieldplan.lua
---        It has   markers    oids, in order round it
---                 outline    { {x, z}, ... }, and formed: whether there is one
---        It needs  Form()    called when the markers have changed. To call self:Outline() first
+-- The markers are chosen from the building's menu, as posts are from a field's gate, and are the corners of an area:
+-- three or more make an outline (LuaRules/Includes/fieldplan.lua). The building is not a corner, and need not be inside.
+-- Markers are free and stand at once. They can be added at any time, and taken away (the Remove button: cmd_remove.lua).
+--
+-- WHICH AREA a marker goes to is settled when it is chosen (GG.Sites.ChosenArea), and holds for as many as are then placed
+-- with shift held:
+--   from the building's menu   the area in hand, which has no outline yet. There always is one, with no corners to begin
+--                              with, unless the building has all it can
+--   from a marker's own menu   that marker's area
+--
+--   area   kind         as in fieldplan.lua
+--          anchorOid    the building
+--          markers      oids, in order round it
+--          outline      { {x, z}, ... }, and formed: whether there is one
+--
+--   GG.Areas.Give(cls, kind)   makes a class of building one that has such areas
+--        It has   areas         oids
+--                 formed        whether any of them has an outline
+--                 :Formed()     those that do     :AreaAt(x, z)   the one of those that this is in
+--                 :InHand()     the one in hand, nil if there can be no more
+--                 :ToMark()     for the player: what there is still to mark out, or nil
+--                 :Unmark()     does away with them all
+--        It needs  Form()       called when the markers have changed
 --   class areamarker           for the markers. Make a class of it for each kind, with
 --        kind, anchorName, areaName   the last two for what the player is told
 --        and in the unitdef customParams partof = the building, within = squares
---        Its areaOid is the building's
+--        Its areaOid is that of its area
 --   GG.Areas.Claim(name, area)                 keeps other buildings off it (and lets go of it, if it has not formed)
 --   GG.Areas.NearBuilding(x, z, margin)        is there a building that near?
 --------------------------------------------------------------------------------
@@ -45,8 +63,16 @@ local function Snap(x)
 	return math.floor(x / GRID) * GRID + GRID / 2
 end
 
-local Area = {}
+-- AREA
+local Area = State.NewClass("area")
 Area.formed = false
+Area.Init = function(self)
+	self.markers, self.outline = {}, {}
+end
+
+Area.Anchor = function(self)
+	return State.Get(self.anchorOid)
+end
 
 Area.Corners = function(self)
 	local corners = {}
@@ -57,12 +83,26 @@ Area.Corners = function(self)
 	return corners
 end
 
+-- For fieldplan.lua and the preview
+Area.Plan = function(self)
+	return { oid = self.oid, kind = self.kind, anchorOid = self.anchorOid, formed = self.formed, open = true,
+		corners = self:Corners(), outline = self.outline }
+end
+
+-- The markers have changed
+Area.Reshape = function(self)
+	self.outline = FieldPlan.Shape(self:Corners()) or {}
+	self.formed = #self.outline >= 3
+	local anchor = self:Anchor()
+	if anchor then anchor:TidyAreas(); anchor:Form() end
+end
+
 Area.AddMarker = function(self, marker)
 	local _, index = FieldPlan.Insert(self:Corners(), marker.xyz[1], marker.xyz[3])
 	if not index then return false end
 	table.insert(self.markers, index, marker.oid)
 	marker.areaOid = self.oid
-	self:Form()
+	self:Reshape()
 	return true
 end
 
@@ -70,33 +110,96 @@ Area.RemoveMarker = function(self, oid)
 	for i = #self.markers, 1, -1 do
 		if self.markers[i] == oid then table.remove(self.markers, i) end
 	end
-	self:Form()
+	self:Reshape()
 end
 
--- The outline from the markers
-Area.Outline = function(self)
-	self.outline = FieldPlan.Shape(self:Corners()) or {}
-	self.formed = #self.outline >= 3
+
+-- WHAT A BUILDING WITH AREAS HAS
+local Holder = {}
+Holder.formed = false
+
+local function AreasOf(self)
+	local areas = {}
+	for i, oid in ipairs(self.areas) do areas[i] = State.Get(oid) end
+	return areas
+end
+
+Holder.MaxAreas = function(self)
+	return tonumber(UnitDefNames[self.defName].customParams.areas) or 1
+end
+
+Holder.Formed = function(self)
+	local formed = {}
+	for _, area in ipairs(AreasOf(self)) do
+		if area.formed then formed[#formed + 1] = area end
+	end
+	return formed
+end
+
+Holder.AreaAt = function(self, x, z)
+	for _, area in ipairs(AreasOf(self)) do
+		if area.formed and FieldShape.Contains(area.outline, x, z) then return area end
+	end
+	return nil
+end
+
+-- Of those with no outline, the one with the most corners
+Holder.InHand = function(self)
+	local best
+	for _, area in ipairs(AreasOf(self)) do
+		if not area.formed and (not best or #area.markers > #best.markers) then best = area end
+	end
+	return best
+end
+
+-- Sees to it that there is one in hand if there can be, and not two with no corners
+Holder.TidyAreas = function(self)
+	local inHand = self:InHand()
+	for i = #self.areas, 1, -1 do
+		local area = State.Get(self.areas[i])
+		if area ~= inHand and #area.markers == 0 then
+			table.remove(self.areas, i)
+			State.Remove(area.oid)
+		end
+	end
+	if not inHand and #self.areas < self:MaxAreas() then
+		local area = State.Create(Area)
+		area.kind, area.anchorOid = self.areaKind, self.oid
+		self.areas[#self.areas + 1] = area.oid
+	end
+	self.formed = #self:Formed() > 0
+end
+
+Holder.ToMark = function(self)
+	local inHand = self:InHand()
+	local n = inHand and #inHand.markers or 0
+	if self.formed and n == 0 then return nil end
+	return (self.formed and "another is begun: " or "") .. n .. " markers of at least 3"
 end
 
 -- The building has gone: the markers are nothing without it
-Area.Unmark = function(self)
-	local markers = self.markers
-	self.markers, self.outline, self.formed = {}, {}, false
-	for _, oid in ipairs(markers) do
-		local unitID = State.UnitOf(oid)
-		if unitID then Spring.DestroyUnit(unitID, false, true) end
+Holder.Unmark = function(self)
+	local areas = AreasOf(self)
+	self.areas, self.formed = {}, false
+	for _, area in ipairs(areas) do State.Remove(area.oid) end
+	for _, area in ipairs(areas) do
+		for _, oid in ipairs(area.markers) do
+			local unitID = State.UnitOf(oid)
+			if unitID then Spring.DestroyUnit(unitID, false, true) end
+		end
 	end
 end
 
 local function Give(cls, kind)
-	for name, value in pairs(Area) do cls[name] = value end
+	for name, value in pairs(Holder) do cls[name] = value end
+	cls.areaKind = kind
 	cls.Init = function(self)
-		self.markers, self.outline = {}, {}
+		self.areas = {}
 	end
-	-- For fieldplan.lua and the preview
-	cls.Plan = function(self)
-		return { oid = self.oid, kind = kind, formed = self.formed, open = true, corners = self:Corners(), outline = self.outline }
+	cls.Begin = function(...)
+		local building = cls.parent.Begin(...)
+		if building then building:TidyAreas() end
+		return building
 	end
 end
 
@@ -139,13 +242,13 @@ Marker.Begin = function(cls, defName, x, y, z, facing)
 	x, z = Snap(x), Snap(z)
 	if type(defName) ~= "string" then defName = UnitDefs[defName].name end
 	local cp = UnitDefNames[defName].customParams
-	local chosen = GG.Sites.Chosen(cp.partof)
-	local result = FieldPlan.Try(GG.FieldPlans(), x, z, false, chosen and chosen.oid, cls.kind)
+	local result = FieldPlan.Try(GG.FieldPlans(), x, z, false, GG.Sites.ChosenArea(cp.partof), cls.kind)
 	if not result.ok then return Refuse(result.reason) end
 	local area = State.Get(result.plan.oid)
-	local rules = GG.Sites.WorksOf(area):Rules(defName)
+	local anchor = area:Anchor()
+	local rules = GG.Sites.WorksOf(anchor):Rules(defName)
 	rules.anchorName = cls.anchorName
-	result = SiteRules.Try(rules, { area.xyz[1], area.xyz[3] }, x, z, GRID)
+	result = SiteRules.Try(rules, { anchor.xyz[1], anchor.xyz[3] }, x, z, GRID)
 	if not result.ok then return Refuse(result.reason) end
 	local marker = Building.Begin(cls, defName, x, y, z, 0, true) -- finished: there is nothing to build
 	if marker then
@@ -161,7 +264,10 @@ end
 
 Marker.SendInfo = function(self)
 	Building.SendInfo(self)
-	GG.Removable.Tell(self, State.Get(self.areaOid))
+	local area = State.Get(self.areaOid)
+	GG.Removable.Tell(self, area and area:Anchor())
+	-- (it has a menu: another of its kind, for the same area. See gui_site_parts.lua)
+	if self.unitID then Spring.SetUnitRulesParam(self.unitID, "addsTo", 1, { public = true }) end
 end
 
 -- For the Remove button: see cmd_remove.lua

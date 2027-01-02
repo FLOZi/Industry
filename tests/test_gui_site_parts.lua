@@ -7,7 +7,7 @@ local function test(name, fn)
 end
 local function eq(a, b, msg) if a ~= b then error((msg or "") .. " expected " .. tostring(b) .. " got " .. tostring(a), 2) end end
 
-local ANCHOR, YARD = 10, 20
+local ANCHOR, YARD, MARKER = 10, 20, 30
 local selected, active, aim, sent, drawn, text, params, globals, count
 local function def(id, name, cp, size) return { id = id, name = name, tooltip = name, customParams = cp, xsize = size or 6, zsize = size or 6 } end
 UnitDefs = { def(1, "shelter", {}), def(2, "log_buildersyard", {}),
@@ -22,11 +22,11 @@ gl = setmetatable({
 widgetHandler = { RegisterGlobal = function(_, name, fn) globals[name] = fn end, DeregisterGlobal = function(_, name) globals[name] = nil end }
 Spring = {
 	Echo = function() end, GetMyTeamID = function() return 0 end, GetTeamUnits = function() return { ANCHOR, YARD } end,
-	GetUnitDefID = function(id) return id == ANCHOR and 1 or id == YARD and 2 or nil end,
+	GetUnitDefID = function(id) return id == ANCHOR and 1 or id == YARD and 2 or id == MARKER and 4 or nil end,
 	GetUnitPosition = function(id) return 1000, 0, 1000 end, GetSelectedUnits = function() return { selected } end,
 	SelectUnitArray = function(t) selected = t[1] end, SendLuaRulesMsg = function(m) sent[#sent + 1] = m end,
 	GetTeamUnitsByDefs = function() local t = {}; for i = 1, count do t[i] = 100 + i end; return t end,
-	GetUnitRulesParam = function(id, name) if name == "anchorUnit" then return ANCHOR end return params[name] end,
+	GetUnitRulesParam = function(id, name) if name == "anchorUnit" then return ANCHOR end if name == "addsTo" then return id == MARKER and 1 or nil end return params[name] end,
 	GetGroundHeight = function() return 50 end, GetMouseState = function() return 0, 0 end,
 	TraceScreenRay = function() return "ground", { aim[1], 50, aim[2] } end,
 	GetActiveCmdDescs = function() return { { id = -3 }, { id = -4 } } end,
@@ -72,6 +72,16 @@ test("a marker can stand on one", function()
 	eq(why(1100, 1000), nil); eq(why(1100, 1700):find("too far") ~= nil, true)
 	active = nil; widget:Update(); eq(sent[#sent], "indanchor 0"); eq(selected, ANCHOR)
 	widget:Shutdown(); eq(globals.SiteRoadsUI, nil)
+end)
+
+test("a marker's own menu has another marker, for the same piece of ground", function()
+	place(3)
+	active = nil; widget:Update()
+	local parts = WG.siteParts.Parts(MARKER)
+	eq(#parts, 1); eq(parts[1], 4); eq(#WG.siteParts.Parts(ANCHOR), 2); eq(#WG.siteParts.Parts(YARD), 0)
+	selected = MARKER; WG.siteParts.Begin(4); widget:Update()
+	eq(active, -4); eq(sent[#sent], "indanchor " .. MARKER)
+	active = nil; widget:Update(); eq(sent[#sent], "indanchor 0"); eq(selected, MARKER)
 end)
 
 print(("site parts: %d passed, %d failed"):format(passed, failed))
