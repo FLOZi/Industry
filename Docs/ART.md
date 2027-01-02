@@ -280,6 +280,25 @@ A road is macadam: small broken stone with its own dust rolled in where the whee
 bare earth, and that is its verge. Where roads meet, all the verges are drawn first, then the footpaths, then all the stone; in each, the older road is on top.
 They are found by their places in `graphics.decals` of `GameData/Resources.lua` (7 and 9 to 16): add new pictures to the end of that list.
 
+## Standing corn
+
+`LuaRules/Includes/crops.lua` draws what grows in a field, for `gfx_fields.lua`, which draws the ground under it. Each row is covered with patches of cards
+(`cropmesh.lua`) as instances, and the shaders in `LuaRules/Shaders/crops.*` make of them, by how the field is and how far along each row they have
+worked: stubble in its drilled lines, young corn, green ears, ripe ones. It blows in the engine's wind, and folk part it. It has nothing to do with the engine's
+grass, which has one picture for all. Shadows fall on it, but it casts none. If it can't be drawn, the log says why, and the colour of the furrows shows
+the crop, as before.
+
+The picture, `crops.png`, is made by `Tools/art/crops/paint.py`, in cells 12 elmos wide and high: wheat (which stands 11 elmos, to a man's chest, as it did before
+dwarf kinds) and barley (9). The lowest row of cells is free. Nothing can sow barley yet: a field's `cropName` would have to be a key of `GG.Crops`.
+`preview.py` runs the real shaders in Chrome, and `compile.py` compiles them as desktop OpenGL with the engine's definitions: run it after any change.
+
+## The horse
+
+`Objects3d/Folk/horse.s3o`, made by `Tools/art/horse/`: a Clydesdale of 17 hands. No unit uses it yet. Joints: `body`, `neck`, `head`, `tail`, and each side
+(`l`, `r`) `arm`, `shin`, `foot` in front and `thigh`, `gaskin`, `hock`, `toe` behind. `harness`, `bridle` and `traces` can be hidden; the traces end in a bar at
+11.95 elmos behind its middle. `LuaRules/Configs/horse_walk.lua` is its walk. When there is a unitdef, FLOZi wants a base class of Horse, which may or may not extend
+Folk, as there may be other horses (one to pull a carriage, say).
+
 ## The quarry
 
 `quarry.s3o` (6 x 4 squares) is made by `Tools/art/quarry/`, with a piece for each of its 40 stones (`Quarry.lua`). `quarry_crane.s3o` goes with it, on

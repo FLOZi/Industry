@@ -37,22 +37,26 @@ local function Unsynced(world, opts)
 		SetGroundDecalTint = function(id, r, g, b, a) get(id).tint = { r, g, b, a } end,
 		SetGroundDecalAlpha = function(id, a, falloff) local d = get(id); d.alpha = a; assert(falloff == 0) end,
 		GetGroundHeight = function(...) return world.G.Spring.GetGroundHeight(...) end,
-		Echo = function() u.echoes = u.echoes + 1 end,
+		Echo = function(text) if text:find("ground decals", 1, true) then u.echoes = u.echoes + 1 end end,
 	}
 	local env = setmetatable({
-		gadget = {}, Spring = S,
+		gadget = {}, Spring = S, gl = opts.gl or false, GL = { ARRAY_BUFFER = 1, ELEMENT_ARRAY_BUFFER = 2, TRIANGLES = 3, LEQUAL = 4 }, UnitDefs = { { canMove = true }, { canMove = false } },
 		gadgetHandler = {
 			IsSyncedCode = function() return false end,
 			AddSyncAction = function(_, name, fn) u.actions[name] = fn end,
 			RemoveSyncAction = function(_, name) u.actions[name] = nil end,
 		},
 	}, { __index = _G })
+	env.VFS = { ZIP = 1, Include = function(file)
+		if setfenv then return setfenv(assert(loadfile(file)), env)() end
+		return assert(loadfile(file, "t", env))()
+	end }
 	local path = "LuaRules/Gadgets/gfx_fields.lua"
 	local chunk
 	if setfenv then chunk = setfenv(assert(loadfile(path)), env) else chunk = assert(loadfile(path, "t", env)) end
 	chunk()
 	env.gadget:Initialize()
-	u.gadget = env.gadget
+	u.gadget, u.env = env.gadget, env
 	function u.Sync() -- passes on everything sent since last time
 		while u.read < #world.unsynced do
 			u.read = u.read + 1
@@ -282,6 +286,84 @@ u.decals[9999] = { alpha = 1, texture = "maindecal_1" }
 u.decals[9998] = { alpha = 1, texture = "maindecal_5" }
 w.callAll("RecvLuaMsg", "indresync", 0); u.Sync()
 check(u.decals[9999].alpha == 0 and u.decals[9998].alpha == 1, "ours is hidden, and not the yard's")
+
+-- standing corn: the same field, with graphics that can draw it
+local function Graphics()
+	local g = { vbos = {}, draws = {}, uniforms = {}, live = 0 }
+	local shader = { Activate = function() g.active = true end, Deactivate = function() g.active = false end, Delete = function() end,
+		SetUniform = function(_, name, ...) assert(g.active, "no shader"); g.uniforms[name] = { ... } end }
+	shader.SetUniformFloatArray = function(_, name, t) local c = {}; for i, v in ipairs(t) do c[i] = v end; shader:SetUniform(name, (table.unpack or unpack)(c)) end
+	g.gl = setmetatable({
+		CreateShader = function() end, LuaShader = { CheckShaderUpdates = function(source)
+			for _, k in ipairs({ "vssrcpath", "fssrcpath" }) do assert(io.open(source[k])):close() end
+			return shader
+		end },
+		GetVBO = function()
+			g.live = g.live + 1
+			return { Define = function(v, n, layout) v.size, v.layout = n, layout end, Delete = function() g.live = g.live - 1 end,
+				Upload = function(v, data) local per = 0; if type(v.layout) == "table" then for _, a in ipairs(v.layout) do per = per + a.size end else per = 1 end
+					assert(#data == per * v.size, "the data does not fit: " .. #data .. " for " .. v.size .. " of " .. per); v.data = {}; for i, x in ipairs(data) do v.data[i] = x end end }
+		end,
+		GetVAO = function()
+			g.live = g.live + 1
+			return { AttachVertexBuffer = function(a, v) a.v = v end, AttachInstanceBuffer = function(a, v) a.i = v end, AttachIndexBuffer = function(a, v) a.e = v end, Delete = function() g.live = g.live - 1 end,
+				DrawElements = function(a, mode, count, first, instances) assert(mode == 3 and first + count <= a.e.size and instances == a.i.size and a.i.data, "drawn wrongly")
+					g.draws[#g.draws + 1] = { count = count, data = a.i.data, n = instances, crop = g.uniforms.crop, looks = g.uniforms.looks, folk = g.uniforms.folk } end }
+		end,
+	}, { __index = function() return function() end end })
+	return g
+end
+w = H.New(); w.Start()
+local g = Graphics()
+u = Unsynced(w, { gl = g.gl })
+local S, seconds, camera = u.env.Spring, 0, 600
+S.GetGameSeconds = function() return seconds end
+S.GetCameraPosition = function() return 1500, camera, 1400 end
+S.IsSphereInView = function() return true end
+S.HaveShadows = function() return true end
+S.GetUnitsInRectangle = function() return { 7, 8 } end
+S.GetUnitDefID = function(id) return id == 7 and 1 or 2 end
+S.GetUnitViewPosition = function() return 1300, 0, 1300 end
+local corn = Field(w, { { 1200, 1200 }, { 1620, 1200 }, { 1700, 1400 }, { 1520, 1520 }, { 1200, 1520 } }, 3)
+w.Step(20); u.Sync()
+local function Look() g.draws = {}; seconds = seconds + 1; u.gadget:DrawWorldPreUnit(); return g.draws[1], g.draws[2] end
+-- how much of the field is covered, and how much of that has been worked
+local function Patches(d)
+	local all, worked = 0, 0
+	for i = 0, d.n - 1 do
+		local p = {}; for k = 1, 8 do p[k] = d.data[i * 8 + k] end
+		check(math.abs(p[3] ^ 2 + p[4] ^ 2 - 1) < 1e-4 and p[6] > 0 and p[6] <= 24.1, "a patch has a direction and a length")
+		check(F.DistanceTo(corn.outline, p[1], p[2]) < 0.2 or F.Contains(corn.outline, p[1], p[2]), "it stands in the field")
+		local part = math.max(math.min(p[8], 0.5) - math.max(p[7], -0.5), 0)
+		all = all + math.abs(p[5]) * p[6]; worked = worked + math.abs(p[5]) * p[6] * part
+	end
+	return all, worked
+end
+local first, second = Look()
+local acre = F.Area(corn.outline)
+local all, worked = Patches(first)
+check(math.abs(all / acre - 1) < 0.08, "it covers the field: " .. all / acre)
+check(worked == 0 and first.looks[1] == 1 and first.looks[2] == 1 and not second, "stubble all over while it is fallow")
+check(first.folk[1] == 1300 and first.folk[2] == 1300 and first.folk[3] > 0 and first.folk[5] == 0, "folk part it, and buildings do not")
+local function Until(pred) for _ = 1, 40000 do if pred() then return end; w.Step(1); u.Sync() end; error("timed out") end
+local function Done() local d, n = 0, 0; for _, f in ipairs(corn.furrows) do d = d + f.done / f.length * QuadArea(f.strip); n = n + QuadArea(f.strip) end; return d / n end
+corn.fallowTicks = 1000
+Until(function() return corn.state == 1 and Done() > 0.5 end)
+first = Look(); all, worked = Patches(first)
+check(first.looks[1] == 0 and first.looks[2] == 1 and math.abs(worked / all - Done()) < 0.05, "nothing stands where they have sown: " .. worked / all .. " of " .. Done())
+Until(function() return corn.state == 2 and corn.growth >= 50 end)
+for _ = 1, 8 do first, second = Look() end
+check(second and first.looks[1] == 2 and first.looks[2] == 2 and math.abs(first.crop[3] - 0.5) < 0.06 and first.crop[2] == 11, "half grown wheat: " .. first.crop[3])
+for _, d in ipairs(u.Visible()) do check(soil(d.tint), "on bare soil") end
+Until(function() return corn.state == 3 and Done() > 0.4 end)
+for _ = 1, 8 do first = Look() end
+all, worked = Patches(first)
+check(first.looks[1] == 1 and first.looks[2] == 2 and first.crop[3] == 1 and math.abs(worked / all - Done()) < 0.05, "stubble behind the reapers, and ripe corn in front: " .. worked / all .. " of " .. Done())
+local near = first.count
+camera = 9000; check(Look().count < near / 2, "thinner far away")
+w.G.Spring.DestroyUnit(corn.unitID); u.Sync()
+check(not Look() and g.live == 2, "gone with its gate: only the shapes are left")
+u.gadget:Shutdown(); check(g.live == 0, "and nothing after a reload")
 
 -- decals turned off: no errors, one message
 w = H.New(); w.Start()

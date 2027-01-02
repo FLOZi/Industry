@@ -540,7 +540,7 @@ PostField.Show = function(self)
 				math.sin(self.heading), math.cos(self.heading), GATEWAY_WIDTH, GATEWAY_DEPTH, GATEWAY_OUTSIDE))
 		end
 		SendToUnsynced("FieldFurrows", self.oid, self.state, growth, table.concat(lines, "\n"),
-			table.concat(verge, "\n"), gateway, table.concat(ragged, "\n"))
+			table.concat(verge, "\n"), gateway, table.concat(ragged, "\n"), self.cropName)
 	elseif self.state == GROWING and last.growth ~= growth then
 		SendToUnsynced("FieldGrowth", self.oid, growth)
 	end

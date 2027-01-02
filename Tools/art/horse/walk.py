@@ -41,6 +41,11 @@ if __name__ == '__main__':
             for n, m in zip(LEG[kind], LEG[kind][1:]): a += np.radians(T[side + n][1]); at = at + rot(J[side + m] - J[side + n], a)
             slide.append((at[0] + drop - J[side + LEG[kind][-1]][0], at[1] + GAIT['cycle'] * p))
     print('hooves: off the ground by', np.abs(np.array(slide)[:, 0]).max().round(2))
+    os.makedirs(ART_OUT + 'LuaRules/Configs', exist_ok=True); num = lambda v: ('%.1f' % v).rstrip('0').rstrip('.').replace('-0', '-0') if abs(v) >= .05 else '0'
+    with open(ART_OUT + 'LuaRules/Configs/horse_walk.lua', 'w') as f:
+        f.write('-- Made by Tools/art/horse/walk.py: change it there. The walk of Objects3d/Folk/horse.s3o, set out as folk_walk.lua is: cycle is how many elmos it goes in a\n-- whole stride, and each pose has drop, how far the piece body is from standing height, and turns in degrees about x and z.\nreturn {\n\tcycle = %g,\n\tposes = {\n' % GAIT['cycle'])
+        for i in range(KEYS): T, drop = pose(i / KEYS); f.write('\t\t{ drop = %.2f, %s },\n' % (drop, ', '.join('%s = { %s }' % (a, ', '.join('%s = %s' % (n, num(v)) for n, (x, v) in T.items() if x == a)) for a in 'xz')))
+        f.write('\t},\n}\n')
     if '--film' in sys.argv:
         import sheet; from render import *; import subprocess; os.makedirs('/tmp/horse', exist_ok=True); M = lambda T: {n: turn(*v) for n, v in T.items()}; n = 32
         for i in range(n):

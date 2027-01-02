@@ -26,13 +26,14 @@ end
 -- Where furrows stop inside the field are round patches of scrub, over the ends of them.
 -- The engine draws decals in the order they were made: band, furrows, patches, gateway.
 --
---   FieldFurrows  oid, state, growth (0-100), text, verge, gateway, ragged   all about the field: replaces
+--   FieldFurrows  oid, state, growth (0-100), text, verge, gateway, ragged, crop   all about the field: replaces
 --                 whatever was drawn before. A line per furrow, of 11 numbers: the strip's
 --                 corners (x, z of start left, end left, end right, start right), the part
 --                 worked (0-1), from its start (1) or its end (0), and skipped (1) or not (0)
 --                 verge: a line for each piece of the band, just its corners
 --                 gateway: the same for the patch there, or nothing
 --                 ragged: a line for each round patch, with its x and z
+--                 crop: its name, a key of GG.Crops
 --   FieldWorked   oid, furrow, part, fromStart, skipped
 --   FieldGrowth   oid, growth
 --   FieldGone     oid
@@ -41,6 +42,12 @@ end
 -- The textures are unittextures/furrow.png, scrub.png, gateway.png and scrub_patch.png. Decals can only use what is in the engine's decal
 -- atlas; graphics.decals in gamedata/resources.lua is what puts it there.
 --------------------------------------------------------------------------------
+
+-- What grows stands on top of all that: LuaRules/Includes/crops.lua, which is told the same. Where it can't be drawn, the colour of the
+-- furrows shows how the crop is instead, as it did before there was any.
+
+local Crops = VFS.Include("LuaRules/Includes/crops.lua", nil, VFS.ZIP)
+local crops -- or nil if it can't be drawn
 
 local TEXTURE = "maindecal_1" -- the engine's name for the first entry in graphics.decals
 local SCRUB_TEXTURE = "maindecal_2"
@@ -88,6 +95,9 @@ local function Colours(field, strip)
 		return STUBBLE, STUBBLE
 	elseif field.state == SOWING then
 		return SOIL, STUBBLE
+	elseif crops then -- it is the ground that is seen, between what stands on it
+		if field.state == GROWING then return SOIL, SOIL end
+		return STUBBLE, SOIL
 	elseif field.state == GROWING then
 		local crop = Crop(field.growth)
 		return crop, crop
@@ -243,12 +253,13 @@ local function Destroy(ids)
 	end
 end
 
-local function Remove(oid)
+local function Remove(oid, keep) -- keep: what stands there, as it is about to be told of it afresh
 	local field = fields[oid]
 	if not field then return end
 	for _, strip in ipairs(field.strips) do Destroy(strip.decals) end
 	Destroy(field.verge)
 	Destroy(field.patches)
+	if crops and not keep then crops:Gone(oid) end
 	fields[oid] = nil
 end
 
@@ -258,10 +269,10 @@ local function Numbers(line)
 	return n
 end
 
-local function FieldFurrows(_, oid, state, growth, text, verge, gateway, ragged)
-	Remove(oid)
+local function FieldFurrows(_, oid, state, growth, text, verge, gateway, ragged, crop)
+	Remove(oid, true)
 	local field = { state = state, growth = growth, strips = {}, verge = {}, patches = {} }
-	local count = 0
+	local count, rows = 0, {}
 	for line in verge:gmatch("[^\n]+") do
 		count = count + 1
 		for _, piece in ipairs(Split(Numbers(line), count * 23 % WRAP)) do
@@ -278,6 +289,7 @@ local function FieldFurrows(_, oid, state, growth, text, verge, gateway, ragged)
 			pieces = Split(n, index * 37 % WRAP), -- (so that the repeats in neighbouring rows don't line up)
 			part = n[9], fromStart = n[10] == 1, skipped = n[11] == 1,
 		}
+		rows[index] = { corners = n, part = strip.part, fromStart = strip.fromStart, skipped = strip.skipped }
 		local decals = {}
 		for i = 1, 2 * #strip.pieces do decals[i] = NewDecal() end
 		if #decals == 2 * #strip.pieces then
@@ -304,7 +316,9 @@ local function FieldFurrows(_, oid, state, growth, text, verge, gateway, ragged)
 	end
 	local corners = Numbers(gateway or "")
 	if corners[8] then Picture(GATEWAY_TEXTURE, corners, TRODDEN) end
+	field.rows = rows
 	fields[oid] = field
+	if crops then crops:Field(oid, state, growth, crop, rows) end
 	if field.strips[1] and not field.strips[1].decals then
 		Spring.Echo("[fields] can't draw furrows: ground decals are off, or furrow.png is not in the decal atlas")
 	end
@@ -316,6 +330,9 @@ local function FieldWorked(_, oid, index, part, fromStart, skipped)
 	if strip then
 		strip.part, strip.fromStart, strip.skipped = part, fromStart == 1, skipped == 1
 		Draw(field, strip)
+		local row = field.rows[index]
+		row.part, row.fromStart, row.skipped = strip.part, strip.fromStart, strip.skipped
+		if crops then crops:Worked(oid, index) end
 	end
 end
 
@@ -324,6 +341,7 @@ local function FieldGrowth(_, oid, growth)
 	if field then
 		field.growth = growth
 		for _, strip in ipairs(field.strips) do Draw(field, strip) end
+		if crops then crops:Growth(oid, growth) end
 	end
 end
 
@@ -345,6 +363,7 @@ local function FieldsAfresh()
 end
 
 function gadget:Initialize()
+	crops = Crops.New()
 	gadgetHandler:AddSyncAction("FieldsAfresh", FieldsAfresh)
 	gadgetHandler:AddSyncAction("FieldFurrows", FieldFurrows)
 	gadgetHandler:AddSyncAction("FieldWorked", FieldWorked)
@@ -352,10 +371,15 @@ function gadget:Initialize()
 	gadgetHandler:AddSyncAction("FieldGone", FieldGone)
 end
 
+function gadget:DrawWorldPreUnit()
+	if crops then crops:Draw() end
+end
+
 function gadget:Shutdown()
 	local oids = {}
 	for oid in pairs(fields) do oids[#oids + 1] = oid end
 	for _, oid in ipairs(oids) do Remove(oid) end
+	if crops then crops:Delete() end
 	for _, id in ipairs(spare) do Spring.DestroyGroundDecal(id) end
 	for _, name in ipairs({ "FieldsAfresh", "FieldFurrows", "FieldWorked", "FieldGrowth", "FieldGone" }) do
 		gadgetHandler:RemoveSyncAction(name)
