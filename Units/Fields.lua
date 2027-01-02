@@ -1,4 +1,4 @@
--- Fields fenced off by posts. The gate is the field itself (goods come and go through
+-- Fields fenced off by posts, each of a farm (the laithe house, in Housing.lua). The gate is the field itself (goods come and go through
 -- it) and one corner of its outline; each post is another corner. See
 -- LuaRules/Gadgets/production_fields.lua
 
@@ -34,6 +34,10 @@ local field_gate = FieldCorner:New{
 	buildTime			= 10,
 	customParams = {
 		object = "postfield",
+		partof = "laithe_house", -- chosen from its menu, and a field of its farm
+		within = 40, -- squares from it
+		max = 4,
+		corner = true, -- of an area: it can stand on a road (gui_site_parts.lua)
 		normaltex = "unittextures/field_gate_normal.png",
 		costs = {
 			timber = 2,

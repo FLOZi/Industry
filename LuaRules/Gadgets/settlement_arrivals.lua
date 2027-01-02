@@ -138,12 +138,11 @@ local function Census()
 				if not o.homeOid then c.homeless = c.homeless + 1 end
 				if not o.workplaceOid then c.jobless = c.jobless + 1 end
 			end
-		elseif o.finished and o.unitID then
-			if o.type == "home" then
-				c.beds = c.beds + math.max(o.residentCount - o:ResidentCount(), 0)
-			elseif o.TakesWorkers and o:TakesWorkers() and o.type ~= "yard" and o:Priority() ~= 0 then -- (not hiring: no job on offer)
-				c.jobs = c.jobs + o:Vacancies()
-			end
+		elseif o.type == "home" and o.finished and o.unitID then
+			c.beds = c.beds + math.max(o.residentCount - o:ResidentCount(), 0)
+		elseif o.type == "works" and o.priority ~= 0 and o:Anchor() and o:Anchor().type ~= "yard" then -- (0: not hiring, no job on offer)
+			local count, places = o:Staff()
+			c.jobs = c.jobs + places - count
 		end
 	end)
 	c.freeBeds = math.max(c.beds - c.homeless, 0)
@@ -229,9 +228,10 @@ local function Settle()
 		end
 		if not best then return end
 		best:AddResident(worker)
-		-- on their way to the door, just outside it
+		-- on their way to the door, just outside it. (Not if they are on an errand: this would take its order away, and they would stand
+		-- there with their load for ever)
 		local ud = UnitDefNames[best.defName]
-		WalkTo(worker, best.xyz[1], best.xyz[3] + math.max(ud.xsize, ud.zsize) * 4 + 8)
+		if not worker.taskOid then WalkTo(worker, best.xyz[1], best.xyz[3] + math.max(ud.xsize, ud.zsize) * 4 + 8) end
 	end
 end
 

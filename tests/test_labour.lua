@@ -284,7 +284,7 @@ test("among equals the emptiest is hired for first", function()
 	local bakehouse
 	State.ForEach(function(o) if o.defName == "bakehouse" then bakehouse = o end end)
 	local field = ofType(State, "postfield")[1]
-	eq(field.workerCount, 2); eq(field.maxWorkers, 5)
+	eq(field.workerCount, 2); eq(select(2, w.G.GG.Sites.WorksOf(field):Staff()), 5)
 	truthy(field.oid < bakehouse.oid, "the field was there first")
 	State.ForEach(function(o) if o.type == "worker" then o.taskOid = nil end end)
 	for _ = 1, 3 do send(w, "indprio " .. bakehouse.unitID .. " down") end -- off: everyone goes

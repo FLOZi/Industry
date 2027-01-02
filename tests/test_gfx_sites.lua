@@ -186,6 +186,7 @@ u.Is(0, 0, "until it is finished")
 
 -- Placed finished, and what has a look of its own
 u.Begin("cottage", 3000, 500, 0, true); u.Begin("bakehouse", 3000, 1000, 0, true)
+u.Begin("laithe_house", 3800, 3800, 0, true) -- (a gate has to have a farm)
 local gate = u.Begin("field_gate", 4000, 4000)
 check(gate and u.Begin("field_post", 4320, 4000), "a gate and a post")
 gate:ReceiveResource("timber", 1)

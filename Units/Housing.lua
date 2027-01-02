@@ -114,6 +114,43 @@ local weavers_cottages = Building:New{
 	},
 }
 
+-- A farm: house and barn under one roof, and the anchor of its fields (Fields.lua, production_fields.lua). The barn is for show until there is
+-- livestock or hay. THE MODEL IS A STAND-IN, the weavers' cottages': one of its own is to come
+local laithe_house = Building:New{
+	description			= "Laithe House",
+	objectName			= "building/res_weavers.s3o",
+	script				= "Weavers_Cottages.lua",
+	buildPic			= "laithe_house.png",
+	buildTime			= 70,
+	footprintX			= 7,
+	footprintZ			= 4,
+	yardmap				= WEAVERS_YARDMAP,
+	collisionVolumeType		= "box",
+	collisionVolumeScales	= "114 50 44",
+	collisionVolumeOffsets	= "0 -1 0",
+	useBuildingGroundDecal		= true,
+	buildingGroundDecalType		= "res_weavers_plate.png",
+	buildingGroundDecalSizeX	= 9,
+	buildingGroundDecalSizeY	= 6,
+	customParams = {
+		object = "home",
+		normaltex = "unittextures/town_stone_normal.png",
+		uniformbin = "stonebuilding",
+		residents = 4,
+		site = "farm", -- it is the anchor of one...
+		hands = 5, -- ...which has this many places for the first field...
+		morehands = 2, -- ...and for each of the others
+		costs = {
+			stone = 24,
+			timber = 18,
+		},
+		stores = {
+			bread = 10,
+			firewood = 8,
+		},
+	},
+}
+
 local terrace = Building:New{
 	description			= "Terrace",
 	objectName			= "building/res_terrace.s3o",
@@ -138,5 +175,6 @@ local terrace = Building:New{
 return lowerkeys({
 	["cottage"] = cottage,
 	["weavers_cottages"] = weavers_cottages,
+	["laithe_house"] = laithe_house,
 	["terrace"] = terrace,
 })

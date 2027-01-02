@@ -18,10 +18,10 @@ local State = GG.State
 -- THE TOWN
 --
 -- Placed relative to the team's start position (the yard stands on it), in elmos; x is east
--- and z is south. A town starts finished and working: three cottages with four folk each (12
--- in all), every cottage's first resident keeping house, and the other nine given work, as
+-- and z is south. A town starts finished and working: two cottages and a laithe house (a farm, with
+-- its field) with four folk each (12 in all), every home's first resident keeping house, and the other nine given work, as
 -- TOWN.jobs says (the one place to change the start allocation, and the folk count with it: the
--- cottages' own `residents`, in Units/Housing.lua, times the number of cottages below). Nobody is
+-- homes' own `residents`, in Units/Housing.lua). Nobody is
 -- recruited: every folk has a home, so every folk eats.
 --
 -- WHY THESE NUMBERS (31 Dec; the arithmetic is in Docs/ROADMAP.md, "The bread chain at the start"):
@@ -34,13 +34,14 @@ local State = GG.State
 -- wheat) needs only two hands to stay far ahead of that. So: three at the bakehouse, two at the
 -- mill, two on the field, two at the yard (a porter and a builder), and the three housekeepers.
 -- More than 13 folk could not be fed by this layout, so the count stays at 12.
--- Housing more folk, a fourth cottage, would starve them until the bakehouse stands near the mill.
+-- Housing more folk, a fourth home, would starve them until the bakehouse stands near the mill.
 --------------------------------------------------------------------------------
 -- (made for the Moro River map, where the river runs along the top left and the start
 -- position is south-east of it: the field is on the left just below the river)
 local TOWN = {
-	-- { x, z, facing }: 0 and 2 have the cottage's long side east-west, 1 and 3 north-south
-	cottages = { { -120, -140, 0 }, { 290, 20, 3 }, { -60, 300, 2 } },
+	-- { x, z, facing, unitdef }: 0 and 2 have the long side east-west, 1 and 3 north-south. The laithe house is between the
+	-- field's gate and the bakehouse, where FLOZi drew it (2 Jan 2027). That is a hillside, so it is given level ground to stand on
+	homes = { { -120, -140, 0, "cottage" }, { 290, 20, 3, "cottage" }, { -350, -75, 0, "laithe_house", level = true } },
 	bakehouse = { 40, -140 }, -- beside the first cottage, its doors to the south
 	mill = { -314, -20 }, -- (the middle of its footprint: the roundhouse is 40 south of that)
 	-- a field is a gate and three posts, a rectangle with the gate at one corner. The gate is on
@@ -48,9 +49,9 @@ local TOWN = {
 	-- Its crop is already sown, and so far grown (%): sowing takes two hands some 7500 frames, and the
 	-- town ate all it had to start with by f=8883, before any wheat was cut (FLOZi's log, 1 Jan 2027)
 	field = { gate = { -440, 0 }, width = 320, depth = 240, grown = 20 },
-	-- how many of the cottages' other residents work where, in this order
-	-- (the first cottage's three go to the bakehouse, which stands beside it)
-	jobs = { { "bakehouse", 3 }, { "mill", 2 }, { "field", 2 }, { "yard", 2 } },
+	-- how many of the homes' other residents work where, in this order
+	-- (the first cottage's three go to the bakehouse, which stands beside it, and two from the farm to its field)
+	jobs = { { "bakehouse", 3 }, { "mill", 2 }, { "yard", 1 }, { "field", 2 }, { "yard", 1 } },
 }
 
 local BREAD_SHARE = 0.2 -- of what a cottage has room for, to start with
@@ -188,6 +189,23 @@ local function BuildingSpot(defName, x, z, facing, reserved, yardX, yardZ)
 	end
 end
 
+-- Level ground is made for it just where it is meant to be, if nothing is in the way and the hillside is not too steep for
+-- that (world_groundpads.lua). Returns where, on the build grid, or nil
+local MAX_LEVELLED = 40 -- elmos between the highest and lowest ground that will be made level
+local function MakeLevel(defName, x, z, facing, reserved)
+	local _
+	x, _, z = Spring.Pos2BuildPos(UnitDefNames[defName].id, x, 0, z, facing)
+	local footprint = Footprint(defName, x, z, facing)
+	if footprint[1] < 0 or footprint[3] < 0 or footprint[2] > Game.mapSizeX or footprint[4] > Game.mapSizeZ then return nil end
+	for _, other in ipairs(reserved) do
+		if Overlap(footprint, other, CLEARANCE) then return nil end
+	end
+	local range = HeightRange(footprint)
+	if range > MAX_LEVELLED or Spring.GetGroundHeight(x, z) < range then return nil end -- (or there might be water)
+	if range > MAX_HEIGHT_RANGE then GG.GroundPads.Make(x, z, (footprint[2] - footprint[1]) / 2, (footprint[4] - footprint[3]) / 2) end
+	return x, z
+end
+
 -- On the build grid, as if the player had placed it. CreateUnit does not see to that, and off
 -- the grid a building does not line up with the squares it blocks or with its ground plate.
 local function Spawn(defName, x, z, facing)
@@ -243,8 +261,8 @@ local function CheckStart(homes, yardX, yardZ)
 		local ok, err = pcall(function()
 			local spots = State.classes.home.MoveInSpots(home.defName, home.xyz[1], home.xyz[3], home.facing, home.residentCount)
 			local firstSpot, lastSpot = spots[1], spots[#spots]
-			Spring.Echo(string.format("[industry] start check: cottage at (%.0f, %.0f) facing %d: folk start at (%.0f, %.0f) to (%.0f, %.0f), %s; path to the yard: %s",
-				home.xyz[1], home.xyz[3], home.facing or 0, firstSpot[1], firstSpot[2], lastSpot[1], lastSpot[2], WalkNotes(spots), PathNote(firstSpot[1], firstSpot[2], yardX, yardZ)))
+			Spring.Echo(string.format("[industry] start check: %s at (%.0f, %.0f) facing %d: folk start at (%.0f, %.0f) to (%.0f, %.0f), %s; path to the yard: %s",
+				home.defName, home.xyz[1], home.xyz[3], home.facing or 0, firstSpot[1], firstSpot[2], lastSpot[1], lastSpot[2], WalkNotes(spots), PathNote(firstSpot[1], firstSpot[2], yardX, yardZ)))
 		end)
 		if not ok then Spring.Echo("[industry] start check: failed: " .. tostring(err)) end
 	end
@@ -289,18 +307,25 @@ local function LayOutTown(x0, z0)
 	local bakeX, bakeZ = Site("bakehouse", "bakehouse", TOWN.bakehouse)
 
 	local residents, homes = {}, {}
-	for _, offset in ipairs(TOWN.cottages) do
+	for _, offset in ipairs(TOWN.homes) do
+		local defName = offset[4]
+		local what = defName == "cottage" and "cottage" or "farm"
 		local wantX, wantZ = x0 + offset[1], z0 + offset[2]
-		local cx, cz, moved = BuildingSpot("cottage", wantX, wantZ, offset[3], reserved, x0, z0)
+		local cx, cz, moved
+		if offset.level then
+			cx, cz = MakeLevel(defName, wantX, wantZ, offset[3], reserved)
+			moved = 0
+		end
+		if not cx then cx, cz, moved = BuildingSpot(defName, wantX, wantZ, offset[3], reserved, x0, z0) end
 		if not cx then
 			cx, cz, moved = wantX, wantZ, 0
-			Spring.Echo(string.format("[industry] start: no level ground for the cottage meant for (%.0f, %.0f); it stays there", wantX, wantZ))
+			Spring.Echo(string.format("[industry] start: no level ground for the %s meant for (%.0f, %.0f); it stays there", what, wantX, wantZ))
 		elseif moved > 0 then
-			Spring.Echo(string.format("[industry] start: the cottage meant for (%.0f, %.0f) is on ground that is steep or not level; it goes to (%.0f, %.0f), %d elmos off", wantX, wantZ, cx, cz, moved))
+			Spring.Echo(string.format("[industry] start: the %s meant for (%.0f, %.0f) is on ground that is steep or not level; it goes to (%.0f, %.0f), %d elmos off", what, wantX, wantZ, cx, cz, moved))
 		end
-		local home = Spawn("cottage", cx, cz, offset[3])
+		local home = Spawn(defName, cx, cz, offset[3])
 		homes[#homes + 1] = home
-		reserved[#reserved + 1] = Footprint("cottage", home.xyz[1], home.xyz[3], offset[3])
+		reserved[#reserved + 1] = Footprint(defName, home.xyz[1], home.xyz[3], offset[3])
 		FillStores(home)
 		home:ReceiveResource("bread", math.floor(home:Capacity("bread") * BREAD_SHARE))
 		home:MoveIn() -- the first to arrive keeps house; the rest have no work yet

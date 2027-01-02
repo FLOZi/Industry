@@ -28,12 +28,18 @@ end
 local function ofType(State, t) return all(State, function(o) return o.type == t end) end
 local function named(State, defName) return all(State, function(o) return o.defName == defName end)[1] end
 
-test("the town: three cottages, a bakehouse, a mill, a field and the yard", function()
+test("the town: two cottages, a farm, a bakehouse, a mill, a field and the yard", function()
 	local w, State = town()
 	eq(#ofType(State, "home"), 3)
 	for _, home in ipairs(ofType(State, "home")) do
-		truthy(home.finished); eq(home.defName, "cottage"); eq(home.residentCount, 4)
+		truthy(home.finished); eq(home.residentCount, 4)
 	end
+	eq(#all(State, function(o) return o.defName == "cottage" end), 2)
+	local farm, field = named(State, "laithe_house"), ofType(State, "postfield")[1]
+	eq(field:Farm(), farm, "the field is the farm's")
+	local atHome = 0
+	for oid in pairs(field.workers) do if State.Get(oid).homeOid == farm.oid then atHome = atHome + 1 end end
+	eq(atHome, 2, "and its folk live there")
 	eq(#ofType(State, "yard"), 1); eq(#all(State, function(o) return o.defName == "mill" end), 1)
 	local bakehouse = named(State, "bakehouse")
 	truthy(bakehouse and bakehouse.finished and not bakehouse.yearBuilt, "a bakehouse, from before the game began")
@@ -106,9 +112,9 @@ test("laid out: the field to the west, the mill by it, the cottages around the y
 end)
 
 test("no building stands on another", function()
-	local w, State = town()
+	local w, State = town({ realMill = true })
 	-- half sizes in elmos of the real footprints, as they are turned (Units/)
-	local half = { cottage = { 48, 32 }, bakehouse = { 40, 24 }, mill = { 64, 72 }, log_buildersyard = { 56, 56 }, field_gate = { 24, 24 } }
+	local half = { cottage = { 48, 32 }, laithe_house = { 56, 32 }, bakehouse = { 40, 24 }, mill = { 64, 72 }, log_buildersyard = { 56, 56 }, field_gate = { 24, 24 } }
 	local list = all(State, function(o) return half[o.defName] and o.unitID end)
 	eq(#list, 7)
 	for i, a in ipairs(list) do
@@ -153,7 +159,7 @@ test("on level ground the cottages stand where the layout says", function()
 	local at = {}
 	for _, home in ipairs(ofType(State, "home")) do at[#at + 1] = home.xyz[1] .. "," .. home.xyz[3] end
 	table.sort(at)
-	eq(table.concat(at, " "), "1296,1024 880,864 944,1296", "(the yard is at 1000, 1000)")
+	eq(table.concat(at, " "), "1296,1024 600,880 880,864", "(the yard is at 1000, 1000)")
 	for _, line in ipairs(w.log) do truthy(not line:find("start: the cottage"), line) end
 end)
 
@@ -268,10 +274,38 @@ test("on the Moro River map the mill is off its hillside, on flat ground south o
 	-- the bakehouse and every cottage are on ground that is flat to within 6 elmos too (the cottages were not, by the old rule)
 	truthy(heightRange(height, footprintOf(w, named(State, "bakehouse"), { 40, 24 })) <= 6, "the bakehouse")
 	for _, home in ipairs(ofType(State, "home")) do
-		truthy(heightRange(height, footprintOf(w, home, { 48, 32 })) <= 6, "the cottage at " .. home.xyz[1] .. ", " .. home.xyz[3])
+		-- (the farm is on a hillside, on ground that is made level for it)
+		local now = function(x, z) return w.G.Spring.GetGroundHeight(x, z) end
+		if home.defName == "laithe_house" then
+			eq(home.xyz[1] .. "," .. home.xyz[3], "9016,1728", "between the field's gate and the bakehouse")
+			truthy(heightRange(height, footprintOf(w, home, { 56, 32 })) > 15, "a hillside")
+			truthy(heightRange(now, footprintOf(w, home, { 64, 40 })) < 0.01, "level")
+			-- it goes over into the hill with no step in front of it: folk can climb 17 degrees, and go round what is steeper
+			local function open(x, z)
+				local dx, dz = (now(x + 8, z) - now(x - 8, z)) / 16, (now(x, z + 8) - now(x, z - 8)) / 16
+				return math.sqrt(dx * dx + dz * dz) < math.tan(math.rad(17))
+			end
+			for _, to in ipairs({ { 9352, 1872 }, { 8928, 1824 } }) do -- the yard's side, and the field's gate
+				local seen, queue = { ["9016 1784"] = true }, { { 9016, 1784 } }
+				truthy(open(9016, 1784))
+				for _, p in ipairs(queue) do
+					for _, d in ipairs({ { 8, 0 }, { -8, 0 }, { 0, 8 }, { 0, -8 } }) do
+						local x, z = p[1] + d[1], p[2] + d[2]
+						if not seen[x .. " " .. z] and x > 8700 and x < 9500 and z > 1768 and z < 2200 and open(x, z) then
+							seen[x .. " " .. z] = true; queue[#queue + 1] = { x, z }
+						end
+					end
+				end
+				truthy(seen[to[1] .. " " .. to[2]], "there is a way to " .. to[1] .. ", " .. to[2])
+			end
+			-- as it is after a load in a new game, where the ground is the map's again
+			w.heights = {}; truthy(w.G.GG.SaveLoad.Restore(w.G.GG.SaveLoad.Capture()))
+			truthy(heightRange(now, footprintOf(w, home, { 64, 40 })) < 0.01, "level again")
+		end
+		truthy(heightRange(now, footprintOf(w, home, { 48, 32 })) <= 6, "the home at " .. home.xyz[1] .. ", " .. home.xyz[3])
 	end
 	-- none on another
-	local half = { cottage = { 48, 32 }, bakehouse = { 40, 24 }, mill = { 64, 72 }, log_buildersyard = { 56, 56 } }
+	local half = { cottage = { 48, 32 }, laithe_house = { 56, 32 }, bakehouse = { 40, 24 }, mill = { 64, 72 }, log_buildersyard = { 56, 56 } }
 	local list = all(State, function(o) return half[o.defName] and o.unitID end)
 	for i, a in ipairs(list) do
 		local fa = footprintOf(w, a, half[a.defName])
@@ -289,7 +323,7 @@ test("the infolog says, for each cottage, whether its folk can stand where they 
 	local w = town()
 	local checks = 0
 	for _, line in ipairs(w.log) do
-		if line:find("start check: cottage", 1, true) then
+		if line:find("start check: cottage", 1, true) or line:find("start check: laithe_house", 1, true) then
 			checks = checks + 1
 			truthy(line:find("walkable", 1, true) and not line:find("NOT walkable", 1, true), line)
 		end
@@ -298,7 +332,7 @@ test("the infolog says, for each cottage, whether its folk can stand where they 
 	eq(checks, 3)
 	local w2 = town(hill(1180)) -- (the hill is only steep, not unwalkable, to the stub: it still checks)
 	local told = 0
-	for _, line in ipairs(w2.log) do if line:find("start check: cottage", 1, true) then told = told + 1 end end
+	for _, line in ipairs(w2.log) do if line:find("start check: cottage", 1, true) or line:find("start check: laithe_house", 1, true) then told = told + 1 end end
 	eq(told, 3)
 end)
 
@@ -349,7 +383,7 @@ test("the town runs: nobody is reassigned, no errors, everyone gets somewhere", 
 end)
 
 test("the bread chain runs from the start: the bakehouse bakes, the cottages get bread, nobody goes hungry (stub engine: hypothesis for the real one)", function()
-	local w, State = town({ capacity = 2, bakehouseFirewood = 40 }) -- (the real one holds 20, a bundle for five batches)
+	local w, State = town({ capacity = 2, bakehouseFirewood = 40, realMill = true }) -- (the real one holds 20, a bundle for five batches)
 	local bakehouse = named(State, "bakehouse")
 	truthy(bakehouse.workerCount > 0, "workers in the bakehouse")
 	-- three meals (eatTicks 250 ticks of 10 frames)

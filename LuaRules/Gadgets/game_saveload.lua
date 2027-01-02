@@ -185,6 +185,8 @@ function SaveLoad.Restore(text)
 		end
 	end
 
+	if GG.GroundPads then GG.GroundPads.Apply() end -- (before the buildings are put on them)
+
 	local failed = {}
 	local objects = Objects()
 	for _, obj in ipairs(objects) do

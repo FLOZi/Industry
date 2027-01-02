@@ -22,6 +22,9 @@ local function started()
 	State.ForEach(function(o) if o.type == "yard" then yard = o end end)
 	-- order the yard to place something; returns the new object, or nil if it was refused
 	local function place(defName, x, z)
+		if defName == "field_gate" and not w.G.GG.Sites.AnchorFor(defName, x, z, 0) then -- a gate has to have a farm
+			State.classes.home:Begin("laithe_house", x - 300, 0, z - 200, 0, true)
+		end
 		local before = State.Town().nextOid
 		eq(w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def[defName].id, { x, 0, z, 0 }, {}), false, "the engine must not build it too:")
 		local new

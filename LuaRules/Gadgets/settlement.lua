@@ -20,6 +20,8 @@ if (gadgetHandler:IsSyncedCode()) then
 -- starting town and then by newcomers (settlement_arrivals.lua); building one brings nobody. One of
 -- them is its housekeeper (its one worker, who fetches the bread); the rest have no job until
 -- a building has a vacancy, when they are taken on automatically.
+-- A home can be the anchor of a site (customParams.site = what to call it: a farm, which is a laithe house and its fields:
+-- production_fields.lua). Nobody is taken on to work in the home itself: its housekeeper is none of the site's folk.
 -- Its customParams: residents = n, stores = { bread = capacity, firewood = capacity }, fires = n (below).
 --
 -- The housekeeper fetches bread for everyone, pulling it from the nearest building that offers it
@@ -87,6 +89,7 @@ Home.Begin = function(cls, defName, ...)
 	if obj then
 		obj.residentCount = tonumber(UnitDefNames[obj.defName].customParams.residents) or 2
 		obj.fires = tonumber(UnitDefNames[obj.defName].customParams.fires)
+		if UnitDefNames[obj.defName].customParams.site then GG.Sites.Found(obj) end
 	end
 	return obj
 end
@@ -275,6 +278,10 @@ Home.InfoLines = function(self)
 		string.format("~bar|%s. Fire|%.2f", (COLD_WORDS[self.cold]:gsub("^%l", string.upper)),
 			next(self.residents) and not self.fireOut and math.max(1 - self.fireClock / FireTicks(self), 0) or 0),
 		"residents " .. #oids .. "/" .. self.residentCount }
+	local site = UnitDefNames[self.defName].customParams.site
+	if site and self:RunsSite() then
+		table.insert(lines, 3, string.format("workers on the %s %d/%d", site, GG.Sites.WorksOf(self):Staff()))
+	end
 	for _, oid in ipairs(oids) do
 		local resident = State.Get(oid)
 		if resident then
@@ -489,8 +496,9 @@ end
 -- Moves the folk of a site to where they are of use
 local function Share(works)
 	local places = works:Workplaces()
-	if #places < 2 then
-		if places[1] and places[1].off then places[1].off = false end -- (there is no switch for the only one)
+	if #places == 0 then return end
+	if #places == 1 and places[1].oid == works.anchorOid then
+		places[1].off = false -- (there is no switch for a building by itself)
 		return
 	end
 	local frame = Spring.GetGameFrame()
@@ -626,6 +634,8 @@ local function FillNow(building)
 		Post(best, building, FILLED_STAY_FRAMES)
 		return true
 	end
+	local count, places = GG.Sites.WorksOf(building):Staff()
+	if count >= places then return false, "the whole site has all its workers" end -- (a farm: each of its fields has room for them all)
 	local free, errands = Jobless()
 	for _, w in ipairs(free) do
 		local d = Distance2(w.unitID, building.unitID)
@@ -657,9 +667,13 @@ function gadget:RecvLuaMsg(msg, playerID)
 	local _, _, spectator = Spring.GetPlayerInfo(playerID, false)
 	if spectator then return true end
 	local building = State.GetByUnit(tonumber(unitID))
-	if not (building and building.TakesWorkers and building:TakesWorkers()) then return true end
+	if not (building and building.TakesWorkers and (building:TakesWorkers() or building:RunsSite())) then return true end
 	local works = GG.Sites.WorksOf(building)
 	if not works then return true end
+	if not building:TakesWorkers() then -- (a farmhouse: no one works in it, but in one of its fields)
+		if action == "switch" then return true end
+		if action == "fill" then building = NextPlace(works) or works:Workplaces()[1] end
+	end
 	if action == "up" then
 		building:SetPriority(works.priority + 1)
 	elseif action == "down" then
@@ -668,7 +682,7 @@ function gadget:RecvLuaMsg(msg, playerID)
 			for _, place in ipairs(works:Workplaces()) do Release(place) end
 		end
 	elseif action == "switch" then
-		if #works:Workplaces() < 2 then return true end -- (one by itself has priority 0 for that)
+		if #works:Workplaces() < 2 and works.anchorOid == building.oid then return true end -- (one by itself has priority 0 for that)
 		building.off = not building.off
 		building:SendInfo()
 		Share(works)

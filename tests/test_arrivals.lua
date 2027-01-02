@@ -194,7 +194,7 @@ test("the UI is told: folk, beds, jobs filled and empty, and who works where", f
 	w.Step(60)
 	local text
 	for _, m in ipairs(w.unsynced) do if m[1] == "SetTownCensusEvent" then text = m[2] end end
-	eq(text, "folk=12;beds=0;filled=12;empty=10;jobless=0;homeless=0|cottage=3;field_gate=4;log_buildersyard=3;mill=2")
+	eq(text, "folk=12;beds=0;filled=12;empty=10;jobless=0;homeless=0|cottage=2;field_gate=4;laithe_house=1;log_buildersyard=3;mill=2")
 	placeBuilding(w, "cottage", 1800, 1800)
 	w.Step(60)
 	for _, m in ipairs(w.unsynced) do if m[1] == "SetTownCensusEvent" then text = m[2] end end

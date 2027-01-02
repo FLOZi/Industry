@@ -17,6 +17,11 @@ if (gadgetHandler:IsSyncedCode()) then
 -- NOTE: this file is named to load AFTER manager_workers.lua, whose classes it extends
 -- (gadgets load in file name order).
 --
+-- A field is a part of a farm: its gate is chosen from the menu of a laithe house (customParams.partof, within and max, as the
+-- parts of any site: production_sites.lua). The farm takes on the folk, and has them in the fields where there is something to do:
+-- PostField.Use, and Share in settlement.lua. All of them can be in one field. A gate that the dev commands or a test make where there is no farm is a place of work
+-- by itself; the yard is not to build one.
+--
 -- Place a gate, then posts. The gate is the field's object and its first corner; each
 -- post is another corner. Once everything placed is built, and there are at least three
 -- corners, the field forms: it gets an outline and furrows (LuaRules/Includes/fieldshape.lua).
@@ -82,6 +87,7 @@ local CMD_WORK = GG.CustomCommands.GetCmdID("CMD_WORK")
 
 local GRID = 16 -- elmos: a 1x1 footprint
 local FALLOW, SOWING, GROWING, HARVESTING = 0, 1, 2, 3 -- Field.state
+local FARM_HANDS = 8 -- how many can work in a field that belongs to a farm
 local FALLOW_TICKS = 180 -- a minute, at a tick every 10 frames. TODO: seasons should decide this
 local PLACING_GRACE = 30 -- ticks left at least, once the player has put the post tool away
 local ELMOS_PER_WHEAT = 16 -- of furrow, so a 16x16 elmo square gives one, as in the square fields
@@ -145,6 +151,7 @@ end
 -- A field with corners. The object is the gate.
 local PostField = State.NewClass("postfield", Field)
 PostField.luaPlaced = true
+PostField.hasWorks = false -- it joins its farm's: see Begin
 PostField.formed = false
 PostField.fallowTicks = 0 -- how long it has been fallow
 PostField.unreachable = 0 -- how many furrows were left out as there is no way to them
@@ -159,11 +166,50 @@ end
 
 PostField.Begin = function(cls, defName, x, y, z, facing, noBuild)
 	if x then x, z = Snap(x), Snap(z) end
+	local farm, why = nil, nil
+	if x then
+		if type(defName) ~= "string" then defName = UnitDefs[defName].name end
+		farm, why = GG.Sites.AnchorFor(defName, x, z, facing)
+		if not farm and not noBuild then
+			Spring.Echo("[fields] can't place that gate: " .. why)
+			return nil
+		end
+	end
 	local field = Field.Begin(cls, defName, x, y, z, facing, noBuild)
 	if field then
 		field.posts[1] = field.oid
+		if farm then
+			GG.Sites.WorksOf(farm):Add(field)
+			field.maxWorkers = FARM_HANDS
+		else
+			GG.Sites.Found(field)
+		end
+		field:SendInfo() -- (now that it has one)
 	end
 	return field
+end
+
+-- The farm that it is a field of, or nil
+PostField.Farm = function(self)
+	local works = GG.Sites.WorksOf(self)
+	local anchor = works and works:Anchor()
+	return anchor ~= self and anchor or nil
+end
+
+PostField.SendInfo = function(self)
+	Field.SendInfo(self)
+	local farm = self:Farm()
+	if self.unitID and farm then Spring.SetUnitRulesParam(self.unitID, "anchorUnit", farm.unitID, { public = true }) end
+end
+
+PostField.TakesWorkers = function(self)
+	return GG.Sites.WorksOf(self) ~= nil and Field.TakesWorkers(self)
+end
+
+-- Is there anyone to work it? Wherever on the farm they are now: they come when there is something to do
+PostField.HasHands = function(self)
+	local works = GG.Sites.WorksOf(self)
+	return works ~= nil and not self.off and (works:Staff()) > 0
 end
 
 -- The corners placed so far (built or not), in order
@@ -686,6 +732,17 @@ PostField.AllDone = function(self)
 	return true
 end
 
+-- How many could be given something to do: a furrow each, and wheat to take to a store
+PostField.Use = function(self)
+	local n = self.formed and GG.CanHaul(self, self:Crop().resource) and 1 or 0
+	if not self:CanWork() then return n end
+	for i, furrow in ipairs(self.furrows) do
+		if n >= self.maxWorkers then break end
+		if not IsDone(furrow) and not self:ClaimedBy(i) then n = n + 1 end
+	end
+	return math.min(n, self.maxWorkers)
+end
+
 -- Sends every idle worker there is a furrow for out to work, lowest oid first
 PostField.SendWorkers = function(self)
 	local idle = {}
@@ -727,6 +784,7 @@ end
 
 PostField.InfoLines = function(self)
 	local lines = Building.InfoLines(self)
+	if self.finished and not GG.Sites.WorksOf(self) then lines[#lines + 1] = "nobody works it: its farm is gone" end
 	if self.formed then
 		table.insert(lines, 1, string.format("~bar|%s|%.2f", STAGE_LABEL[self.state] or "?", self:Progress()))
 	end
@@ -749,7 +807,7 @@ PostField.Tick = function(self)
 		self.fallowTicks = self.fallowTicks + 1
 		if placing and (Chosen() or self) == self then self.fallowTicks = math.min(self.fallowTicks, FALLOW_TICKS - PLACING_GRACE) end
 		-- (with nobody to sow it, it stays fallow, and so can still be reshaped)
-		if self.fallowTicks >= FALLOW_TICKS and self:AllBuilt() and self.workerCount > 0 then
+		if self.fallowTicks >= FALLOW_TICKS and self:AllBuilt() and self:HasHands() then
 			self:LayFurrows()
 			self.yield = 0
 			self.state = SOWING
@@ -758,7 +816,7 @@ PostField.Tick = function(self)
 		if self:AllDone() then
 			self.growth = 0
 			self.state = GROWING
-		elseif self.workerCount == 0 and FurrowsDone(self) == 0 then
+		elseif not self:HasHands() and FurrowsDone(self) == 0 then
 			self.state = FALLOW -- they left before they had sown any
 		end
 	elseif self.state == GROWING then

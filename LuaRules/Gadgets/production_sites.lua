@@ -53,7 +53,9 @@ if (gadgetHandler:IsSyncedCode()) then
 --                       moreReach   squares further off that all its parts may be
 --                       maxOf       [defName] = the most of that part, where it is not what the unitdef says
 --     :Workplaces()   those of its buildings where folk can work now, the anchor first
---     :Staff()        how many work there in all, and how many places there are (not those of parts that are switched off)
+--     :Staff()        how many work there in all, and how many places there are (not those of parts that are switched off).
+--                     If the anchor has customParams.hands, no more places than that for the first of them, and
+--                     customParams.morehands for each of the rest: a farm, all of whose folk can be in one field
 --     :Anchor()  :Add(part)  :Count(defName)  :Rules(defName)  :Allow(reach, defName, max)
 --   GG.Sites.WorksOf(building), GG.Sites.SameWorks(a, b)
 --
@@ -105,10 +107,16 @@ Works.Workplaces = function(self)
 end
 
 Works.Staff = function(self)
-	local count, places = 0, 0
+	local count, places, open = 0, 0, 0
 	for _, building in ipairs(self:Workplaces()) do
 		count = count + building.workerCount
 		places = places + math.max(building.off and 0 or building.maxWorkers, building.workerCount)
+		if not building.off then open = open + 1 end
+	end
+	local anchor = self:Anchor()
+	local cp = anchor and UnitDefNames[anchor.defName].customParams
+	if cp and cp.hands then
+		places = math.max(math.min(places, open > 0 and cp.hands + (open - 1) * (cp.morehands or 0) or 0), count)
 	end
 	return count, places
 end
@@ -209,7 +217,7 @@ local function ContextOf(anchor, defName, facing, x, z)
 		partHalf = SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, facing),
 		depths = SiteRules.Depths(Spring.GetGroundHeight, x, z, SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, facing)),
 		-- (a part can go on ground that is barred to others, as its own site has kept some for it: but not on a road)
-		onRoad = SiteRules.AnySquare(x, z, SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, facing), SQUARE, function(sx, sz)
+		onRoad = not partDef.customParams.corner and SiteRules.AnySquare(x, z, SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, facing), SQUARE, function(sx, sz)
 			return GG.BuildingMask.BarredBy(sx, sz, "road ")
 		end),
 	}
@@ -284,21 +292,28 @@ function gadget:RecvLuaMsg(msg, playerID)
 	return true
 end
 
--- Places a part. `anchorOid` is the building it was chosen from; without one it goes to the
--- nearest anchor of the right kind. Returns nil (and says why) if it may not go there.
-SitePart.Begin = function(cls, defName, x, y, z, facing, noBuild, anchorOid)
-	if not x then return nil end
-	defName = UnitDefs[defName] and UnitDefs[defName].name or defName -- (a unitdef ID, from the build order)
+-- The anchor that a part placed here would belong to, or nil and why it may not go here. `anchorOid` is the building it was chosen from; without one it goes to the
+-- nearest anchor of the right kind.
+local function AnchorFor(defName, x, z, facing, anchorOid)
 	local rules = RulesOf(defName)
 	local chosen = Chosen(rules.partof)
 	if chosen and not chosen.finished then chosen = nil end -- a part needs a finished anchor
 	local anchor = anchorOid and State.Get(anchorOid) or chosen or NearestAnchor(rules.partof, x, z)
 	if not anchor or anchor.defName ~= rules.partof or not anchor.unitID then
-		return Refuse("there is no " .. tostring(rules.anchorName) .. " for it to belong to")
+		return nil, "there is no " .. tostring(rules.anchorName) .. " for it to belong to"
 	end
 	rules = WorksOf(anchor):Rules(defName)
 	local result = SiteRules.Try(rules, { anchor.xyz[1], anchor.xyz[3] }, x, z, SQUARE, ContextOf(anchor, defName, facing, x, z))
-	if not result.ok then return Refuse(result.reason) end
+	if not result.ok then return nil, result.reason end
+	return anchor
+end
+
+-- Places a part. Returns nil (and says why) if it may not go there
+SitePart.Begin = function(cls, defName, x, y, z, facing, noBuild, anchorOid)
+	if not x then return nil end
+	defName = UnitDefs[defName] and UnitDefs[defName].name or defName -- (a unitdef ID, from the build order)
+	local anchor, why = AnchorFor(defName, x, z, facing, anchorOid)
+	if not anchor then return Refuse(why) end
 	-- (its buildingMask is 0 so that it can go on the ground its anchor reserves: which lets it on
 	-- a field too, and the field is the field's)
 	local ud = UnitDefNames[defName]
@@ -475,7 +490,7 @@ end
 
 GG.SiteRules = SiteRules
 GG.Sites = {
-	Sweep = SweepReserved, Chosen = Chosen, ChosenArea = ChosenArea, WhyBlocked = WhyBlocked,
+	Sweep = SweepReserved, Chosen = Chosen, ChosenArea = ChosenArea, WhyBlocked = WhyBlocked, AnchorFor = AnchorFor,
 	Found = Found, Left = Left, WorksOf = WorksOf, SameWorks = SameWorks,
 	Afresh = function() -- after a load: the units are new, and know nothing (game_saveload.lua)
 		State.ForEach(function(o) if o.type == "works" then o:Tell() end end)

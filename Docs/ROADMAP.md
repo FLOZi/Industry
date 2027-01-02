@@ -215,6 +215,13 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
+- [ ] The starting town has a laithe house (the weavers' cottages' model for now) between the field's gate and the bakehouse, with four of the 12 folk; the hillside
+      there is made level for it: it looks natural enough, folk come and go by the front, and after a load in a new session it is the same
+- [ ] A gate is not in the yard's menu but in the laithe house's: four fields at most, within 40 squares. The gate's menu has the posts, as before
+- [ ] The farm's panel has its residents, "workers on the farm n/m", the priority, and Fill now, which finds someone for its fields. Places: 5, and 2 more
+      for each further field. A field has on/off and Fill now
+- [ ] With two fields, everyone goes to the one that is ripe (8 at most in one), and then to the next; one person can keep two going
+- [ ] A new laithe house can be built by the yard, and gets its people like any home
 - [ ] Several areas: with a coppice marked out, a marker chosen from the shelter begins another (up to 3; a brick press and a quarry 2 each);
       with shift held, all those placed go to the same one
 - [ ] A marker has a menu of its own, with a marker in it: that adds a corner to its own area, and the preview shows that outline

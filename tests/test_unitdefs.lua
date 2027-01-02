@@ -201,6 +201,14 @@ for name, size in pairs({ cottage = { 6, 4 }, terrace = { 4, 6 } }) do
 		end
 	end
 end
+-- the farm: a laithe house, the anchor of its fields
+do
+	local farm, cp = defs.laithe_house, gate.customparams
+	check(farm.customparams.object == "home" and farm.customparams.site == "farm", "a home, and the anchor of a site")
+	check(farm.customparams.hands >= 1 and farm.customparams.morehands >= 1, "it has places for its folk")
+	check(cp.partof == "laithe_house" and cp.max == 4 and cp.within == 40 and cp.corner, "gates are chosen from its menu, four at most")
+	check(io.open("UnitPics/" .. farm.buildpic, "rb"), "it has a picture")
+end
 -- the weavers' cottages
 do
 	local def = defs.weavers_cottages

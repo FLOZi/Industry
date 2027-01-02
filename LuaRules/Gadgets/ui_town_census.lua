@@ -43,8 +43,11 @@ local function Report()
 				filled = filled + 1
 				byBuilding[building.defName] = (byBuilding[building.defName] or 0) + 1
 			end
-		elseif o.TakesWorkers and (o:TakesWorkers() or o.type == "home" and o.finished and o.unitID) then
-			empty = empty + o:Vacancies()
+		elseif o.type == "works" then
+			local count, places = o:Staff()
+			empty = empty + places - count
+		elseif o.type == "home" and o.finished and o.unitID then
+			empty = empty + o:Vacancies() -- (its housekeeper)
 		end
 	end)
 	-- jobless as Fill now counts them (homed, no workplace, no errand), not the pull's raw count

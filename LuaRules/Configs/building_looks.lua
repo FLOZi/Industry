@@ -30,6 +30,8 @@ Looks.weavers_cottages = { -- (as seen from the front)
 	{ "bench", { "no", 65 }, { "yes", 35 } },
 }
 
+Looks.laithe_house = Looks.weavers_cottages -- (it has their model, until it has its own)
+
 local function Pick(slot)
 	local total = 0
 	for i = 2, #slot do total = total + slot[i][2] end

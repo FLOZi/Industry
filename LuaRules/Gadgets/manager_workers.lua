@@ -751,6 +751,12 @@ Building.TakesWorkers = function(self)
 	return self.finished and self.unitID and self.maxWorkers > 0 and self.type ~= "home" and true or false
 end
 
+-- Is it the anchor of a site that has places to work, though there may be none in the building itself (a farmhouse)?
+Building.RunsSite = function(self)
+	local works = GG.Sites.WorksOf(self)
+	return works and works.anchorOid == self.oid and #works:Workplaces() > 0 or false
+end
+
 -- Who the labour pool fills first (settlement.lua): 0 to MAX_PRIORITY, and 0 is no workers. It is that of the whole site
 Building.Priority = function(self)
 	local works = GG.Sites.WorksOf(self)
@@ -780,12 +786,12 @@ end
 local baseSendInfo = Object.SendInfo
 Building.SendInfo = function(self)
 	baseSendInfo(self)
-	if self.unitID and self:TakesWorkers() then
+	if self.unitID and (self:TakesWorkers() or self:RunsSite()) then
 		local works = GG.Sites.WorksOf(self)
 		if works then
 			local isAnchor = works.anchorOid == self.oid
 			if isAnchor then Spring.SetUnitRulesParam(self.unitID, "priority", works.priority, { public = true }) end
-			local switch = (isAnchor and #works:Workplaces() < 2) and -1 or self.off and 0 or 1
+			local switch = isAnchor and (#works:Workplaces() < 2 or not self:TakesWorkers()) and -1 or self.off and 0 or 1
 			Spring.SetUnitRulesParam(self.unitID, "switch", switch, { public = true })
 		end
 	end
