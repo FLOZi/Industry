@@ -43,7 +43,7 @@ Jams ("got nowhere") and slow deliveries, 31 Dec (read from three infologs; none
       A building the player places on a slope is not covered: it is flattened too (same hypothesis), with banks round it.
 - [x] (2 Jan: 71495 frames of a new town, and no `got nowhere`) Never explained, and not seen since the cottage was moved: folk by the first cottage (9195-9215, 1696-1724). Their
       `[industry]   stuck:` lines (ground, features, buildings, move data, path) say what is there; `start check:` lines say whether each cottage's folk can walk to the yard.
-- [ ] A long, narrow building (the woodmans shelter, 128 x 64, f=21875) was gone to at a square ring of its longer side: the goal (8732, 2356) was 44 off its
+- [x] (2 Jan) A long, narrow building (the woodmans shelter, 128 x 64, f=21875) was gone to at a square ring of its longer side: the goal (8732, 2356) was 44 off its
       short side, and the unit that stood on it (5 off) was 20.2 from the square arrival test (limit 20), so it "got nowhere". HYPOTHESIS from the code and log numbers:
       `cmd_deliver.lua` now rings the real rectangle (12 off) and counts standing on the edge goal as arrived. Look for no `got nowhere` at a building's edge, and a `stuck:` goal ~12 off.
 - "slow delivery" counted as slow any trip over 2400 frames; the starving walk at 0.7 (12.6 of 18 elmos a second), so long hauls qualified. It now only reports folk who were not walking.
@@ -401,9 +401,9 @@ and paste the chat/infolog lines back:
 - Lua error in FLOZi's old save, 1 Jan (`production_stations.lua:144`, UnitAttach given nil), when the press went to work again: hypothesis, a building in a save keeps the number of pieces its model had, and
       the press has one more since, so `presser`, the last, was missing. The gadget now puts up with that; a game saved with the older code will not
 - [x] (2 Jan: no home short while there was bread to be had) Homes think of each other (DECIDED by FLOZi, 1 Jan): a housekeeper whose home has a loaf each for the next meal leaves the bread while any other home has not (`Home.LeavesIt`; firewood too)
-- [ ] One worker alone at a clamp or kiln lights it. They stopped fetching firewood at the first bundle, and a clamp takes 6 (found and fixed in the stub).
+- [x] (2 Jan) One worker alone at a clamp or kiln lights it. They stopped fetching firewood at the first bundle, and a clamp takes 6 (found and fixed in the stub).
       It was NOT what stopped FLOZi's brickworks; see the next
-- [ ] A building whose store has no room for the next batch says so: "no room for more bricks till some are taken". FLOZi's stopped brickworks (save of
+- [x] (2 Jan) A building whose store has no room for the next batch says so: "no room for more bricks till some are taken". FLOZi's stopped brickworks (save of
       1 Jan 2027, frame 945181): the clamp had its fuel and both workers, but 30 of 36 bricks, and a firing makes 18. Nobody took them: the yard keeps 100
       (`keeps`) and had 110, with no sites. So the drying yard and the press filled up behind it. Not the reload. DECIDED by FLOZi, 1 Jan: a surplus goes to a
       warehouse, when there is one again (not yet; till then the player can build another yard, which keeps 100 more)

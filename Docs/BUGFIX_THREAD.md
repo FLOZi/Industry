@@ -61,8 +61,8 @@ by the engine) goes back to the map's defaults while the Lua tables still say it
 
 ## Task 2: things built but not yet seen in the engine
 
-**Done (2 Jan 2027)**, but for what needs more of a town than the start: a clamp with one worker lights, "no room for more bricks till some are taken",
-nobody `got nowhere` at the edge of a woodman's shelter, temporary porters, and a jobless resident who fetches the bread. They are in the roadmap.
+**Done (2 Jan 2027)**, but for two that are hard to bring about, and are left to be seen in play: temporary porters, and a jobless resident who fetches the bread.
+They are in the roadmap.
 
 Each comes from "To confirm in the engine". Give FLOZi the check, wait for a log.
 
