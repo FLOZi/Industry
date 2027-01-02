@@ -99,6 +99,8 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
 - The ground plate's middle is the middle of the footprint too, and has the track of the tail.
 - The sails turn while it is grinding: `production.lua` calls `SetWorking(true or false)` in the
   script of any producer that has one.
+- Its colours are FLOZi's choice (2 January 2027): tarred boards, roof too, white sails, and red tile on the roundhouse, so that it stands out from the town's
+  stone and goes with the tower mills to come. `Tools/art/windmill/colours.py` paints them, and does not need the Rhino file.
 - The lattice is a flat panel whose holes are where the second texture's alpha is below half. The
   holes are not quite 0 there, so that the panel does not vanish in the distance. A panel to be
   seen from both sides needs both modelled.

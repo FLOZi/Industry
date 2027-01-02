@@ -113,6 +113,4 @@ a_=put_(b'post_mill.png\0'); c_=put_(b'post_mill2.png\0'); b[:52]=struct.pack('<
 print({k:len(v[1])//3 for k,v in gs.items()},sum(len(v[1])//3 for v in gs.values()),'tris',sum(len(v[0]) for v in gs.values()),'verts',len(b),'hub',ho)
 
 # ---- normals and roughness
-import material
-M={'wall':(0,0,1024,96,1.6,232,0,'soft'),'cone':(0,104,1024,144,1.2,222,0,'soft'),'sideL':(0,256,300,250,1.1,190,0),'sideR':(308,256,300,250,1.1,190,0),'front':(616,256,200,250,1.1,190,0),'back':(824,256,196,376,1.1,190,0),'sail':(0,514,464,124,.5,228,0),'roofA':(472,514,344,84,1.3,165,60,'sheet'),'roofB':(472,606,344,86,1.3,165,60,'sheet'),'head':(0,646,220,112,1.1,190,0),'board':(228,646,236,112,1.1,190,0),'timber':(0,766,560,150,.8,228,0),'dark':(824,640,100,60,.4,225,0)}
-material.make('post_mill',list(M.values()))
+import colours; colours.run(ART_TEX)          # tar and limewash, in place of the red iron and bare wood above; and the normal map
