@@ -145,6 +145,9 @@ function widget:Update()
 					anchorID = pending.anchorID,
 					rules = SiteRules.FromParams(cp, anchorDef and DisplayName(anchorDef), DisplayName(ud), ud),
 				}
+				-- a site can have more than the unitdefs say: its anchor tells (production_sites.lua)
+				placing.rules.within = Spring.GetUnitRulesParam(placing.anchorID, "siteWithin" .. placing.defID) or placing.rules.within
+				placing.rules.max = Spring.GetUnitRulesParam(placing.anchorID, "siteMax" .. placing.defID) or placing.rules.max
 				pending = nil
 				return
 			end

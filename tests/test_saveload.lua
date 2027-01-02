@@ -59,8 +59,8 @@ test("a saved game comes back: same objects, every one with a unit of its own ag
 	eq(liveUnits(w), units, "no stray units from the game that was replaced")
 	for _, oid in ipairs(oids) do
 		local o = State.Get(oid)
-		if o.type == "arrivals" then -- the town's arrivals: not a unit
-			truthy(o, "the arrivals come back")
+		if o and (o.type == "arrivals" or o.type == "works") then -- the town's arrivals, and what a place of work is of: not units
+			truthy(not o.unitID)
 		else
 			truthy(o and o.unitID and State.GetByUnit(o.unitID) == o, "object " .. oid .. " has its unit")
 			eq(w.units[o.unitID].def.name, o.defName)

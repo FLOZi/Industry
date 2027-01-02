@@ -126,6 +126,7 @@ end
 -- it can be placed before the building is built.
 local Marker = State.NewClass("areamarker", Building)
 Marker.maxWorkers = 0
+Marker.hasWorks = false -- (a corner of an area, and the area is the building's)
 Marker.luaPlaced = true
 
 local function Refuse(reason)
@@ -142,7 +143,8 @@ Marker.Begin = function(cls, defName, x, y, z, facing)
 	local result = FieldPlan.Try(GG.FieldPlans(), x, z, false, chosen and chosen.oid, cls.kind)
 	if not result.ok then return Refuse(result.reason) end
 	local area = State.Get(result.plan.oid)
-	local rules = SiteRules.FromParams(cp, cls.anchorName, "marker")
+	local rules = GG.Sites.WorksOf(area):Rules(defName)
+	rules.anchorName = cls.anchorName
 	result = SiteRules.Try(rules, { area.xyz[1], area.xyz[3] }, x, z, GRID)
 	if not result.ok then return Refuse(result.reason) end
 	local marker = Building.Begin(cls, defName, x, y, z, 0, true) -- finished: there is nothing to build

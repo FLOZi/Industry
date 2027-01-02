@@ -40,6 +40,23 @@ if (gadgetHandler:IsSyncedCode()) then
 --   * An anchor can reserve ground round it (customParams.reserve, in squares) for its parts:
 --     see RESERVED GROUND below.
 --
+-- THE SITE ITSELF is an object of its own, of class `works` (in the code a "site" is a building that is going up, so it has
+-- another name there). Every place of work has one: it is made with the anchor and goes with it, and a building with no
+-- parts is a works of one. It knows its parts, and it is asked how far off they may be and how many of each there
+-- can be. The unitdefs say what those are to begin with (customParams within and max), and a works can have more.
+--
+--   building.worksOid   the works that a building is of, anchor or part. Once the anchor is gone it finds nothing
+--   works               anchorOid
+--                       parts       oids, in the order they were placed, planned ones too
+--                       level       1 to begin with
+--                       moreReach   squares further off that all its parts may be
+--                       maxOf       [defName] = the most of that part, where it is not what the unitdef says
+--     :Anchor()  :Add(part)  :Count(defName)  :Rules(defName)  :Allow(reach, defName, max)
+--   GG.Sites.WorksOf(building), GG.Sites.SameWorks(a, b)
+--
+-- To the UI: the rules params siteWithin<unitdef ID> and siteMax<unitdef ID> of the anchor, for parts whose rules are
+-- not their unitdef's (gui_site_parts.lua).
+--
 -- Parts that are placed any other way (the dev spawn commands, a test) belong to the nearest
 -- anchor of the right kind, if there is one in range; with none they are refused.
 --------------------------------------------------------------------------------
@@ -49,8 +66,57 @@ local Building = State.classes.building
 local SiteRules = VFS.Include("LuaRules/Includes/siterules.lua", nil, VFS.ZIP)
 local SQUARE = 16
 
+-- WORKS
+local Works = State.NewClass("works")
+Works.level = 1
+Works.moreReach = 0
+Works.Init = function(self)
+	self.parts = {}
+	self.maxOf = {}
+end
+
+local function WorksOf(building)
+	return building and building.worksOid and State.Get(building.worksOid) or nil
+end
+
+-- (also true of two parts whose anchor is gone: they were of the same one)
+local function SameWorks(a, b)
+	return a.worksOid ~= nil and a.worksOid == b.worksOid
+end
+
+Works.Anchor = function(self)
+	local anchor = State.Get(self.anchorOid)
+	return anchor and anchor.unitID and anchor or nil
+end
+
+Works.Add = function(self, part)
+	part.worksOid = self.oid
+	self.parts[#self.parts + 1] = part.oid
+end
+
+-- Made with a building, unless it is a part, or nobody's place of work (Building.hasWorks): manager_workers.lua
+local function Found(building)
+	local works = State.Create(Works)
+	works.anchorOid = building.oid
+	building.worksOid = works.oid
+end
+
+-- A building is gone: manager_workers.lua
+local function Left(building)
+	local works = WorksOf(building)
+	if not works then return end
+	if works.anchorOid == building.oid then
+		State.Remove(works.oid)
+		return
+	end
+	for i = #works.parts, 1, -1 do
+		if works.parts[i] == building.oid then table.remove(works.parts, i) end
+	end
+end
+
 local SitePart = State.NewClass("sitepart", Building)
 SitePart.maxWorkers = 0
+SitePart.hasWorks = false -- it joins its anchor's
 SitePart.luaPlaced = true -- solid: the engine's builder must not build it as well
 
 local lastRefusal
@@ -71,16 +137,50 @@ local function RulesOf(defName)
 	return SiteRules.FromParams(ud.customParams, anchorDef and DisplayName(anchorDef), DisplayName(ud), ud)
 end
 
+-- How many of a part there are, planned ones too
+Works.Count = function(self, defName)
+	local count = 0
+	for _, oid in ipairs(self.parts) do
+		local part = State.Get(oid)
+		if part and part.defName == defName then count = count + 1 end
+	end
+	return count
+end
+
+-- The rules for a part here
+Works.Rules = function(self, defName)
+	local rules = RulesOf(defName)
+	if rules.within then rules.within = rules.within + self.moreReach end
+	rules.max = self.maxOf[defName] or rules.max
+	return rules
+end
+
+-- What the UI has to know of them
+Works.Tell = function(self)
+	local anchor = self:Anchor()
+	if not anchor or (self.moreReach == 0 and not next(self.maxOf)) then return end -- (as the unitdefs say)
+	for id, ud in pairs(UnitDefs) do
+		if ud.customParams and ud.customParams.partof == anchor.defName then
+			local rules = self:Rules(ud.name)
+			if rules.within then Spring.SetUnitRulesParam(anchor.unitID, "siteWithin" .. id, rules.within, { public = true }) end
+			if rules.max then Spring.SetUnitRulesParam(anchor.unitID, "siteMax" .. id, rules.max, { public = true }) end
+		end
+	end
+end
+
+-- Lets it have parts `reach` squares further off than the unitdefs say, and, if defName is given, up to `max` of that part
+Works.Allow = function(self, reach, defName, max)
+	self.moreReach = reach or self.moreReach
+	if defName then self.maxOf[defName] = max end
+	self:Tell()
+end
+
 -- What SiteRules needs to know of this anchor and part besides where: how many of the part it
 -- has (planned ones too) and how big each is
 local function ContextOf(anchor, defName, facing, x, z)
-	local count = 0
-	State.ForEach(function(o)
-		if o.anchorOid == anchor.oid and o.defName == defName then count = count + 1 end
-	end)
 	local anchorDef, partDef = UnitDefNames[anchor.defName], UnitDefNames[defName]
 	return {
-		count = count,
+		count = WorksOf(anchor):Count(defName),
 		anchorHalf = SiteRules.Half(anchorDef.xsize * 4, anchorDef.zsize * 4, anchor.facing), -- xsize is in 8-elmo squares
 		partHalf = SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, facing),
 		depths = SiteRules.Depths(Spring.GetGroundHeight, x, z, SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, facing)),
@@ -152,6 +252,7 @@ SitePart.Begin = function(cls, defName, x, y, z, facing, noBuild, anchorOid)
 	if not anchor or anchor.defName ~= rules.partof or not anchor.unitID then
 		return Refuse("there is no " .. tostring(rules.anchorName) .. " for it to belong to")
 	end
+	rules = WorksOf(anchor):Rules(defName)
 	local result = SiteRules.Try(rules, { anchor.xyz[1], anchor.xyz[3] }, x, z, SQUARE, ContextOf(anchor, defName, facing, x, z))
 	if not result.ok then return Refuse(result.reason) end
 	-- (its buildingMask is 0 so that it can go on the ground its anchor reserves: which lets it on
@@ -165,14 +266,14 @@ SitePart.Begin = function(cls, defName, x, y, z, facing, noBuild, anchorOid)
 	end
 	if GG.ClayPits and GG.ClayPits.InWay(x, z, half) then return Refuse("they dig for clay there") end
 	local part = Building.Begin(cls, defName, x, y, z, facing, noBuild)
-	if part then part.anchorOid = anchor.oid end
+	if part then WorksOf(anchor):Add(part) end
 	return part
 end
 
 -- The building this is a part of, while there is one
 SitePart.Anchor = function(self)
-	local anchor = self.anchorOid and State.Get(self.anchorOid)
-	return anchor and anchor.unitID and anchor or nil
+	local works = WorksOf(self)
+	return works and works:Anchor()
 end
 
 -- The widget counts a part's anchor's parts to show the same refusals as we give
@@ -202,6 +303,7 @@ end
 -- production.lua for its customParams), as well as a part.
 local Producer = State.classes.producer
 local WorkPart = State.NewClass("workpart", Producer)
+WorkPart.hasWorks = false
 WorkPart.Anchor = SitePart.Anchor
 WorkPart.Working = SitePart.Working
 
@@ -227,8 +329,8 @@ end
 
 -- What another site's anchor makes, or has in its stores, is for its own parts
 WorkPart.CanFetchFrom = function(self, source, goods)
-	if source.TakesFrom then return source.anchorOid == self.anchorOid end
-	return source.defName ~= UnitDefNames[self.defName].customParams.partof or source.oid == self.anchorOid
+	if source.TakesFrom then return SameWorks(source, self) end
+	return source.defName ~= UnitDefNames[self.defName].customParams.partof or SameWorks(source, self)
 end
 
 WorkPart.TakesWorkers = function(self)
@@ -257,8 +359,7 @@ end
 
 -- Will it take goods from this building? Only from its own site, while there is one
 StorePart.TakesFrom = function(self, building)
-	local anchor = self:Anchor()
-	return anchor ~= nil and (building == anchor or building.anchorOid == anchor.oid)
+	return self:Anchor() ~= nil and SameWorks(building, self)
 end
 
 StorePart.InfoLines = function(self)
@@ -331,7 +432,13 @@ function gadget:GameFrame(frame)
 end
 
 GG.SiteRules = SiteRules
-GG.Sites = { Sweep = SweepReserved, Chosen = Chosen, WhyBlocked = WhyBlocked }
+GG.Sites = {
+	Sweep = SweepReserved, Chosen = Chosen, WhyBlocked = WhyBlocked,
+	Found = Found, Left = Left, WorksOf = WorksOf, SameWorks = SameWorks,
+	Afresh = function() -- after a load: the units are new, and know nothing (game_saveload.lua)
+		State.ForEach(function(o) if o.type == "works" then o:Tell() end end)
+	end,
+}
 
 else
 -- UNSYNCED

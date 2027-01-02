@@ -242,7 +242,7 @@ test("logs go to the coppice's own saw pit, and the porter fetches the timber", 
 	local w, State, yard = started()
 	local s = shelter(w)
 	local pit = State.classes.workpart:Begin("saw_pit", 1900, 0, 1230, 0, true)
-	truthy(pit); eq(pit.anchorOid, s.oid); eq(pit.recipe.output, "timber")
+	truthy(pit); eq(pit:Anchor().oid, s.oid); eq(pit.recipe.output, "timber")
 	local near = shelter(w, 1700, 1230) -- another coppice's, just as near
 	near.resources.logs = 8
 	staff(w, pit, 2); w.Step(1500)
@@ -285,7 +285,7 @@ test("a log stack and a drying shed: the site's own stores fill first, and are d
 	local parts = State.classes
 	local stack = parts.storepart:Begin("log_stack", 1900, 0, 970, 0, true)
 	local shed = parts.storepart:Begin("drying_shed", 1790, 0, 1230, 0, true)
-	truthy(stack and shed); eq(stack.anchorOid, s.oid)
+	truthy(stack and shed); eq(stack:Anchor().oid, s.oid)
 	eq(parts.storepart:Begin("log_stack", 1790, 0, 970, 0, true), nil, "one to a shelter")
 	local house = parts.warehouse:Begin("warehouse", 1700, 0, 1100, 0, true) -- nearer than either
 	local other = shelter(w, 1650, 1300) -- somebody else's coppice, with a stack of its own
@@ -319,7 +319,7 @@ test("a wood store: firewood goes there once the shelter is nearly full, before 
 	local w, State = started()
 	local s = shelter(w)
 	local store = State.classes.storepart:Begin("wood_store", 1900, 0, 970, 0, true)
-	truthy(store); eq(store.anchorOid, s.oid); eq(store:Stock("firewood"), 0)
+	truthy(store); eq(store:Anchor().oid, s.oid); eq(store:Stock("firewood"), 0)
 	eq(State.classes.storepart:Begin("wood_store", 1790, 0, 970, 0, true), nil, "one to a shelter")
 	local house = State.classes.warehouse:Begin("warehouse", 1700, 0, 1100, 0, true)
 	truthy(wood(w, s)); s:SetFirewood(4); staff(w, s, 3)

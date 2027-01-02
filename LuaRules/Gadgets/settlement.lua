@@ -64,6 +64,7 @@ local function SetSpeedFactor(unitID, factor)
 end
 
 local Home = State.NewClass("home", Building)
+Home.hasWorks = false
 Home.maxWorkers = 1 -- the housekeeper: the one resident who fetches the bread
 Home.residentCount = 2
 Home.mealClock = 0

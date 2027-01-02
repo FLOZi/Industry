@@ -61,7 +61,7 @@ test("a part ordered from the anchor is the anchor's, and the yard builds it", f
 	local mill = anchor(w, 2000, 2000)
 	local part = order(w, State, mill, 2100, 2000)
 	truthy(part, "placed")
-	eq(part.anchorOid, mill.oid)
+	eq(part:Anchor().oid, mill.oid)
 	eq(part.yardOid, yard.oid, "the yard builds it")
 	eq(#yard.sites, 1)
 	w.StepUntil(function() return part.finished end, 6000, "built")
@@ -82,9 +82,9 @@ test("a part belongs to the anchor it was chosen from, not the nearest", functio
 	local near = anchor(w, 2000, 2000)
 	local far = anchor(w, 2250, 2000)
 	local part = order(w, State, far, 2100, 2000) -- 100 from `near`, 150 from `far`: allowed by both
-	eq(part.anchorOid, far.oid, "nearer `near`, but it was chosen from `far`")
+	eq(part:Anchor().oid, far.oid, "nearer `near`, but it was chosen from `far`")
 	local second = order(w, State, near, 2000, 2100)
-	eq(second.anchorOid, near.oid)
+	eq(second:Anchor().oid, near.oid)
 end)
 
 test("the nearest yard builds it", function()
@@ -110,7 +110,7 @@ test("placed some other way, a part goes to the nearest anchor of its kind, or i
 	local a = anchor(w, 2000, 2000)
 	local b = anchor(w, 2600, 2000)
 	local part = SitePart:Begin("mill_shed", 2500, 0, 2000, 0, true)
-	eq(part.anchorOid, b.oid, "the nearer")
+	eq(part:Anchor().oid, b.oid, "the nearer")
 	eq(SitePart:Begin("mill_shed", 2300, 0, 3000, 0, true), nil, "but not out of range of both")
 	local mill_not_anchor = State.classes.producer:Begin("mill", 1000, 0, 2500, 0, true)
 	eq(SitePart:Begin("mill_shed", 1050, 0, 2500, 0, true), nil, "an ordinary mill is not an anchor")
@@ -137,7 +137,7 @@ test("a saved game keeps the part's anchor", function()
 	local text = w.G.GG.SaveLoad.Capture()
 	truthy(w.G.GG.SaveLoad.Restore(text))
 	local again = ofType(State, "sitepart")[1]
-	eq(again.anchorOid, mill.oid)
+	eq(again:Anchor().oid, mill.oid)
 	w.StepUntil(function() return again.finished end, 6000, "and it is still built")
 	truthy(again:Working())
 end)
@@ -154,14 +154,14 @@ test("the anchor chosen is forgotten when the placement ends, and only an anchor
 		return list[#list]
 	end
 	send(w, "indanchor " .. far.unitID)
-	eq(place(2100).anchorOid, far.oid, "chosen from the far one")
+	eq(place(2100):Anchor().oid, far.oid, "chosen from the far one")
 	send(w, "indanchor 0")
-	eq(place(2032).anchorOid, near.oid, "chosen from none: the nearest")
+	eq(place(2032):Anchor().oid, near.oid, "chosen from none: the nearest")
 	send(w, "indanchor " .. yard.unitID) -- not an anchor
-	eq(place(2048).anchorOid, near.oid, "a yard is not the anchor of a mill shed")
+	eq(place(2048):Anchor().oid, near.oid, "a yard is not the anchor of a mill shed")
 	send(w, "indanchor 99999") -- not a unit
 	send(w, "indanchor garbage")
-	eq(place(2064).anchorOid, near.oid)
+	eq(place(2064):Anchor().oid, near.oid)
 end)
 
 -- The rules themselves (the pure function the preview uses too)
@@ -327,6 +327,59 @@ test("a part that must stand in water: refused on land and in the deep, with the
 	local why = w.G.GG.Sites.WhyBlocked(w.def.mill_wheel.id, 2100, 2000, 0)
 	truthy(why and why:find("at least 5 deep"), tostring(why))
 	eq(w.G.GG.Sites.WhyBlocked(w.def.cottage.id, 2100, 2000, 0), nil, "a building with no limits has no water reason")
+end)
+
+test("every place of work is a site, with its parts; a home is not", function()
+	local w, State = started()
+	local Sites = w.G.GG.Sites
+	local function check()
+		local seen = {}
+		State.ForEach(function(o)
+			if o.type == "works" then
+				truthy(o:Anchor() and not seen[o.anchorOid], "one to an anchor, and its anchor stands"); seen[o.anchorOid] = true
+				eq(Sites.WorksOf(o:Anchor()), o)
+			elseif o.TakesWorkers and o.type ~= "home" and o.unitID then
+				truthy(Sites.WorksOf(o), o.type .. " " .. o.oid .. " is of a site")
+			elseif o.type == "home" then
+				eq(o.worksOid, nil)
+			end
+		end)
+	end
+	check()
+	local mill = anchor(w, 2000, 2000)
+	local a, b = order(w, State, mill, 2100, 2000), order(w, State, mill, 2000, 2100)
+	local works = Sites.WorksOf(mill)
+	truthy(a and b); eq(#works.parts, 2); eq(works:Count("mill_shed"), 2); eq(works.level, 1)
+	truthy(Sites.SameWorks(a, b) and Sites.SameWorks(a, mill) and not Sites.SameWorks(a, ofType(State, "yard")[1]))
+	check()
+	w.G.Spring.DestroyUnit(a.unitID)
+	eq(#works.parts, 1); eq(works.parts[1], b.oid)
+	w.G.GG.SaveLoad.Quick("s"); truthy(w.G.GG.SaveLoad.QuickLoad("s")); check()
+	mill, b = State.Get(mill.oid), State.Get(b.oid)
+	eq(b:Anchor(), mill); eq(#Sites.WorksOf(mill).parts, 1)
+	local n = #ofType(State, "works")
+	w.G.Spring.DestroyUnit(mill.unitID)
+	eq(#ofType(State, "works"), n - 1, "it goes with its anchor"); eq(b:Anchor(), nil); eq(Sites.WorksOf(b), nil)
+	w.G.Spring.DestroyUnit(b.unitID) -- and the part can go after it
+	check()
+end)
+
+test("a site can be let have more than the unitdefs say, and the others do not", function()
+	local w, State = started()
+	local Sites = w.G.GG.Sites
+	local mill, other = anchor(w, 2000, 2000), anchor(w, 3000, 3000)
+	local def = w.def.mill_shed
+	local function param(o, name) return w.G.Spring.GetUnitRulesParam(o.unitID, name .. def.id) end
+	local most = Sites.WorksOf(mill):Rules("mill_shed").max
+	eq(order(w, State, mill, 2000 + 13 * 16, 2000), nil, "too far to begin with"); eq(param(mill, "siteWithin"), nil)
+	w.Command("works " .. mill.worksOid .. " 6 mill_shed 1")
+	truthy(order(w, State, mill, 2000 + 13 * 16, 2000), "not any more")
+	eq(order(w, State, mill, 2100, 2000), nil, "but one is the most now")
+	eq(param(mill, "siteWithin"), 18); eq(param(mill, "siteMax"), 1); eq(param(other, "siteWithin"), nil)
+	eq(Sites.WorksOf(other):Rules("mill_shed").max, most); eq(order(w, State, other, 3000 + 13 * 16, 3000), nil)
+	w.G.GG.SaveLoad.Quick("s"); truthy(w.G.GG.SaveLoad.QuickLoad("s"))
+	eq(param(State.Get(mill.oid), "siteWithin"), 18, "the UI is told again after a load")
+	w.Command("works"); w.Command("works 1 2 nonsense")
 end)
 
 print(("sites: %d passed, %d failed"):format(passed, failed))

@@ -25,6 +25,7 @@ if (gadgetHandler:IsSyncedCode()) then
 --   worker    workplaceOid, homeOid, taskOid, cartOid (the yard whose hand cart he has)
 --   building  yardOid, costsTaskOid, buildTaskOid, workers[oid], idleWorkers[oid]
 --   yard      sites[i].item                 (queue entries, see GG.pqueue), porterOid, cartWithOid
+--   building  worksOid (production_sites.lua), and a works its anchorOid and parts[i]
 --   task      yardOid, siteOid, workerIndex[oid], cmdQ[i].targetOid
 --------------------------------------------------------------------------------
 
@@ -692,6 +693,7 @@ Building.inProgress = false
 Building.finished = false
 Building.priority = 3 -- 0 to MAX_PRIORITY: who the labour pool fills first (settlement.lua). 0: no new workers
 Building.MAX_PRIORITY = 5
+Building.hasWorks = true -- it is a place of work, and so the anchor of a `works` (production_sites.lua). false: a part of another's, or a home
 Building.marksSite = true -- false: it has a look of its own until it is built, as a field and its posts do
 Building.Init = function(self)
 	self.workers = {} -- [workerOid] = true
@@ -701,6 +703,7 @@ end
 Building.Begin = function(cls, ...)
 	local obj = Object.Begin(cls, ...)
 	if obj then
+		if obj.hasWorks then GG.Sites.Found(obj) end
 		obj.look = GG.BuildingLooks.Random(obj.defName) -- nil if they are all alike
 		obj:Dress()
 	end
@@ -1304,6 +1307,7 @@ function gadget:UnitDestroyed(unitID)
 		end
 		if GG.Stations then GG.Stations.Clear(object) end
 		object:OnDestroyed()
+		GG.Sites.Left(object)
 		State.Remove(object.oid)
 		-- A worker that dies mid-task leaves a gap: free its place and give it to an idle worker
 		if task then

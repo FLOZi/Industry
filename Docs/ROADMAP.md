@@ -207,6 +207,10 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
+- [ ] Sites, first step (nothing should look different): parts are still placed from their anchor, and work, for the quarry, the brickworks
+      and the shelter; markers too; a lost anchor still leaves its parts idle
+- [ ] `/luarules ind_works` lists the sites with their parts; `ind_works <n> 10 clamp 4` widens the ring when a part of that site is placed,
+      lets it have four clamps, and still holds after a quick load and an engine one
 - [x] The top of the screen: goods, then the town's name in the middle, then the census, then the save panel, none over another
 - [x] A new game starts with 100 stone, 100 timber and no bricks; the goods bar shows all three on one line; the yard has no piles of stone yet
 - [x] The quarry: placing it shows the stone south-west of Moro River's town; marked out and dug as a clay pit is, with a picture of
@@ -819,6 +823,14 @@ art thread's.
   person, else an idle worker (not a housekeeper, not one with a job in hand) from a building of
   lower priority. Priority is saved with the building (`Building.priority`).
   Decided enough: no further control over who works where.
+
+## Sites (the fields thread, agreed 2 January 2027)
+
+- Done: every place of work is a site (`works` in `production_sites.lua`): an anchor, its parts, and the limits on them, which can be raised.
+- Next: the site does the hiring: one priority to a site, it posts its folk to its parts, which can be switched on and off and have "fill now".
+  The last worker of a site is never drawn away; a part of it may stand empty.
+- Then: several areas (coppices, pits, fields) to a site, each with its own corners; and the farm, a farmhouse with fields.
+- Later: upgrades (the level, reach and limits are there for them), and a wage for the site once there is money.
 
 ## What is in the ground, and bricks (the fields thread)
 

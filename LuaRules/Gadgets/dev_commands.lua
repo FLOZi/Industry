@@ -1,7 +1,7 @@
 function gadget:GetInfo()
 	return {
 		name = "Dev Commands",
-		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_sites, ind_roundtrip, ind_fields, ind_save, ind_load, ind_census, ind_arrive, ind_year, ind_trees, ind_ground, ind_dig",
+		desc = "Chat commands for testing (need /cheat): /luarules ind_give, ind_spawn, ind_workers, ind_eat, ind_dump, ind_sites, ind_roundtrip, ind_fields, ind_save, ind_load, ind_census, ind_arrive, ind_year, ind_trees, ind_ground, ind_dig, ind_works",
 		author = "Industry",
 		date = "24 December 2026",
 		license = "GNU GPL v2",
@@ -51,6 +51,9 @@ end
 --   /luarules ind_dig [loads]               the holes in every clay pit, as if so many more loads (20; 0 only
 --                                  tells) had been dug from each, and how big they are
 --
+--   /luarules ind_works                     every site (an anchor and its parts, or a building by itself) and what it has
+--   /luarules ind_works <n> <reach> [<part> <max>]   let site n have its parts <reach> squares further off, and up to <max> of a part
+--
 -- To skip time, use the engine's own /setminspeed and /setmaxspeed.
 --
 -- The unsynced half only turns chat into a Lua message; the synced half does the work.
@@ -58,7 +61,7 @@ end
 
 local PREFIX = "industry "
 -- Every command, for the unsynced half to register. Each needs a commands.<name> below.
-local COMMANDS = {"give", "spawn", "workers", "eat", "dump", "sites", "roundtrip", "fields", "save", "load", "census", "arrive", "year", "trees", "ground", "dig"}
+local COMMANDS = {"give", "spawn", "workers", "eat", "dump", "sites", "roundtrip", "fields", "save", "load", "census", "arrive", "year", "trees", "ground", "dig", "works"}
 
 if gadgetHandler:IsSyncedCode() then
 --SYNCED
@@ -396,6 +399,25 @@ end
 
 commands.dig = function(playerID, words)
 	for _, line in ipairs(GG.ClayPits.DigMore(tonumber(words[1]) or 20)) do Reply(playerID, line) end
+end
+
+commands.works = function(playerID, words)
+	local function Say(works)
+		local anchor, parts = State.Get(works.anchorOid), {}
+		for i, oid in ipairs(works.parts) do parts[i] = State.Get(oid).defName .. " " .. oid end
+		Reply(playerID, string.format("site %d: %s %d, level %d, %d squares further, parts: %s", works.oid, anchor.defName, anchor.oid, works.level,
+			works.moreReach, #parts > 0 and table.concat(parts, ", ") or "none"))
+	end
+	if not words[1] then
+		State.ForEach(function(obj) if obj.type == "works" then Say(obj) end end)
+		return
+	end
+	local works, part, max = State.Get(tonumber(words[1])), words[3], tonumber(words[4])
+	if not works or works.type ~= "works" or not tonumber(words[2]) or part and not (UnitDefNames[part] and max) then
+		return Reply(playerID, "usage: ind_works [<n> <squares further> [<part> <the most of it>]]. ind_works alone lists them")
+	end
+	works:Allow(tonumber(words[2]), part, max)
+	Say(works)
 end
 
 commands.roundtrip = function(playerID)
