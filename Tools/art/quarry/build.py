@@ -9,7 +9,7 @@ from paint import noise, smooth, relief, grain
 from subdivide import write
 A = 1024; SIZE = 1024.; PX = 7.; R = np.random.default_rng(1851); V = lambda *a: np.array(a, float); out = {}; N = 'quarry_works'; PLACES = {}
 UV = dict(dry=(0, 0, 560, 180), flags=(0, 188, 560, 210), board=(0, 406, 520, 110), plank=(0, 524, 520, 56), sawn=(0, 588, 300, 40), bark=(308, 588, 212, 56), rock=(568, 0, 220, 130), waste=(568, 138, 220, 130), rafter=(568, 276, 220, 150), cope=(796, 0, 226, 50),
-          iron=(796, 58, 226, 26), rope=(796, 92, 226, 18), dark=(796, 118, 60, 40), logend=(864, 118, 64, 64), grind=(936, 118, 86, 86), ash=(796, 212, 226, 40))
+          iron=(796, 58, 226, 26), rope=(796, 92, 226, 18), dark=(796, 118, 60, 40), logend=(864, 118, 64, 64), grind=(936, 118, 86, 86), ash=(796, 212, 226, 40), spoil=(568, 440, 290, 290))
 exec(open(ART_DIR + 'artlib/shapes.py').read())
 S = 3; GRIT = [(146, 130, 100), (132, 118, 94), (152, 136, 106), (120, 108, 88), (138, 124, 102), (128, 110, 84), (110, 104, 92)]
 def courses(w, h, tall, long, gap=(34, 30, 26), dip=.2, wob=4., black=.35):
@@ -39,6 +39,12 @@ def picture():
     w, h = size('iron'); c = np.empty((h, w, 3), np.float32); c[:] = (58, 54, 52); m = np.clip(noise(h, w, 7) - .2, 0, 1)[..., None] * .7; put('iron', grain(c * (1 - m) + np.float32((116, 68, 42)) * m, .08)); w, h = size('dark'); put('dark', grain(np.full((h, w, 3), 24, np.float32), .1))
     w, h = size('rope'); X, Y = np.meshgrid(np.arange(w), np.arange(h)); put('rope', np.float32((148, 124, 86)) * (.8 + .28 * np.cos((X + Y * 1.4) * .5))[..., None] * (1 + .08 * noise(h, w, 3))[..., None]); w, h = size('ash'); put('ash', np.float32((158, 132, 96)) * np.exp(.10 * noise(h, w, 60, 2) + .05 * noise(h, w, 20, 8))[..., None])
     w, h = size('grind'); Y, X = np.mgrid[0:h, 0:w].astype(np.float32) / h - .5; q = np.hypot(X, Y); put('grind', grain(np.float32((150, 136, 108)) * (1 + .05 * np.cos(q * 130) + .07 * noise(h, w, 8))[..., None] * np.where(q < .07, .35, 1.)[..., None], .06))
+    # the waste heaps' own: what falls off the stones, from dust to lumps, one picture over all of it. 10 pixels an elmo
+    w, h = size('spoil'); k = SPX * S; c = np.float32((112, 99, 77)) * (1 + .09 * noise(h, w, 50) + .10 * noise(h, w, 9) + .09 * noise(h, w, 3))[..., None]; Hh = .8 * noise(h, w, 30) + .5 * noise(h, w, 8)
+    for n, lo, hi in ((5200, .12, .3), (2600, .25, .6), (800, .6, 1.15)):
+        for i in range(n):
+            x, y = rng.uniform(0, w), rng.uniform(0, h); l = rng.uniform(lo, hi) * k; t = l * rng.uniform(.45, .85); x, y, l, t = (x, y, l, t) if rng.random() < .5 else (x, y, t, l); col = np.float32(GRIT[rng.integers(7)]) * rng.uniform(.84, 1.16); paint.draw(c, Hh, x, y, x + l, y + t, col, max(l * .13, 1.), 1.3)
+    put('spoil', relief(grain(c, .08), Hh, .11))
     Image.fromarray(np.dstack([img.clip(0, 255), np.zeros((A, A))]).round().astype(np.uint8), 'RGBA').save(ART_TEX + N + '.png'); t2 = np.zeros((A, A, 4), np.uint8); t2[..., 3] = 255; Image.fromarray(t2, 'RGBA').save(ART_TEX + N + '2.png')
     K = dict(dry=(1.4, 236, 0, 'soft'), flags=(1.5, 226, 0, 'soft'), iron=(.5, 130, 150), dark=(.1, 240, 0)); material.make(N, [(*UV[k], *K.get(k, (1.1, 232, 0))) for k in UV], glass=False)
 
@@ -53,11 +59,28 @@ def wall(st, a, b, thick, ha, hb, cope=True):
     quad(st, [a + n + D, b + n + D, b + n * f + u * hb, a + n * f + u * ha], [t(0, -3), t(L, -3), t(L, hb), t(0, ha)]); quad(st, [b - n + D, a - n + D, a - n * f + u * ha, b - n * f + u * hb], [t(0, -3), t(L, -3), t(L, ha), t(0, hb)])
     for p, q, H in ((a, -n, ha), (b, n, hb)): quad(st, [p + q + D, p - q + D, p - q * f + u * H, p + q * f + u * H], patch('dry', thick, H + 3))
     X, Y, W, H = UV['cope']; k = L * PX; quad(st, [a + n * f + u * ha, b + n * f + u * hb, b - n * f + u * hb, a - n * f + u * ha], [(X + 1, Y + H - 1), (X + 1 + min(k, W - 2), Y + H - 1), (X + 1 + min(k, W - 2), Y + 1), (X + 1, Y + 1)])
-def heap(st, c, rx, rz, h, n=11, ch='waste'):
-    rr = R.uniform(.85, 1.15, n); e = lambda k, q, y: V(*c) + V(np.cos(k * 2 * np.pi / n) * rx * rr[k % n] * q, y * h * (1 if q == 1 else rr[(k * 3) % n]), -np.sin(k * 2 * np.pi / n) * rz * rr[k % n] * q); L = [(1, 0), (.74, .5), (.38, .9)]
-    for (q0, y0), (q1, y1) in zip(L, L[1:]):
-        for k in range(n): quad(st, [e(k, q0, y0), e(k + 1, q0, y0), e(k + 1, q1, y1), e(k, q1, y1)], patch(ch, (rx + rz) * 3.1 / n, h * .6))
-    for k in range(n): tri(st, [e(k, .38, .9), e(k + 1, .38, .9), V(*c) + V(0, h, 0)], patch(ch, rx * .5, rx * .4)[:3])
+SPX = 10.                                                                       # (pixels an elmo, on the heaps)
+def heaps(st, hills, step=1.45, foot=-2.):
+    """waste tipped in heaps that run into one another: one smooth surface, with its picture laid on from above. hills: (x, z, how far out, how high).
+    Returns how high it is at x, z"""
+    q = np.random.default_rng(1852); hills = np.array(hills); ph = q.uniform(0, 6.28, (len(hills), 4)); bump = q.uniform(0, 6.28, (7, 3)); dirs = q.normal(size=(7, 2)); dirs /= np.linalg.norm(dirs, axis=1)[:, None]
+    def high(x, z):
+        t = 0.
+        for (a, b, r, h), f in zip(hills, ph):
+            an = np.arctan2(z - b, x - a); rr = r * (1 + .07 * np.sin(2 * an + f[0]) + .05 * np.sin(3 * an + f[1]) + .025 * np.sin(5 * an + f[2])); d = np.hypot(x - a, z - b) / rr
+            y = h * (1.12 - np.sqrt(d * d * 1.18 + .0144)); y = np.where(d > .8, np.maximum(y, 1.3 - 6. * (d - .8) - 9. * np.maximum(d - 1.02, 0)), y); t = t + np.exp(y / .55)                                      # a cone with its top worn round, and a foot that spreads
+        return .55 * np.log(t) + sum(.11 * np.sin((x * u + z * v) * w_ + p) for (u, v), (p, w_, _) in zip(dirs, np.c_[bump[:, 0], .45 + bump[:, 1] * .13, bump[:, 2]]))
+    x0, x1, z0, z1 = (hills[:, 0] - hills[:, 2]).min() - 3, (hills[:, 0] + hills[:, 2]).max() + 3, (hills[:, 1] - hills[:, 2]).min() - 3, (hills[:, 1] + hills[:, 2]).max() + 3; nx, nz = int(np.ceil((x1 - x0) / step)), int(np.ceil((z1 - z0) / step)); gx, gz = np.linspace(x0, x1, nx + 1), np.linspace(z0, z1, nz + 1)
+    G = np.array([[(x + (q.uniform(-.3, .3) * step), z + (q.uniform(-.3, .3) * step)) for z in gz] for x in gx]); Y = high(G[..., 0], G[..., 1]); e = .05
+    X_, Z_ = G[..., 0], G[..., 1]; N_ = np.stack([-(high(X_ + e, Z_) - high(X_ - e, Z_)) / (2 * e), np.ones_like(Y), -(high(X_, Z_ + e) - high(X_, Z_ - e)) / (2 * e)], -1); N_ /= np.linalg.norm(N_, axis=-1, keepdims=True); x, y, w, h = UV['spoil']
+    wide = max(np.ptp(X_[Y > foot]), np.ptp(Z_[Y > foot])); mx, mz = X_[Y > foot].min(), Z_[Y > foot].min(); k = min(SPX, (w - 4) / wide); P = lambda i, j: V(X_[i, j], Y[i, j], Z_[i, j]); T = lambda i, j: (x + 2 + np.clip((X_[i, j] - mx) * k, 0, w - 4), y + 2 + np.clip((Z_[i, j] - mz) * k, 0, h - 4))
+    for i in range(nx):
+        for j in range(nz):
+            c = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]
+            if abs(Y[c[0]] - Y[c[2]]) > abs(Y[c[1]] - Y[c[3]]): c = c[1:] + c[:1]
+            for t in ((c[0], c[1], c[2]), (c[0], c[2], c[3])):
+                if min(Y[a] for a in t) > foot and max(Y[a] for a in t) > -.9: tri(st, [P(*a) for a in t], [T(*a) for a in t], [N_[a] for a in t])
+    return high
 def pole(st, p, q, r0, r1, n=6): round_(st, p, q, r0, r1, n, 'bark', 'logend')
 def chain(st, p, q, w=.32, ch='iron'): beam(st, p, q, w, w, ch)
 def pick(st, p, q, turn=0.):
@@ -90,7 +113,9 @@ def quarry():
     top = V(12., 27.5, -11.); [pole(f, (x, -2., z), top + (top - V(x, 0, z)) * .07, .95, .7) for x, z in ((0.5, -26.), (24., -25.), (12.5, 6.5))]; round_(f, top - V(0, 1.6, 0), top + V(0, .5, 0), 1.5, 1.5, 7, 'rope'); box(f, top - V(0, 5.2, 0), (1.3, 2.6, .9), side='iron', skip=''); chain(f, top - V(0, 5.2, 0), (12.1, 9.4, -11)); [chain(f, (12.1, 9.4, -11), (12.1 + s * 2.6, 6.6, -11), .3) for s in (-1, 1)]; box(f, (11.3, 12, -10.6), (.9, 1.5, .7), side='iron', skip='')
     block(f, (12, 1.6, -11), (7.2, 5., 5.), rot('y', .2), .35); [chain(f, (12 + s * 3.9, 2.4, -11 + s * .7), (12 + s * 2.6, 6.8, -11 + s * .5), .3) for s in (-1, 1)]; box(f, (8.6, 0, -11), (1.5, 1.6, 7), side='plank', skip=''); box(f, (15.4, 0, -10.6), (1.5, 1.6, 7), side='plank', skip='')
     # waste, and a sledge on rollers
-    heap(f, (39, -.4, -21), 9.5, 9.5, 6.4, 10); heap(f, (31.5, -.4, -16), 8., 7., 3.9, 9); heap(f, (41, -.4, -10.5), 6.5, 5.5, 2.9, 8); [block(f, (x, yy, z), (s * 2.6, s * 1.5, s * 1.9), rot('y', R.uniform(0, 3)), .25) for x, yy, z, s in ((27, 0, -9, 1.), (31, 0, -6, .8), (43, 0, -7, 1.1), (38, 5.6, -20, .9), (30, 3.2, -15, 1.), (45, 1.8, -14, .8), (40, 3.4, -14.5, .8))]; [block(f, (39 + r_ * 9.5 * np.cos(q), 6.4 * max(1 - r_, 0) * .95 - .2, -21 + r_ * 9.5 * np.sin(q)), (1.9, 1.1, 1.5), rot('y', q) @ rot('z', R.uniform(-.5, .5)), .3) for q, r_ in zip(np.arange(16) * 2.4, np.linspace(.25, 1.02, 16))]
+    high = heaps(f, [(39., -21., 9., 6.6), (31., -15.5, 7.6, 4.1), (41.5, -10.5, 6.2, 3.)])
+    for x, z, s in ((27, -8, 1.), (31.4, -5.2, .8), (44.6, -4.2, 1.1), (37.6, -18.4, .9), (29.6, -14., 1.), (45.4, -13., .8), (38.6, -13.6, .8)): block(f, (x, high(x, z) - s * .55 if high(x, z) > 0 else -.35, z), (s * 2.6, s * 1.5, s * 1.9), rot('x', R.uniform(-.25, .25)) @ rot('y', R.uniform(0, 3)), .25)
+    for q, r_ in zip(np.arange(20) * 2.4, np.linspace(.2, 1.12, 20)): x, z = 38. + r_ * 11.5 * np.cos(q), -18. + r_ * 11.5 * np.sin(q); s = R.uniform(.55, 1.1); block(f, (x, max(high(x, z), 0.) - .4 * s, z), (1.7 * s, 1.1 * s, 1.3 * s), rot('z', R.uniform(-.4, .4)) @ rot('y', q), .22)
     sx, sz = -12., 20.; [round_(f, V(sx + k, .6, sz - 4.5), V(sx + k, .6, sz + 4.5), .6, .6, 6, 'bark', 'logend') for k in (-5.5, 0, 5.2)]; [box(f, (sx, 1.2, sz + s * 2.6), (15, 1.1, 1.1), side='plank', skip='') for s in (-1, 1)]; [box(f, (sx + k, 2.3, sz), (2., .5, 7), side='plank', skip='') for k in (-5, -2.5, 0, 2.5, 5)]; block(f, (sx + 1, 2.8, sz), (5.4, 3., 4.4), rot('y', .15), .3); beam(f, (sx - 7.5, 1.9, sz - 2), (sx - 13.5, .2, sz + .5), .35, .35, 'rope'); beam(f, (sx - 7.5, 1.9, sz + 2), (sx - 13.5, .2, sz + .5), .35, .35, 'rope')
     for x in (4.2, 12.1, 20., 27.9, 35.8, 43.): box(f, (x, -2., 20.5), (1., 2.8, 7), side='plank')
     for i, (x, y_, z) in enumerate(STOCK): block('stone%d' % (i + 1), (x, y_ + .8, z), (3.6, 2.05, 2.6), rot('y', R.uniform(-.06, .06)), .16)
