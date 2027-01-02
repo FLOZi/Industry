@@ -698,8 +698,7 @@ Status: done, confirmed in the engine.
 ## Phase 7: composite sites and worker allocation (done 30 Dec 2026)
 
 Composites and worker allocation (priorities, Fill now, and rebalancing of the existing workforce) are done. Decisions: Fill now and the priority buttons
-are the control over who works where (no per-worker assignment); a part that must not be near a road, and parts that need other
-parts, wait for Phase 8 (roads); the waterwheel (disabled for now) keeps its test model, and the coppice's art is the
+are the control over who works where (no per-worker assignment); parts that need other parts wait for Phase 8 (a part that must not be near a road was dropped on 2 Jan 2027: no use case; a part may not stand ON a road, and that is done); the waterwheel (disabled for now) keeps its test model, and the coppice's art is the
 art thread's.
 
 - Placement rules for multi-part industrial sites. Decide first between `buildingMask` and
@@ -796,8 +795,7 @@ art thread's.
     engine's own measure of the depth over a footprint is not known, so the reason can disagree
     with it at the edges; `Spring.CreateUnit` ignores the tags as it does the mask. Stub tests
     only.
-  - Left for Phase 8: a part that must not be near a road (with the roads), and parts that need
-    other parts.
+  - Left for Phase 8: parts that need other parts. (A part that must not be near a road: dropped 2 Jan 2027, no use case beyond "not on a road", which is done.)
 - The coppice, a second composite site (`production_woodland.lua`, `Units/Timber.lua`; stub tests
   only):
   - The anchor is a woodman's shelter (3 folk, holds 30 logs). Coppice markers, from its menu, are
@@ -876,7 +874,7 @@ art thread's.
   restores it, serialises the polylines: they are in the save and repainted on a load). `spike_roads.lua` has the
   commands (see "To confirm in the engine"). Tested against the stub only: whether the strip speeds folk is for the engine.
 - Roads first. Spike how a road changes folk speed before committing to a design. A site rule
-  for a part that must not be near a road (see Phase 7's rules, `siterules.lua`) comes with them.
+  that a part may not stand on a road (see Phase 7's rules, `siterules.lua`) came with them; "not near" a road was dropped on 2 Jan 2027 (no use case).
 - DECISION (FLOZi, 31 Dec 2026, from the crown runs): a true road is 96 elmos wide (6 squares: a 4-square core and a verge of one square each side, 1.8x on the
   verge), wide enough for a horse and cart, or two folk abreast each way. A footpath is 32 (one-way, partial speed-up), tracks 48 or more without a crown (a crown does nothing for them).
   The verge must be drawn as a worn edge (the design rule: no speed-up that is not shown).
@@ -891,7 +889,7 @@ art thread's.
   a map terrain type of speed 0 for folk (a road over it would make it passable), or off the map. (Not `TestMoveOrder`: HYPOTHESIS that it counts trees and folk too. LuaRules/Includes/claypit.lua says the engine's real climb limit is 25.5 degrees, 1.5 x
   the movedef's 17; the tool uses 17 as asked: say if it should be 25.) Trees are counted and reported, not refused. Where roads cross, the faster core wins whichever was laid first (painter change), so a footpath never slows a road's core
   (it does turn the road's verge squares under it into track: a core beats a shoulder); taking one road away gives its squares back to what is left under them, exactly.
-  NOT DONE: costs (Phase 9), canals and rail, a part that must not be near a road, icons (the panel's buttons are text).
+  NOT DONE: costs (Phase 9), canals and rail, icons (the panel's buttons are text).
   THE PANEL (1 Jan 2027, FLOZi's decision: NOT in the build menu, a UI element of its own; stub-tested only): `LuaUI/Widgets/gui_road_tool.lua` and `.rml`, bottom right, 150dp wide: Footpath, Road, Remove, Off. A click sends `indroad tool <mode>`; the synced gadget relays it (`RoadToolSet`); the unsynced tool
   switches and calls `Script.LuaUI.RoadToolModeUI(mode)` (gui_roads.lua's one change: `Report()` at the end of its command handler); the widget lights what it is told and never what it clicked, so the console command moves it too. The lit button, clicked again, turns the tool off.
   Roads BLOCK ORDINARY BUILDINGS (1 Jan 2027, asked for by FLOZi after the bugfix thread's finding that the engine KEEPS the masks across an engine-save load, so worry (b) that stood here, a lost mask needing a central reload, is gone; stub-tested only): each laid road claims every 16-elmo square of its band, core and verge, on `GG.BuildingMask` as `"road <id>"`
