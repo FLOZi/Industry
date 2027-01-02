@@ -517,7 +517,19 @@ local GROWTH_STEP = 5 -- how often to redraw a growing field, in %
 local function Progress(furrow)
 	local s = furrow.strip
 	local fromStart = (furrow.x2 - furrow.x1) * (s[3] - s[1]) + (furrow.z2 - furrow.z1) * (s[4] - s[2]) >= 0
-	return math.min(furrow.done / furrow.length, 1), fromStart and 1 or 0, furrow.skipped and 1 or 0
+	-- The strip goes on past both ends of the furrow, to the fence: it is where they have got to on the strip that counts
+	local part = 0
+	if furrow.done >= furrow.length then
+		part = 1
+	elseif furrow.done > 0 then
+		local ax, az, bx, bz = (s[1] + s[7]) / 2, (s[2] + s[8]) / 2, (s[3] + s[5]) / 2, (s[4] + s[6]) / 2
+		if not fromStart then ax, az, bx, bz = bx, bz, ax, az end
+		local long2 = (bx - ax) ^ 2 + (bz - az) ^ 2
+		local t = furrow.done / furrow.length
+		local x, z = furrow.x1 + (furrow.x2 - furrow.x1) * t, furrow.z1 + (furrow.z2 - furrow.z1) * t
+		if long2 > 1 then part = math.max(math.min(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / long2, 1), 0) end
+	end
+	return part, fromStart and 1 or 0, furrow.skipped and 1 or 0
 end
 
 PostField.Show = function(self)
@@ -547,10 +559,12 @@ PostField.Show = function(self)
 	shown[self.oid] = { furrows = self.furrows, state = self.state, growth = growth }
 end
 
-PostField.ShowFurrow = function(self, furrow)
+-- worker: who is at work on it, if anyone is
+PostField.ShowFurrow = function(self, furrow, worker)
 	for i, f in ipairs(self.furrows) do
 		if f == furrow then
-			SendToUnsynced("FieldWorked", self.oid, i, Progress(furrow))
+			local part, fromStart, skipped = Progress(furrow)
+			SendToUnsynced("FieldWorked", self.oid, i, part, fromStart, skipped, worker and worker.unitID or -1)
 			return
 		end
 	end
@@ -642,7 +656,7 @@ PostField.CanWork = function(self)
 end
 
 -- A worker has worked the next `distance` elmos of the furrow
-PostField.WorkFurrow = function(self, furrow, distance)
+PostField.WorkFurrow = function(self, furrow, distance, worker)
 	distance = math.min(distance, furrow.length - furrow.done)
 	furrow.done = furrow.done + distance
 	local amount = distance / ELMOS_PER_WHEAT
@@ -653,7 +667,7 @@ PostField.WorkFurrow = function(self, furrow, distance)
 		self.sheaf = self.sheaf + amount * self.yieldMult
 		self:Bank()
 	end
-	self:ShowFurrow(furrow)
+	self:ShowFurrow(furrow, worker)
 end
 
 -- Gives up on a furrow until the next sowing, and on what grew or would have grown there
@@ -901,7 +915,7 @@ local function WorkStep(unitID, gateID)
 	end
 	if walk.started and aside < MAX_STRAY and along > furrow.done then
 		if furrow.length - along < END_DIST then along = furrow.length end
-		field:WorkFurrow(furrow, along - furrow.done)
+		field:WorkFurrow(furrow, along - furrow.done, worker)
 	end
 
 	if (x - walk.x) ^ 2 + (z - walk.z) ^ 2 > STUCK_DIST ^ 2 then

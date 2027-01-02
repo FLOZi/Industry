@@ -3,7 +3,8 @@
 --   local crops = Crops.New()          nil if it can't be drawn here (the log says why): the furrows alone then show how a field is
 --   crops:Field(oid, state, growth, name, rows)   all about a field: replaces what there was. rows: for each furrow
 --                                      { corners (8 numbers), part =, fromStart =, skipped = }, as FieldFurrows has them
---   crops:Worked(oid, row)             that row has changed
+--   crops:Worked(oid, row, unitID)     that row has changed; and who is at work on it, if anyone is: the edge goes with them from then on, as
+--                                      it is told of their progress only now and then
 --   crops:Growth(oid, growth)          0 to 100
 --   crops:Gone(oid)
 --   crops:Working()                    false if something went wrong, and it has been switched off
@@ -33,6 +34,9 @@ local LONG = 16              -- elmos of row to a patch
 local INSET = 2              -- elmos short of the ends of a row
 local COLUMNS = 4            -- a slanting end is filled with narrower strips, this many to a row
 local FLOATS = 8             -- to a patch
+-- how far in front of them is the edge of what they have worked: where the scythe swings (and as much as the corn leans over its edge)
+local REACH = { [SOWING] = 2, [HARVESTING] = 7 }
+local ASIDE, BEHIND, AHEAD = 12, 10, 30 -- elmos: they are at work on a row if they are this near it, and the edge as it was last told
 local GROW = 0.10            -- how much of its growth it can show in a second (it is told only at every twentieth)
 local NEAR, FAR, LEAST = 900, 3000, 0.4 -- elmos from the camera at which it begins to be thinned out, and is thinnest, and to what
 local PARTED, MOST_FOLK, FOLK_FAR = 6.5, 16, 1500 -- elmos round each of those walking in it; as many as the shader takes; not from further off
@@ -152,13 +156,14 @@ local function Work(field, number)
 	local row = field.rows[number]
 	local laid = field.laid[number]
 	if not laid or not laid.line then return end
-	local from, to = 0, row.part * laid.line.long
-	if not row.fromStart then from, to = laid.line.long - to, laid.line.long end
+	local edge = math.max(row.part * laid.line.long, row.edge or 0)
+	local from, to = 0, edge
+	if not row.fromStart then from, to = laid.line.long - edge, laid.line.long end
 	local data = field.data
 	for i, p in ipairs(laid.patches) do
 		local at = (laid.first + i - 1) * FLOATS
 		data[at + 5] = row.skipped and -p[3] or p[3]
-		if row.part <= 0 or to <= from then
+		if edge <= 0 then
 			data[at + 7], data[at + 8] = -1, -1
 		else
 			-- (a patch from one end of the row is worked to its very edge, as the crop stops short of the fence)
@@ -168,14 +173,36 @@ local function Work(field, number)
 			data[at + 7], data[at + 8] = Clamp(a, -1, 1), Clamp(b, -1, 1)
 		end
 	end
-	field.changed = true
+	field.worked[number] = true
+end
+
+-- Brings the edge of what has been worked up to whoever is at work on a row
+local function Follow(field)
+	local reach = REACH[field.state]
+	if not reach then return end
+	for number, unitID in pairs(field.at) do
+		local row, line = field.rows[number], field.laid[number].line
+		local x, _, z = Spring.GetUnitViewPosition(unitID)
+		if not x or not line or row.part >= 1 or row.skipped then
+			field.at[number] = nil
+		else
+			local along = (x - line.x) * line.dx + (z - line.z) * line.dz
+			local aside = math.abs((x - line.x) * line.dz - (z - line.z) * line.dx)
+			if not row.fromStart then along = line.long - along end
+			local told = row.part * line.long
+			if aside < ASIDE and along > told - BEHIND and along < told + AHEAD and along + reach > (row.edge or 0) + 0.25 then
+				row.edge = math.min(along + reach, line.long) -- (never back again: what is cut is cut)
+				Work(field, number)
+			end
+		end
+	end
 end
 
 function Crops:Field(oid, state, growth, name, rows)
 	local before = self.fields[oid]
 	self:Gone(oid)
 	local kind = KINDS[name] or KINDS.wheat
-	local field = { state = state, growth = growth / 100, shown = growth / 100, kind = kind, rows = rows, laid = {}, data = {}, count = 0 }
+	local field = { state = state, growth = growth / 100, shown = growth / 100, kind = kind, rows = rows, laid = {}, data = {}, count = 0, worked = {}, at = {}, changed = true }
 	if before and state == GROWING and before.state == GROWING then field.shown = before.shown end
 	if state == HARVESTING then field.growth, field.shown = 1, before and before.state == GROWING and before.shown or 1 end
 	local x1, z1, x2, z2 = math.huge, math.huge, -math.huge, -math.huge
@@ -208,9 +235,12 @@ function Crops:Field(oid, state, growth, name, rows)
 	self.fields[oid] = field
 end
 
-function Crops:Worked(oid, number)
+function Crops:Worked(oid, number, unitID)
 	local field = self.fields[oid]
-	if field and field.rows[number] then Work(field, number) end
+	if field and field.rows[number] then
+		field.at[number] = unitID and unitID >= 0 and unitID or nil
+		Work(field, number)
+	end
 end
 
 function Crops:Growth(oid, growth)
@@ -267,6 +297,7 @@ function Crops:Draw()
 	for _, field in pairs(self.fields) do
 		if field.shown > field.growth then field.shown = field.growth end
 		field.shown = math.min(field.growth, field.shown + GROW * gone)
+		Follow(field)
 		local y = Spring.GetGroundHeight(field.x, field.z)
 		if Spring.IsSphereInView(field.x, y, field.z, field.radius) then
 			if not drawing then
@@ -284,7 +315,12 @@ function Crops:Draw()
 			end
 			if field.changed then
 				field.vbo:Upload(field.data)
-				field.changed = false
+				field.changed, field.worked = false, {}
+			end
+			for number in pairs(field.worked) do -- (only the rows that have changed)
+				local laid = field.laid[number]
+				if #laid.patches > 0 then field.vbo:Upload(field.data, nil, laid.first, laid.first * FLOATS + 1, (laid.first + #laid.patches) * FLOATS) end
+				field.worked[number] = nil
 			end
 			local far = math.max(math.sqrt((cx - field.x) ^ 2 + (cy - y) ^ 2 + (cz - field.z) ^ 2) - field.radius, 0)
 			local looks = LOOKS[field.state] or LOOKS[FALLOW]

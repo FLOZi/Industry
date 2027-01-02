@@ -316,7 +316,9 @@ local function Graphics()
 		GetVBO = function()
 			g.live = g.live + 1
 			return { Define = function(v, n, layout) v.size, v.layout = n, layout end, Delete = function() g.live = g.live - 1 end,
-				Upload = function(v, data) local per = 0; if type(v.layout) == "table" then for _, a in ipairs(v.layout) do per = per + a.size end else per = 1 end
+				Upload = function(v, data, attribute, first, from, to)
+					if first then assert(v.data and not attribute and (from - 1) / 8 == first and to / 8 <= v.size and to > from, "a part of it"); for i = from, to do v.data[i] = data[i] end; return end
+					local per = 0; if type(v.layout) == "table" then for _, a in ipairs(v.layout) do per = per + a.size end else per = 1 end
 					assert(#data == per * v.size, "the data does not fit: " .. #data .. " for " .. v.size .. " of " .. per); v.data = {}; for i, x in ipairs(data) do v.data[i] = x end end }
 		end,
 		GetVAO = function()
@@ -374,6 +376,36 @@ Until(function() return corn.state == 3 and Done() > 0.4 end)
 for _ = 1, 8 do first = Look() end
 all, worked = Patches(first)
 check(first.looks[1] == 1 and first.looks[2] == 2 and first.crop[3] == 1 and math.abs(worked / all - Done()) < 0.05, "stubble behind the reapers, and ripe corn in front: " .. worked / all .. " of " .. Done())
+-- the edge of it goes with the reapers, in every frame: stubble under their feet, and corn still standing a little way on
+local function Cut(x, z) -- is this spot worked? nil if no patch is there
+	for i = 0, first.n - 1 do
+		local p = {}; for k = 1, 8 do p[k] = first.data[i * 8 + k] end
+		local along, across = (x - p[1]) * p[3] + (z - p[2]) * p[4], (x - p[1]) * p[4] - (z - p[2]) * p[3]
+		if math.abs(along) <= p[6] / 2 and math.abs(across) <= math.abs(p[5]) / 2 then return along / p[6] >= p[7] and along / p[6] < p[8] end
+	end
+end
+S.GetUnitViewPosition = function(id) return w.G.Spring.GetUnitPosition(id) end
+local looked, farthest = 0, 0
+for _ = 1, 400 do
+	if corn.state ~= 3 then break end
+	w.Step(1); u.Sync(); g.draws = {}; u.gadget:DrawWorldPreUnit(); first = g.draws[1]
+	for oid in pairs(corn.workers) do
+		local worker = w.G.GG.State.Get(oid)
+		local f = corn.furrows[worker.furrow or 0]
+		if f and f.done > 20 and f.done < f.length - 40 then
+			local x, _, z = w.G.Spring.GetUnitPosition(worker.unitID)
+			local dx, dz = (f.x2 - f.x1) / f.length, (f.z2 - f.z1) / f.length
+			local along = (x - f.x1) * dx + (z - f.z1) * dz
+			if math.abs((x - f.x1) * dz - (z - f.z1) * dx) < 6 and along > f.done - 1 then
+				looked = looked + 1
+				farthest = math.max(farthest, along - f.done)
+				check(Cut(x, z) ~= false, "a reaper stands in corn that is not cut")
+				check(Cut(x + dx * 16, z + dz * 16) ~= true, "it is cut too far ahead of a reaper")
+			end
+		end
+	end
+end
+check(looked > 50 and farthest > 3, "looked at reapers at work: " .. looked .. ", up to " .. farthest .. " past what the field had been told")
 local near = first.count
 camera = 9000; check(Look().count < near / 2, "thinner far away")
 w.G.Spring.DestroyUnit(corn.unitID); u.Sync()

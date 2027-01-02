@@ -34,7 +34,7 @@ end
 --                 gateway: the same for the patch there, or nothing
 --                 ragged: a line for each round patch, with its x and z
 --                 crop: its name, a key of GG.Crops
---   FieldWorked   oid, furrow, part, fromStart, skipped
+--   FieldWorked   oid, furrow, part, fromStart, skipped, unitID of who is at work on it (or -1)
 --   FieldGrowth   oid, growth
 --   FieldGone     oid
 --   FieldsAfresh  forget them all: they are about to be sent again (a game was loaded)
@@ -324,7 +324,7 @@ local function FieldFurrows(_, oid, state, growth, text, verge, gateway, ragged,
 	end
 end
 
-local function FieldWorked(_, oid, index, part, fromStart, skipped)
+local function FieldWorked(_, oid, index, part, fromStart, skipped, unitID)
 	local field = fields[oid]
 	local strip = field and field.strips[index]
 	if strip then
@@ -332,7 +332,7 @@ local function FieldWorked(_, oid, index, part, fromStart, skipped)
 		Draw(field, strip)
 		local row = field.rows[index]
 		row.part, row.fromStart, row.skipped = strip.part, strip.fromStart, strip.skipped
-		if crops then crops:Worked(oid, index) end
+		if crops then crops:Worked(oid, index, unitID) end
 	end
 end
 
