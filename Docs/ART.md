@@ -259,12 +259,15 @@ builder's yard uses too. The log stack has a piece for each of the sixty logs it
 
 ## Roads and footpaths
 
-The ground of them is three pictures and a round end for each (`footpath`, `road_verge`, `road_stone`, and the same with `_end`), made by
-`Tools/art/roads/build.py` at 12 pixels an elmo and drawn by `LuaRules/Gadgets/gfx_roads.lua` as Lua ground decals. Along the picture is along the
-road, and it repeats every 128 elmos (`LONG` there and in the gadget); across it is the whole width of that layer, with its edges frayed by its alpha.
+The ground of them is three pictures (`footpath`, `road_verge`, `road_stone`), each with two kinds of end: `_fade`, where it peters out in the open, and
+`_end`, a round one, for an end that meets another road. `Tools/art/roads/build.py` makes them at 12 pixels an elmo, and `LuaRules/Gadgets/gfx_roads.lua`
+draws them as Lua ground decals. Along the picture is along the road, and it repeats every 128 elmos (`LONG` there and in the gadget); across it is the
+whole width of that layer, with its edges frayed by its alpha.
+Each has 4 elmos more of itself at either end that is never drawn (`SPARE`), and no piece of road goes over the repeat: a decal whose picture wraps round
+INSIDE it has a line torn across it, as the engine picks a far too small copy of the whole atlas for the pixels at the join.
 A road is macadam: small broken stone with its own dust rolled in where the wheels go, and no tar. Under it, and 16 elmos wider at each side, is its bed of
 bare earth, and that is its verge. Where roads meet, all the verges are drawn first, then the footpaths, then all the stone; in each, the older road is on top.
-They are found by their places in `graphics.decals` of `GameData/Resources.lua` (7 and 9 to 13): add new pictures to the end of that list.
+They are found by their places in `graphics.decals` of `GameData/Resources.lua` (7 and 9 to 16): add new pictures to the end of that list.
 
 ## The quarry
 

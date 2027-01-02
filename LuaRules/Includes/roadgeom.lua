@@ -162,8 +162,31 @@ function Geom.MinRadius(samples)
 	return best, where
 end
 
--- The ribbon. A piece ends where it has gone `Geom.PIECE` elmos, or turned `Geom.MAX_TURN` since it started
-function Geom.Ribbon(samples, half)
+-- The samples with one more wherever a whole number of `every` elmos has been gone, and which those are
+local function Marked(samples, every)
+	local out, marks, gone = { samples[1] }, {}, 0
+	for i = 2, #samples do
+		local a, b = samples[i - 1], samples[i]
+		local length = Dist(a, b)
+		local at = (math.floor(gone / every + 1e-6) + 1) * every
+		while at < gone + length - 1e-3 do
+			local t = (at - gone) / length
+			if t * length > 1e-3 then out[#out + 1] = { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t } end
+			marks[#out] = true
+			at = at + every
+		end
+		out[#out + 1] = b
+		gone = gone + length
+		if math.abs(gone - at) <= 1e-3 then marks[#out] = true end
+	end
+	return out, marks
+end
+
+-- The ribbon. A piece ends where it has gone `Geom.PIECE` elmos, or turned `Geom.MAX_TURN` since it started; and, if `every` is given,
+-- wherever a whole number of that many elmos has been gone from the start (so that no piece goes over the end of a repeating picture)
+function Geom.Ribbon(samples, half, every)
+	local marks = {}
+	if every and #samples > 1 then samples, marks = Marked(samples, every) end
 	local n = #samples
 	local pieces = {}
 	if n < 2 then return pieces end
@@ -195,7 +218,7 @@ function Geom.Ribbon(samples, half)
 	while from < n do
 		local to = from + 1
 		local h0, turned = heading[from], 0
-		while to < n and s[to + 1] - s[from] <= Geom.PIECE do
+		while to < n and not marks[to] and s[to + 1] - s[from] <= Geom.PIECE + (marks[to + 1] and 1 or 0) do -- (a little over, sooner than leave a sliver)
 			local d = heading[to] - h0
 			while d > math.pi do d = d - 2 * math.pi end
 			while d < -math.pi do d = d + 2 * math.pi end

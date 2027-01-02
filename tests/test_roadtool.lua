@@ -1180,7 +1180,7 @@ local function Gfx(w, opts)
 		SetGroundDecalTexture = function(id, name, main)
 			if main ~= true then return false end
 			local n = tonumber(name:match("^maindecal_(%d+)$"))
-			if not n or n > (opts.noRoads and 6 or 13) then return false end
+			if not n or n > (opts.noRoads and 6 or 16) then return false end
 			get(id).texture = name
 			return true
 		end,
@@ -1255,10 +1255,10 @@ local function InQuad(q, x, z, slack)
 end
 
 -- their places in graphics.decals of GameData/Resources.lua
-local FOOTPATH, VERGE, STONE, FOOTPATH_END, VERGE_END, STONE_END = 7, 9, 10, 11, 12, 13
+local FOOTPATH, VERGE, STONE, FOOTPATH_END, VERGE_END, STONE_END, FOOTPATH_FADE, VERGE_FADE, STONE_FADE = 7, 9, 10, 11, 12, 13, 14, 15, 16
 local function Ids(list) local lo, hi = math.huge, 0; for _, d in ipairs(list) do lo, hi = math.min(lo, d.id), math.max(hi, d.id) end; return lo, hi end
 
-test("a footpath is drawn 32 wide along the curve, and the road as two layers, the verge 96 wide and the stone 64 wide over it, each with a round end at both ends", function()
+test("a footpath is drawn 32 wide along the curve, and the road as two layers, the verge 96 wide and the stone 64 wide over it, each petering out where it ends in the open", function()
 	local w = World()
 	local u = Gfx(w)
 	w.Roads.Lay("footpath", Pt(400, 400, 800, 450))
@@ -1271,21 +1271,73 @@ test("a footpath is drawn 32 wide along the curve, and the road as two layers, t
 	end
 	local length = Geom.Length((Geom.Sample(Pt(400, 400, 800, 450))))
 	truthy(#u.Visible(FOOTPATH) > 10)
-	near(Area(u.Visible(FOOTPATH), 128), length * 32, length * 32 * 0.01, "area of the footpath")
+	near(Area(u.Visible(FOOTPATH), 136), (length - 2 * (36 - 7)) * 32, length * 32 * 0.01, "area of the footpath")
 	local verge, stone = u.Visible(VERGE), u.Visible(STONE)
-	near(Area(verge, 128), 400 * 96, 400, "the verge layer is the whole band"); near(Area(stone, 128), 400 * 64, 400, "the stone is the band less a verge each side")
-	for picture, width in pairs({ [FOOTPATH_END] = 32, [VERGE_END] = 96, [STONE_END] = 64 }) do
-		local ends = u.Visible(picture)
-		eq(#ends, 2); near(Area(ends, 0), width * width, 1e-6, "an end is as wide as its band, and half as long")
-	end
+	near(Area(verge, 136), (400 - 2 * (30 - 7)) * 96, 1, "the verge layer is the whole band"); near(Area(stone, 136), (400 - 2 * (40 - 7)) * 64, 1, "the stone is the band less a verge each side")
+	near(Area(u.Visible(FOOTPATH_FADE), 68), 2 * 60 * 32, 20); near(Area(u.Visible(VERGE_FADE), 92), 2 * 84 * 96, 1); near(Area(u.Visible(STONE_FADE), 72), 2 * 64 * 64, 1)
+	eq(#u.Visible(FOOTPATH_END, VERGE_END, STONE_END), 0, "no round ends")
 	truthy(verge[2].travelled > verge[1].travelled, "the picture carries on from one piece to the next")
-	-- an end starts from where the band stops, and turns the same way as the band does (so the picture is not mirrored)
+	-- the fade comes in over the last of the band, and runs outward, to as far past the last point as it should; its picture is not mirrored
 	local function Turn(q) return (q[3] - q[1]) * (q[8] - q[2]) - (q[4] - q[2]) * (q[7] - q[1]) > 0 end
-	local ends, first, last = u.Visible(VERGE_END), verge[1].quad, verge[#verge].quad
-	for _, d in ipairs(ends) do eq(Turn(d.quad), Turn(first)) end
-	local a, b = ends[1].quad, ends[2].quad
-	near(a[1], first[7], 1e-6); near(a[2], first[8], 1e-6); near(a[7], first[1], 1e-6); near(a[8], first[2], 1e-6)
-	near(b[1], last[3], 1e-6); near(b[2], last[4], 1e-6); near(b[7], last[5], 1e-6); near(b[8], last[6], 1e-6)
+	local least, most = math.huge, 0
+	for _, d in ipairs(u.Visible(VERGE_FADE)) do
+		local q = d.quad
+		eq(Turn(q), Turn(verge[1].quad))
+		truthy((q[3] > q[1]) == (q[1] > 600), "outward")
+		local from = q[1] > 600 and q[1] - 770 or 430 - q[1]
+		near(d.travelled, 4 + from, 1e-6)
+		least, most = math.min(least, q[1], q[3]), math.max(most, q[1], q[3])
+	end
+	near(least, 400 - 54, 1e-6); near(most, 800 + 54, 1e-6)
+end)
+
+test("an end that is on another road, or meets the end of one, is whole with a round end, and peters out again when that road goes; a road's on a footpath does not count", function()
+	local w = World()
+	local u = Gfx(w)
+	local function Ends(...) eq(#u.Visible(STONE_END), (select(1, ...)), "round"); local n = 0; for _, d in ipairs(u.Visible(STONE_FADE)) do if math.abs(d.travelled - 4) < 1e-6 then n = n + 1 end end; eq(n, (select(2, ...)), "petering out") end
+	w.Roads.Lay("road", Pt(400, 900, 900, 900)); u.Pump(); Ends(0, 2)
+	local second = w.Roads.Lay("road", Pt(900, 900, 1400, 900)); u.Pump(); Ends(2, 2) -- end to end: one each
+	local last = 0
+	for _, d in ipairs(u.Visible(STONE)) do for i = 1, 7, 2 do if d.quad[i] <= 900 + 1e-6 then last = math.max(last, d.quad[i]) end end end
+	near(last, 900, 1e-6, "no gap between them")
+	w.Roads.RemoveId(second); u.Pump(); Ends(0, 2)
+	w.Roads.Lay("footpath", Pt(650, 600, 650, 900)); u.Pump()
+	Ends(0, 2); eq(#u.Visible(FOOTPATH_END), 1, "the path is joined to the road")
+	w.Roads.Lay("footpath", Pt(900, 900, 900, 1300)); u.Pump(); Ends(0, 2)
+end)
+
+test("a very short road still has both its ends and no gap", function()
+	local w = World()
+	local u = Gfx(w)
+	truthy(w.Roads.Lay("road", Pt(400, 400, 432, 400)))
+	u.Pump()
+	for _, picture in ipairs({ VERGE, STONE, VERGE_FADE, STONE_FADE }) do truthy(#u.Visible(picture) > 0, "picture " .. picture) end
+	for _, d in ipairs(u.Visible(VERGE_FADE)) do truthy(d.travelled >= 4 and d.travelled <= 88) end
+end)
+
+test("no piece goes over the repeat of its picture, or to the edge of it, and none is left out (each was a tear across the road)", function()
+	for _, points in ipairs({ Pt(400, 400, 1400, 400), Pt(400, 400, 650, 600, 900, 450, 1400, 700), Pt(400, 400, 657, 400) }) do
+		local w = World()
+		local u = Gfx(w)
+		w.Roads.Lay("footpath", points)
+		u.Pump()
+		local list = u.Visible(FOOTPATH)
+		local length, repeats = 0, 0
+		for i, d in ipairs(list) do
+			local q = d.quad
+			local long = math.sqrt(((q[1] + q[7] - q[3] - q[5]) / 2) ^ 2 + ((q[2] + q[8] - q[4] - q[6]) / 2) ^ 2) -- (as the engine's shader has it)
+			truthy(d.travelled >= 4 - 0.02 and d.travelled + long <= 132 + 0.02, "piece " .. i .. " from " .. d.travelled .. ", " .. long .. " long")
+			length = length + long
+			if i > 1 then
+				local p = list[i - 1].quad
+				near(p[3], q[1], 1e-9); near(p[4], q[2], 1e-9); near(p[5], q[7], 1e-9); near(p[6], q[8], 1e-9)
+				if d.travelled < list[i - 1].travelled then repeats = repeats + 1; near(d.travelled, 4, 0.02) end
+			end
+		end
+		local whole = Geom.Length((Geom.Sample(points))) - 2 * (36 - 7) -- (the rest is the fades')
+		near(length, whole, whole * 0.005)
+		eq(repeats, math.floor(whole / 128 - 1e-6))
+	end
 end)
 
 test("where roads meet: all the verges, then the footpaths, then all the stone; the ends of each under it, and the older road on top", function()
@@ -1298,7 +1350,7 @@ test("where roads meet: all the verges, then the footpaths, then all the stone; 
 	w.Roads.Lay("road", Pt(800, 900, 800, 1300)) -- joins the first
 	u.Pump()
 	local under = 0
-	for _, picture in ipairs({ VERGE_END, VERGE, FOOTPATH_END, FOOTPATH, STONE_END, STONE }) do
+	for _, picture in ipairs({ VERGE_END, VERGE, VERGE_FADE, FOOTPATH_END, FOOTPATH, FOOTPATH_FADE, STONE_END, STONE, STONE_FADE }) do
 		local lo, hi = Ids(u.Visible(picture))
 		truthy(lo > under, "picture " .. picture); under = hi
 	end
@@ -1324,7 +1376,7 @@ test("what is drawn covers what is painted: every painted square's middle is ins
 		local id = w.Roads.Lay(tier, ctrl)
 		truthy(id)
 		u.Pump()
-		local layer = tier == "road" and u.Visible(VERGE, VERGE_END) or u.Visible(FOOTPATH, FOOTPATH_END) -- (the whole band)
+		local layer = tier == "road" and u.Visible(VERGE, VERGE_FADE) or u.Visible(FOOTPATH, FOOTPATH_FADE) -- (the whole band)
 		local painted, missed = 0, 0
 		for key in pairs(w.Roads.Paint.painted) do
 			local ix, iz = key % 4096, math.floor(key / 4096)
@@ -1458,7 +1510,8 @@ test("the pictures are in their places in the decal list, and there", function()
 	local names = {}
 	for name in list:gmatch("'([^']+)'") do names[#names + 1] = name end
 	eq(names[5], "unittextures/yard_ground.png"); eq(names[6], "unittextures/clay_hole.png"); eq(names[8], "unittextures/stone_hole.png")
-	for place, name in pairs({ [FOOTPATH] = "footpath", [VERGE] = "road_verge", [STONE] = "road_stone", [FOOTPATH_END] = "footpath_end", [VERGE_END] = "road_verge_end", [STONE_END] = "road_stone_end" }) do
+	for place, name in pairs({ [FOOTPATH] = "footpath", [VERGE] = "road_verge", [STONE] = "road_stone", [FOOTPATH_END] = "footpath_end", [VERGE_END] = "road_verge_end", [STONE_END] = "road_stone_end",
+		[FOOTPATH_FADE] = "footpath_fade", [VERGE_FADE] = "road_verge_fade", [STONE_FADE] = "road_stone_fade" }) do
 		eq(names[place], "unittextures/" .. name .. ".png")
 		local file = io.open("UnitTextures/" .. name .. ".png", "rb")
 		truthy(file, name); file:close()

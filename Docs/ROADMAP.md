@@ -441,7 +441,7 @@ invalidates road speeds until the heal runs). The infolog should list `Loaded SY
 - [ ] `/luarules ind_save t`, remove the roads, `/luarules ind_load t`: both roads are back, painted and drawn (`[industry] road:` lines are not repeated; the drawing comes back by RoadsAfresh).
 - [ ] PART CONFIRMED 1 Jan (log: `roads: WARNING terrain speeds were lost`, then `healed: 1 road(s) and 608 painted squares held in Lua state, 608 squares painted again`, 25 frames after the load; no `maindecal_7` warning; no synced gadget `Initialize` after the load, as expected). STILL OPEN: are the roads DRAWN again, does `ind_road_list` still list them, and the control after the reload. Engine save and reload with roads: `/save roads` (or the panel's Save), quit, start the engine on `Saves/roads.ssf`. Infolog of the NEW session: `[industry] roads: WARNING terrain speeds were lost` then `healed: 2 road(s) and N painted squares`.
       Are the roads DRAWN again (gfx_roads asks `roadsplease` at its first frame)? `/luarules ind_road_list` still lists them? If the drawing is missing but the list is there, the decals are the part that is lost. The roads' pictures
-      are `maindecal_7` and 9 to 13 (`GameData/Resources.lua`): if the log says one `is not in the decal atlas ... drawing with maindecal_2`, its file was not found or the atlas is full.
+      are `maindecal_7` and 9 to 16 (`GameData/Resources.lua`): if the log says one `is not in the decal atlas ... drawing with maindecal_2`, its file was not found or the atlas is full.
       Then `ind_road_detour` control about 1045 frames (436 = the heal did not run).
 - [ ] The save panel's `.isave` save and load (same session, no restart) keeps the roads.
 
