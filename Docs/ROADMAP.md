@@ -22,6 +22,7 @@ Several Claude threads work in this repo at once. Add only your own files' hunks
 - Fields: `production_fields.lua`, `Units/Fields.lua`, `gui_fields.lua`, `fieldplan.lua`, milestones, `api_building_mask.lua`, clay pits and the brickworks.
 - Art: models, yardmaps, textures, `Docs/ART.md`. A jam caused by a building's yardmap is theirs.
 - Bugfix: jams that are not yardmap or road, the start layout and allocation, delivery goals, and the engine-side state lost when an engine save is loaded (Phase 5's survey). Brief: `Docs/BUGFIX_THREAD.md`.
+- Canals and rail (from 2 Jan 2027; boats, the aqueduct, `game_trains.lua`, whatever canal and rail tools they need). Brief: `Docs/CANALS_RAIL_THREAD.md`. The roads thread is finished as of the same day.
 
 ## To confirm in the engine
 
