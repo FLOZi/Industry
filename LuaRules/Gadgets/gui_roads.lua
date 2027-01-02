@@ -27,7 +27,7 @@ end
 --   left click    adds a control point (lay tools), or takes away the road under the cursor, all of it (remove)
 --   Backspace     takes the last point back
 --   Enter or right click   lays the road (needs 2 points or more)
---   Escape        throws the whole line away
+--   Escape        ends the tool (and throws the line away if it is not laid yet)
 --   The tool stays on for the next road until `off`.
 --
 -- The preview is the band of the curve through the points so far and the cursor: the SAME curve (roadgeom.lua Sample) that is
@@ -353,7 +353,20 @@ function gadget:MouseRelease(mx, my, button)
 end
 
 local BACKSPACE, RETURN, KP_ENTER, ESCAPE = 8, 13, 271, 27
+-- Tells the road panel (gui_road_tool.lua, a widget) which mode the tool is in now: "footpath", "road", "remove" or "off"
+local function Report()
+	if Script.LuaUI("RoadToolModeUI") then Script.LuaUI.RoadToolModeUI(tool and tool.mode or "off") end
+end
+
 function gadget:KeyPress(key, mods, isRepeat)
+	if tool and key == ESCAPE then -- Escape ends the tool, in any mode, and throws away a line that is not laid yet
+		if not isRepeat then
+			tool, verdict, asked.key = nil, nil, nil
+			Say("off")
+			Report()
+		end
+		return true
+	end
 	if not tool or tool.mode == "remove" then return false end
 	if key == BACKSPACE and #tool.points > 0 then
 		if not isRepeat then table.remove(tool.points) end
@@ -361,16 +374,8 @@ function gadget:KeyPress(key, mods, isRepeat)
 	elseif (key == RETURN or key == KP_ENTER) and #tool.points > 0 then
 		if not isRepeat then Commit() end
 		return true
-	elseif key == ESCAPE and #tool.points > 0 then
-		if not isRepeat then tool.points = {} end
-		return true
 	end
 	return false
-end
-
--- Tells the road panel (gui_road_tool.lua, a widget) which mode the tool is in now: "footpath", "road", "remove" or "off"
-local function Report()
-	if Script.LuaUI("RoadToolModeUI") then Script.LuaUI.RoadToolModeUI(tool and tool.mode or "off") end
 end
 
 -- /luarules ind_road_tool footpath|road|remove|off

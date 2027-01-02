@@ -952,23 +952,29 @@ test("the tool: click, click, click, Enter lays the road through the points; the
 	truthy(u.Sent("^indroad lay footpath 400 400 600 480 800 400$") == 1)
 end)
 
-test("the tool: Backspace takes the last point back, Escape the whole line; one point is not a road", function()
+test("the tool: Backspace takes the last point back, Escape ends the tool; one point is not a road", function()
 	local w = World()
 	local u = Tool(w)
 	u.Say("road")
 	eq(u.gadget:KeyPress(8, {}, false), false, "Backspace with nothing placed is the engine's")
-	eq(u.gadget:KeyPress(27, {}, false), false)
 	u.Click(400, 400); u.Click(600, 400); u.Click(600, 600)
 	eq(u.gadget:KeyPress(8, {}, false), true)
 	u.Click(800, 400) -- (the third was taken back: this is the third now)
 	u.gadget:KeyPress(13, {}, false)
 	local road = w.Roads.List()[1]
 	eq(#road.points, 3); eq(road.points[3][1], 800)
-	-- Escape throws the line away
+	-- Escape ends the tool and throws the line away; the panel is told "off"
 	u.Click(400, 900); u.Click(600, 900)
 	eq(u.gadget:KeyPress(27, {}, false), true)
-	eq(u.gadget:KeyPress(13, {}, false), false, "nothing left to lay")
+	eq(u.modes[#u.modes], "off", "the panel is told the tool is off")
+	eq(u.gadget:KeyPress(13, {}, false), false, "nothing left to lay: the tool is off")
+	eq(u.gadget:KeyPress(27, {}, false), false, "Escape with no tool is the engine's")
+	-- Escape in remove mode ends it too
+	u.Say("remove")
+	eq(u.gadget:KeyPress(27, {}, false), true)
+	eq(u.modes[#u.modes], "off")
 	-- one point, then right-click: not laid, and it says so
+	u.Say("road")
 	u.Click(400, 900)
 	local before = #u.messages
 	u.Click(100, 100, 3)
