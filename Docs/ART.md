@@ -306,6 +306,14 @@ The picture, `crops.png`, is made by `Tools/art/crops/paint.py`, in cells 12 elm
 dwarf kinds) and barley (9). The lowest row of cells is free. Nothing can sow barley yet: a field's `cropName` would have to be a key of `GG.Crops`.
 `preview.py` runs the real shaders in Chrome, and `compile.py` compiles them as desktop OpenGL with the engine's definitions: run it after any change.
 
+## Sheaves and stooks
+
+`Features/Stooks.lua`, models and picture by `Tools/art/crops/sheaves.py` (`sheaves_sheet.py` and `harvest.py` to look at them). Behind the reapers sheaves lie
+along the rows; once a patch of 44 x 48 elmos is cut they are set up two at a time in a stook of up to ten, which stands north and south, as they did for
+the sun. Then the stooks go as the wheat is carried from the field's store, nearest the gate first, and sowers clear any that are left.
+`LuaRules/Includes/stooks.lua` works it all out from the field, and nothing of it is saved but `field.stooked`. They are features that block nobody, like the
+fences. A stook is 1240 triangles, and a large field has some fifty. For barley: another `KIND` in `sheaves.py`, and the same names with `barley` in the features.
+
 ## The horse
 
 `Objects3d/Folk/horse.s3o`, made by `Tools/art/horse/`: a Clydesdale of 17 hands. No unit uses it yet. Joints: `body`, `neck`, `head`, `tail`, and each side
