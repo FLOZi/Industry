@@ -81,7 +81,7 @@ local OURS = {}
 for _, picture in pairs(PICTURES) do OURS[picture.band], OURS[picture.cap], OURS[picture.fade] = true, true, true end
 
 local FALLBACK = "maindecal_2"         -- the fields' scrub, for a picture that is not in the atlas: as the roads were before they had any
-local FALLBACK_WRAP = 64
+local FALLBACK_WRAP = 392               -- (LONG and twice SPARE in gfx_fields.lua)
 local FALLBACK_TINT = { 0.66, 0.61, 0.53, 1.00 }
 
 local roads = {}      -- roads[id] = { tier =, samples =, box =, ends = "which are joined", pieces = { { corners =, offset =, long =, reach =, layer =, kind =, road = id }, ... } }

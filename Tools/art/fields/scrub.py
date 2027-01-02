@@ -16,4 +16,5 @@ fray=.16*noise(12,7)+.09*noise(3.5,4)+.06*noise(1.2,1.2)
 inner=np.clip((1.0+fray-v)/.28,0,1); inner=inner*inner*(3-2*inner)
 outer=np.clip((v-.035+.07*noise(9,6)+.04*noise(3,3)+.025*noise(1.2,1.2))/.17,0,1); outer=outer*outer*(3-2*outer)
 a=.92*inner*outer*np.clip(1.02-.20*np.clip(noise(7,8)-.9,0,2),0,1); a[-1]=0; a[0]=0
-Image.fromarray(np.dstack([rgb.clip(0,255),a*255]).round().astype(np.uint8),'RGBA').save(ART_TEX+'scrub.png')
+from repeats import long
+Image.fromarray(long(np.dstack([rgb.clip(0,255),a*255]).round().astype(np.uint8)),'RGBA').save(ART_TEX+'scrub.png')

@@ -71,6 +71,13 @@ local function Unsynced(world, opts)
 	return u
 end
 
+-- No decal goes over the end of its picture, or into the 4 elmos to spare at each end of it: that tears a line across it
+local function Fits(d)
+	local q = d.quad
+	local long = math.sqrt((q[3] + q[5] - q[1] - q[7]) ^ 2 + (q[4] + q[6] - q[2] - q[8]) ^ 2) / 2
+	return d.travelled >= 4 and d.travelled + long <= 388.01
+end
+
 local function QuadArea(q)
 	return F.Area({ { x = q[1], z = q[2] }, { x = q[3], z = q[4] }, { x = q[5], z = q[6] }, { x = q[7], z = q[8] } })
 end
@@ -102,8 +109,12 @@ local function Pieces(list)
 		local length = math.sqrt(ux * ux + uz * uz)
 		local function Lean(i, j) return ((q[i] - q[j]) * ux + (q[i + 1] - q[j + 1]) * uz) / length end
 		local a, b = math.abs(Lean(1, 7)), math.abs(Lean(3, 5))
-		count = count + 1
-		if length / 2 - a / 2 - b / 2 - (a > 1 and 2 or 0) - (b > 1 and 2 or 0) >= 8 then count = count + (a > 1 and 1 or 0) + (b > 1 and 1 or 0) end
+		local square = length / 2 - (a > 1 and a / 2 + 2 or 0) - (b > 1 and b / 2 + 2 or 0)
+		if length / 2 - a / 2 - b / 2 - (a > 1 and 2 or 0) - (b > 1 and 2 or 0) >= 8 then
+			count = count + math.max(math.ceil(square / 320 - 1e-6), 1) + (a > 1 and 1 or 0) + (b > 1 and 1 or 0)
+		else
+			count = count + 1
+		end
 	end
 	return count
 end
@@ -135,7 +146,7 @@ for _, scrub in ipairs({ true, false }) do
 end
 check(math.abs(Covered(u) / area - 1) < 0.06, "they cover the field: " .. Covered(u) / area)
 for _, d in ipairs(u.Visible()) do
-	check(d.up and d.wrap == 64 and d.tint[4] == 0.5 and d.height > 0 and d.height < 40, "set up properly")
+	check(d.up and d.wrap == 392 and Fits(d) and d.tint[4] == 0.5 and d.height > 0 and d.height < 40, "set up properly")
 	local q = d.quad
 	local cross = (q[5] - q[1]) * (q[8] - q[4]) - (q[6] - q[2]) * (q[7] - q[3]) -- of the diagonals: an end piece may be a triangle
 	check(cross > 0, "corners go round the way the engine needs (TL, TR, BR, BL)")
@@ -152,7 +163,7 @@ local lowest = math.huge
 for _, d in ipairs(u.Visible()) do lowest = math.min(lowest, d.id) end
 for _, d in ipairs(u.Visible(true)) do
 	check(d.id < lowest, "made before any furrow, so drawn under them")
-	check(d.up and d.wrap == 64 and d.height < 40, "set up properly")
+	check(d.up and d.wrap == 392 and Fits(d) and d.height < 40, "set up properly")
 end
 
 -- the soil follows the workers
@@ -224,6 +235,30 @@ for _, d in ipairs(u.Visible()) do
 end
 u.gadget:Shutdown()
 check(next(u.decals) == nil and next(u.actions) == nil, "nothing left after a reload")
+
+-- rows too long for one decal: cut, with no gap, and the picture goes on from one to the next
+w = H.New(); w.Start()
+u = Unsynced(w)
+local wide = Field(w, { { 1000, 1200 }, { 1900, 1200 }, { 1900, 1420 }, { 1000, 1420 } }, 0)
+w.Step(10); u.Sync()
+check(wide.formed and #u.Visible() > #wide.furrows, "rows cut: " .. #u.Visible() .. " for " .. #wide.furrows)
+check(math.abs(Covered(u) / F.Area(wide.outline) - 1) < 0.07, "no gaps: " .. Covered(u) / F.Area(wide.outline))
+local function Long(q) return math.sqrt((q[3] + q[5] - q[1] - q[7]) ^ 2 + (q[4] + q[6] - q[2] - q[8]) ^ 2) / 2 end
+for _, scrub in ipairs({ true, false }) do
+	local joins = 0
+	for _, d in ipairs(u.Visible(scrub)) do
+		check(Fits(d), "a decal over the end of its picture: from " .. d.travelled)
+		for _, e in ipairs(u.Visible(scrub)) do
+			local p, q = d.quad, e.quad
+			if d ~= e and Long(p) > 200 and Long(q) > 200 and math.abs(p[3] - q[1]) + math.abs(p[4] - q[2]) + math.abs(p[5] - q[7]) + math.abs(p[6] - q[8]) < 1e-6 then
+				joins = joins + 1
+				local off = (d.travelled + Long(p) - e.travelled) % 64
+				check(math.min(off, 64 - off) < 0.01, "the picture jumps at a join: " .. off)
+			end
+		end
+	end
+	check(joins > 0, "joins")
+end
 
 -- a steep bank in the middle: the edge of the ploughing is softened
 w = H.New(); w.Start()

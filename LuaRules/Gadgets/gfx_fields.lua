@@ -47,7 +47,11 @@ local SCRUB_TEXTURE = "maindecal_2"
 local GATEWAY_TEXTURE = "maindecal_3"
 local PATCH_TEXTURE = "maindecal_4"
 local PATCH_SIZE = 60 -- elmos across, with its faded edge
-local WRAP = 64 -- elmos of furrow to one length of the texture
+-- What is in furrow.png and scrub.png repeats every WRAP elmos, and is there six times over, with SPARE elmos more of it at each end that
+-- are never drawn (Tools/art/fields/repeats.py). So no decal need go over the end of its picture, which tore a line across it: where the
+-- engine's shader wraps round within a decal, it reads a far too small copy of the whole atlas for the pixels at the join.
+local WRAP, LONG, SPARE = 64, 6 * 64, 4
+local LONGEST = LONG - WRAP -- elmos: wherever in the first WRAP of the picture a decal starts, one this long fits in it
 local HEIGHT_STEP, HEIGHT_SPARE = 32, 12
 
 local FALLOW, SOWING, GROWING, HARVESTING = 0, 1, 2, 3 -- Field.state
@@ -122,7 +126,8 @@ end
 -- Cuts any slanting ends off a strip. The engine draws a decal as two triangles, and skews the
 -- texture to suit the slant of an end over the whole of a triangle, which is most of the
 -- length: a long strip has to be square at both ends, or it looks smeared.
--- Returns an array of 1 to 3 pieces: {corners, length, offset, from, to}. from and to are
+-- It is cut as well wherever it would be too long for its picture.
+-- Returns an array of pieces: {corners, length, offset, from, to}. from and to are
 -- how far along the strip it is (0-1).
 -- None of the pieces comes to a point: the engine divides by the lengths of the sides, and
 -- draws nothing at all if one is 0. A slanting end is cut off POINT elmos further in instead.
@@ -161,7 +166,14 @@ local function Split(c, offset)
 		x3, z3 = Right(b)
 	end
 	local finish = start + length
-	Add(slant1 and a or start, slant2 and b or finish, x1, z1, x2, z2, x3, z3, x4, z4)
+	local from, to = slant1 and a or start, slant2 and b or finish
+	local parts = math.max(math.ceil((to - from) / LONGEST - 1e-6), 1)
+	for i = 1, parts do
+		local s, t = (i - 1) / parts, i / parts
+		Add(from + (to - from) * s, from + (to - from) * t,
+			x1 + (x2 - x1) * s, z1 + (z2 - z1) * s, x1 + (x2 - x1) * t, z1 + (z2 - z1) * t,
+			x4 + (x3 - x4) * t, z4 + (z3 - z4) * t, x4 + (x3 - x4) * s, z4 + (z3 - z4) * s)
+	end
 	if slant2 then Add(b, finish, x2, z2, c[3], c[4], c[5], c[6], x3, z3) end
 	return pieces
 end
@@ -197,7 +209,12 @@ local function Place(id, strip, from, to, colour)
 
 	Spring.SetGroundDecalQuadPosAndHeight(id, lx1, lz1, lx2, lz2, rx2, rz2, rx1, rz1, reach + HEIGHT_SPARE)
 	-- the texture carries on from one part of the strip to the other
-	Spring.SetGroundDecalTextureParams(id, strip.wrap or WRAP, strip.offset + strip.length * from)
+	local at = strip.offset + strip.length * from
+	if strip.wrap then
+		Spring.SetGroundDecalTextureParams(id, strip.wrap, at) -- the whole picture, once
+	else
+		Spring.SetGroundDecalTextureParams(id, LONG + 2 * SPARE, SPARE + at % WRAP)
+	end
 	Spring.SetGroundDecalTint(id, colour[1], colour[2], colour[3], 0.5)
 	Spring.SetGroundDecalAlpha(id, colour[4], 0)
 end
