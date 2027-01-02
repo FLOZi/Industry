@@ -49,8 +49,11 @@ if (gadgetHandler:IsSyncedCode()) then
 --   works               anchorOid
 --                       parts       oids, in the order they were placed, planned ones too
 --                       level       1 to begin with
+--                       priority    how soon the labour pool fills its places (settlement.lua): 0 to 5. 0: no workers
 --                       moreReach   squares further off that all its parts may be
 --                       maxOf       [defName] = the most of that part, where it is not what the unitdef says
+--     :Workplaces()   those of its buildings where folk can work now, the anchor first
+--     :Staff()        how many work there in all, and how many places there are (not those of parts that are switched off)
 --     :Anchor()  :Add(part)  :Count(defName)  :Rules(defName)  :Allow(reach, defName, max)
 --   GG.Sites.WorksOf(building), GG.Sites.SameWorks(a, b)
 --
@@ -70,6 +73,7 @@ local SQUARE = 16
 local Works = State.NewClass("works")
 Works.level = 1
 Works.moreReach = 0
+Works.priority = 3
 Works.Init = function(self)
 	self.parts = {}
 	self.maxOf = {}
@@ -87,6 +91,25 @@ end
 Works.Anchor = function(self)
 	local anchor = State.Get(self.anchorOid)
 	return anchor and anchor.unitID and anchor or nil
+end
+
+Works.Workplaces = function(self)
+	local list = {}
+	local function Take(building)
+		if building and building:TakesWorkers() then list[#list + 1] = building end
+	end
+	Take(self:Anchor())
+	for _, oid in ipairs(self.parts) do Take(State.Get(oid)) end
+	return list
+end
+
+Works.Staff = function(self)
+	local count, places = 0, 0
+	for _, building in ipairs(self:Workplaces()) do
+		count = count + building.workerCount
+		places = places + math.max(building.off and 0 or building.maxWorkers, building.workerCount)
+	end
+	return count, places
 end
 
 Works.Add = function(self, part)

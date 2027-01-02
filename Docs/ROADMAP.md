@@ -207,6 +207,13 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
+- [ ] Hiring by the site: an anchor has `Site priority`, and "on the whole site n/m"; its parts have none; each place to work on a site
+      has `Work here [ on ]` and Fill now. A building by itself (bakehouse, windmill, field) is as it was
+- [ ] At a brickworks with a clamp: somebody goes to the clamp when there are dried bricks or a kiln to fill, and back to digging
+      while it burns; nobody walks to and fro for nothing, or stands idle while another part is short
+- [ ] The same at a woodman's shelter with a saw pit
+- [ ] Switching the clamp off sends its folk to the press, or lets them go if that is full; Fill now brings someone from the press, who stays a minute
+- [ ] A site's folk are where they were after a quick and an engine load, and its priority and switches too
 - [ ] After an engine load: the outline of a coppice, pit or quarry is seen when its building is selected, and the preview works as a marker or a post is placed
 - [ ] A part (wood store, saw pit, clamp) can't be placed on a road: red, with the reason by the pointer
 - [x] Sites, first step (nothing should look different): parts are still placed from their anchor, and work, for the quarry, the brickworks
@@ -829,7 +836,7 @@ art thread's.
 ## Sites (the fields thread, agreed 2 January 2027)
 
 - Done: every place of work is a site (`works` in `production_sites.lua`): an anchor, its parts, and the limits on them, which can be raised.
-- Next: the site does the hiring: one priority to a site, it posts its folk to its parts, which can be switched on and off and have "fill now".
+- Done: the site does the hiring (`settlement.lua`): one priority to a site, it posts its folk to its parts, which can be switched on and off and have "fill now".
   The last worker of a site is never drawn away; a part of it may stand empty.
 - Then: several areas (coppices, pits, fields) to a site, each with its own corners; and the farm, a farmhouse with fields.
 - Later: upgrades (the level, reach and limits are there for them), and a wage for the site once there is money.

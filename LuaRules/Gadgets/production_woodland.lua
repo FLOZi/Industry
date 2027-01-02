@@ -559,6 +559,19 @@ Coppice.Claim = function(self, worker, x, z)
 	return self.trees[index]
 end
 
+-- How many could be given something to do: trees to fell or plant that nobody has claimed, and wood to take to a store
+Coppice.Use = function(self)
+	local n = 0
+	for _, goods in ipairs(WOOD) do if GG.CanHaul(self, goods) then n = n + 1 end end
+	local hasRoom = { logs = self:HasRoom("logs"), firewood = self:HasRoom("firewood", 1) }
+	for i, tree in ipairs(self.trees) do
+		if n >= self.maxWorkers then break end
+		local job = tree.state == GAP or tree.state ~= GROWING and hasRoom[GoodsOf(tree)]
+		if job and tree.skip <= 0 and not tree.lost and not self:ClaimedBy(i) then n = n + 1 end
+	end
+	return math.min(n, self.maxWorkers)
+end
+
 -- Sends out every idle worker that there is something for, lowest oid first
 Coppice.SendWorkers = function(self)
 	local idle = {}

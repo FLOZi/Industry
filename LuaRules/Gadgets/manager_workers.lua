@@ -691,7 +691,7 @@ Building.luaPlaced = true
 Building.readyToBuild = false
 Building.inProgress = false
 Building.finished = false
-Building.priority = 3 -- 0 to MAX_PRIORITY: who the labour pool fills first (settlement.lua). 0: no new workers
+Building.off = false -- the player has switched off this part of a site: nobody is posted to it (settlement.lua)
 Building.MAX_PRIORITY = 5
 Building.hasWorks = true -- it is a place of work, and so the anchor of a `works` (production_sites.lua). false: a part of another's, or a home
 Building.marksSite = true -- false: it has a look of its own until it is built, as a field and its posts do
@@ -751,17 +751,43 @@ Building.TakesWorkers = function(self)
 	return self.finished and self.unitID and self.maxWorkers > 0 and self.type ~= "home" and true or false
 end
 
+-- Who the labour pool fills first (settlement.lua): 0 to MAX_PRIORITY, and 0 is no workers. It is that of the whole site
+Building.Priority = function(self)
+	local works = GG.Sites.WorksOf(self)
+	return works and works.priority or 3
+end
 Building.SetPriority = function(self, priority)
-	self.priority = math.max(0, math.min(math.floor(priority), self.MAX_PRIORITY))
-	self:SendInfo()
+	local works = GG.Sites.WorksOf(self)
+	if not works then return end
+	works.priority = math.max(0, math.min(math.floor(priority), self.MAX_PRIORITY))
+	local anchor = works:Anchor()
+	if anchor then anchor:SendInfo() end
 end
 
--- The priority goes out as a public rules param too, for the UI's buttons to read
+-- How many more could be taken on here
+Building.Vacancies = function(self)
+	return self.off and 0 or math.max(self.maxWorkers - self.workerCount, 0)
+end
+
+-- How many folk with no errand there would be something for here, at this moment: at the work itself, or to send out. What a
+-- site shares its folk out by, so only the kinds of building that have parts, or are parts, need to say
+Building.Use = function(self)
+	return self.maxWorkers
+end
+
+-- For the UI's buttons, public rules params: an anchor has the site's `priority`; and where a site has several places to
+-- work, each of them has `switch`, 1 on and 0 off (-1: there is only the one)
 local baseSendInfo = Object.SendInfo
 Building.SendInfo = function(self)
 	baseSendInfo(self)
 	if self.unitID and self:TakesWorkers() then
-		Spring.SetUnitRulesParam(self.unitID, "priority", self.priority, { public = true })
+		local works = GG.Sites.WorksOf(self)
+		if works then
+			local isAnchor = works.anchorOid == self.oid
+			if isAnchor then Spring.SetUnitRulesParam(self.unitID, "priority", works.priority, { public = true }) end
+			local switch = (isAnchor and #works:Workplaces() < 2) and -1 or self.off and 0 or 1
+			Spring.SetUnitRulesParam(self.unitID, "switch", switch, { public = true })
+		end
 	end
 end
 
@@ -781,7 +807,11 @@ Building.InfoLines = function(self)
 			lines[#lines + 1] = GG.Goods.Name(goods) .. " delivered " .. delivered .. "/" .. required[goods]
 		end
 	end
-	lines[#lines + 1] = "workers " .. self.workerCount .. "/" .. self.maxWorkers
+	local works = GG.Sites.WorksOf(self)
+	if works and works.anchorOid == self.oid and #works:Workplaces() > 1 then
+		lines[#lines + 1] = string.format("on the whole site %d/%d", works:Staff())
+	end
+	lines[#lines + 1] = "workers " .. self.workerCount .. "/" .. self.maxWorkers .. (self.off and ", switched off" or "")
 	for _, oid in ipairs(oids) do
 		local worker = State.Get(oid)
 		if worker then lines[#lines + 1] = worker.name end
@@ -1073,7 +1103,7 @@ local function HelperRank(yard, worker)
 	if place == yard then return #yard.sites == 0 and 1 or nil end
 	if GG.Stations and GG.Stations.Busy(worker) then return nil end -- (pushing a windmill round)
 	if place.type == "home" then return nil end -- housekeepers are a kind of porter: of the home's food only
-	if place.priority < yard.priority then return 3 end
+	if place:Priority() < yard:Priority() then return 3 end
 	return nil
 end
 

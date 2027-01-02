@@ -251,6 +251,13 @@ Digger.HasRoom = function(self)
 	return self:Stock(self.digs) + self:Incoming(self.digs) + coming + 1 <= self:Capacity(self.digs)
 end
 
+-- (one load more is enough to say so: there is nearly always room for several)
+Digger.Use = function(self)
+	local output = self.recipe and self.recipe.output or self.digs
+	local n = (self:CanWork() and self:Hands() or 0) + (self:HasRoom() and self.maxWorkers or 0) + (GG.CanHaul(self, output) and 1 or 0)
+	return math.min(n, self.maxWorkers)
+end
+
 -- Finds the worker a hole to dig in: of those being worked, one with the fewest folk in it, and then the least dug
 Digger.Claim = function(self, worker)
 	worker.hole = nil
@@ -443,6 +450,11 @@ end
 
 Clamp.CanWork = function(self)
 	return self.lit or WorkPart.CanWork(self)
+end
+
+-- One is enough to light it, and nobody is needed while it burns
+Clamp.AtWorkUse = function(self)
+	return not self.lit and self:CanWork() and 1 or 0
 end
 
 Clamp.Light = function(self)

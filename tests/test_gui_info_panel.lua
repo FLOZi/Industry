@@ -99,6 +99,22 @@ local function Hovering()
 	return model, writes, globals.SetUnitResourceUIEvent, data, globals.SetUnitInfoUIEvent
 end
 
+test("one priority for a site, and a switch for each place to work in it", function()
+	local model = Hovering()
+	selected = 42
+	local function body(p) params = p; widget:Update(); return model.body end
+	local one = body({ priority = 3, switch = -1 })
+	eq(one:find("Labour priority") ~= nil and one:find("Fill now") ~= nil and not one:find("Work here"), true, "a building by itself")
+	local anchor = body({ priority = 2, switch = 1 })
+	eq(anchor:find("Site priority") ~= nil and anchor:find("Work here") ~= nil and anchor:find("<b>on</b>") ~= nil, true, "an anchor")
+	eq(select(2, anchor:gsub("Fill now", "")), 1)
+	local part = body({ switch = 0 })
+	eq(not part:find("priority") and part:find("<b>off</b>") ~= nil and part:find("Fill now") ~= nil, true, "a part")
+	eq(select(2, part:gsub("<div", "")), select(2, part:gsub("</div>", "")), "tidy")
+	eq(select(2, anchor:gsub("<div", "")), select(2, anchor:gsub("</div>", "")))
+	sent = {}; widget:Priority("switch"); eq(sent[1], "indprio 42 switch")
+end)
+
 test("the tooltip lists what a unit holds, by name, without what it has none of", function()
 	local model, _, SetStock, _, SetInfo = Hovering()
 	widget:Update(); eq(model.tip, "Thing<br/>Health 1 / 1", "nothing stored")

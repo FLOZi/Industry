@@ -129,7 +129,12 @@ local function HaulExcess(building, goods, keepFree)
 		StartHaul(building, workerOid, store.oid, building.oid, goods)
 	end
 end
+-- Is there any that it would do to take away? (for Building.Use)
+local function CanHaul(building, goods)
+	return building:Available(goods) > 0 and FindStore(building, goods) ~= nil
+end
 GG.HaulExcess = HaulExcess
+GG.CanHaul = CanHaul
 GG.StartHaul = StartHaul
 
 
@@ -342,8 +347,8 @@ local function SupplyInputs(building, inputs, keepWorking)
 end
 GG.SupplyInputs = SupplyInputs
 
-Producer.Supply = function(self)
-	local hands = self:Hands()
+-- What to fetch: { goods = how much of it is a batch }
+Producer.Inputs = function(self)
 	local inputs = self.recipe.inputs
 	if self.fuelLasts or self.recipe.burns then -- (burns: a clamp, production_works_bricks.lua)
 		inputs = {}
@@ -354,7 +359,26 @@ Producer.Supply = function(self)
 			inputs[goods] = short and math.ceil(self.recipe.burns / GG.Goods.Fuel(goods)) or 1
 		end
 	end
-	SupplyInputs(self, inputs, hands < math.huge and hands or 1)
+	return inputs
+end
+
+Producer.Supply = function(self)
+	local hands = self:Hands()
+	SupplyInputs(self, self:Inputs(), hands < math.huge and hands or 1)
+end
+
+-- Those at the work, one to fetch each goods that it has room for and that can be had, and one to clear away what it has made
+Producer.Use = function(self)
+	if not self.recipe then return self.maxWorkers end
+	local n = self:AtWorkUse()
+	for goods in pairs(self:Inputs()) do
+		if self:Free(goods) > 0 and FindSource(self, goods) then n = n + 1 end
+	end
+	if CanHaul(self, self.recipe.output) then n = n + 1 end
+	return math.min(n, self.maxWorkers)
+end
+Producer.AtWorkUse = function(self)
+	return self:CanWork() and math.min(self:Hands(), self.maxWorkers) or 0
 end
 
 Producer.Tick = function(self)

@@ -44,7 +44,7 @@ local function Report()
 				byBuilding[building.defName] = (byBuilding[building.defName] or 0) + 1
 			end
 		elseif o.TakesWorkers and (o:TakesWorkers() or o.type == "home" and o.finished and o.unitID) then
-			empty = empty + math.max(o.maxWorkers - o.workerCount, 0)
+			empty = empty + o:Vacancies()
 		end
 	end)
 	-- jobless as Fill now counts them (homed, no workplace, no errand), not the pull's raw count

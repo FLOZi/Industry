@@ -53,17 +53,28 @@ local function ConstructionProgress(unitID)
 	return progress
 end
 
--- The labour controls of a building that takes workers: how soon the labour pool fills it, and
--- a button to fill a place now. The priority is a public rules param (see Building.SendInfo).
+-- The labour controls of a building that takes workers. They are public rules params (see Building.SendInfo): an anchor has
+-- its site's priority, which says how soon the labour pool fills it; where a site has several places to work, each can be
+-- switched off; and there is a button to fill a place here now.
 local function PriorityControls(unitID)
 	local priority = Spring.GetUnitRulesParam(unitID, "priority")
-	if not priority then return nil end
-	local shownPriority = priority == 0 and "off" or tostring(priority)
-	return '<div class="gap"></div><div class="labour">Labour priority '
-		.. '<span class="button" onclick="widget:Priority(\'down\')">[ - ]</span> '
-		.. '<b>' .. shownPriority .. '</b> '
-		.. '<span class="button" onclick="widget:Priority(\'up\')">[ + ]</span>'
-		.. '<span class="button fill-now" onclick="widget:Priority(\'fill\')">Fill now</span></div>'
+	local switch = Spring.GetUnitRulesParam(unitID, "switch")
+	if switch == -1 then switch = nil end
+	if not (priority or switch) then return nil end
+	local fill = '<span class="button fill-now" onclick="widget:Priority(\'fill\')">Fill now</span></div>'
+	local html = '<div class="gap"></div>'
+	if priority then
+		html = html .. '<div class="labour">' .. (switch and "Site" or "Labour") .. ' priority '
+			.. '<span class="button" onclick="widget:Priority(\'down\')">[ - ]</span> '
+			.. '<b>' .. (priority == 0 and "off" or tostring(priority)) .. '</b> '
+			.. '<span class="button" onclick="widget:Priority(\'up\')">[ + ]</span>'
+			.. (switch and '</div>' or fill)
+	end
+	if switch then
+		html = html .. '<div class="labour">Work here '
+			.. '<span class="button" onclick="widget:Priority(\'switch\')">[ <b>' .. (switch == 1 and "on" or "off") .. '</b> ]</span>' .. fill
+	end
+	return html
 end
 
 -- (called from the document as widget:Priority('up'), which hands the widget over first, then the

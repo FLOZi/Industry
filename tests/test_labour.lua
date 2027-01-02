@@ -55,7 +55,7 @@ local function rulesParam(w, b) return (w.units[b.unitID].rulesParams or {}).pri
 test("every workplace starts at 3, and the UI can read it", function()
 	local w, State = town(nil, true)
 	w.Step(30)
-	for _, o in ipairs(ofType(State, "producer")) do eq(o.priority, 3); eq(rulesParam(w, o), 3) end
+	for _, o in ipairs(ofType(State, "producer")) do eq(o:Priority(), 3); eq(rulesParam(w, o), 3) end
 	local home = ofType(State, "home")[1]
 	eq(rulesParam(w, home), nil, "homes have no priority to set")
 	local post = ofType(State, "fieldpost")[1]
@@ -66,13 +66,13 @@ test("the buttons: up and down, within 0 and 5", function()
 	local w, State = town()
 	local mill = ofType(State, "producer")[1]
 	for _ = 1, 4 do send(w, "indprio " .. mill.unitID .. " up") end
-	eq(mill.priority, 5); eq(rulesParam(w, mill), 5)
+	eq(mill:Priority(), 5); eq(rulesParam(w, mill), 5)
 	for _ = 1, 7 do send(w, "indprio " .. mill.unitID .. " down") end
-	eq(mill.priority, 0); eq(rulesParam(w, mill), 0)
+	eq(mill:Priority(), 0); eq(rulesParam(w, mill), 0)
 	truthy(send(w, "indprio 99999 up"), "a unit that is not one: ignored")
 	local home = ofType(State, "home")[1]
 	send(w, "indprio " .. home.unitID .. " up")
-	eq(home.priority, 3, "a home is not a workplace")
+	eq(home:Priority(), 3, "a home is not a workplace")
 end)
 
 test("newcomers go to the highest priority first", function()
@@ -167,7 +167,7 @@ test("a saved game keeps its priorities", function()
 	mill:SetPriority(1)
 	truthy(w.G.GG.SaveLoad.Restore(text))
 	local again = ofType(State, "producer")[1]
-	eq(again.priority, 5)
+	eq(again:Priority(), 5)
 	eq(rulesParam(w, again), 5)
 end)
 
@@ -183,7 +183,7 @@ test("priority 0 lets go the workers who are idle, and they find work elsewhere"
 	send(w, "indprio " .. field.unitID .. " down")
 	send(w, "indprio " .. field.unitID .. " down")
 	send(w, "indprio " .. field.unitID .. " down")
-	eq(field.priority, 0)
+	eq(field:Priority(), 0)
 	local idle = 0
 	for _, oid in ipairs(ids) do if not State.Get(oid).workplaceOid then idle = idle + 1 end end
 	truthy(idle > 0, "the idle ones were let go at once")
@@ -217,7 +217,7 @@ test("raising a priority rebalances: a building with places empty draws idle wor
 	w.Step(95)
 	eq(mill2.workerCount, 2, "two came in one sweep, the most it takes")
 	local sources = 0
-	State.ForEach(function(o) if o ~= mill2 and o.workerCount ~= nil and o.priority and o.priority < 5 then sources = sources + o.workerCount end end)
+	State.ForEach(function(o) if o ~= mill2 and o.workerCount ~= nil and o.worksOid and o:Priority() < 5 then sources = sources + o.workerCount end end)
 	-- with every place full the rest leaves alone
 	w.Step(300)
 	eq(mill2.workerCount, mill2.maxWorkers, "it fills to its places over the next sweeps")
@@ -356,6 +356,111 @@ test("a person's info: occupation and residence, or jobless and homeless", funct
 	truthy(shown(other):find("Occupation: works at", 1, true), shown(other))
 	mill:UnassignWorker(other.oid); other:Dismissed()
 	truthy(shown(other):find("Occupation: jobless", 1, true), shown(other))
+end)
+
+-- A brickworks with a clay pit, a drying yard and a clamp, and n folk of its own. The town has nobody to spare
+local function brickworks(n)
+	local w = H.New({ capacity = 1, groundHeight = function() return 100 end, files = { ["LuaRules/Configs/geology/testmap.lua"] = {
+		{ kind = "clay", 2000, 800, 3000, 800, 3000, 1800, 2000, 1800 } } } })
+	w.Start()
+	local State = w.G.GG.State
+	local yard = ofType(State, "yard")[1]
+	local press = State.classes.brickpress:Begin("brick_press", 1900, 0, 1100, 0, true)
+	for _, at in ipairs({ { 2040, 904 }, { 2408, 904 }, { 2408, 1304 }, { 2040, 1304 } }) do
+		send(w, "indanchor " .. press.unitID)
+		w.G.Spring.GiveOrderToUnit(yard.unitID, -w.def.clay_marker.id, { at[1], 0, at[2], 0 }, {})
+	end
+	send(w, "indanchor 0")
+	local drying = State.classes.dryingyard:Begin("drying_yard", 1900, 0, 1200, 0, true)
+	local clamp = State.classes.clamp:Begin("clamp", 1800, 0, 1200, 0, true)
+	truthy(drying and clamp and #press.holes > 1)
+	for i = 1, n do press:AssignWorker(State.classes.worker:Begin(1940, 0, 1140 + i)) end
+	return w, State, press, clamp, drying, w.G.GG.Sites.WorksOf(press)
+end
+
+test("a site has one priority, and its parts none; each can be switched", function()
+	local w, State, press, clamp, drying, works = brickworks(3)
+	w.Step(40)
+	local function param(o, name) return (w.units[o.unitID].rulesParams or {})[name] end
+	eq(param(press, "priority"), 3); eq(param(clamp, "priority"), nil)
+	eq(param(press, "switch"), 1); eq(param(clamp, "switch"), 1); eq(param(ofType(State, "yard")[1], "switch"), -1)
+	truthy(table.concat(press:InfoLines(), "|"):find("on the whole site 3/7", 1, true), table.concat(press:InfoLines(), "|"))
+	send(w, "indprio " .. press.unitID .. " up"); eq(clamp:Priority(), 4)
+	local yard = ofType(State, "yard")[1]
+	send(w, "indprio " .. yard.unitID .. " switch"); eq(yard.off, false, "not for a building by itself")
+	local count, places = works:Staff(); eq(count, 3); eq(places, 7)
+	send(w, "indprio " .. clamp.unitID .. " switch"); eq(clamp.off, true); eq(param(clamp, "switch"), 0)
+	count, places = works:Staff(); eq(places, 5, "no jobs at what is switched off"); eq(clamp:Vacancies(), 0)
+end)
+
+test("folk go to the clamp when there is something to do there, and back when there is not", function()
+	local w, State, press, clamp, drying, works = brickworks(3)
+	clamp.resources.firewood = 12
+	w.Step(600)
+	eq(clamp.workerCount, 0, "nothing to do there yet")
+	drying.resources.driedbricks = 20
+	w.StepUntil(function() return clamp.workerCount > 0 end, 400, "someone goes")
+	truthy(press.workerCount > 0, "and not all of them")
+	w.StepUntil(function() return clamp.lit end, 9000, "it is lit")
+	drying.resources.driedbricks = 0; drying.lots = {}; drying.resources.formedbricks = 40 -- (nothing comes of these: no lots)
+	clamp.resources.firewood = 12; clamp.recipe.work = 1e6
+	w.StepUntil(function() return clamp.workerCount == 0 end, 3000, "back to the pit while it burns")
+	eq(works:Staff(), 3, "nobody was lost")
+end)
+
+test("three folk run a whole brickworks by themselves", function()
+	local w, State, press, clamp = brickworks(3)
+	local got = 0
+	for _ = 1, 600 do
+		clamp.resources.firewood = 12 -- (somebody else's business)
+		w.Step(100)
+		if clamp:Stock("bricks") > 0 then got = clamp:Stock("bricks"); break end
+	end
+	truthy(got > 0, "bricks were made")
+end)
+
+test("switched off: its folk go to the rest of the site, and nobody comes", function()
+	local w, State, press, clamp, drying, works = brickworks(2)
+	for _ = 1, 2 do clamp:AssignWorker(State.classes.worker:Begin(1800, 0, 1240)) end
+	send(w, "indprio " .. clamp.unitID .. " switch")
+	eq(clamp.workerCount, 0); eq(press.workerCount, 4)
+	drying.resources.driedbricks = 20; clamp.resources.firewood = 12
+	w.Step(600); eq(clamp.workerCount, 0, "though there is work")
+	send(w, "indprio " .. clamp.unitID .. " fill"); eq(clamp.workerCount, 0)
+	truthy(w.replies[#w.replies]:find("switched off"))
+	send(w, "indprio " .. clamp.unitID .. " switch")
+	w.StepUntil(function() return clamp.workerCount > 0 end, 2000, "on again")
+	w.G.GG.SaveLoad.Quick("s"); clamp.off = true; truthy(w.G.GG.SaveLoad.QuickLoad("s")); eq(State.Get(clamp.oid).off, false)
+end)
+
+test("fill now brings someone from the same site, and they stay a while", function()
+	local w, State, press, clamp, drying, works = brickworks(3)
+	w.Step(40)
+	for oid in pairs(press.workers) do local o = State.Get(oid); o.taskOid = nil; o.resources = {}; o:SetIdle(true) end
+	send(w, "indprio " .. clamp.unitID .. " fill")
+	eq(clamp.workerCount, 1); eq(press.workerCount, 2)
+	w.Step(1500); eq(clamp.workerCount, 1, "though there is nothing to do")
+	w.StepUntil(function() return clamp.workerCount == 0 end, 3000, "then back")
+end)
+
+test("another site may take all but the last of a site, wherever on it they are", function()
+	local w, State, press, clamp, drying, works = brickworks(1)
+	clamp:AssignWorker(State.classes.worker:Begin(1800, 0, 1240))
+	local yard = ofType(State, "yard")[1]
+	local mill = place(w, "mill", 1500, 2000)
+	mill:SetPriority(5); yard:SetPriority(5); works.priority = 1
+	for _ = 1, 30 do
+		State.ForEach(function(o) if o.type == "worker" then o.taskOid = nil; o.resources = {}; o:SetIdle(true) end end)
+		w.G.GG.Labour.Employ()
+	end
+	eq(works:Staff(), 1, "one is left on the site, and not one in each building")
+end)
+
+test("the folk of a part whose anchor is gone are let go", function()
+	local w, State, press, clamp = brickworks(0)
+	local who = State.classes.worker:Begin(1800, 0, 1240); clamp:AssignWorker(who)
+	w.G.Spring.DestroyUnit(press.unitID); w.Step(200)
+	eq(clamp.workerCount, 0); truthy(who.workplaceOid ~= clamp.oid)
 end)
 
 print(("labour: %d passed, %d failed"):format(passed, failed))

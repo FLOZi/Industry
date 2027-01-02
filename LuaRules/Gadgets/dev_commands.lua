@@ -259,7 +259,7 @@ Dump = function(playerID)
 					.. " finished " .. tostring(obj.finished)
 			end
 			Reply(playerID, obj.type .. " " .. obj.oid .. " (" .. obj.defName .. ") stock: " .. table.concat(stock, " ")
-				.. ", workers " .. obj.workerCount .. "/" .. obj.maxWorkers .. " priority " .. obj.priority .. extra)
+				.. ", workers " .. obj.workerCount .. "/" .. obj.maxWorkers .. " priority " .. obj:Priority() .. (obj.off and " OFF" or "") .. extra)
 			if obj.type == "home" then
 				local oids = {}
 				for oid in pairs(obj.residents) do oids[#oids + 1] = oid end
@@ -404,8 +404,13 @@ end
 commands.works = function(playerID, words)
 	local function Say(works)
 		local anchor, parts = State.Get(works.anchorOid), {}
-		for i, oid in ipairs(works.parts) do parts[i] = State.Get(oid).defName .. " " .. oid end
-		Reply(playerID, string.format("site %d: %s %d, level %d, %d squares further, parts: %s", works.oid, anchor.defName, anchor.oid, works.level,
+		local staff, places = works:Staff()
+		for i, oid in ipairs(works.parts) do
+			local part = State.Get(oid)
+			parts[i] = part.defName .. " " .. oid .. (part.maxWorkers > 0 and string.format(" (%d/%d%s)", part.workerCount, part.maxWorkers, part.off and ", off" or "") or "")
+		end
+		Reply(playerID, string.format("site %d: %s %d (%d/%d%s), priority %d, %d/%d in all, level %d, %d squares further, parts: %s", works.oid, anchor.defName, anchor.oid,
+			anchor.workerCount, anchor.maxWorkers, anchor.off and ", off" or "", works.priority, staff, places, works.level,
 			works.moreReach, #parts > 0 and table.concat(parts, ", ") or "none"))
 	end
 	if not words[1] then

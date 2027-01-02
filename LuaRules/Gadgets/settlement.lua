@@ -337,26 +337,32 @@ end
 --------------------------------------------------------------------------------
 -- Work for the jobless: folk with a home but no workplace take vacancies, the nearest first.
 --
--- The player sets how soon a building is filled with its priority (0 to 5, 3 to start with; see
--- Building.priority): the highest first, the yard last among equals (it has room for ten, so
--- would take everyone before the rest had a hand), then the emptiest of them. Priority 0
+-- It is the SITE that takes folk on (a `works`: production_sites.lua), and shares them out among its buildings. A building with no parts is a
+-- site by itself.
+--
+-- The player sets how soon a site is filled with its priority (0 to 5, 3 to start with): the highest first, the yard last among equals
+-- (it has room for ten, so would take everyone before the rest had a hand), then the emptiest of them. Priority 0
 -- is "no workers": no new ones, it is not a job on offer (so it draws no newcomers), and the idle
--- ones it has are let go. A building with places empty that matters more than another draws that
+-- ones it has are let go. A site with places empty that matters more than another draws that
 -- one's idle workers, two at a time each sweep (Employ), so the workforce follows the priorities. The
--- last worker of a building is never drawn away.
--- "Fill now" takes someone for a place at once: a jobless person if there is one, else an idle
--- worker from a building of lower priority.
+-- last worker of a site is never drawn away (but a part of one can be left with nobody).
+--
+-- WITHIN A SITE (Share): each building says how many folk without an errand it has a use for (Building.Use). Those it has no use for go to
+-- where there are too few. Where there is something to do and nobody at all, someone comes from where there are two or more. Only
+-- folk with nothing in hand are moved, and whoever has just been posted stays for a while. If nowhere is short, everyone
+-- stays where they are. worker.workplaceOid is the building that they are posted to.
+--
+-- A building of a site with several can be switched off (building.off): its folk go to the others, or are let go if those are full.
+--
+-- "Fill now" gets someone for a place in one building at once: from elsewhere on its site, or else a jobless person, or else an idle
+-- worker from a site of lower priority. They stay there for a minute, whatever else there is to do.
 
 local EMPLOY_FRAMES = 90
+local SHARE_FRAMES = 30
+local STAY_FRAMES, FILLED_STAY_FRAMES = 300, 1800 -- how long someone stays who was posted there; and who was sent by Fill now
 
-local function Workplaces()
-	local list = {}
-	State.ForEach(function(o)
-		if o.type ~= "worker" and o.type ~= "home" and o.AssignWorker and o.finished and o.unitID then
-			list[#list + 1] = o
-		end
-	end)
-	return list
+local function EachWorks(fn)
+	State.ForEach(function(o) if o.type == "works" then fn(o) end end)
 end
 
 local function Distance2(unitA, unitB)
@@ -382,41 +388,57 @@ end
 -- In the log: who was taken from where, and why
 local function SayLeft(building, worker, why)
 	Spring.Echo(string.format("[industry] %s left %s %d (priority %d), which has %d of %d now: %s", worker.name, building.defName, building.oid,
-		building.priority, building.workerCount, building.maxWorkers, why))
+		building:Priority(), building.workerCount, building.maxWorkers, why))
 end
 
--- Priority 0 also lets go the workers a building has that are doing nothing (not one with a job
--- in hand, who is let go once he has finished it, nor the porter, who is the yard's own); they
--- are jobless then, and go to the vacancies of buildings that are hiring
-local function Release(building)
-	local going = {}
-	for oid in pairs(building.idleWorkers) do going[#going + 1] = oid end
-	for _, oid in ipairs(going) do
+-- Has nothing to do or in hand, and can be given another place? (Not the porter, who is the yard's own, nor someone who pushes a windmill round)
+local function IsFree(building, worker)
+	if not (worker and worker.unitID) or worker.taskOid or worker.oid == building.porterOid then return false end
+	return not (GG.Stations and GG.Stations.Busy(worker))
+end
+local function EmptyHanded(worker)
+	for _, amount in pairs(worker.resources) do
+		if amount > 0 then return false end
+	end
+	return true
+end
+
+-- The free folk of a building, by oid
+local function FreeFolk(building)
+	local list = {}
+	for oid in pairs(building.idleWorkers) do
 		local w = State.Get(oid)
-		if w and not w.taskOid and oid ~= building.porterOid then
-			building:UnassignWorker(oid)
-			w:Dismissed()
-			SayLeft(building, w, "let go, as it is switched off")
-		end
+		if IsFree(building, w) then list[#list + 1] = w end
+	end
+	table.sort(list, function(a, b) return a.oid < b.oid end)
+	return list
+end
+
+-- Lets go the workers a building has that are doing nothing (one with a job in hand is let go once he has finished it); they are jobless then, and go
+-- to the vacancies of sites that are hiring
+local function Release(building)
+	for _, w in ipairs(FreeFolk(building)) do
+		building:UnassignWorker(w.oid)
+		w:Dismissed()
+		SayLeft(building, w, "let go, as it is switched off")
 	end
 end
 
--- An idle worker from a building that matters less than `building` (strictly lower priority),
--- the nearest to it, or nil. Not one in the middle of a job, nor the porter, nor the last that a building
+-- An idle worker from a site that matters less than that of `building` (strictly lower priority),
+-- the nearest to it, or nil. Not the last that a site
 -- has: it may be slowed down for another's sake, but not stopped (only priority 0 does that).
 local function Donor(building)
 	local best, bestD
-	for _, other in ipairs(Workplaces()) do
-		if other ~= building and other.priority < building.priority and other.workerCount > 1 then
-			for oid in pairs(other.idleWorkers) do
-				local w = State.Get(oid)
-				if w and w.unitID and not w.taskOid and oid ~= other.porterOid then
-					local d = Distance2(w.unitID, building.unitID)
-					if not bestD or d < bestD then best, bestD = w, d end
-				end
+	local works = GG.Sites.WorksOf(building)
+	EachWorks(function(other)
+		if other == works or other.priority >= works.priority or other:Staff() <= 1 then return end
+		for _, from in ipairs(other:Workplaces()) do
+			for _, w in ipairs(FreeFolk(from)) do
+				local d = Distance2(w.unitID, building.unitID)
+				if not bestD or d < bestD then best, bestD = w, d end
 			end
 		end
-	end
+	end)
 	return best
 end
 
@@ -425,37 +447,123 @@ local function TakeFrom(donor, building)
 	from:UnassignWorker(donor.oid)
 	donor:Dismissed()
 	building:AssignWorker(donor)
-	SayLeft(from, donor, string.format("taken on by %s %d (priority %d)", building.defName, building.oid, building.priority))
+	SayLeft(from, donor, string.format("taken on by %s %d (priority %d)", building.defName, building.oid, building:Priority()))
 end
 
--- Buildings that are hiring, the most important first. Of the same priority, the yard is last and the rest go by
+-- To another building of the same site, to stay for so many frames at least
+local function Post(worker, building, stay)
+	State.Get(worker.workplaceOid):UnassignWorker(worker.oid)
+	building:AssignWorker(worker)
+	worker._staysUntil = Spring.GetGameFrame() + stay
+end
+
+local function Idle(building)
+	local n = 0
+	for _ in pairs(building.idleWorkers) do n = n + 1 end
+	return n
+end
+
+-- Where on a site the next one is wanted most, of the buildings with a place empty: where there is something to do and too few to do it, first if there is
+-- nobody, and then the emptiest. nil if it has no places empty
+local function NextPlace(works)
+	local best, bestKey
+	for i, building in ipairs(works:Workplaces()) do
+		if building:Vacancies() > 0 then
+			local short = building:Use() > Idle(building)
+			local key = { short and 0 or 1, building.workerCount / building.maxWorkers, i }
+			if not bestKey or key[1] < bestKey[1] or key[1] == bestKey[1] and (key[2] < bestKey[2] or key[2] == bestKey[2] and key[3] < bestKey[3]) then
+				best, bestKey = building, key
+			end
+		end
+	end
+	return best
+end
+
+-- Moves the folk of a site to where they are of use
+local function Share(works)
+	local places = works:Workplaces()
+	if #places < 2 then
+		if places[1] and places[1].off then places[1].off = false end -- (there is no switch for the only one)
+		return
+	end
+	local frame = Spring.GetGameFrame()
+	local function Movable(building)
+		local list = {}
+		for _, w in ipairs(FreeFolk(building)) do
+			if EmptyHanded(w) and (building.off or frame >= (w._staysUntil or 0)) then list[#list + 1] = w end
+		end
+		return list
+	end
+	for _, building in ipairs(places) do
+		for _, w in ipairs(building.off and Movable(building) or {}) do
+			local to = NextPlace(works)
+			if to then
+				Post(w, to, STAY_FRAMES)
+			else
+				building:UnassignWorker(w.oid)
+				w:Dismissed()
+				SayLeft(building, w, "let go, as it is switched off, and the rest of the site is full")
+			end
+		end
+	end
+	local use = {}
+	for _, building in ipairs(places) do use[building] = building.off and 0 or building:Use() end
+	for _, to in ipairs(places) do
+		local nobody = to.workerCount == 0
+		while to:Vacancies() > 0 and use[to] > Idle(to) do
+			local best, bestD
+			for _, from in ipairs(places) do
+				if from ~= to and (Idle(from) > use[from] or nobody and from.workerCount > 1) then
+					for _, w in ipairs(Movable(from)) do
+						-- (those there is no use for before the others, and then the nearest)
+						local d = Distance2(w.unitID, to.unitID) + (Idle(from) > use[from] and 0 or 1e9)
+						if not bestD or d < bestD then best, bestD = w, d end
+					end
+				end
+			end
+			if not best then break end
+			Post(best, to, STAY_FRAMES)
+			nobody = false
+		end
+	end
+end
+
+-- Sites that are hiring, the most important first: { { works =, count =, places = }, ... }. Of the same priority, the yard is last and the rest go by
 -- how few of their places are filled, so one that has nobody is the first to get someone
 local function Hiring()
 	local vacancies = {}
-	for _, o in ipairs(Workplaces()) do
-		if o.workerCount < o.maxWorkers and o.priority ~= 0 then vacancies[#vacancies + 1] = o end
-	end
+	EachWorks(function(works)
+		local count, places = works:Staff()
+		if works.priority ~= 0 and count < places then
+			vacancies[#vacancies + 1] = { works = works, fill = count / places, yard = works:Anchor().type == "yard" }
+		end
+	end)
 	table.sort(vacancies, function(a, b)
-		if a.priority ~= b.priority then return a.priority > b.priority end
-		local ay, by = a.type == "yard", b.type == "yard"
-		if ay ~= by then return by end
-		local af, bf = a.workerCount / a.maxWorkers, b.workerCount / b.maxWorkers
-		if af ~= bf then return af < bf end
-		return a.oid < b.oid
+		if a.works.priority ~= b.works.priority then return a.works.priority > b.works.priority end
+		if a.yard ~= b.yard then return b.yard end
+		if a.fill ~= b.fill then return a.fill < b.fill end
+		return a.works.anchorOid < b.works.anchorOid
 	end)
 	return vacancies
 end
 
-local MOVES_PER_SWEEP = 2 -- how many a building that matters more draws from those that matter less, each time
+local MOVES_PER_SWEEP = 2 -- how many a site that matters more draws from those that matter less, each time
 
 local function Employ()
-	for _, o in ipairs(Workplaces()) do
-		if o.priority == 0 and o.workerCount > 0 then Release(o) end
-	end
-	-- people out of work first, to the most important buildings
+	EachWorks(function(works)
+		if works.priority == 0 then
+			for _, building in ipairs(works:Workplaces()) do Release(building) end
+		end
+	end)
+	-- the folk of a part whose anchor is gone: nobody employs them any more
+	State.ForEach(function(o)
+		if o.worksOid and o.workerCount and o.workerCount > 0 and not GG.Sites.WorksOf(o) then Release(o) end
+	end)
+	-- people out of work first, to the most important sites
 	local jobless = Jobless()
 	while #jobless > 0 do
-		local building = Hiring()[1] -- (again for each: who is the emptiest changes)
+		local hiring = Hiring()[1] -- (again for each: who is the emptiest changes)
+		local building = hiring and NextPlace(hiring.works)
 		if not building then break end
 		local best, bestD
 		for i, w in ipairs(jobless) do
@@ -464,49 +572,78 @@ local function Employ()
 		end
 		building:AssignWorker(table.remove(jobless, best))
 	end
-	-- then, with no one left out of work, the places still empty in the most important buildings
+	-- then, with no one left out of work, the places still empty in the most important sites
 	-- draw idle workers from those that matter less, a few at a time, so that the workforce
 	-- follows the priorities without anything having to be switched off
-	for _, building in ipairs(Hiring()) do
-		local moved = 0
-		while moved < MOVES_PER_SWEEP and building.workerCount < building.maxWorkers do
-			local donor = Donor(building)
+	for _, hiring in ipairs(Hiring()) do
+		for _ = 1, MOVES_PER_SWEEP do
+			local building = NextPlace(hiring.works)
+			local donor = building and Donor(building)
 			if not donor then break end
 			TakeFrom(donor, building)
-			moved = moved + 1
 		end
 	end
+end
+
+-- What an anchor shows of its site changes with its parts
+local told = {} -- told[works' oid] = text. Runtime only
+local function TellAnchors()
+	EachWorks(function(works)
+		local places = works:Workplaces()
+		local text = #places .. " " .. table.concat({ works:Staff() }, " ")
+		if told[works.oid] ~= text then
+			told[works.oid] = text
+			local anchor = works:Anchor()
+			if anchor then anchor:SendInfo() end
+		end
+	end)
 end
 
 -- One place in `building`, now. Returns true, or false and why
 local function FillNow(building)
 	if not building.AssignWorker or not building:TakesWorkers() then return false, "that building takes no workers" end
+	if building.off then return false, "it is switched off" end
 	if building.workerCount >= building.maxWorkers then return false, "it has all its workers" end
+	-- from elsewhere on the site, if there is anyone with nothing in hand: best someone there is no use for
 	local best, bestD
+	for _, from in ipairs(GG.Sites.WorksOf(building):Workplaces()) do
+		if from ~= building then
+			local spare = Idle(from) > from:Use()
+			for _, w in ipairs(FreeFolk(from)) do
+				local d = Distance2(w.unitID, building.unitID) + (spare and 0 or 1e9)
+				if EmptyHanded(w) and (not bestD or d < bestD) then best, bestD = w, d end
+			end
+		end
+	end
+	if best then
+		Post(best, building, FILLED_STAY_FRAMES)
+		return true
+	end
 	local free, errands = Jobless()
 	for _, w in ipairs(free) do
 		local d = Distance2(w.unitID, building.unitID)
 		if not bestD or d < bestD then best, bestD = w, d end
 	end
+	-- or, if no one is out of work, an idle worker from a site that matters less
+	local donor = not best and Donor(building)
 	if best then
 		building:AssignWorker(best)
-		return true
-	end
-	-- no one is out of work: an idle worker from somewhere that matters less
-	local donor = Donor(building)
-	if not donor then
-		if errands > 0 then
-			return false, ("the %d jobless %s out on an errand just now; try again in a moment"):format(errands, errands == 1 and "is" or "are")
-		end
+	elseif donor then
+		best = donor
+		TakeFrom(donor, building)
+	elseif errands > 0 then
+		return false, ("the %d jobless %s out on an errand just now; try again in a moment"):format(errands, errands == 1 and "is" or "are")
+	else
 		return false, "no one is free to take on (no one is jobless, and no building that matters less has an idle worker to spare)"
 	end
-	TakeFrom(donor, building)
+	best._staysUntil = Spring.GetGameFrame() + FILLED_STAY_FRAMES
 	return true
 end
 
-GG.Labour = { Jobless = Jobless, Employ = Employ, FillNow = FillNow, Release = Release }
+GG.Labour = { Jobless = Jobless, Employ = Employ, FillNow = FillNow, Share = Share }
 
--- From gui_info_panel.lua:  indprio <unitID> up | down | fill
+-- From gui_info_panel.lua:  indprio <unitID> up | down | fill | switch
+-- up and down are for the whole site, and fill and switch for that building of it
 function gadget:RecvLuaMsg(msg, playerID)
 	local unitID, action = msg:match("^indprio (%d+) (%a+)$")
 	if not unitID then return false end
@@ -514,11 +651,20 @@ function gadget:RecvLuaMsg(msg, playerID)
 	if spectator then return true end
 	local building = State.GetByUnit(tonumber(unitID))
 	if not (building and building.TakesWorkers and building:TakesWorkers()) then return true end
+	local works = GG.Sites.WorksOf(building)
+	if not works then return true end
 	if action == "up" then
-		building:SetPriority(building.priority + 1)
+		building:SetPriority(works.priority + 1)
 	elseif action == "down" then
-		building:SetPriority(building.priority - 1)
-		if building.priority == 0 then Release(building) end
+		building:SetPriority(works.priority - 1)
+		if works.priority == 0 then
+			for _, place in ipairs(works:Workplaces()) do Release(place) end
+		end
+	elseif action == "switch" then
+		if #works:Workplaces() < 2 then return true end -- (one by itself has priority 0 for that)
+		building.off = not building.off
+		building:SendInfo()
+		Share(works)
 	elseif action == "fill" then
 		local ok, why = FillNow(building)
 		if not ok and Spring.SendMessageToPlayer then Spring.SendMessageToPlayer(playerID, "Fill now: " .. why) end
@@ -528,6 +674,10 @@ end
 
 function gadget:GameFrame(n)
 	if n % EMPLOY_FRAMES == 0 then Employ() end
+	if n % SHARE_FRAMES == 0 then
+		EachWorks(Share)
+		TellAnchors()
+	end
 end
 
 function gadget:UnitDestroyed(unitID)
