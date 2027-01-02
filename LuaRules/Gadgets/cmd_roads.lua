@@ -260,7 +260,8 @@ local function CheckBand(samples, tier)
 
 	-- trees: counted, not refused (blocking features inside the band)
 	for _, featureID in ipairs(Spring.GetFeaturesInRectangle(minx - half - step, minz - half - step, maxx + half + step, maxz + half + step) or {}) do
-		if Spring.GetFeatureBlocking(featureID) then
+		local fd = FeatureDefs[Spring.GetFeatureDefID(featureID)]
+		if Spring.GetFeatureBlocking(featureID) and not (fd and fd.customParams and fd.customParams.walls) then -- (a yard's fence is not a tree)
 			local fx, _, fz = Spring.GetFeaturePosition(featureID)
 			if RoadPaint.DistToPath(fx, fz, samples) <= half then info.trees = info.trees + 1 end
 		end

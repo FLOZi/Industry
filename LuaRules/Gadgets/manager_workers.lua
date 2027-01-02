@@ -31,6 +31,7 @@ if (gadgetHandler:IsSyncedCode()) then
 
 local State = GG.State
 local pqueue = GG.pqueue
+local Walls = VFS.Include("LuaRules/Includes/walls.lua") -- the yard's fence and shed
 
 -- Runtime-only: what each crop does. Fields refer to it by name (cropName).
 local CROPS = {
@@ -977,6 +978,25 @@ Yard.Init = function(self)
 	self.sites = {}
 end
 
+-- Its fence and shed are in folk's way, but it can't have a yardmap as other buildings do, so its walls are things of their own:
+-- see LuaRules/Includes/walls.lua. The unit itself blocks nothing. They are there once work has begun on it, as another's walls are.
+Yard.SetSolid = function(self, solid)
+	if not solid then return Building.SetSolid(self, false) end
+	self._walkedOver = nil
+	if self.unitID then Spring.SetUnitBlocking(self.unitID, false, false) end
+end
+Yard.ShowSite = function(self, again)
+	Building.ShowSite(self, again)
+	if not self.unitID then return end
+	local stage = self:SiteStage()
+	if stage == "placed" or stage == "delivered" then
+		Walls.Clear(self.unitID)
+	elseif Walls.Raise(self.unitID, self.defName, self.facing) then
+		Spring.SetUnitBlocking(self.unitID, false, false)
+		self:ClearWalls() -- (whoever stands where one is now)
+	end
+end
+
 local function PriorityFunction(dist, cost, priority)
 	return dist * cost * (priority or 1)
 end
@@ -1298,6 +1318,7 @@ function gadget:Initialize()
 	-- A fresh game state. (api_state has already made one; this keeps a gadget reload
 	-- from leaving objects behind that this gadget's classes no longer match.)
 	State.Reset()
+	Walls.RemoveStrays()
 end
 
 local function TickObject(object)
@@ -1312,6 +1333,7 @@ end
 
 -- The engine reuses unit IDs, so a dead unit must stop owning its ID.
 function gadget:UnitDestroyed(unitID)
+	Walls.Clear(unitID)
 	local object = State.GetByUnit(unitID)
 	if object then
 		local costsTaskOid, buildTaskOid = object.costsTaskOid, object.buildTaskOid

@@ -1,3 +1,22 @@
+-- Where folk can't walk in the yard, 8 elmos to a letter ("o" solid, "u" not; the first line is the back, the left is -x): its fence, two
+-- squares thick, with the gateway in front, and the shed on the left. NOT a yardmap: with one the engine would take the yard for a
+-- factory. See LuaRules/Includes/walls.lua. The fence and shed are at B and X0 to Z1 in Tools/art/yard/build.py.
+local YARD_WALLS = ""
+	.. "oooooooooooooo"
+	.. "oooooooooooooo"
+	.. "oouuuuuuuuuuoo"
+	.. "oouuuuuuuuuuoo"
+	.. "oooooouuuuuuoo" -- the shed
+	.. "oooooouuuuuuoo"
+	.. "oooooouuuuuuoo"
+	.. "oooooouuuuuuoo"
+	.. "oooooouuuuuuoo"
+	.. "oooooouuuuuuoo"
+	.. "oooooouuuuuuoo"
+	.. "oouuuuuuuuuuoo"
+	.. "oooooooouuuooo" -- the gateway
+	.. "oooooooouuuooo"
+
 local log_buildersyard = Yard:New{
 	description			= "Builder's Yard",
 	objectName			= "building/log_buildersyard.s3o",
@@ -21,6 +40,7 @@ local log_buildersyard = Yard:New{
 			bricks = 100,
 			timber = 100,
 		},
+		walls = YARD_WALLS,
 		cart = 3, -- its porter has a hand cart, which takes this many times what folk carry
 	},	
 }
