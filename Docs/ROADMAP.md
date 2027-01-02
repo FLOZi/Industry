@@ -30,9 +30,9 @@ box when you have seen it work, and add a line when something new is built. Not 
 loading saves from older versions for now.
 
 Jams ("got nowhere") and slow deliveries, 31 Dec (read from three infologs; none of it seen in the engine yet):
-- [ ] The east cottage stood on a 22-34 degree hillside (folk climb 17), so its folk could never leave: `game_setup.lua` now
+- [x] (2 Jan: 71495 frames of a new town, and no `got nowhere`) The east cottage stood on a 22-34 degree hillside (folk climb 17), so its folk could never leave: `game_setup.lua` now
       moves a cottage to the nearest level spot, and says so (`[industry] start: ...`). Look for the move, and for no jam at (9636, 1794).
-- [ ] The mill's jam at (8973, 1811) explained (31 Dec, from the map's heights; the engine's own slopes there, s28 with s39 and s49 beyond, are
+- [x] (2 Jan: 71495 frames of a new town, and no `got nowhere`) The mill's jam at (8973, 1811) explained (31 Dec, from the map's heights; the engine's own slopes there, s28 with s39 and s49 beyond, are
       not the map's 11): HYPOTHESIS, not confirmed: a building that is not `levelGround = false` flattens the ground under its footprint and
       leaves a bank round it. The mill (128 x 144) was meant for a 10 degree hillside (33 elmos of height under it). `game_setup.lua` now puts
       the mill, the bakehouse and the cottages where the ground under them varies by 6 elmos or less (on Moro: mill (9040, 1784) -> (9136, 1944),
@@ -41,7 +41,7 @@ Jams ("got nowhere") and slow deliveries, 31 Dec (read from three infologs; none
       and for no jam at (8973, 1811) or by the first cottage (9195-9215, 1696-1724, which was probably the same thing).
       And `cmd_deliver.lua`: a target whose middle folk cannot stand on is gone to at a spot 12 elmos off its edge (radius 5): a stuck report should no longer say goalRadius 37 with the goal inside a footprint.
       A building the player places on a slope is not covered: it is flattened too (same hypothesis), with banks round it.
-- [ ] Still unexplained: folk by the first cottage (9195-9215, 1696-1724). Their
+- [x] (2 Jan: 71495 frames of a new town, and no `got nowhere`) Never explained, and not seen since the cottage was moved: folk by the first cottage (9195-9215, 1696-1724). Their
       `[industry]   stuck:` lines (ground, features, buildings, move data, path) say what is there; `start check:` lines say whether each cottage's folk can walk to the yard.
 - [ ] A long, narrow building (the woodmans shelter, 128 x 64, f=21875) was gone to at a square ring of its longer side: the goal (8732, 2356) was 44 off its
       short side, and the unit that stood on it (5 off) was 20.2 from the square arrival test (limit 20), so it "got nowhere". HYPOTHESIS from the code and log numbers:
@@ -387,18 +387,20 @@ and paste the chat/infolog lines back:
 - [x] (1 Jan: all cut and 262 wheat in store by f=9348; but hunger not 0, see the next but one) The town's field starts with its crop sown and 20% grown (`TOWN.field.grown`): it is being cut by about f=500, and there is flour throughout. Hunger 0 over the first five meals?
 - [x] (1 Jan, and nobody was let off) At a producer only those who are there count as working, and the rest are sent for (`AtWork`, `production_stations.lua`): at a new start the bakers and millers walk to work at once.
       No `can't get to ... counted as at work all the same` in the infolog: that is someone let off after seven tries that got them no nearer
-- [ ] Nobody is sent for less than they can carry once the store is half full (`SupplyInputs`): bread meets 12 a meal, and hunger stays at 0. In the log of 1 Jan 48 loaves were
+- [x] (2 Jan) Nobody is sent for less than they can carry once the store is half full (`SupplyInputs`): bread meets 12 a meal, and hunger stays at 0. In the log of 1 Jan 48 loaves were
       baked by f=12865, 9.3 a meal, with the bakehouse at 18 of 20 flour and two of its three out: each loaf made room for one flour, and someone walked to the mill for it.
       By the sum in Phase 6 that is 9.3 a meal with loads of 1, and 13.6 with loads of 2
-- [ ] Hunger stays at 0 for twelve, for ten minutes and more (`ind_dump 2m 4m 6m 8m 12m`). The next log of 1 Jan: 0 to f=13173, and two at 1 by f=16773. 15 loaves a meal while there
+- [x] (2 Jan: 0 at f=8522, 12122, 15722 and 19322, at 13 loaves a meal, till the firewood was gone) Hunger stays at 0 for twelve, for ten minutes and more (`ind_dump 2m 4m 6m 8m 12m`). The next log of 1 Jan: 0 to f=13173, and two at 1 by f=16773. 15 loaves a meal while there
       was flour from the start, then 6 a meal with 250 wheat in the field: the mill was dry in two dumps of four, one of its two walking and the other waiting for him, for two wheat a
       trip. Now both go when it is dry (`SupplyInputs`), and a load is five wheat (`goods.lua`: weight 1, was 2). In a stub slowed down till it made 6 a meal like the
-      engine: 8 to 9 with the first alone, 13 to 14 with both. The firewood at the start lasts the bakehouse to about f=30000 (6 of 20 left at f=16773): a shelter is needed by then
-- [ ] An engine save from before the game was given more pictures: the plates under finished buildings are right after a load, and the log says `N ground plates given their own picture
+      engine: 8 to 9 with the first alone, 13 to 14 with both. The firewood at the start makes 100 loaves,
+      which at that rate lasts ten and a half minutes: none left at f=19322, no loaf after that, and everybody hungry by f=26522 with the mill and the bakehouse full of flour.
+      So a woodman's shelter has to be giving firewood by then (8 timber, and the trees that stand there can be felled at once)
+- [x] (2 Jan) An engine save from before the game was given more pictures: the plates under finished buildings are right after a load, and the log says `N ground plates given their own picture
       again`. FLOZi saw dark ones with hard edges under the brickworks, 1 Jan. By the engine's source the save has where in the atlas a decal's picture was, and not which it was
 - Lua error in FLOZi's old save, 1 Jan (`production_stations.lua:144`, UnitAttach given nil), when the press went to work again: hypothesis, a building in a save keeps the number of pieces its model had, and
       the press has one more since, so `presser`, the last, was missing. The gadget now puts up with that; a game saved with the older code will not
-- [ ] Homes think of each other (DECIDED by FLOZi, 1 Jan): a housekeeper whose home has a loaf each for the next meal leaves the bread while any other home has not (`Home.LeavesIt`; firewood too)
+- [x] (2 Jan: no home short while there was bread to be had) Homes think of each other (DECIDED by FLOZi, 1 Jan): a housekeeper whose home has a loaf each for the next meal leaves the bread while any other home has not (`Home.LeavesIt`; firewood too)
 - [ ] One worker alone at a clamp or kiln lights it. They stopped fetching firewood at the first bundle, and a clamp takes 6 (found and fixed in the stub).
       It was NOT what stopped FLOZi's brickworks; see the next
 - [ ] A building whose store has no room for the next batch says so: "no room for more bricks till some are taken". FLOZi's stopped brickworks (save of
