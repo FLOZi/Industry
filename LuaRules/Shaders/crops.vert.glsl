@@ -15,7 +15,7 @@ layout (location = 4) in vec4 patchIs; // how wide (less than 0: nothing was sow
 uniform sampler2D heightTex;
 uniform vec4 crop;      // which row of the picture; how high it stands when ripe; growth 0 to 1; (spare)
 uniform vec2 looks;     // what is where they have worked, and what where they have not: 0 nothing, 1 stubble, 2 the crop
-uniform vec4 folk[16];  // who is in it: x, z, and how near they part it (0: nobody)
+uniform float folk[48]; // who is in it, sixteen at most: x, z, and how near they part it (0: nobody). Not vec3s: the engine can't send those as an array
 
 out vec2 uv;
 out vec3 tint;
@@ -78,8 +78,8 @@ void main() {
 	corner += downwind * bend * blow * (0.55 + 0.75 * gust + 0.14 * sin(t * 5.3 + chance * 40.0));
 	// those who walk in it part it
 	for (int i = 0; i < 16; i++) {
-		vec2 away = base - folk[i].xy; float far = length(away);
-		if (far < folk[i].z) { float push = 1.0 - far / folk[i].z; corner += away / max(far, 0.1) * push * 3.2 * bend; up *= 1.0 - 0.38 * push * bend; }
+		vec2 away = base - vec2(folk[i * 3], folk[i * 3 + 1]); float near = folk[i * 3 + 2], far = length(away);
+		if (far < near) { float push = 1.0 - far / near; corner += away / max(far, 0.1) * push * 3.2 * bend; up *= 1.0 - 0.38 * push * bend; }
 	}
 
 	float ground = Ground(base);

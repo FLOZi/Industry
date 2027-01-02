@@ -6,6 +6,7 @@
 --   crops:Worked(oid, row)             that row has changed
 --   crops:Growth(oid, growth)          0 to 100
 --   crops:Gone(oid)
+--   crops:Working()                    false if something went wrong, and it has been switched off
 --   crops:Draw()                       in DrawWorldPreUnit
 --   crops:Delete()                     in Shutdown
 -- Each row is covered with patches of cards (cropmesh.lua), one instance each, with what part of it has been worked; the shader
@@ -39,21 +40,36 @@ local PARTED, MOST_FOLK, FOLK_FAR = 6.5, 16, 1500 -- elmos round each of those w
 local Crops = {}
 Crops.__index = Crops
 
+-- Nothing that goes wrong here may stop the fields, or the rest of the gadgets
+local function Safely(self, what, ...)
+	if self.broken then return end
+	local ok, problem = pcall(Crops[what], self, ...)
+	if not ok then
+		self.broken = true
+		if what == "Draw" then Crops.After() end -- (it may have stopped half way)
+		Spring.Echo("[fields] the standing corn is switched off: " .. what .. ": " .. tostring(problem))
+	end
+end
+
 local function Say(text) Spring.Echo("[fields] no standing corn, only furrows: " .. text) end
 
-function Crops.New()
+local function New()
 	if not (gl and gl.GetVBO and gl.GetVAO and gl.CreateShader) then
 		Say("the engine or the graphics card can't")
 		return nil
 	end
 	local LuaShader = gl.LuaShader or VFS.Include("modules/graphics/LuaShader.lua")
-	local shader = LuaShader.CheckShaderUpdates({
-		vssrcpath = "LuaRules/Shaders/crops.vert.glsl", fssrcpath = "LuaRules/Shaders/crops.frag.glsl",
-		shaderName = "Standing corn", silent = true, shaderConfig = {},
+	local defs = LuaShader.GetEngineUniformBufferDefs()
+	local function Source(path)
+		-- (a function, as the definitions would be searched for % if they were a string; and not LuaShader.CheckShaderUpdates, which wants
+		-- a string.lines that only some games have)
+		return (VFS.LoadFile(path, VFS.ZIP):gsub("//__ENGINEUNIFORMBUFFERDEFS__", function() return defs end))
+	end
+	local shader = LuaShader({
+		vertex = Source("LuaRules/Shaders/crops.vert.glsl"), fragment = Source("LuaRules/Shaders/crops.frag.glsl"),
 		uniformInt = { picture = 0, heightTex = 1, shadowTex = 2 },
-		uniformFloat = {},
-	})
-	if not shader then
+	}, "Standing corn")
+	if shader:Initialize() ~= true then
 		Say("its shader did not compile")
 		return nil
 	end
@@ -68,6 +84,22 @@ function Crops.New()
 	ibo:Define(#indices)
 	ibo:Upload(indices)
 	return setmetatable({ shader = shader, vbo = vbo, ibo = ibo, indices = #indices, standing = standing, fields = {} }, Crops)
+end
+
+local Guard = {}
+Guard.__index = Guard
+for _, what in ipairs({ "Field", "Worked", "Growth", "Gone", "Draw", "Delete" }) do
+	Guard[what] = function(self, ...) Safely(self.crops, what, ...) end
+end
+function Guard:Working() return not self.crops.broken end
+
+function Crops.New()
+	local ok, crops = pcall(New)
+	if not ok then
+		Say(tostring(crops))
+		return nil
+	end
+	return crops and setmetatable({ crops = crops }, Guard)
 end
 
 -- PATCHES
@@ -196,9 +228,19 @@ end
 
 -- DRAWING
 
+-- Puts the graphics back as they were
+function Crops.After()
+	gl.UseShader(0)
+	for i = 0, 2 do gl.Texture(i, false) end
+	gl.Culling(false)
+	gl.Blending(true)
+	gl.DepthMask(false)
+	gl.DepthTest(false)
+end
+
 local folk = {}
 local function Folk(field, near)
-	for i = 1, MOST_FOLK * 4 do folk[i] = 0 end
+	for i = 1, MOST_FOLK * 3 do folk[i] = 0 end
 	if not near then return folk end
 	local box, n = field.box, 0
 	for _, unitID in ipairs(Spring.GetUnitsInRectangle(box[1], box[2], box[3], box[4])) do
@@ -206,7 +248,7 @@ local function Folk(field, near)
 		if def and def.canMove then
 			local x, _, z = Spring.GetUnitViewPosition(unitID)
 			if x then
-				folk[n * 4 + 1], folk[n * 4 + 2], folk[n * 4 + 3] = x, z, PARTED
+				folk[n * 3 + 1], folk[n * 3 + 2], folk[n * 3 + 3] = x, z, PARTED
 				n = n + 1
 				if n == MOST_FOLK then break end
 			end
@@ -258,11 +300,8 @@ function Crops:Draw()
 		end
 	end
 	if drawing then
-		shader:Deactivate()
-		for i = 0, 2 do gl.Texture(i, false) end
-		gl.Blending(true)
-		gl.DepthMask(false)
-		gl.DepthTest(false)
+		shader.active = false
+		Crops.After()
 	end
 end
 

@@ -95,7 +95,7 @@ local function Colours(field, strip)
 		return STUBBLE, STUBBLE
 	elseif field.state == SOWING then
 		return SOIL, STUBBLE
-	elseif crops then -- it is the ground that is seen, between what stands on it
+	elseif crops and crops:Working() then -- it is the ground that is seen, between what stands on it
 		if field.state == GROWING then return SOIL, SOIL end
 		return STUBBLE, SOIL
 	elseif field.state == GROWING then

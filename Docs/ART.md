@@ -288,7 +288,7 @@ They are found by their places in `graphics.decals` of `GameData/Resources.lua` 
 (`cropmesh.lua`) as instances, and the shaders in `LuaRules/Shaders/crops.*` make of them, by how the field is and how far along each row they have
 worked: stubble in its drilled lines, young corn, green ears, ripe ones. It blows in the engine's wind, and folk part it. It has nothing to do with the engine's
 grass, which has one picture for all. Shadows fall on it, but it casts none. If it can't be drawn, the log says why, and the colour of the furrows shows
-the crop, as before.
+the crop, as before. Anything that goes wrong in it switches it off and no more: an error as a gadget starts would take all of unsynced LuaRules with it.
 
 The picture, `crops.png`, is made by `Tools/art/crops/paint.py`, in cells 12 elmos wide and high: wheat (which stands 11 elmos, to a man's chest, as it did before
 dwarf kinds) and barley (9). The lowest row of cells is free. Nothing can sow barley yet: a field's `cropName` would have to be a key of `GG.Crops`.

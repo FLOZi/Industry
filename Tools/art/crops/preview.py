@@ -16,7 +16,7 @@ JS = r'''async (a) => {
  const prog = (v, f) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, v)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, f)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p };
  const tex = async (url, mip) => { const i = new Image(); i.src = url; await i.decode(); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, i); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); return t };
  const buf = (d, k) => { const b = gl.createBuffer(); gl.bindBuffer(k, b); gl.bufferData(k, d, gl.STATIC_DRAW); return b };
- const un = (p, o) => { for (const k in o) { const l = gl.getUniformLocation(p, k); if (!l) continue; const v = o[k]; if (k == 'folk') gl.uniform4fv(l, v); else if (v.length == 16) gl.uniformMatrix4fv(l, false, v); else if (v.length == 4) gl.uniform4fv(l, v); else if (v.length == 2) gl.uniform2fv(l, v); else gl.uniform1f(l, v) } };
+ const un = (p, o) => { for (const k in o) { const l = gl.getUniformLocation(p, k); if (!l) continue; const v = o[k]; if (k == 'folk') gl.uniform1fv(l, v); else if (v.length == 16) gl.uniformMatrix4fv(l, false, v); else if (v.length == 4) gl.uniform4fv(l, v); else if (v.length == 2) gl.uniform2fv(l, v); else gl.uniform1f(l, v) } };
  gl.viewport(0, 0, a.w, a.h); gl.clearColor(...a.sky, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
  const P = prog(`#version 300 es
  in vec3 p; in vec3 n; in vec2 t; uniform mat4 m; out vec2 u; out float l; uniform vec3 sun; void main() { u = t; l = max(dot(normalize(n), sun), 0.); gl_Position = m * vec4(p, 1.); }`, `#version 300 es
@@ -37,7 +37,7 @@ def field(kind, x, z, rows, long, growth, worked=(0., 0.), looks=(1, 2), folk=()
     for i in range(rows):
         n = round(long / 16); w = worked[i] if i < len(worked) else worked[-1]
         for k in range(n): L = long / n; a = z - long / 2 + k * L; t = (z - long / 2 + w * long - a) / L - .5; p += [x + (i - rows / 2 + .5) * 16, a + L / 2, 0, 1, 16, L, -.5, float(np.clip(t, -.5, .5)) if w > 0 else -.5]
-    f = np.zeros(64); f[:4 * len(folk)] = np.ravel([(a, b, 6.5, 0) for a, b in folk]) if folk else []; return dict(patches=p, u=dict(crop=[('wheat', 'barley').index(kind), HIGH[kind], growth, 1], looks=list(looks), folk=f.tolist()))
+    f = np.zeros(48); f[:3 * len(folk)] = np.ravel([(a, b, 6.5) for a, b in folk]) if folk else []; return dict(patches=p, u=dict(crop=[('wheat', 'barley').index(kind), HIGH[kind], growth, 1], looks=list(looks), folk=f.tolist()))
 def soil(w, h, cols, seed=3):
     """the ground under it, as gfx_fields.lua draws it: grass, and furrows in the colours they have then. cols: (x0, x1, z0, z1, tint)"""
     import importlib.util as iu; sp = iu.spec_from_file_location('roads', os.path.join(os.path.dirname(os.path.abspath(__file__)), '../roads/sheet.py')); m = iu.module_from_spec(sp); sp.loader.exec_module(m); K = 8; g = m.flat(w, h, [], K, seed).astype(np.float32); fu = np.asarray(Image.open(GAME_TEX + 'furrow.png').convert('RGB')).astype(np.float32)[:, 16:272]; fu = cv2.resize(fu, (64 * K, 16 * K)).transpose(1, 0, 2)

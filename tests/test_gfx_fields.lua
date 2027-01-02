@@ -36,6 +36,7 @@ local function Unsynced(world, opts)
 		SetGroundDecalTextureParams = function(id, wrap, travelled) local d = get(id); d.wrap, d.travelled = wrap, travelled end,
 		SetGroundDecalTint = function(id, r, g, b, a) get(id).tint = { r, g, b, a } end,
 		SetGroundDecalAlpha = function(id, a, falloff) local d = get(id); d.alpha = a; assert(falloff == 0) end,
+		GetConfigInt = function() return 0 end, HaveAdvShading = function() return true, true end, GetTimer = function() return 0 end, DiffTimers = function() return 0 end,
 		GetGroundHeight = function(...) return world.G.Spring.GetGroundHeight(...) end,
 		Echo = function(text) if text:find("ground decals", 1, true) then u.echoes = u.echoes + 1 end end,
 	}
@@ -47,7 +48,7 @@ local function Unsynced(world, opts)
 			RemoveSyncAction = function(_, name) u.actions[name] = nil end,
 		},
 	}, { __index = _G })
-	env.VFS = { ZIP = 1, Include = function(file)
+	env.VFS = { ZIP = 1, LoadFile = function(file) local f = assert(io.open(file)); local text = f:read('*a'); f:close(); return text end, Include = function(file)
 		if setfenv then return setfenv(assert(loadfile(file)), env)() end
 		return assert(loadfile(file, "t", env))()
 	end }
@@ -290,14 +291,28 @@ check(u.decals[9999].alpha == 0 and u.decals[9998].alpha == 1, "ours is hidden, 
 -- standing corn: the same field, with graphics that can draw it
 local function Graphics()
 	local g = { vbos = {}, draws = {}, uniforms = {}, live = 0 }
-	local shader = { Activate = function() g.active = true end, Deactivate = function() g.active = false end, Delete = function() end,
-		SetUniform = function(_, name, ...) assert(g.active, "no shader"); g.uniforms[name] = { ... } end }
-	shader.SetUniformFloatArray = function(_, name, t) local c = {}; for i, v in ipairs(t) do c[i] = v end; shader:SetUniform(name, (table.unpack or unpack)(c)) end
+	-- as the engine has them: what the shaders declare, and how it may be set
+	local size = { float = 1, vec2 = 2, vec3 = 3, vec4 = 4 }
+	local declared, at = {}, {}
 	g.gl = setmetatable({
-		CreateShader = function() end, LuaShader = { CheckShaderUpdates = function(source)
-			for _, k in ipairs({ "vssrcpath", "fssrcpath" }) do assert(io.open(source[k])):close() end
-			return shader
-		end },
+		LuaShader = false, GetWaterRendering = function() return 0.1, 0.1, 0.1 end,
+		CreateShader = function(source)
+			assert(source.vertex:find("timeInfo", 1, true) and source.fragment:find("sunDir", 1, true) and not source.vertex:find("//__", 1, true), "the engine's definitions are in them")
+			for _, text in ipairs({ source.vertex, source.fragment }) do
+				for kind, name, array in text:gmatch("\nuniform (%w+) (%w+)%[?(%d*)%]?;") do
+					at[#at + 1] = name; declared[name] = { loc = #at, size = size[kind], array = tonumber(array) }
+				end
+			end
+			for name in pairs(source.uniformInt) do assert(declared[name], "no " .. name .. " in the shaders") end
+			g.live = g.live + 1
+			return 1, 1
+		end,
+		DeleteShader = function() g.live = g.live - 1 end, GetShaderLog = function() return "" end,
+		GetActiveUniforms = function() local t = {}; for name, d in pairs(declared) do t[#t + 1] = { name = name .. (d.array and "[0]" or "") } end; return t end,
+		GetUniformLocation = function(_, name) return declared[name] and declared[name].loc end,
+		UseShader = function(shader) g.active = shader ~= 0 end,
+		Uniform = function(loc, ...) local d = declared[at[loc]]; assert(g.active and not d.array and select("#", ...) == d.size, "set wrongly: " .. at[loc]); g.uniforms[at[loc]] = { ... } end,
+		UniformArray = function(loc, kind, t) local d = declared[at[loc]]; assert(g.active and kind == 2 and d.size == 1 and #t <= d.array, "the engine sends arrays of single floats"); local c = {}; for i, v in ipairs(t) do c[i] = v end; g.uniforms[at[loc]] = c end,
 		GetVBO = function()
 			g.live = g.live + 1
 			return { Define = function(v, n, layout) v.size, v.layout = n, layout end, Delete = function() g.live = g.live - 1 end,
@@ -344,7 +359,7 @@ local acre = F.Area(corn.outline)
 local all, worked = Patches(first)
 check(math.abs(all / acre - 1) < 0.08, "it covers the field: " .. all / acre)
 check(worked == 0 and first.looks[1] == 1 and first.looks[2] == 1 and not second, "stubble all over while it is fallow")
-check(first.folk[1] == 1300 and first.folk[2] == 1300 and first.folk[3] > 0 and first.folk[5] == 0, "folk part it, and buildings do not")
+check(first.folk[1] == 1300 and first.folk[2] == 1300 and first.folk[3] > 0 and first.folk[6] == 0, "folk part it, and buildings do not")
 local function Until(pred) for _ = 1, 40000 do if pred() then return end; w.Step(1); u.Sync() end; error("timed out") end
 local function Done() local d, n = 0, 0; for _, f in ipairs(corn.furrows) do d = d + f.done / f.length * QuadArea(f.strip); n = n + QuadArea(f.strip) end; return d / n end
 corn.fallowTicks = 1000
@@ -362,8 +377,26 @@ check(first.looks[1] == 1 and first.looks[2] == 2 and first.crop[3] == 1 and mat
 local near = first.count
 camera = 9000; check(Look().count < near / 2, "thinner far away")
 w.G.Spring.DestroyUnit(corn.unitID); u.Sync()
-check(not Look() and g.live == 2, "gone with its gate: only the shapes are left")
+check(not Look() and g.live == 3, "gone with its gate: only the shapes are left")
 u.gadget:Shutdown(); check(g.live == 0, "and nothing after a reload")
+
+-- whatever goes wrong with it, the fields go on: in making it, and in drawing it
+for _, fault in ipairs({ "CreateShader", "DrawElements", "no shader" }) do
+	w = H.New(); w.Start()
+	g = Graphics()
+	if fault == "CreateShader" then g.gl.CreateShader = function() error("boom") end end
+	if fault == "no shader" then g.gl.CreateShader = function() return nil end end
+	u = Unsynced(w, { gl = g.gl })
+	u.env.Spring.GetGameSeconds = function() error("boom") end
+	local other = Field(w, { { 1200, 1200 }, { 1520, 1200 }, { 1520, 1520 }, { 1200, 1520 } }, 3)
+	w.Step(20); u.Sync()
+	u.gadget:DrawWorldPreUnit(); u.gadget:DrawWorldPreUnit()
+	other.fallowTicks = 1000
+	run = function(pred) for _ = 1, 40000 do if pred() then return end; w.Step(1); u.Sync() end; error("timed out") end
+	run(function() return other.state == 2 and other.growth >= 60 end)
+	for _, d in ipairs(u.Visible()) do check(d.tint[2] > d.tint[1], "the furrows show the crop instead: " .. fault) end
+	u.gadget:Shutdown()
+end
 
 -- decals turned off: no errors, one message
 w = H.New(); w.Start()
