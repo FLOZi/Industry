@@ -80,6 +80,7 @@ local FieldShape = VFS.Include("LuaRules/Includes/fieldshape.lua", nil, VFS.ZIP)
 local FieldPlan = VFS.Include("LuaRules/Includes/fieldplan.lua", nil, VFS.ZIP)
 
 local Fence = VFS.Include("LuaRules/Includes/fence.lua", nil, VFS.ZIP)
+local Stooks = VFS.Include("LuaRules/Includes/stooks.lua", nil, VFS.ZIP) -- (only for show)
 
 local Task = GG.Task
 
@@ -369,6 +370,7 @@ PostField.LayFurrows = function(self)
 	FieldShape.MarkPatches(all)
 	local reached = FieldShape.ReachablePatches(all, self.xyz[1], self.xyz[3], Walkable)
 	self.furrows = {}
+	self.stooked = nil -- (nothing has been cut on these: stooks.lua)
 	local length = 0
 	for _, furrow in ipairs(all) do
 		if reached[furrow.patch] then
@@ -619,6 +621,7 @@ end
 PostField.OnDestroyed = function(self)
 	Uncover(self.oid)
 	Fence.Clear(self.oid)
+	Stooks.Clear(self.oid)
 	shown[self.oid] = nil
 	SendToUnsynced("FieldGone", self.oid)
 	for _, oid in ipairs(self.posts) do
@@ -800,6 +803,7 @@ PostField.Tick = function(self)
 	self:Protect() -- does nothing unless the game has just been loaded
 	if not self.formed then
 		self:Show()
+		Stooks.Update(self, nil)
 		return
 	end
 	local crop = self:Crop()
@@ -851,6 +855,8 @@ PostField.Tick = function(self)
 		self:SendInfo()
 	end
 	self:Show()
+	local stage = self.state == HARVESTING and "cutting" or self.state == FALLOW and "cut" or self.state == SOWING and "sowing" or nil
+	Stooks.Update(self, stage, math.min(self:Stock(crop.resource) / math.max(self:Capacity(crop.resource), 1), 1))
 end
 
 
@@ -1030,6 +1036,7 @@ end
 
 -- When the gadgets are reloaded, fields and all, their fences would be left standing
 function gadget:Shutdown()
+	Stooks.Reset()
 	local oids = {}
 	for oid in pairs(covered) do oids[#oids + 1] = oid end
 	for _, oid in ipairs(oids) do
@@ -1127,6 +1134,7 @@ end
 GG.Fields = {
 	Afresh = function()
 		Fence.RemoveStrays()
+		Stooks.Reset()
 		shown = {}
 		SendToUnsynced("FieldsAfresh")
 		-- and the plans: an engine load brings sentPlans back too, but gui_fields.lua knows of none
@@ -1137,6 +1145,7 @@ GG.Fields = {
 
 function gadget:Initialize()
 	Fence.RemoveStrays()
+	Stooks.Reset()
 	Spring.SetCustomCommandDrawData(CMD_WORK, "Working", {1,0.5,0,.8}, false)
 end
 

@@ -317,6 +317,11 @@ function H.New(opts)
 		G.FeatureDefs[id] = { name = name, xsize = 2, zsize = 2, customParams = { fence = tostring(fd.customParams.fence) } }
 		G.FeatureDefNames[name] = { id = id }
 	end
+	for name, fd in pairs(dofile("Features/Stooks.lua")) do
+		local id = #G.FeatureDefs + 1
+		G.FeatureDefs[id] = { name = name, xsize = 2, zsize = 2, customParams = { stook = tostring(fd.customParams.stook) } }
+		G.FeatureDefNames[name] = { id = id }
+	end
 	local nextFeature = 10000
 	S.CreateFeature = function(name, x, y, z, heading, team)
 		assert(G.FeatureDefNames[name], "no such feature def " .. tostring(name))

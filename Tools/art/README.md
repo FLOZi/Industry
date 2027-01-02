@@ -36,6 +36,7 @@ of `out/`, so empty it first if there are things in it that you do not want.
 | `milestone/` | `milestone`, `letters.py` its lettering and `LuaRules/Configs/milestone_letters.lua` |
 | `roads/` | The ground of the footpath and the road, and their ends: `build.py`. `sheet.py` lays them on grass, with folk and carts. |
 | `crops/` | Standing corn: `paint.py` its picture; `preview.py` runs the game's shaders in Chrome, and `compile.py` checks them as desktop OpenGL. |
+| `crops/` (sheaves) | `sheaves.py`: the sheaf and the stooks; `sheaves_sheet.py` and `harvest.py` draw them |
 | `fields/` | Gate, post and fences: run `post_model`, `post_texture`, `gate_model`, `gate_texture`, then `peg` (it adds to what they wrote), and `fence_model`. Also the scrub and gateway decals `furrows.py` the rows' soil and stubble with their normal maps (`furrow_sheet.py` to look at them, lit as the engine does it). `repeats.py`: how `scrub.py` makes its long picture |
 | `folk/` | The man and the woman: `build.py` (models and the texture they share), then `walk.py` (`LuaRules/Configs/folk_walk.lua`; `--film` for a film of it too). `folk_sheet.py` draws them, and `flat_cap_sheet.py` the flat caps, with a crowd picked by the game's own odds |
 | `carried/` | What folk carry, and push (`carts.py`; `carts_sheet.py` to see the barrow, hand cart and spade in use, `--film` too): `build.py` (`carried_models.lua` and the picture), and `sheet.py` to see it carried (`--film` too) |
