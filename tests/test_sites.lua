@@ -382,5 +382,32 @@ test("a site can be let have more than the unitdefs say, and the others do not",
 	w.Command("works"); w.Command("works 1 2 nonsense")
 end)
 
+test("a part is kept off a road, but not off ground that is barred for some other reason", function()
+	local w, State = started()
+	local mill = anchor(w, 2000, 2000)
+	local function bar(owner) w.G.GG.BuildingMask.Claim(owner, { 131, 132 }, { 125, 125 }, { bars = { "normal" } }) end
+	bar("road 1")
+	local function place() return State.classes.sitepart:Begin("mill_shed", 2104, 0, 2008, 0, true, mill.oid) end -- (the order is refused before it comes to us: this def has no buildingMask of 0)
+	eq(place(), nil, "on the road")
+	w.G.GG.BuildingMask.Release("road 1"); bar("site 99")
+	truthy(place(), "on reserved ground")
+end)
+
+test("after an engine load the outlines are sent again", function()
+	local w, State = started()
+	local s = State.classes.coppice:Begin("woodmans_shelter", 2000, 0, 2000, 0, true)
+	w.Step(60)
+	local before = #w.unsynced
+	w.Step(60)
+	local function plans()
+		local n = 0
+		for i = before + 1, #w.unsynced do if w.unsynced[i][1] == "FieldPlan" and w.unsynced[i][2] == s.oid then n = n + 1 end end
+		return n
+	end
+	eq(plans(), 0, "not for nothing")
+	send(w, "indresync"); w.Step(60)
+	eq(plans(), 1)
+end)
+
 print(("sites: %d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

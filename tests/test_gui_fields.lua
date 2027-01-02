@@ -68,6 +68,7 @@ env = setmetatable({
 	gadgetHandler = {
 		IsSyncedCode = function() return false end,
 		AddSyncAction = function(_, name, fn) actions[name] = fn end,
+		RegisterGlobal = function() end, DeregisterGlobal = function() end,
 		RemoveSyncAction = function(_, name) actions[name] = nil end,
 	},
 }, { __index = _G })

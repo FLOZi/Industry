@@ -1057,6 +1057,9 @@ GG.Fields = {
 		Fence.RemoveStrays()
 		shown = {}
 		SendToUnsynced("FieldsAfresh")
+		-- and the plans: an engine load brings sentPlans back too, but gui_fields.lua knows of none
+		for oid in pairs(sentPlans) do SendToUnsynced("FieldPlanGone", oid) end
+		sentPlans = {}
 	end,
 }
 

@@ -184,6 +184,10 @@ local function ContextOf(anchor, defName, facing, x, z)
 		anchorHalf = SiteRules.Half(anchorDef.xsize * 4, anchorDef.zsize * 4, anchor.facing), -- xsize is in 8-elmo squares
 		partHalf = SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, facing),
 		depths = SiteRules.Depths(Spring.GetGroundHeight, x, z, SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, facing)),
+		-- (a part can go on ground that is barred to others, as its own site has kept some for it: but not on a road)
+		onRoad = SiteRules.AnySquare(x, z, SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, facing), SQUARE, function(sx, sz)
+			return GG.BuildingMask.BarredBy(sx, sz, "road ")
+		end),
 	}
 end
 
@@ -259,10 +263,8 @@ SitePart.Begin = function(cls, defName, x, y, z, facing, noBuild, anchorOid)
 	-- a field too, and the field is the field's)
 	local ud = UnitDefNames[defName]
 	local half = SiteRules.Half(ud.xsize * 4, ud.zsize * 4, facing)
-	for sx = math.floor((x - half[1]) / SQUARE), math.ceil((x + half[1]) / SQUARE) - 1 do
-		for sz = math.floor((z - half[2]) / SQUARE), math.ceil((z + half[2]) / SQUARE) - 1 do
-			if math.floor(GG.BuildingMask.Get(sx, sz) / 2) % 2 == 1 then return Refuse("it can't go on a field") end
-		end
+	if SiteRules.AnySquare(x, z, half, SQUARE, function(sx, sz) return math.floor(GG.BuildingMask.Get(sx, sz) / 2) % 2 == 1 end) then
+		return Refuse("it can't go on a field")
 	end
 	if GG.ClayPits and GG.ClayPits.InWay(x, z, half) then return Refuse("they dig for clay there") end
 	local part = Building.Begin(cls, defName, x, y, z, facing, noBuild)

@@ -312,6 +312,7 @@ function gadget:MouseRelease(mx, my, button)
 end
 
 function gadget:Initialize()
+	gadgetHandler:RegisterGlobal("RoadOnSquare", RoadAt) -- for gui_site_parts.lua
 	gadgetHandler:AddSyncAction("FieldPlan", OnPlan)
 	gadgetHandler:AddSyncAction("FieldPlanGone", OnPlanGone)
 	gadgetHandler:AddSyncAction("RoadBand", OnBand)
@@ -320,6 +321,7 @@ function gadget:Initialize()
 end
 
 function gadget:Shutdown()
+	gadgetHandler:DeregisterGlobal("RoadOnSquare")
 	gadgetHandler:RemoveSyncAction("FieldPlan")
 	gadgetHandler:RemoveSyncAction("FieldPlanGone")
 	gadgetHandler:RemoveSyncAction("RoadBand")

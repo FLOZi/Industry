@@ -21,6 +21,7 @@
 --                count        how many of this part the anchor has already (for max)
 --                anchorHalf   { x, z } half the anchor's footprint, in elmos (for touches)
 --                partHalf     { x, z } the same for the part
+--                onRoad       true: some of it would be on a road
 --                depths       { shallowest, deepest } of the water under the part, in elmos, 0
 --                             for dry land (SiteRules.Depths), for the water rule
 --   returns { ok = true } or { ok = false, reason = "..." }
@@ -78,6 +79,16 @@ function SiteRules.Depths(height, x, z, half)
 	return { shallowest, deepest }
 end
 
+-- Is any square of a footprint true of Is(sx, sz)? x, z: its middle; half: as above
+function SiteRules.AnySquare(x, z, half, square, Is)
+	for sx = math.floor((x - half[1]) / square), math.ceil((x + half[1]) / square) - 1 do
+		for sz = math.floor((z - half[2]) / square), math.ceil((z + half[2]) / square) - 1 do
+			if Is(sx, sz) then return true end
+		end
+	end
+	return false
+end
+
 -- Why this depth of water is no good for these limits, or nil if it is
 function SiteRules.WaterReason(minDepth, maxDepth, depths)
 	if minDepth and depths[1] < minDepth then
@@ -115,6 +126,7 @@ function SiteRules.Try(rules, anchor, x, z, square, context)
 			return { ok = false, reason = string.format("it has to touch the %s", anchorName) }
 		end
 	end
+	if context.onRoad then return { ok = false, reason = "it can't go on a road" } end
 	if (rules.minWaterDepth or rules.maxWaterDepth) and context.depths then
 		local why = SiteRules.WaterReason(rules.minWaterDepth, rules.maxWaterDepth, context.depths)
 		if why then return { ok = false, reason = why } end

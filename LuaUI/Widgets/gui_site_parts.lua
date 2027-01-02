@@ -113,6 +113,8 @@ local function Context(x, z)
 		anchorHalf = SiteRules.Half(anchorDef.xsize * 4, anchorDef.zsize * 4, anchorFacing),
 		partHalf = SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, placing.facing),
 		depths = SiteRules.Depths(Spring.GetGroundHeight, x, z, SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, placing.facing)),
+		onRoad = Script.LuaRules("RoadOnSquare") -- (gui_fields.lua knows where the roads are)
+			and SiteRules.AnySquare(x, z, SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, placing.facing), SQUARE, Script.LuaRules.RoadOnSquare),
 	}
 end
 
