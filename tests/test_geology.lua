@@ -82,23 +82,28 @@ check(made.G.GG.SaveLoad.QuickLoad("g") and table.concat(Geology.Write(made.G.GG
 made.G.Spring.GetTeamStartPosition = StartPosition
 local moro, wrong = Geology.Read(dofile("LuaRules/Configs/geology/1944mororiverv1.lua"))
 check(#moro == 17 and #wrong == 0, "Moro River's file is sound")
-do -- there is a quarry to be had by the town: on the ground as it is there (tests/fixtures)
+do -- there is a quarry to be had by the town. The heights of the ground there are not known to the tests (those in
+	-- tests/fixtures/moro_start_heights.lua begin further east), so this is on flat ground: it says that there is room for the
+	-- holes, not how deep they can be on the map
 	local ClayPit = dofile("LuaRules/Includes/claypit.lua")
-	local fx = dofile("tests/fixtures/moro_start_heights.lua")
-	local function height(x, z)
-		local i, j = math.floor((x - fx.x0) / 8 + 0.5) + 1, math.floor((z - fx.z0) / 8 + 0.5) + 1
-		local row = fx.rows[math.max(1, math.min(j, #fx.rows))]
-		return row[math.max(1, math.min(i, #row))] / 10
-	end
+	local quarry = { x = 7925, z = 2645, half = 48 } -- about where FLOZi would have it, and half its longer side
+	local REACH = 40 * 16 -- of its markers, in elmos (Units/Quarry.lua)
 	local stone = moro[#moro]
 	check(stone.kind == "stone", "the last is the stone by the town")
-	local holes = ClayPit.Place({ outline = stone.outline, holes = {}, things = {}, richness = function(x, z) return Geology.Richness(moro, "stone", x, z) end,
-		height = height, gentle = function(x, z)
-			return math.sqrt((height(x + 8, z) - height(x - 8, z)) ^ 2 + (height(x, z + 8) - height(x, z - 8)) ^ 2) / 16 < math.tan(math.rad(9))
-		end, x = 8900, z = 2300, most = 8 })
-	local deep = 0
-	for _, h in ipairs(holes) do if h.depth > 12 then deep = deep + 1 end end
-	check(#holes >= 3 and deep >= 2, "with room for some good holes: " .. #holes .. ", " .. deep .. " of them deep")
+	for i, d in ipairs(moro) do
+		if d.kind == "clay" then check(not Shape.Overlap(stone.outline, d.outline), "it is clear of the clay, deposit " .. i) end
+	end
+	for _, c in ipairs(stone.outline) do
+		check(math.sqrt((c.x - quarry.x) ^ 2 + (c.z - quarry.z) ^ 2) <= REACH, "a marker can be put at each corner of it")
+	end
+	local away = Shape.DistanceTo(stone.outline, quarry.x, quarry.z) - quarry.half
+	check(away > 16 and away < 100, "the quarry is beside it, not on it: " .. away)
+	local holes = ClayPit.Place({ outline = stone.outline, holes = {}, things = { quarry },
+		richness = function(x, z) return Geology.Richness(moro, "stone", x, z) end,
+		height = function() return 100 end, gentle = function() return true end, x = quarry.x, z = quarry.z, most = 8 })
+	local good = 0
+	for _, h in ipairs(holes) do if h.radius > 60 then good = good + 1 end end
+	check(good >= 3, "with room for some good holes: " .. #holes .. ", " .. good .. " of them wide")
 	if os.getenv("SHOW") then for _, h in ipairs(holes) do print(h.x, h.z, h.radius, h.depth, h.limit) end end
 end
 

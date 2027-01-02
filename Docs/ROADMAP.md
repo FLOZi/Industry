@@ -207,6 +207,8 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
+- [ ] Moro River's stone is west of the road now (x 8024-8488, z 2536-2912): a quarry at about (7925, 2645) stands just outside it, and
+      the old place is free for a woodman's shelter; to check: the holes are deep enough there (`ind_dig 80` says what limits them)
 - [ ] Hiring by the site: an anchor has `Site priority`, and "on the whole site n/m"; its parts have none; each place to work on a site
       has `Work here [ on ]` and Fill now. A building by itself (bakehouse, windmill, field) is as it was
 - [ ] At a brickworks with a clamp: somebody goes to the clamp when there are dried bricks or a kiln to fill, and back to digging

@@ -16,6 +16,7 @@ return {
 	{ kind = "stone", richness = 1.25, 3704, 9472,  3512, 9512,  3304, 9344,  3152, 9080,  3264, 8872,  3416, 8728,  3624, 8888,  3792, 9072,  3880, 9352 },
 	{ kind = "stone", richness = 1, 3168, 4800,  3008, 4904,  2840, 4704,  2760, 4488,  2792, 4288,  2944, 4248,  3128, 4272,  3272, 4464,  3256, 4672 },
 	{ kind = "clay", richness = 1, 7784, 2312,  7600, 2376,  7336, 2352,  7208, 2288,  7120, 2312,  7104, 2440,  7184, 2576,  7416, 2672,  7672, 2648,  7736, 2528 },
-	-- by the town, on the gentle slope south-west of it (1 January 2027)
-	{ kind = "stone", richness = 1, 8440, 2200,  8600, 2160,  8780, 2190,  8864, 2328,  8800, 2472,  8624, 2504,  8456, 2472,  8400, 2328 },
+	-- by the town, on the open grass south-west of it, west of the road (1 January 2027; moved there on 2 January at FLOZi's
+	-- wish: the old place, east of the wood, was best for a woodman's shelter). A quarry at about 7925, 2645 is just outside it
+	{ kind = "stone", richness = 1, 8024, 2656,  8080, 2560,  8168, 2536,  8336, 2536,  8440, 2568,  8488, 2648,  8424, 2824,  8344, 2912,  8176, 2904,  8056, 2824 },
 }
