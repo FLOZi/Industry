@@ -14,7 +14,7 @@ end
 -- A button sends "indroad tool <mode>" (LuaRules message); the synced gadget cmd_roads.lua relays it to the unsynced tool, which
 -- switches and then calls Script.LuaUI.RoadToolModeUI(mode) ("footpath", "road", "remove" or "off"). The panel highlights what that
 -- says and nothing else: it never assumes its own click worked, so /luarules ind_road_tool changes it too.
--- Clicking the mode that is on turns the tool off. The widths in the labels are read from LuaRules/Includes/roadtiers.lua.
+-- Clicking the mode that is on turns the tool off. The speed-ups in the labels ('Footpath (1.5x)') are read from LuaRules/Includes/roadtiers.lua and roadgrades.lua.
 -- Stub-tested only. Shares the "industry" RmlUi context with the other panels.
 
 local FONT = "fonts/FreeSansBold.otf"
@@ -34,19 +34,23 @@ local function Say(text)
 	Spring.Echo("[industry] road panel: " .. text)
 end
 
--- "Footpath 32": the tier's label and its width in elmos, from the one table of tiers. Without the table the plain words stay
+-- "Footpath (1.5x)": the tier's label and how many times quicker than bare ground its core grade is, from the tiers and the
+-- grades (the width is not shown: the player sees it as the band is placed). Without the tables the plain words stay
 local function Labels()
-	local ok, Tiers = pcall(function() return VFS.Include("LuaRules/Includes/roadtiers.lua", nil, VFS.ZIP) end)
-	if not ok or type(Tiers) ~= "table" or type(Tiers.BY_NAME) ~= "table" then
-		Say("could not read the road tiers (" .. tostring(ok and "no table" or Tiers) .. "): the buttons have no widths")
+	local ok, Tiers, Grades = pcall(function()
+		return VFS.Include("LuaRules/Includes/roadtiers.lua", nil, VFS.ZIP), VFS.Include("LuaRules/Includes/roadgrades.lua", nil, VFS.ZIP)
+	end)
+	if not ok or type(Tiers) ~= "table" or type(Tiers.BY_NAME) ~= "table" or type(Grades) ~= "table" or type(Grades.BY_NAME) ~= "table" then
+		Say("could not read the road tiers or grades (" .. tostring(ok and "no table" or Tiers) .. "): the buttons have no speed-ups")
 		return
 	end
 	for _, name in ipairs({ "footpath", "road" }) do
 		local tier = Tiers.BY_NAME[name]
-		if tier and type(tier.width) == "number" then
-			shown[name .. "Label"] = string.format("%s %d", tostring(tier.label or name), tier.width)
+		local grade = tier and Grades.BY_NAME[tier.grade]
+		if grade and type(grade.ratio) == "number" then
+			shown[name .. "Label"] = string.format("%s (%gx)", tostring(tier.label or name), grade.ratio)
 		else
-			Say("the road tiers have no '" .. name .. "' with a width: its button has none")
+			Say("the road tiers have no '" .. name .. "' with a grade: its button has no speed-up")
 		end
 	end
 end

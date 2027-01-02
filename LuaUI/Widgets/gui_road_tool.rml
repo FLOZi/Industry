@@ -29,7 +29,7 @@
 </head>
 <body data-model="industry_roads">
 	<div id="roads">
-		<div id="roadtitle">Roads (width in elmos)</div>
+		<div id="roadtitle">Roads (speed on foot)</div>
 		<div id="footpath" class="mode" data-class-active="footpathOn" onclick="widget:SetMode('footpath')">{{footpathLabel}}</div>
 		<div id="road" class="mode" data-class-active="roadOn" onclick="widget:SetMode('road')">{{roadLabel}}</div>
 		<div id="remove" class="mode" data-class-active="removeOn" onclick="widget:SetMode('remove')">{{removeLabel}}</div>

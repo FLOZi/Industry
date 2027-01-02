@@ -57,11 +57,13 @@ test("ready: the log line, the document, the data model, and the global the unsy
 	eq(u.removed[1], "industry_roads"); truthy(u.closed)
 end)
 
-test("labels carry the widths of the tiers (read from roadtiers.lua: 32 and 96 today)", function()
+test("labels carry the speed-up of the tiers (read from roadtiers.lua and roadgrades.lua: 1.5x and 2.5x today), not the widths", function()
 	local u = Load()
 	local Tiers = dofile("LuaRules/Includes/roadtiers.lua")
-	eq(u.model.footpathLabel, "Footpath " .. Tiers.BY_NAME.footpath.width)
-	eq(u.model.roadLabel, "Road " .. Tiers.BY_NAME.road.width)
+	local Grades = dofile("LuaRules/Includes/roadgrades.lua")
+	eq(u.model.footpathLabel, string.format("Footpath (%gx)", Grades.BY_NAME[Tiers.BY_NAME.footpath.grade].ratio))
+	eq(u.model.roadLabel, string.format("Road (%gx)", Grades.BY_NAME[Tiers.BY_NAME.road.grade].ratio))
+	eq(u.model.footpathLabel, "Footpath (1.5x)"); eq(u.model.roadLabel, "Road (2.5x)")
 	eq(u.model.removeLabel, "Remove")
 end)
 
@@ -117,9 +119,9 @@ test("every failure path says so and the panel is not 'ready'", function()
 	NotReady(Load({ noContext = true }), "could not create an RmlUi context")
 	NotReady(Load({ noModel = true }), "could not open the data model")
 	NotReady(Load({ noDocument = true }), "could not load the document")
-	-- the tiers unreadable: the panel still works, without widths, and says so
+	-- the tiers unreadable: the panel still works, without speed-ups, and says so
 	local u = Load({ tiers = "error" })
-	truthy(u.echoes[1]:find("could not read the road tiers", 1, true), u.echoes[1])
+	truthy(u.echoes[1]:find("could not read the road tiers or grades", 1, true), u.echoes[1])
 	eq(u.echoes[#u.echoes], "[industry] road panel: ready")
 	eq(u.model.footpathLabel, "Footpath"); eq(u.model.roadLabel, "Road")
 end)
