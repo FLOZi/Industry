@@ -115,37 +115,27 @@ end
 --   RoadBand      id, text     a road's squares (replaces what there was for that id)
 --   RoadBandGone  id
 --   RoadBandsAfresh            forget them all: they are about to be sent again
-local bands = {}      -- bands[id] = list of square keys
-local roadCount = {}  -- roadCount[key] = how many roads are on the square
-local function SquareKey(x, z) return x * 4096 + z end
+-- They are passed on to LuaUI (gui_site_parts.lua), which can't ask for them: there is no way to call LuaRules from there
+local roads = VFS.Include("LuaRules/Includes/roadsquares.lua", nil, VFS.ZIP).New()
+local RoadAt = roads.At
 
-local function OnBandGone(_, id)
-	for _, key in ipairs(bands[id] or {}) do
-		roadCount[key] = roadCount[key] - 1
-		if roadCount[key] == 0 then roadCount[key] = nil end
-	end
-	bands[id] = nil
+local function PassOn(...)
+	if Script.LuaUI("SiteRoadsUI") then Script.LuaUI.SiteRoadsUI(...) end
 end
 
 local function OnBand(_, id, text)
-	OnBandGone(nil, id)
-	local keys = {}
-	for z, x1, x2 in text:gmatch("(%-?%d+) (%-?%d+) (%-?%d+)") do
-		for x = tonumber(x1), tonumber(x2) do
-			local key = SquareKey(x, tonumber(z))
-			keys[#keys + 1] = key
-			roadCount[key] = (roadCount[key] or 0) + 1
-		end
-	end
-	bands[id] = keys
+	roads.Set(id, text)
+	PassOn("set", id, text)
+end
+
+local function OnBandGone(_, id)
+	roads.Drop(id)
+	PassOn("drop", id)
 end
 
 local function OnBandsAfresh()
-	bands, roadCount = {}, {}
-end
-
-local function RoadAt(sx, sz)
-	return roadCount[SquareKey(sx, sz)] ~= nil
+	roads.Clear()
+	PassOn("clear")
 end
 
 -- The post that is pointed at, if there is one: its unit ID
@@ -312,7 +302,6 @@ function gadget:MouseRelease(mx, my, button)
 end
 
 function gadget:Initialize()
-	gadgetHandler:RegisterGlobal("RoadOnSquare", RoadAt) -- for gui_site_parts.lua
 	gadgetHandler:AddSyncAction("FieldPlan", OnPlan)
 	gadgetHandler:AddSyncAction("FieldPlanGone", OnPlanGone)
 	gadgetHandler:AddSyncAction("RoadBand", OnBand)
@@ -321,7 +310,6 @@ function gadget:Initialize()
 end
 
 function gadget:Shutdown()
-	gadgetHandler:DeregisterGlobal("RoadOnSquare")
 	gadgetHandler:RemoveSyncAction("FieldPlan")
 	gadgetHandler:RemoveSyncAction("FieldPlanGone")
 	gadgetHandler:RemoveSyncAction("RoadBand")

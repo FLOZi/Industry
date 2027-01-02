@@ -15,6 +15,7 @@ local orders, messages, shift = 0, 0, false
 local lines, text, colour, strip -- what was drawn last
 local selected -- the unit that is selected
 local env
+local passedOn = {} -- to LuaUI
 env = setmetatable({
 	gadget = {},
 	UnitDefNames = w.G.UnitDefNames,
@@ -31,6 +32,7 @@ env = setmetatable({
 		Vertex = function(x, y, z) strip[#strip + 1] = { x, y, z } end,
 		Text = function(s) text = s end,
 	},
+	Script = { LuaUI = setmetatable({ SiteRoadsUI = function(...) passedOn[#passedOn + 1] = { ... } end }, { __call = function(t, name) return rawget(t, name) ~= nil end }) },
 	Spring = {
 		GetActiveCommand = function() if active then return 1, active end return 0 end,
 		GetMouseState = function() return 100, 100 end,
@@ -68,7 +70,6 @@ env = setmetatable({
 	gadgetHandler = {
 		IsSyncedCode = function() return false end,
 		AddSyncAction = function(_, name, fn) actions[name] = fn end,
-		RegisterGlobal = function() end, DeregisterGlobal = function() end,
 		RemoveSyncAction = function(_, name) actions[name] = nil end,
 	},
 }, { __index = _G })
@@ -295,6 +296,13 @@ do
 	w.G.GG.Roads.RemoveId(road); step()
 	draw(2420, 2120); check(green() >= 1 and not text, "the road is gone: green again: " .. tostring(text))
 	w.G.Spring.DestroyUnit(g.unitID); step()
+end
+do -- that road was passed on to LuaUI as well, which has no way to ask
+	local set, dropped
+	for _, p in ipairs(passedOn) do
+		if p[1] == "set" then set = p[2]; check(p[3]:find("^%d+ %d+ %d+") ~= nil, "with its squares") elseif p[1] == "drop" then dropped = p[2] end
+	end
+	check(set and dropped == set, "the road was passed on, and that it had gone")
 end
 env.gadget:Shutdown()
 check(next(actions) == nil, "nothing left after a reload")

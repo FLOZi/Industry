@@ -58,6 +58,7 @@ local coppice_marker = Building:New{
 	selectionVolumeOffsets	= "0 0 0",
 	customParams = {
 		object = "coppicemarker",
+		corner = true, -- of an area: it can stand on a road (gui_site_parts.lua)
 		normaltex = "unittextures/field_post_normal.png",
 		partof = "woodmans_shelter",
 		within = 40, -- squares from the shelter

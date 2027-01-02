@@ -86,6 +86,7 @@ local clay_marker = Building:New{
 	selectionVolumeOffsets	= "0 0 0",
 	customParams = {
 		object = "claymarker",
+		corner = true, -- of an area: it can stand on a road (gui_site_parts.lua)
 		normaltex = "unittextures/field_post_normal.png",
 		geology = "clay",
 		partof = "brick_press",

@@ -24,6 +24,12 @@ end
 
 local SiteRules = VFS.Include("LuaRules/Includes/siterules.lua", nil, VFS.ZIP)
 
+-- Where the roads are, as gui_fields.lua passes it on. After a load, or if LuaUI is started again, it all comes once more ("indresync")
+local roads = VFS.Include("LuaRules/Includes/roadsquares.lua", nil, VFS.ZIP).New()
+local function SiteRoads(what, id, text)
+	if what == "set" then roads.Set(id, text) elseif what == "drop" then roads.Drop(id) else roads.Clear() end
+end
+
 local SQUARE = 16
 local RING = { 1, 1, 1, 0.5 }
 local WAIT_FRAMES = 30 -- how long to wait for the yard's commands to arrive after selecting it
@@ -113,8 +119,9 @@ local function Context(x, z)
 		anchorHalf = SiteRules.Half(anchorDef.xsize * 4, anchorDef.zsize * 4, anchorFacing),
 		partHalf = SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, placing.facing),
 		depths = SiteRules.Depths(Spring.GetGroundHeight, x, z, SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, placing.facing)),
-		onRoad = Script.LuaRules("RoadOnSquare") -- (gui_fields.lua knows where the roads are)
-			and SiteRules.AnySquare(x, z, SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, placing.facing), SQUARE, Script.LuaRules.RoadOnSquare),
+		-- (a post or a marker may stand on one: gui_fields.lua has the say of those)
+		onRoad = not partDef.customParams.corner
+			and SiteRules.AnySquare(x, z, SiteRules.Half(partDef.xsize * 4, partDef.zsize * 4, placing.facing), SQUARE, roads.At),
 	}
 end
 
@@ -208,10 +215,12 @@ function widget:DrawScreen()
 end
 
 function widget:Initialize()
+	widgetHandler:RegisterGlobal("SiteRoadsUI", SiteRoads)
 	WG.siteParts = { Parts = Parts, Begin = Begin, IsPart = IsPart }
 end
 
 function widget:Shutdown()
 	Finish()
+	widgetHandler:DeregisterGlobal("SiteRoadsUI")
 	WG.siteParts = nil
 end
