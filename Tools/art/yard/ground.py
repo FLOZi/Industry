@@ -1,8 +1,8 @@
-"""Ground of the builder's yard: 144 x 144 elmos, drawn at 1536. Top of the picture is the back (-z)."""
+"""Ground of the builder's yard: 144 x 144 elmos, drawn at 1728: 12 pixels an elmo. Top of the picture is the back (-z)."""
 import os, sys; sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), p) for p in ('.', '../artlib')]
 from paths import *
-import paint; from paint import *; import ymodel
-paint.rng=rng=np.random.default_rng(1852); N=1536; K=N/144.; Z,X=np.mgrid[0:N,0:N].astype(np.float32); X=(X+.5)/K-72; Z=(Z+.5)/K-72
+import paint; from paint import *
+paint.rng=rng=np.random.default_rng(1852); N=1728; K=N/144.; Z,X=np.mgrid[0:N,0:N].astype(np.float32); X=(X+.5)/K-72; Z=(Z+.5)/K-72
 def n(s):                                    # noise of s elmos; the broad ones are drawn small
     f=max(int(s*K/6),1); a=noise(N//f+2,N//f+2,s*K/f); return cv2.resize(a,(N,N),interpolation=cv2.INTER_CUBIC) if f>1 else a[:N,:N]
 box=lambda x0,x1,z0,z1:np.hypot(np.maximum(np.maximum(x0-X,X-x1),0),np.maximum(np.maximum(z0-Z,Z-z1),0))
@@ -34,7 +34,7 @@ dry=np.clip(low*.45-.35+.25*n(8),0,1)[...,None]*.5; col=col*(1-dry)+np.array((14
 # stones trodden in, most of them in the gateway
 st=np.zeros((N,N),np.float32); sc=np.zeros((N,N,3),np.float32)
 for _ in range(2600):
-    g=rng.random()<.5; p=np.array([rng.normal(20,7),rng.normal(51,7)]) if g else rng.uniform(-56,56,2); r_=rng.uniform(.14,.42)*(1.7 if g and rng.random()<.35 else 1); q=tuple(int(v) for v in(p+72)*K); ax=(max(int(r_*K),1),max(int(r_*K*rng.uniform(.6,.95)),1)); a=rng.uniform(0,180); c=np.array((142,133,116))*rng.uniform(.72,1.12)+rng.normal(0,4,3)
+    g=rng.random()<.5; p=np.array([rng.normal(20,7),rng.normal(51,7)]) if g else rng.uniform(-56,56,2); r_=rng.uniform(.14,.42)*(1.7 if g and rng.random()<.35 else 1); q=tuple(int(v) for v in(p+72)*K); ax=(max(int(r_*K),1),max(int(r_*K*rng.uniform(.6,.95)),1)); a=rng.uniform(0,180); c=np.array((138,127,106))*rng.uniform(.66,1.02)+rng.normal(0,4,3)
     cv2.ellipse(st,q,ax,a,0,360,1,-1,cv2.LINE_AA); cv2.ellipse(sc,q,ax,a,0,360,tuple(float(v) for v in c),-1)
 sm=st*np.clip(.75+.35*n(2),.2,1); col=col*(1-sm[...,None])+np.where(sc>0,sc,col)*sm[...,None]; H=H+.75*cv2.GaussianBlur(st,(0,0),1.5)
 def litter(cx,cz,sx,sz,num,L,W,cols,lim=None):
@@ -46,14 +46,14 @@ brick=np.clip(np.exp(-(np.maximum(box(33,46,-42,8)-1,0)/5.5)**2)*.46+.18*n(3)-.1
 litter(16,20,6,5,170,(.5,1.8),(.10,.2),[(202,170,120),(180,146,100),(166,140,104)]); litter(-14,-34,18,9,330,(.6,3),(.1,.22),[(178,148,104),(150,128,100),(132,118,98)]); litter(8,-32,6,11,220,(.4,1.6),(.12,.3),[(96,80,64),(120,98,74),(168,138,98)]); litter(34,-16,7,17,260,(.3,.9),(.2,.4),[(150,78,56),(124,64,48),(168,98,70)]); litter(-24,40,12,3.6,260,(.9,2.6),(.09,.12),[(186,166,108),(168,148,96),(150,132,88)])
 Hs=cv2.GaussianBlur(H,(0,0),1.3); gx,gy=cv2.Sobel(Hs,cv2.CV_32F,1,0),cv2.Sobel(Hs,cv2.CV_32F,0,1); col*=np.clip(1+.40*(gy*.8+gx*.45),.5,1.55)[...,None]; col*=np.clip(1+.16*(H-B(H,.9)),.7,1.2)[...,None]
 # standing water in the deepest of it: flat, and the colour of the sky
-fill=B(H,.7); pud=smooth(-fill+.35*n(6)-.10*n(1.2),1.74,2.02)*(box(12,44,-20,66)<1); p_=pud[...,None]*.74; edge=np.clip(cv2.GaussianBlur(pud,(0,0),6)-pud,0,1)[...,None]; col*=1-.40*edge
-sky=np.array((98,102,99))*(1+.10*n(9)+.02*n(2))[...,None]; col=col*(1-p_)+sky*p_
+fill=B(H,.7); pud=smooth(-fill+.35*n(6)-.10*n(1.2),1.74,2.02)*(box(12,44,-20,66)<1); p_=pud[...,None]*.66; edge=np.clip(cv2.GaussianBlur(pud,(0,0),6)-pud,0,1)[...,None]; col*=1-.40*edge
+sky=np.array((96,94,84))*(1+.10*n(9)+.02*n(2))[...,None]; col=col*(1-p_)+sky*p_
 # shade: in the shed, along its walls and the fence
 shed=box(-45,-11,-19,31); inn=shed<=0; col=np.where(inn[...,None],col*.5,col*(1-.42*np.exp(-shed/2.6))[...,None]); lt=box(-10,4.5,-9,27); col*=(1-.20*np.exp(-(lt/2.2)**2)*(~inn))[...,None]
 fence=np.minimum(abs(np.maximum(abs(X),abs(Z))-50),99); gate=(Z>45)&(X>9)&(X<31); fs=np.where(gate,0,np.exp(-(fence/1.3)**2)); col*=(1-.30*fs)[...,None]
 # grass: creeping in from outside and along the foot of the fence, where nobody treads
 tuft=.8*n(1.1)+.7*n(.35)+.4*n(4); rad=np.maximum(abs(X),abs(Z)); foot=np.where(gate,0,np.exp(-(fence/2.8)**2)); road=1-smooth(abs(X-20),7,13); road*=(Z>40)
-gm=np.clip((tuft-1.25+1.5*foot+np.clip(rad-50,0,30)*.13-2.4*road)*1.1,0,.92)*(~inn); g_=gm[...,None]; blade=(1+.20*n(.16)+.12*n(1.5))[...,None]; col=col*(1-g_)+np.array((92,102,54))*blade*g_
+gm=np.clip((tuft-1.25+1.5*foot+np.clip(rad-50,0,30)*.13-2.4*road)*1.1,0,.92)*(~inn); g_=gm[...,None]; blade=(1+.20*n(.16)+.12*n(1.5))[...,None]; col=col*(1-g_)+np.array((98,99,56))*blade*g_
 # gone, in tatters, before the edge; the road runs on a little further
 fr=2.4*n(5)+1.7*n(1.5)+.9*n(.4); a=1-smooth(rad+fr,52,62); a=np.maximum(a,(1-smooth(abs(X-20)+fr*.9,8,14))*(1-smooth(Z+.8*fr,62,70))*(Z>30)); a*=smooth(72-rad+.4*n(1),.6,3.5)
 out=np.dstack([col.clip(0,255),a*255]); out[a<.004,:3]=(100,94,64); out[0,:,3]=out[-1,:,3]=0; out[:,0,3]=out[:,-1,3]=0

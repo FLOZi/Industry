@@ -71,7 +71,7 @@ models, but those are untextured and have no usable UVs yet. The old `field_N` p
   `GG.RecursiveHide(unitID, piece, true or false)` (`LuaRules/Gadgets/lus_helper.lua`),
   or just `RecursiveHide(piece, true or false)` in a unit script.
 - **Poly budget:** up to about 1500 triangles for an ordinary building, more for a special one
-  (the bakehouse has 1086, the builder's yard about 1350, the windmill 799). A town will have
+  (the bakehouse has 1086, the windmill 799; a town has only one or two builder's yards, which have about 11,700 when full). A town will have
   hundreds of buildings, so keep small and common things low: a field post has 88.
 
 ## The windmill
@@ -230,6 +230,17 @@ the game in small letters: `called`, not `onCall`.)
 
 Pushing is a walk of its own, `push` in `folk_walk.lua` (from `push()` in `walk.py`): the body bent, the hands on the thing,
 and the legs going by how far they are taken, so that the feet do not slide and stop when it does.
+
+## The builder's yard
+
+`log_buildersyard.s3o` (7 x 7 squares, `Tools/art/yard/`) was made again on 2 January 2027, with what was learnt at the brickworks: a shed of the town's
+stone and stone slates, with two doors, a loft hatch and a hoist, a lean-to of boards, and a fence. Pieces `1` walls and doors, `2` roofs, `3` the fence and
+what stands about, `cart`, and five piles of each goods.
+
+- Doors, gates, shutters and the fence are made of boards (`upright`, `leaf`): each has its own thickness, and a whole board from the picture.
+- Everything in a pile is whole: `stone_block` is the size of the one folk carry, and each of its faces has a place in the picture with its own worn edges;
+  bricks are the brickworks' (`bricks`, as `stack` there); sawn boards lie in layers on sticks.
+- Its picture is 2048 x 2048, 14 pixels an elmo.
 
 ## The timber yard
 

@@ -24,7 +24,7 @@ of `out/`, so empty it first if there are things in it that you do not want.
 | `artlib/` | What the rest share (below) |
 | `cottage/` | `res_cottage`. `build.py` needs the Rhino file; then run `chimneys.py` (it adds the mouths of the chimney pots, for smoke), and what is in `town/`. A new model from here goes to `town/cottage_plain.s3o` first |
 | `windmill/` | `post_mill`. `build.py` needs the Rhino file; then run `pushers.py` (it adds to the model where folk stand to push the tail). `plate.py` reads the model from the game. `sheet.py` to see it pushed (`--film` too) |
-| `yard/` | `log_buildersyard`, and `ground.py` its mud |
+| `yard/` | `log_buildersyard`: `build.py` (takes its bricks, bark and some boards from `brick_works.png` in the game), `ground.py` its mud, `sheet.py` to look at it |
 | `town/` | `atlas.py`: puts the cottage's and bakehouse's sheets together as `town_stone.png`. Run it after building either. `options.py`: the cottage's options and its firewood (`options_sheet.py` to look at them); run `atlas.py` after it, and last of all `subdivide.py`, for the shader. `variation.py`: runs the shader's own code for making buildings differ, checks it, and draws a sheet |
 | `weavers/` | `res_weavers`, the weavers' cottages: `build.py`, then `town/atlas.py` and `town/subdivide.py`; `plate.py` its ground, `sheet.py` to look at it |
 | `bakehouse/` | `communal_bakehouse`: **the best one to copy for a new building** |
@@ -48,7 +48,7 @@ In `artlib/`:
 
 - `paint.py`: stone walls with openings, stone slates, dressed stone, a sash window, a plank door.
   **Use these for anything that should match the cottage and bakehouse.** Planks, bricks and
-  casement windows are in `bakehouse/build.py`; pantiles, tin and weathered boards in `yard/build.py`.
+  casement windows are in `bakehouse/build.py`; boards seen one by one, and the door made of them (`leaf`), in `yard/build.py`.
 - `shapes.py`: boxes, beams and round things, with their place on the texture.
 - `occlusion.py`: how open to the sky a point is, for the shade painted into the textures.
 - `material.py`: normal map and roughness, worked out from the painted colours.

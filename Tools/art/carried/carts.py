@@ -1,4 +1,4 @@
-"""The barrow and the hand cart, as beams: for folk to push (build.py) and to stand in the yard (../yard/ymodel.py). In elmos, in the space of whoever
+"""The barrow and the hand cart, as beams: for folk to push (build.py) and to stand in the yard (../yard/build.py). In elmos, in the space of whoever
 pushes it: they stand at 0, 0, 0 and face z. Each: hands, where theirs are (y, z); axle (y, z) and radius of its wheels; body and wheel, lists of
 (from, to, wide, high, what it is made of, and how many degrees it is rolled over, if it is); wheels: how far out. The wheel is about its own middle, and turns on x."""
 import numpy as np
