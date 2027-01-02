@@ -454,7 +454,7 @@ end
 local function Post(worker, building, stay)
 	State.Get(worker.workplaceOid):UnassignWorker(worker.oid)
 	building:AssignWorker(worker)
-	worker._staysUntil = Spring.GetGameFrame() + stay
+	worker.staysUntil = Spring.GetGameFrame() + stay
 end
 
 local function Idle(building)
@@ -479,6 +479,13 @@ local function NextPlace(works)
 	return best
 end
 
+-- Is it too soon to move them on? (It is saved, so that a quick load does not undo a Fill now. A game can be loaded into one
+-- whose frames are far behind: nobody stays longer than they could have been told to.)
+local function Stays(worker, frame)
+	local left = (worker.staysUntil or 0) - frame
+	return left > 0 and left <= FILLED_STAY_FRAMES
+end
+
 -- Moves the folk of a site to where they are of use
 local function Share(works)
 	local places = works:Workplaces()
@@ -490,7 +497,7 @@ local function Share(works)
 	local function Movable(building)
 		local list = {}
 		for _, w in ipairs(FreeFolk(building)) do
-			if EmptyHanded(w) and (building.off or frame >= (w._staysUntil or 0)) then list[#list + 1] = w end
+			if EmptyHanded(w) and (building.off or not Stays(w, frame)) then list[#list + 1] = w end
 		end
 		return list
 	end
@@ -636,7 +643,7 @@ local function FillNow(building)
 	else
 		return false, "no one is free to take on (no one is jobless, and no building that matters less has an idle worker to spare)"
 	end
-	best._staysUntil = Spring.GetGameFrame() + FILLED_STAY_FRAMES
+	best.staysUntil = Spring.GetGameFrame() + FILLED_STAY_FRAMES
 	return true
 end
 

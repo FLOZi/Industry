@@ -439,7 +439,9 @@ test("fill now brings someone from the same site, and they stay a while", functi
 	for oid in pairs(press.workers) do local o = State.Get(oid); o.taskOid = nil; o.resources = {}; o:SetIdle(true) end
 	send(w, "indprio " .. clamp.unitID .. " fill")
 	eq(clamp.workerCount, 1); eq(press.workerCount, 2)
-	w.Step(1500); eq(clamp.workerCount, 1, "though there is nothing to do")
+	w.Step(600); w.G.GG.SaveLoad.Quick("s"); truthy(w.G.GG.SaveLoad.QuickLoad("s"))
+	clamp = State.Get(clamp.oid)
+	w.Step(900); eq(clamp.workerCount, 1, "though there is nothing to do, and after a quick load")
 	w.StepUntil(function() return clamp.workerCount == 0 end, 3000, "then back")
 end)
 

@@ -207,17 +207,18 @@ load, `touches`, the waterwheel in water and the reasons), overwriting saves, an
 engine save from the panel.
 
 Fields and coppices (the fields thread's list):
-- [ ] Moro River's stone is west of the road now (x 8024-8488, z 2536-2912): a quarry at about (7925, 2645) stands just outside it, and
+- [x] Moro River's stone is west of the road now (x 8024-8488, z 2536-2912): a quarry at about (7925, 2645) stands just outside it, and
       the old place is free for a woodman's shelter; to check: the holes are deep enough there (`ind_dig 80` says what limits them)
-- [ ] Hiring by the site: an anchor has `Site priority`, and "on the whole site n/m"; its parts have none; each place to work on a site
+- [x] Hiring by the site: an anchor has `Site priority`, and "on the whole site n/m"; its parts have none; each place to work on a site
       has `Work here [ on ]` and Fill now. A building by itself (bakehouse, windmill, field) is as it was
-- [ ] At a brickworks with a clamp: somebody goes to the clamp when there are dried bricks or a kiln to fill, and back to digging
+- [x] At a brickworks with a clamp: somebody goes to the clamp when there are dried bricks or a kiln to fill, and back to digging
       while it burns; nobody walks to and fro for nothing, or stands idle while another part is short
-- [ ] The same at a woodman's shelter with a saw pit
-- [ ] Switching the clamp off sends its folk to the press, or lets them go if that is full; Fill now brings someone from the press, who stays a minute
-- [ ] A site's folk are where they were after a quick and an engine load, and its priority and switches too
-- [ ] After an engine load: the outline of a coppice, pit or quarry is seen when its building is selected, and the preview works as a marker or a post is placed
-- [ ] A part (wood store, saw pit, clamp) can't be placed on a road: red, with the reason by the pointer
+- [x] The same at a woodman's shelter with a saw pit
+- [x] Switching the clamp off sends its folk to the press, or lets them go if that is full; Fill now brings someone from the press, who stays a minute
+- [x] A site's folk are where they were after a quick and an engine load, and its priority and switches too
+- [ ] Someone sent to the clamp by Fill now is still there after a quick load, for what is left of the minute (they went back at once)
+- [x] After an engine load: the outline of a coppice, pit or quarry is seen when its building is selected, and the preview works as a marker or a post is placed
+- [x] A part (wood store, saw pit, clamp) can't be placed on a road: red, with the reason by the pointer
 - [x] Sites, first step (nothing should look different): parts are still placed from their anchor, and work, for the quarry, the brickworks
       and the shelter; markers too; a lost anchor still leaves its parts idle
 - [x] `/luarules ind_works` lists the sites with their parts; `ind_works <n> 10 clamp 4` widens the ring when a part of that site is placed,
