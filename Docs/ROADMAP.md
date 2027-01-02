@@ -271,7 +271,7 @@ Fields and coppices (the fields thread's list):
 
 Road speed spike (Phase 8; `spike_roads.lua`, `roadpaint.lua`; not yet run in the engine). With /cheat, in this order,
 and paste the chat/infolog lines back:
-- [ ] `/luarules ind_road_probe`: (1) the typemap's cell size: CONFIRMED 16 elmos on Moro (startup log 30 Dec: "typemap cell taken as 16 elmos"), roads are 16-elmo cells, so a narrow road is one cell wide at best; ("cell along x/z": a run of 8 = 8 elmos); (2) the map's
+- [x] (RETIRED 2 Jan 2027: the later engine runs on 30-31 Dec and 1-2 Jan answered what it asked) `/luarules ind_road_probe`: (1) the typemap's cell size: CONFIRMED 16 elmos on Moro (startup log 30 Dec: "typemap cell taken as 16 elmos"), roads are 16-elmo cells, so a narrow road is one cell wide at best; ("cell along x/z": a run of 8 = 8 elmos); (2) the map's
       own types ("N types differ from type 0": do any have speeds other than 1?); (3) the folk movedef's
       speedModClass (the repo gives `folk` none; the probe prints `moveDef.*` and `Game.speedModClasses`); and the raw
       return order of GetGroundInfo / GetTerrainTypeData, and that types 200 and 201 read 1.5 and 2.5
@@ -283,7 +283,7 @@ and paste the chat/infolog lines back:
       1295 vs 1312. Speed on newly painted squares changes at once for a folk already on its way; side deviation 2 elmos,
       so it did not re-path (the strip lay on its line). NOT yet tested: does the pathfinder PREFER roads (a detour
       that is quicker on a road), which is what makes roads useful
-- [ ] `/luarules ind_road_detour [ratio=1.25] [x z | x1 z1 x2 z2]`: (7) does the pathfinder PREFER faster ground? One folk
+- [x] (RETIRED 2 Jan 2027: the later engine runs on 30-31 Dec and 1-2 Jan answered what it asked) `/luarules ind_road_detour [ratio=1.25] [x z | x1 z1 x2 z2]`: (7) does the pathfinder PREFER faster ground? One folk
       is ordered A -> B over a dog-leg road A-C-B (ratio x as long as AB, type 200, 32 wide), then again over bare ground.
       Run it as is (1.25: the road is quicker, 0.83 of straight) and with `ratio=1.6` (slower: straight is right). Paste back
       the "detour over / with road / control / expected / detour verdict" lines. Read: FOLLOWED THE ROAD = it came within 40
@@ -362,7 +362,7 @@ and paste the chat/infolog lines back:
       (and `fast`); (d) hunger slowdown unchanged (`/luarules ind_dump` on a cottage, "max speed X of Y": 45.0 of 45.0 at hunger 0, 40.5 at hunger 1); (e) a slow-delivery report
       does not appear for ordinary walks. Untested: canals/rail (own types, same rule: add a grade). Decision pending: route folk along roads ourselves
       (own road graph + waypoints) only if (c) fails.
-- [ ] `/luarules ind_road_paint x1 z1 x2 z2 [width] [fast]`, then `/luarules ind_road_clear`: (6) the squares come back
+- [x] (RETIRED 2 Jan 2027: the later engine runs on 30-31 Dec and 1-2 Jan answered what it asked) `/luarules ind_road_paint x1 z1 x2 z2 [width] [fast]`, then `/luarules ind_road_clear`: (6) the squares come back
       (probe again: "reads type ... again"), and with a road painted, `ind_save` then `ind_load` (and the engine's
       /save and a load) repaints it from the saved polylines (the engine does not keep typemap changes)
 - [x] BUG 31 Dec (user's log, quick-save then reload): after the engine's own save is loaded folk walk 2.5x too fast and roads give nothing (`ind_road_detour` control 436 frames, was 1045; gain 1.00x of ideal 2.50x).
