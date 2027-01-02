@@ -24,12 +24,35 @@ local function Unsynced(world, opts)
 		GetAllGroundDecals = function() local ids = {}; for id in pairs(u.decals) do ids[#ids + 1] = id end; return ids end,
 		GetGroundDecalTexture = function(id) return get(id).texture end,
 		SetGroundDecalTexture = function(id, name, main)
+			if not main then
+				assert(name == "%FB_NORM%" or name:find("^normdecal_%d+$"))
+				get(id).normal = name
+				return true
+			end
+			if name == "maindecal_17" and opts.noStubble then return false end -- (the game has not been started again since there was one)
 			get(id).texture = name
 			get(id).id = id
-			return name:find("^maindecal_[1234]$") ~= nil and main == true
+			return name:find("^maindecal_[1234]$") ~= nil or name == "maindecal_17"
 		end,
+		SetGroundDecalRotation = function(id, turn) get(id).turn = turn end,
 		SetGroundDecalNormal = function(id, x, y, z) get(id).up = x == 0 and y == 1 and z == 0 end,
 		SetGroundDecalQuadPosAndHeight = function(id, ...) local d = get(id); d.quad = { ... }; d.height = d.quad[9]
+			-- its vertex shader turns the corners about the middle of them: GroundDecalsVertProg.glsl
+			local p = d.quad
+			local mx, mz, ca, sa = (p[1] + p[3] + p[5] + p[7]) / 4, (p[2] + p[4] + p[6] + p[8]) / 4, math.cos(d.turn or 0), math.sin(d.turn or 0)
+			for i = 1, 7, 2 do local x, z = p[i] - mx, p[i + 1] - mz; p[i], p[i + 1] = mx + ca * x - sa * z, mz + sa * x + ca * z end
+			if d.texture == "maindecal_1" or d.texture == "maindecal_17" then
+				-- the normal map lies along the row, and its green is up in the picture
+				local long, up = (p[3] + p[5] - p[1] - p[7]) * ca + (p[4] + p[6] - p[2] - p[8]) * sa, (p[1] + p[3] - p[5] - p[7]) * sa - (p[2] + p[4] - p[6] - p[8]) * ca
+				assert(long > 0 and up > 0 and math.abs((p[3] + p[5] - p[1] - p[7]) * sa - (p[4] + p[6] - p[2] - p[8]) * ca) < 0.01, "the light would be wrong")
+				-- the row itself, without the elmo on each side that lies over its neighbours
+				d.wide = { (table.unpack or unpack)(p) }
+				for i = 0, 1 do for _, k in ipairs({ { 1, 7 }, { 3, 5 } }) do
+					local a, b = d.wide[k[1] + i], d.wide[k[2] + i]; p[k[1] + i], p[k[2] + i] = a + (b - a) / 18, b - (b - a) / 18
+				end end
+			else
+				assert(d.normal == "%FB_NORM%" and (d.turn or 0) == 0)
+			end
 			local q = d.quad -- (the engine divides by the lengths of the sides)
 			for i = 1, 7, 2 do assert((q[i] - q[(i + 1) % 8 + 1]) ^ 2 + (q[i + 1] - q[(i + 2) % 8 + 1]) ^ 2 > 1e-8, "a decal with a side of no length would not be drawn") end
 		end,
@@ -66,10 +89,10 @@ local function Unsynced(world, opts)
 		end
 	end
 	function u.Visible(scrub, texture) -- the furrows, or the band under them
-		texture = texture or scrub and "maindecal_2" or "maindecal_1"
+		texture = texture or scrub and "maindecal_2" or nil
 		local list = {}
 		for _, d in pairs(u.decals) do
-			if d.alpha and d.alpha > 0 and d.texture == texture then list[#list + 1] = d end
+			if d.alpha and d.alpha > 0 and (d.texture == texture or not texture and (d.texture == "maindecal_1" or d.texture == "maindecal_17")) then list[#list + 1] = d end
 		end
 		return list
 	end
@@ -89,7 +112,7 @@ end
 local function Covered(u, green)
 	local sum = 0
 	for _, d in ipairs(u.Visible()) do
-		if not green or green(d.tint) then sum = sum + QuadArea(d.quad) end
+		if not green or green(d.tint, d.texture) then sum = sum + QuadArea(d.quad) end
 	end
 	return sum
 end
@@ -158,6 +181,18 @@ for _, d in ipairs(u.Visible()) do
 	for i = 1, 7, 2 do check(F.DistanceTo(gate.outline, q[i], q[i + 1]) < 0.2, "a corner sticks out of the field") end
 end
 
+-- each row lies an elmo over its neighbours, and nothing is seen through it (or where they lie over each other would be)
+for _, d in ipairs(u.Visible()) do
+	local a, b = d.wide, d.quad
+	local out = math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2) -- (further at a slanting end, as it goes on along the slant)
+	check(out > 0.5 and out < 3 and d.alpha == 1 and d.normal == "normdecal_17", "no wider than its picture, or not solid")
+end
+do
+	local old = Unsynced(w, { noStubble = true }) -- (the engine was not started again since stubble.png came)
+	old.Sync()
+	check(#old.Visible() == #u.Visible() and old.Visible()[1].texture == "maindecal_1", "drawn as soil until then")
+end
+
 -- the band by the fence
 check(#u.Visible(true) == Pieces(gate.verge) and #gate.verge == #gate.outline, "scrub along each edge")
 local patch = u.Visible(nil, "maindecal_3")
@@ -174,7 +209,7 @@ end
 -- the soil follows the workers
 gate.fallowTicks = 1000
 run(function() return gate.state == 1 and gate.yield > gate:Capacity("wheat") / 2 end)
-local function soil(t) return t[1] < 0.6 end
+local function soil(_, texture) return texture == "maindecal_1" end
 local sown = 0
 for _, f in ipairs(gate.furrows) do sown = sown + f.done / f.length * QuadArea(f.strip) end
 check(math.abs(Covered(u, soil) - sown) < 60, "ground sown is drawn as soil: " .. Covered(u, soil) .. " / " .. sown)
@@ -189,7 +224,7 @@ for oid in pairs(gate.workers) do
 			local q = d.quad
 			if F.Contains({ { x = q[1], z = q[2] }, { x = q[3], z = q[4] }, { x = q[5], z = q[6] }, { x = q[7], z = q[8] } }, x, z) then behind = d end
 		end
-		check(behind and soil(behind.tint), "it is the ground behind the worker that is sown, not in front")
+		check(behind and soil(behind.tint, behind.texture), "it is the ground behind the worker that is sown, not in front")
 	end
 end
 
@@ -197,7 +232,7 @@ run(function() return gate.state == 2 and gate.growth >= 60 end)
 check(#u.Visible() == Pieces(gate.furrows), "a growing field is all one colour again")
 for _, d in ipairs(u.Visible()) do check(d.tint[2] > d.tint[1] and d.tint[2] > d.tint[3], "green") end
 run(function() return gate.state == 3 end)
-local function ripe(t) return t[1] == 1 end
+local function ripe(t, texture) return t[1] > 0.9 and texture == "maindecal_1" end
 u.Sync()
 check(Covered(u, ripe) / area > 0.9, "ripe")
 run(function() return gate.state == 0 end)
@@ -371,7 +406,7 @@ check(first.looks[1] == 0 and first.looks[2] == 1 and math.abs(worked / all - Do
 Until(function() return corn.state == 2 and corn.growth >= 50 end)
 for _ = 1, 8 do first, second = Look() end
 check(second and first.looks[1] == 2 and first.looks[2] == 2 and math.abs(first.crop[3] - 0.5) < 0.06 and first.crop[2] == 11, "half grown wheat: " .. first.crop[3])
-for _, d in ipairs(u.Visible()) do check(soil(d.tint), "on bare soil") end
+for _, d in ipairs(u.Visible()) do check(soil(d.tint, d.texture), "on bare soil") end
 Until(function() return corn.state == 3 and Done() > 0.4 end)
 for _ = 1, 8 do first = Look() end
 all, worked = Patches(first)

@@ -7,7 +7,7 @@ def noise(su,sv):
     P=192; f=np.fft.rfft2(rng.normal(size=(P,W))); fy=np.fft.fftfreq(P)[:,None]; fx=np.fft.rfftfreq(W)[None]
     n=np.fft.irfft2(f*np.exp(-2*np.pi**2*((fx*su)**2+(fy*sv)**2)),s=(P,W)); return ((n-n.mean())/n.std())[:H]
 v=np.linspace(0,1,H)[:,None]
-furrow=np.asarray(Image.open(GAME_TEX+'furrow.png').convert('RGB')).astype(float).mean((0,1)); print('furrow mean',furrow)
+furrow=np.array([73.62,63.16,49.17]) # (the mean of the first furrow.png. The one there is now is much the same)
 t=.5*noise(9,9)+.45*noise(3,3)+.5*noise(.9,.9)
 rgb=furrow*np.array([1.16,1.13,1.06])*(1+.15*t)[...,None]
 stones=noise(1.3,1.3); s=np.clip((stones-2.0)*1.6,0,1)[...,None]; rgb=rgb*(1-s)+np.array([148,138,116])*s

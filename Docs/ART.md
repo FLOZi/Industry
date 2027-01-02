@@ -235,6 +235,17 @@ the game in small letters: `called`, not `onCall`.)
 Pushing is a walk of its own, `push` in `folk_walk.lua` (from `push()` in `walk.py`): the body bent, the hands on the thing,
 and the legs going by how far they are taken, so that the feet do not slide and stop when it does.
 
+## Furrows
+
+A field's rows are Lua ground decals (`gfx_fields.lua`): `furrow.png` for soil and `stubble.png` for what has been cut or lies fallow, by `Tools/art/fields/furrows.py`.
+
+- A Lua decal can have a normal map: the engine looks for `<name>_normal.png` beside each picture in `graphics.decals`, and calls it `normdecal_<number>`. Green is
+  up in the picture. It takes the map to lie along x unless the decal is turned (`SetGroundDecalRotation`), and that turns the corners too, so they are
+  turned back first.
+- The engine fades every decal to nothing at its very edge. Two that only meet let the ground between them show as a thin line: so a row is drawn an elmo too wide on each
+  side, over its neighbours, with a picture that fades there, and is solid, or the overlap would be seen.
+- A picture can't be wider than 4096 pixels, the size of a page of the atlas.
+
 ## The builder's yard
 
 `log_buildersyard.s3o` (7 x 7 squares, `Tools/art/yard/`) was made again on 2 January 2027, with what was learnt at the brickworks: a shed of the town's

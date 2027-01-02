@@ -40,12 +40,13 @@ def field(kind, x, z, rows, long, growth, worked=(0., 0.), looks=(1, 2), folk=()
     f = np.zeros(48); f[:3 * len(folk)] = np.ravel([(a, b, 6.5) for a, b in folk]) if folk else []; return dict(patches=p, u=dict(crop=[('wheat', 'barley').index(kind), HIGH[kind], growth, 1], looks=list(looks), folk=f.tolist()))
 def soil(w, h, cols, seed=3):
     """the ground under it, as gfx_fields.lua draws it: grass, and furrows in the colours they have then. cols: (x0, x1, z0, z1, tint)"""
-    import importlib.util as iu; sp = iu.spec_from_file_location('roads', os.path.join(os.path.dirname(os.path.abspath(__file__)), '../roads/sheet.py')); m = iu.module_from_spec(sp); sp.loader.exec_module(m); K = 8; g = m.flat(w, h, [], K, seed).astype(np.float32); fu = np.asarray(Image.open(GAME_TEX + 'furrow.png').convert('RGB')).astype(np.float32)[:, 16:272]; fu = cv2.resize(fu, (64 * K, 16 * K)).transpose(1, 0, 2)
-    for x0, x1, z0, z1, t in cols: a, b, c, d = (int((x0 + w / 2) * K), int((x1 + w / 2) * K), int((z0 + h / 2) * K), int((z1 + h / 2) * K)); r = np.tile(fu, ((d - c) // (64 * K) + 1, (b - a) // (16 * K) + 1, 1))[:d - c, :b - a]; g[c:d, a:b] = g[c:d, a:b] * (1 - t[3]) + r * np.float32(t[:3]) * 2 * t[3]
+    import importlib.util as iu; sp = iu.spec_from_file_location('roads', os.path.join(os.path.dirname(os.path.abspath(__file__)), '../roads/sheet.py')); m = iu.module_from_spec(sp); sp.loader.exec_module(m); K = 10; g = m.flat(w, h, [], K, seed).astype(np.float32)
+    def fu(n): f = find('UnitTextures/', n + '.png'); n_ = np.asarray(Image.open(f.replace('.png', '_normal.png')).convert('RGB')).astype(np.float32)[10:170, 40:680] / 127.5 - 1; c = np.asarray(Image.open(f).convert('RGB')).astype(np.float32)[10:170, 40:680]; return (c * np.clip(.45 + .55 * (n_ @ np.array([.55, -.42, .72])) / .72, 0, 2)[..., None]).transpose(1, 0, 2)   # a row is 16 elmos across, and repeats every 64: see fields/furrows.py
+    for x0, x1, z0, z1, (*t, n) in cols: a, b, c, d = (int((x0 + w / 2) * K), int((x1 + w / 2) * K), int((z0 + h / 2) * K), int((z1 + h / 2) * K)); g[c:d, a:b] = np.tile(fu(n), ((d - c) // (64 * K) + 1, (b - a) // (16 * K) + 1, 1))[:d - c, :b - a] * np.array(t) * 2
     return Image.fromarray(g.clip(0, 255).astype(np.uint8))
 def thing(item): T, t, x, z = item; T = T.copy(); T[..., 0] += x; T[..., 2] += z; return dict(v=T.reshape(-1, 8).ravel().tolist(), t=url(Image.fromarray(t[0].clip(0, 255).astype(np.uint8), 'RGBA')))
 def plane(im, w, h): q = [(-w / 2, 0, h / 2, 0, 1), (w / 2, 0, h / 2, 1, 1), (w / 2, 0, -h / 2, 1, 0), (-w / 2, 0, -h / 2, 0, 0)]; return dict(v=[n for i in (0, 1, 2, 0, 2, 3) for n in (*q[i][:3], 0, 1, 0, *q[i][3:])], t=url(im))
-STUBBLE, SOIL, SHOOTS, RIPE = (.88, .8, .64, .65), (.55, .5, .45, .95), (.52, .72, .36, .95), (1., .95, .58, .95)
+STUBBLE, SOIL, SHOOTS, RIPE = (.5, .5, .5, 'stubble'), (.5, .5, .5, 'furrow'), (.48, .72, .36, 'furrow'), (.95, .95, .6, 'furrow')
 class Chrome:
     def __enter__(self):
         from playwright.sync_api import sync_playwright

@@ -39,7 +39,7 @@ end
 --   FieldGone     oid
 --   FieldsAfresh  forget them all: they are about to be sent again (a game was loaded)
 --
--- The textures are unittextures/furrow.png, scrub.png, gateway.png and scrub_patch.png. Decals can only use what is in the engine's decal
+-- The textures are unittextures/furrow.png, stubble.png, scrub.png, gateway.png and scrub_patch.png. Decals can only use what is in the engine's decal
 -- atlas; graphics.decals in gamedata/resources.lua is what puts it there.
 --------------------------------------------------------------------------------
 
@@ -53,22 +53,30 @@ local TEXTURE = "maindecal_1" -- the engine's name for the first entry in graphi
 local SCRUB_TEXTURE = "maindecal_2"
 local GATEWAY_TEXTURE = "maindecal_3"
 local PATCH_TEXTURE = "maindecal_4"
+local STUBBLE_TEXTURE = "maindecal_17"
+-- The engine finds a normal map by the name of the picture, furrow_normal.png, and calls it normdecal_1. Those without one have what
+-- the engine itself has for that
+local NORMALS = { [TEXTURE] = "normdecal_1", [STUBBLE_TEXTURE] = "normdecal_17" }
+local NO_NORMALS = "%FB_NORM%"
 local PATCH_SIZE = 60 -- elmos across, with its faded edge
 -- What is in furrow.png and scrub.png repeats every WRAP elmos, and is there six times over, with SPARE elmos more of it at each end that
 -- are never drawn (Tools/art/fields/repeats.py). So no decal need go over the end of its picture, which tore a line across it: where the
 -- engine's shader wraps round within a decal, it reads a far too small copy of the whole atlas for the pixels at the join.
 local WRAP, LONG, SPARE = 64, 6 * 64, 4
 local LONGEST = LONG - WRAP -- elmos: wherever in the first WRAP of the picture a decal starts, one this long fits in it
+-- Each row is drawn EDGE elmos too wide on both sides, so that it lies over the one beside it, and its picture fades out there (Tools/art/
+-- fields/furrows.py). The engine fades every decal out at its very edge: where two only met, the grass under them showed as a thin line.
+local WIDE, EDGE = 16, 1
 local HEIGHT_STEP, HEIGHT_SPARE = 32, 12
 
 local FALLOW, SOWING, GROWING, HARVESTING = 0, 1, 2, 3 -- Field.state
 
 -- Red, green and blue multiply the texture (0.5 leaves it as it is, 1 doubles it); the
--- last is how solid it is over the grass.
-local STUBBLE = { 0.88, 0.80, 0.64, 0.65 } -- fallow, and after the harvest
-local SOIL    = { 0.55, 0.50, 0.45, 0.95 } -- freshly sown
-local SHOOTS  = { 0.52, 0.72, 0.36, 0.95 } -- half grown
-local RIPE    = { 1.00, 0.95, 0.58, 0.95 } -- ready to cut
+-- last is how solid it is over the grass: the rows are all solid, or they would be seen twice where they lie over each other.
+local STUBBLE = { 0.50, 0.50, 0.50, 1.00, texture = STUBBLE_TEXTURE } -- fallow, and after the harvest
+local SOIL    = { 0.50, 0.50, 0.50, 1.00 } -- freshly sown
+local SHOOTS  = { 0.48, 0.72, 0.36, 1.00 } -- half grown
+local RIPE    = { 0.95, 0.95, 0.60, 1.00 } -- ready to cut
 local SHOOTS_AT = 60 -- growth (%) at which it is greenest
 
 local SCRUB   = { 0.68, 0.63, 0.55, 1.00 } -- by the fence, whatever the season
@@ -123,6 +131,8 @@ local function NewDecal(texture)
 		Spring.DestroyGroundDecal(id)
 		return nil
 	end
+	Spring.SetGroundDecalTexture(id, NO_NORMALS, false) -- (it may have been a row before)
+	Spring.SetGroundDecalRotation(id, 0)
 	-- Straight down, not square to the slope, so that neighbours meet on any ground
 	Spring.SetGroundDecalNormal(id, 0, 1, 0)
 	return id
@@ -131,6 +141,23 @@ end
 -- The length of a strip, down the middle, from its corners
 local function Length(n)
 	return math.sqrt((n[3] + n[5] - n[1] - n[7]) ^ 2 + (n[4] + n[6] - n[2] - n[8]) ^ 2) / 2
+end
+
+-- The corners of a row with EDGE more on each side (a slanting end goes on as it was)
+local function Widen(n)
+	local by = EDGE / WIDE
+	local sx, sz, ex, ez = (n[1] - n[7]) * by, (n[2] - n[8]) * by, (n[3] - n[5]) * by, (n[4] - n[6]) * by
+	local c = { n[1] + sx, n[2] + sz, n[3] + ex, n[4] + ez, n[5] - ex, n[6] - ez, n[7] - sx, n[8] - sz }
+	-- a side that is (nearly) a point would be turned inside out
+	local dx, dz = n[3] + n[5] - n[1] - n[7], n[4] + n[6] - n[2] - n[8]
+	for _, k in ipairs({ { 1, 3 }, { 7, 5 } }) do
+		local i, j = k[1], k[2]
+		if (c[j] - c[i]) * dx + (c[j + 1] - c[i + 1]) * dz <= 0 then
+			local x, z = (c[i] + c[j]) / 2, (c[i + 1] + c[j + 1]) / 2
+			c[i], c[i + 1], c[j], c[j + 1] = x, z, x, z
+		end
+	end
+	return c
 end
 
 -- Cuts any slanting ends off a strip. The engine draws a decal as two triangles, and skews the
@@ -217,6 +244,18 @@ local function Place(id, strip, from, to, colour)
 		reach = math.max(reach, math.abs(Spring.GetGroundHeight(ax + (bx - ax) * t, az + (bz - az) * t) - middle))
 	end
 
+	if strip.row then
+		-- The engine takes a normal map to lie along x, whichever way the corners are, and turned by the decal's rotation. That turns the
+		-- corners as well, about the middle of them: so they are turned back first.
+		local ca, sa = dx / both, dz / both
+		local turn = math.acos(math.max(math.min(ca, 1), -1)) * (sa < 0 and -1 or 1)
+		local mx, mz = (lx1 + lx2 + rx1 + rx2) / 4, (lz1 + lz2 + rz1 + rz2) / 4
+		local function Back(x, z) x, z = x - mx, z - mz; return mx + x * ca + z * sa, mz + z * ca - x * sa end
+		lx1, lz1 = Back(lx1, lz1); lx2, lz2 = Back(lx2, lz2); rx1, rz1 = Back(rx1, rz1); rx2, rz2 = Back(rx2, rz2)
+		Spring.SetGroundDecalRotation(id, turn)
+		local texture = colour.texture or TEXTURE
+		if Spring.SetGroundDecalTexture(id, texture, true) then Spring.SetGroundDecalTexture(id, NORMALS[texture], false) end
+	end
 	Spring.SetGroundDecalQuadPosAndHeight(id, lx1, lz1, lx2, lz2, rx2, rz2, rx1, rz1, reach + HEIGHT_SPARE)
 	-- the texture carries on from one part of the strip to the other
 	local at = strip.offset + strip.length * from
@@ -286,9 +325,10 @@ local function FieldFurrows(_, oid, state, growth, text, verge, gateway, ragged,
 		local n = Numbers(line)
 		local index = #field.strips + 1
 		local strip = {
-			pieces = Split(n, index * 37 % WRAP), -- (so that the repeats in neighbouring rows don't line up)
+			pieces = Split(Widen(n), index * 37 % WRAP), -- (so that the repeats in neighbouring rows don't line up)
 			part = n[9], fromStart = n[10] == 1, skipped = n[11] == 1,
 		}
+		for _, piece in ipairs(strip.pieces) do piece.row = true end
 		rows[index] = { corners = n, part = strip.part, fromStart = strip.fromStart, skipped = strip.skipped }
 		local decals = {}
 		for i = 1, 2 * #strip.pieces do decals[i] = NewDecal() end
@@ -350,7 +390,7 @@ local function FieldGone(_, oid)
 end
 
 -- The engine may bring back the decals that were there when it saved a game, and they are nobody's now
-local OURS = { [TEXTURE] = true, [SCRUB_TEXTURE] = true, [GATEWAY_TEXTURE] = true, [PATCH_TEXTURE] = true }
+local OURS = { [TEXTURE] = true, [STUBBLE_TEXTURE] = true, [SCRUB_TEXTURE] = true, [GATEWAY_TEXTURE] = true, [PATCH_TEXTURE] = true }
 local function FieldsAfresh()
 	local oids = {}
 	for oid in pairs(fields) do oids[#oids + 1] = oid end

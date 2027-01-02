@@ -33,7 +33,8 @@ local	resources = {
 			'unittextures/road_stone_end.png', -- thirteenth
 			'unittextures/footpath_fade.png', -- fourteenth
 			'unittextures/road_verge_fade.png', -- fifteenth
-			'unittextures/road_stone_fade.png', -- and sixteenth
+			'unittextures/road_stone_fade.png', -- sixteenth
+			'unittextures/stubble.png', -- and gfx_fields.lua on this being seventeenth
 		},
 		groundfx = {
 			groundflash	= 'groundflash.tga',
